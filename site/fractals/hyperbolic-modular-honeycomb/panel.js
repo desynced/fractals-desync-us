@@ -1,9 +1,9 @@
-/* Control panel markup for Hyperbolic H3 Modular Honeycomb (07).
+/* Control panel markup for Hyperbolic H3 Modular Honeycomb (06).
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
 export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal controls">
   <div class="panel-head">
-    <div class="brand"><strong>Controls</strong><span>07 / Hyperbolic H3 Modular Honeycomb</span></div>
+      <div class="brand"><strong>Controls</strong><span>06 / Hyperbolic H3 Modular Honeycomb</span></div>
     <div class="head-actions">
       <button class="icon-btn" id="collapseBtn" type="button" aria-expanded="true" aria-controls="panelBody" title="Collapse / expand panel"><span class="chev">[-]</span></button>
       <button class="icon-btn" id="hideBtn" type="button" title="Hide controls (H)" aria-label="Hide controls">[x]</button>

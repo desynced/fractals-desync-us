@@ -1,4 +1,4 @@
-/* Control panel markup for LWE Lattice Horizon (06). MIT, Copyright (c) 2026 Joseph Ball. */
+/* Control panel markup for LWE Lattice Horizon (07). MIT, Copyright (c) 2026 Joseph Ball. */
 export const PANEL_HTML = `
 <aside class="panel" id="panel" aria-label="Fractal controls">
   <div class="panel-head">

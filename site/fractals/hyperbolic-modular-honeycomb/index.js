@@ -1,8 +1,8 @@
-/* Viewer module interface for Hyperbolic H3 Modular Honeycomb (07).
+/* Viewer module interface for Hyperbolic H3 Modular Honeycomb (06).
  * Every fractal module exports: mount(host, opts) -> { unmount() }, plus presets / defaults / controls.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { mount as mountHoneycomb, DEFAULTS, VIEW_PRESETS } from "./honeycomb.js?v=13";
+import { mount as mountHoneycomb, DEFAULTS, VIEW_PRESETS } from "./honeycomb.js?v=14";
 
 export const defaults = DEFAULTS;
 export const presets = { views: VIEW_PRESETS };

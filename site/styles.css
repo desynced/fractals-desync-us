@@ -90,7 +90,10 @@ body.ready .index { opacity: 1; }
 .dir-intro { margin-bottom: 18px; }
 .dir-line { margin: 0; }
 .prompt { opacity: .7; margin-right: 6px; }
-.dir-meta { margin: 4px 0 0 20px; opacity: .75; }
+.dir-progress { margin: 8px 0 0 20px; max-width: 92ch; }
+.dir-progress p { margin: 0 0 4px; font-size: 13.5px; line-height: 1.45; opacity: .82; }
+.dir-progress p:last-child { margin-bottom: 0; }
+.dir-meta { margin: 6px 0 0 20px; opacity: .75; }
 
 .dir-list {
   list-style: none; margin: 0; padding: 0;
@@ -187,6 +190,8 @@ body.ready .dir-item { opacity: 1; transform: none; }
   .terminal { width: 100%; max-height: calc(100dvh - var(--topbar-h) - 28px); }
   .terminal-content { padding: 16px 14px 14px; }
   .dir-intro { margin-bottom: 14px; }
+  .dir-progress { margin-left: 0; }
+  .dir-progress p { font-size: 13px; }
   .card { grid-template-columns: 1fr; }
   .card-media { border-right: 0; border-bottom: 1px solid rgba(0, 255, 0, 0.55); }
   .card-title { font-size: 18px; }

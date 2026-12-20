@@ -22,7 +22,7 @@ export const DEFAULTS = Object.freeze({
   view: 0, zoom: 1.0, yawOff: 0.0, pitchOff: 0.0,
   anim: true, speed: 1.0,
   phase: 2.55, wslice: 0.0, twist: 0.25, glass: 0.95,
-  rotXW: 0.0, rotYW: 0.0, rotZW: 0.0, absorb: 0.0,
+  rotXW: 0.35, rotYW: 0.0, rotZW: 0.0, absorb: 0.40,
   pal: 0, qual: 0,
 });
 
@@ -397,32 +397,54 @@ void main() {
       col = mix(chromeCol, glassCol, clamp(uGlass, 0.0, 1.0));
 
       if (uAbsorb > 0.001) {
+        // mapFast is an unsigned DE, so hd > 0 everywhere and a hard interior
+        // test never accumulates thickness. March the refracted ray and score
+        // occupancy with a smooth density against the unsigned DE.
+        vec3 absorbDir = refr;
+        if (dot(absorbDir, absorbDir) < 1e-6) absorbDir = rd;
         float thickness = 0.0;
-        float td = 0.02;
+        float td = 0.025;
+        vec3 origin = p - n * 0.005;
         for (int k = 0; k < 10; k++) {
-          vec3 ip = p + rd * td;
+          vec3 ip = origin + absorbDir * td;
           float hd = mapFast(ip, seedC, wVal);
-          if (hd > 0.0) break;
-          thickness += 0.035;
-          td += 0.035;
+          float inside = 1.0 - smoothstep(0.003, 0.028, hd);
+          thickness += inside * 0.065;
+          td += 0.045;
         }
-        vec3 beer = exp(-vec3(0.55, 0.85, 1.15) * thickness * uAbsorb * 2.4);
+        vec3 beer = exp(-vec3(0.45, 0.95, 1.45) * thickness * uAbsorb * 3.2);
         col *= beer;
         col += pal.sssGlow * (1.0 - beer.b) * 0.35 * uGlass;
       }
       if (uMode == 1) {
-        vec3 mathCol = pal.rimAccent * trap.y + pal.keyAccent * (1.0 - t1);
-        mathCol = mix(mathCol, vec3(1.00, 0.84, 0.18), t1);
-        col = mix(col * 0.20, mathCol, 0.86);
+        // Non-clipping log trap / potential metric across indigo -> teal -> amber.
+        float trapT = clamp(log(1.0 + 6.0 * trap.x) / 2.15, 0.0, 1.0);
+        float potT = clamp(trap.y / 1.15, 0.0, 1.0);
+        float axisT = clamp(trap.z / 0.85, 0.0, 1.0);
+        float metric = clamp(0.30 * trapT + 0.38 * potT + 0.32 * axisT, 0.0, 1.0);
+        metric = clamp((metric - 0.12) / 0.70, 0.0, 1.0);
+        vec3 mathLo = vec3(0.04, 0.07, 0.32);
+        vec3 mathMid = vec3(0.08, 0.55, 0.52);
+        vec3 mathHi = vec3(0.92, 0.62, 0.16);
+        vec3 mathCol = mix(mathLo, mathMid, smoothstep(0.0, 0.48, metric));
+        mathCol = mix(mathCol, mathHi, smoothstep(0.36, 1.0, metric));
+        float shade = ao * (0.35 + 0.65 * max(dot(n, keyDir), 0.0));
+        col = mathCol * shade;
       }
     }
   }
 
-  // Subtle luminous atmospheric aura around thin 4D edges
-  col += pal.sssGlow * haloAcc * (0.18 * uGlass);
+  // Subtle luminous atmospheric aura around thin 4D edges. MATH skips glow wash.
+  if (uMode != 1) col += pal.sssGlow * haloAcc * (0.18 * uGlass);
 
   if (uHeat == 1 || uMode == 2) {
     col = heatRamp(float(gSteps) / float(max(maxSteps, 1)));
+    fragColor = vec4(col, 1.0);
+    return;
+  }
+
+  if (uMode == 1) {
+    col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
     fragColor = vec4(col, 1.0);
     return;
   }

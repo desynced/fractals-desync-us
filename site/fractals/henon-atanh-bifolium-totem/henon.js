@@ -16,6 +16,7 @@ export const VIEW_PRESETS = [
   { name: "Full Totem", center: [-0.45, 0.0], zoom: 1.0 },
   { name: "Heart Core", center: [-0.45, 0.0], zoom: 2.2 },
   { name: "Left Rosette", center: [-1.55, 0.0], zoom: 2.6 },
+  { name: "Lyapunov Warp", center: [-0.45, 0.0], zoom: 1.05, viz: 1, warp: 0.58 },
 ];
 export const DEFAULTS = Object.freeze({
   view: 0, zoom: 1.0, panX: 0, panY: 0,
@@ -52,7 +53,7 @@ precision highp float;
 uniform vec2 uSymC;
 out vec4 fragColor;
 uniform vec2 uResolution;
-uniform float uZoom; uniform vec2 uCenter;
+uniform float uZoom; uniform vec2 uCenter; uniform vec2 uCenterOffsetPx;
 uniform float uMorph; uniform float uHenonWarp; uniform float uAtanhGain; uniform float uTrap;
 uniform int uSym; uniform float uBeta; uniform float uScale; uniform int uIter;
 uniform float uHA; uniform float uHB; uniform float uTime; uniform float uTrapScale; uniform int uJulia;
@@ -132,7 +133,7 @@ vec2 planeAt(vec2 frag){
   float scl = res.y;
   float asp = res.x / res.y;
   if (asp < 1.0) scl = res.x * 0.80;
-  vec2 p = (frag - 0.5*res) / scl / max(uZoom, 0.01) + uCenter;
+  vec2 p = (frag - 0.5*res - uCenterOffsetPx) / scl / max(uZoom, 0.01) + uCenter;
   if (uSym == 1) p.x = abs(p.x);
   else if (uSym == 2) {
     vec2 d = p - uSymC;
@@ -284,7 +285,7 @@ void main(){
   gl.bindVertexArray(vao);
 
   const U = {};
-  ["uResolution","uTime","uZoom","uCenter","uMorph","uHenonWarp","uAtanhGain","uTrap","uSym","uBeta","uScale","uIter",
+  ["uResolution","uTime","uZoom","uCenter","uCenterOffsetPx","uMorph","uHenonWarp","uAtanhGain","uTrap","uSym","uBeta","uScale","uIter",
    "uHA","uHB","uTrapScale","uJulia","uSeedOff","uPal","uPalShift","uFreq","uSharp","uSS","uRelief","uDark","uEscMix","uValFloor","uInt","uSymC",
    "uViz","uCuts","uMode","uHeat","uJitter","uTileOrigin","uFullRes"
   ].forEach((n) => { U[n] = program ? gl.getUniformLocation(program, n) : null; });
@@ -312,14 +313,34 @@ void main(){
     return [c[0] + state.panX, c[1] + state.panY];
   }
   function effZoom() { return BASE_ZOOM * VIEW_PRESETS[state.view].zoom * state.zoom; }
+  function hudCenterOffsetPx() {
+    // Desktop side HUD occludes part of the canvas. Shift the screen center onto
+    // the unoccluded width so symmetric features stay mirrored. Hidden HUD and
+    // mobile drawer layouts keep a true canvas center.
+    if (!uiVisible || window.innerWidth < 860) return [0, 0];
+    const panelEl = $("panel");
+    if (!panelEl || panelEl.hidden) return [0, 0];
+    const pr = panelEl.getBoundingClientRect();
+    const cr = canvas.getBoundingClientRect();
+    if (pr.width >= cr.width * 0.72) return [0, 0];
+    const occludedCss = Math.max(0, Math.min(cr.right, pr.right) - Math.max(cr.left, pr.left));
+    if (occludedCss < 1) return [0, 0];
+    const scale = canvas.width / Math.max(cr.width, 1);
+    const panelMid = pr.left + pr.width * 0.5;
+    const canvasMid = cr.left + cr.width * 0.5;
+    const sign = panelMid > canvasMid ? -1 : 1;
+    return [sign * 0.5 * occludedCss * scale, 0];
+  }
 
   function drawOnce() {
     gl.useProgram(program);
     const c = viewCenter();
+    const off = hudCenterOffsetPx();
     gl.uniform2f(U.uResolution, canvas.width, canvas.height);
     gl.uniform1f(U.uTime, state.anim ? simTime : 0.0);
     gl.uniform1f(U.uZoom, effZoom());
     gl.uniform2f(U.uCenter, c[0], c[1]);
+    gl.uniform2f(U.uCenterOffsetPx, off[0], off[1]);
     gl.uniform1f(U.uMorph, state.morph);
     gl.uniform1f(U.uHenonWarp, state.warp);
     gl.uniform1f(U.uAtanhGain, state.gain);
@@ -401,9 +422,10 @@ void main(){
     const eff = Math.max(effZoom(), 0.001);
     const c = viewCenter();
     const s = planeScale();
+    const off = hudCenterOffsetPx();
     return [
-      (px - 0.5 * canvas.width) / (s * eff) + c[0],
-      (py - 0.5 * canvas.height) / (s * eff) + c[1],
+      (px - (0.5 * canvas.width + off[0])) / (s * eff) + c[0],
+      (py - (0.5 * canvas.height + off[1])) / (s * eff) + c[1],
     ];
   }
   function clientToBuffer(cx, cy) {
@@ -498,7 +520,15 @@ void main(){
   on(window, "blur", () => keysHeld.clear());
 
   // -------------------------------------------------------------- Actions ---
-  function setView(v) { state.view = v; state.panX = 0; state.panY = 0; state.zoom = 1.0; }
+  function setView(v) {
+    state.view = v;
+    state.panX = 0;
+    state.panY = 0;
+    state.zoom = 1.0;
+    const p = VIEW_PRESETS[v] || VIEW_PRESETS[0];
+    state.viz = (p.viz != null) ? p.viz : DEFAULTS.viz;
+    state.warp = (p.warp != null) ? p.warp : DEFAULTS.warp;
+  }
   function resetView() { state.view = 0; state.panX = 0; state.panY = 0; state.zoom = 1.0; }
   function resetAll() {
     Object.assign(state, DEFAULTS);
@@ -509,6 +539,7 @@ void main(){
     uiVisible = v;
     host.classList.toggle("ui-hidden", !v);
     updateShowBtn();
+    render();
   }
 
   let toastTimer = null;
@@ -559,9 +590,12 @@ void main(){
       { key: "speed", hash: "sp", digits: 2, min: 0, max: 2.5 },
       { key: "anim", hash: "a", type: "bool" },
     ],
-    afterDecode: () => {
+    afterDecode: (map) => {
       state.view = clamp(state.view | 0, 0, VIEW_PRESETS.length - 1);
       state.ss = state.ss === 1 ? 1 : state.ss === 4 ? 4 : 0;
+      const p = VIEW_PRESETS[state.view] || VIEW_PRESETS[0];
+      if (!("vz" in map) && p.viz != null) state.viz = p.viz;
+      if (!("w" in map) && p.warp != null) state.warp = p.warp;
     },
   });
   state = hashState.watch(state);
@@ -691,6 +725,7 @@ void main(){
     simTime: () => simTime,
     snapshot: () => { render(); return canvas.toDataURL("image/png"); },
     glError: () => gl.getError(),
+    hudOffset: () => hudCenterOffsetPx(),
   };
 
   decodeHash();

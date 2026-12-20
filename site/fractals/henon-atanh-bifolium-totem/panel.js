@@ -11,10 +11,11 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
 
     <section class="group">
       <h2>View</h2>
-      <div class="seg" id="viewSeg" role="group" aria-label="Framing preset">
+      <div class="seg2" id="viewSeg" role="group" aria-label="Framing preset">
         <button type="button" data-view="0">Full Totem</button>
         <button type="button" data-view="1">Heart Core</button>
         <button type="button" data-view="2">Left Rosette</button>
+        <button type="button" data-view="3">Lyapunov Warp</button>
       </div>
       <div class="slider-row">
         <label for="zoom">Zoom</label><span class="val" data-val="zoom"></span>

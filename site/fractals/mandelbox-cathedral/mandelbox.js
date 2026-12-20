@@ -358,21 +358,46 @@ void main() {
     float filigree = (uMat == 1) ? 0.28 : 1.0;
     lit += pal.glowCol * (f4 * 0.42 + f2 * 0.18) * uGlow * (0.35 + 0.65 * ao) * filigree;
     if (uMode == 1) {
-      vec3 mathCol = pal.highlight * (0.20 + 0.80 * f1) + pal.rim * f3;
-      mathCol = mix(mathCol, vec3(0.15, 0.95, 0.78), clamp(f4, 0.0, 1.0));
-      lit = mix(lit * 0.18, mathCol, 0.88);
+      // Wider log trap / fold metrics across dark indigo -> teal -> amber.
+      float foldT = clamp(log(1.0 + trap.x) / 2.65, 0.0, 1.0);
+      float trapY = clamp(trap.y / 1.85, 0.0, 1.0);
+      float trapZ = clamp(trap.z / 2.25, 0.0, 1.0);
+      float trapW = clamp(trap.w / 2.40, 0.0, 1.0);
+      float metric = clamp(0.34 * foldT + 0.24 * trapY + 0.22 * trapZ + 0.20 * trapW, 0.0, 1.0);
+      metric = clamp((metric - 0.18) / 0.64, 0.0, 1.0);
+      vec3 mathLo = vec3(0.03, 0.07, 0.32);
+      vec3 mathMid = vec3(0.10, 0.72, 0.62);
+      vec3 mathHi = vec3(0.95, 0.62, 0.16);
+      vec3 mathCol = mix(mathLo, mathMid, smoothstep(0.0, 0.50, metric));
+      mathCol = mix(mathCol, mathHi, smoothstep(0.38, 1.0, metric));
+      float shade = ao * (0.35 + 0.65 * max(dot(n, keyDir), 0.0));
+      lit = mathCol * shade;
     }
 
-    float fog = 1.0 - exp(-t * t * 0.015);
-    col = mix(lit, bg, clamp(fog, 0.0, 0.95));
+    if (uMode == 1) {
+      col = lit;
+    } else {
+      float fog = 1.0 - exp(-t * t * 0.015);
+      col = mix(lit, bg, clamp(fog, 0.0, 0.95));
+    }
+  } else if (uMode == 1) {
+    col = pal.fogCol * 0.35;
   }
 
-  // Add volumetric light shafts & arch glow
-  col += pal.glowCol * glowAcc * 0.52 * uGlow;
-  col += mix(pal.glowCol, pal.rim, 0.35) * shaftAcc * 1.05 * uGlow;
+  // Add volumetric light shafts & arch glow. MATH skips glow washout.
+  if (uMode != 1) {
+    col += pal.glowCol * glowAcc * 0.52 * uGlow;
+    col += mix(pal.glowCol, pal.rim, 0.35) * shaftAcc * 1.05 * uGlow;
+  }
 
   if (uHeat == 1 || uMode == 2) {
     col = heatRamp(float(gSteps) / float(max(maxSteps, 1)));
+    fragColor = vec4(col, 1.0);
+    return;
+  }
+
+  if (uMode == 1) {
+    col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
     fragColor = vec4(col, 1.0);
     return;
   }

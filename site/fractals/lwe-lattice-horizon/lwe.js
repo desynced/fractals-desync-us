@@ -565,28 +565,31 @@ void main() {
 
     float distFade = exp(-t * 0.20) * smoothstep(0.55, 1.9, t);
 
-    vec3 volLat = vec3(0.0);
-    vec3 volFou = vec3(0.0);
-    if (uDualMix < 0.995) {
-      // Crisp, selective Voronoi CVP boundary filaments (no milky wash!)
-      float vorGlow = exp(-gLat.vorEdge * 28.0) * (0.0018 + 0.0045 * uBloom) * (0.25 + 1.15 * uSigma + 0.30 * uSkew);
-      // Smooth Modulus q interference bands
-      float qGlow = gLat.modVal * (0.0012 + 0.0032 * uBloom);
-      // Tight plasma halo around high-error LWE nodes
-      float nearGlow = exp(-abs(gLat.d) * 26.0) * (0.0014 + 0.0042 * uBloom);
+    // ART keeps volumetric glow; MATH / DEBUG skip it so false-color and heat stay readable.
+    if (uMode == 0 && uHeat == 0) {
+      vec3 volLat = vec3(0.0);
+      vec3 volFou = vec3(0.0);
+      if (uDualMix < 0.995) {
+        // Crisp, selective Voronoi CVP boundary filaments (no milky wash!)
+        float vorGlow = exp(-gLat.vorEdge * 28.0) * (0.0018 + 0.0045 * uBloom) * (0.25 + 1.15 * uSigma + 0.30 * uSkew);
+        // Smooth Modulus q interference bands
+        float qGlow = gLat.modVal * (0.0012 + 0.0032 * uBloom);
+        // Tight plasma halo around high-error LWE nodes
+        float nearGlow = exp(-abs(gLat.d) * 26.0) * (0.0014 + 0.0042 * uBloom);
 
-      vec3 nodeTint = mix(pLat0, pNoise0, clamp(gLat.errMag * 1.15, 0.0, 1.0));
-      volLat = (pLat0 * vorGlow + mix(pLat0, pNoise0, 0.55) * qGlow + nodeTint * nearGlow) * distFade;
+        vec3 nodeTint = mix(pLat0, pNoise0, clamp(gLat.errMag * 1.15, 0.0, 1.0));
+        volLat = (pLat0 * vorGlow + mix(pLat0, pNoise0, 0.55) * qGlow + nodeTint * nearGlow) * distFade;
+      }
+      if (uDualMix > 0.005) {
+        // Dual / Fourier volumetric spectral spires & QFT noise smearing
+        float spikeGlow = exp(-abs(gFou.d) * mix(22.0, 7.5, uSigma)) * (0.0045 + 0.0085 * uBloom);
+        float smearMist = gFou.modVal * (0.0022 + 0.0065 * uSigma) * (0.40 + 0.65 * uBloom);
+        vec3 specCol = mix(pLat0, pNoise0, clamp(uSigma * 1.1, 0.0, 1.0));
+        specCol = mix(specCol, prismSpectrum(pos.y * 0.32 + t * 0.09), clamp(uBloom * 0.30, 0.0, 0.55));
+        volFou = (specCol * spikeGlow + mix(pNoise0, pLat0, 0.30) * smearMist) * distFade;
+      }
+      volGlow += volLat * (1.0 - gDualM) + volFou * gDualM;
     }
-    if (uDualMix > 0.005) {
-      // Dual / Fourier volumetric spectral spires & QFT noise smearing
-      float spikeGlow = exp(-abs(gFou.d) * mix(22.0, 7.5, uSigma)) * (0.0045 + 0.0085 * uBloom);
-      float smearMist = gFou.modVal * (0.0022 + 0.0065 * uSigma) * (0.40 + 0.65 * uBloom);
-      vec3 specCol = mix(pLat0, pNoise0, clamp(uSigma * 1.1, 0.0, 1.0));
-      specCol = mix(specCol, prismSpectrum(pos.y * 0.32 + t * 0.09), clamp(uBloom * 0.30, 0.0, 0.55));
-      volFou = (specCol * spikeGlow + mix(pNoise0, pLat0, 0.30) * smearMist) * distFade;
-    }
-    volGlow += volLat * (1.0 - gDualM) + volFou * gDualM;
 
     if (hi.d < 0.0020 * (1.0 + t * 0.45)) {
       hit = true;
@@ -595,9 +598,9 @@ void main() {
     }
     t += clamp(hi.d * 0.86, 0.018, 0.95);
     if (t > maxDist) break;
-    // Near-full fog opacity: remaining geometry is already mixed ~97% into the
-    // horizon, so open-corridor rays can stop instead of burning max steps.
-    if (1.0 - exp(-t * t * 0.011 - t * 0.055) >= 0.97) break;
+    // Stop once depth fog is effectively opaque so open corridors do not burn max steps.
+    float fogSat = 1.0 - exp(-t * t * 0.011 - t * 0.055);
+    if (fogSat >= 0.965) break;
   }
 
   vec3 col;
@@ -658,8 +661,27 @@ void main() {
     col = direct * ao + (reflEnv * 0.90 + dispCol) * fres;
 
     float fogAmt = 1.0 - exp(-t * t * 0.011 - t * 0.055);
-    vec3 horizon = envHorizon(rd, fogCol, latticeCol, noiseCol);
-    if (uMode != 1) {
+    if (uMode == 1) {
+      // Dark indigo -> teal -> amber ramp from error magnitude, with Voronoi
+      // boundaries (vorEdge ~ 0) picking up a crisp amber/gold highlight.
+      vec3 mathLo = vec3(0.035, 0.055, 0.20);
+      vec3 mathMid = vec3(0.055, 0.40, 0.44);
+      vec3 mathHi = vec3(0.82, 0.52, 0.12);
+      vec3 mathCol = mix(mathLo, mathMid, smoothstep(0.0, 0.50, errT));
+      mathCol = mix(mathCol, mathHi, smoothstep(0.40, 1.0, errT));
+      float vorLine = exp(-max(hitInfo.vorEdge, 0.0) * 34.0);
+      mathCol = mix(mathCol, vec3(0.96, 0.76, 0.20), clamp(vorLine, 0.0, 1.0));
+      if (hitInfo.matId > 0.5 && hitInfo.matId < 1.5) {
+        mathCol = mix(mathCol, mathMid * 1.18, 0.38);
+      }
+      float shade = ao * (0.24 + 0.58 * diff1 + 0.18 * diff2);
+      mathCol *= shade;
+      col = mathCol;
+      // Depth fog AFTER MATH shading so mid-ground and distant facets recede.
+      vec3 mathFog = vec3(0.010, 0.016, 0.038);
+      col = mix(col, mathFog, clamp(fogAmt, 0.0, 0.97));
+    } else {
+      vec3 horizon = envHorizon(rd, fogCol, latticeCol, noiseCol);
       col = mix(col, horizon, clamp(fogAmt, 0.0, 0.97));
       if (hitInfo.matId > 0.5 && hitInfo.matId < 1.5) {
         float aerial = exp(-t * (0.08 + 0.22 * clamp(uModQ / 1.5, 0.0, 1.0)));
@@ -667,25 +689,10 @@ void main() {
         col *= mix(0.55, 1.0, aerial);
         col += latticeCol * fresWire * 0.18 * aerial;
       }
-    } else {
-      // MATH: darker indigo -> teal -> amber encoding error magnitude and
-      // lattice / Voronoi structure. vorEdge is d2-d1, so boundaries sit near 0.
-      float errM = clamp(hitInfo.errMag, 0.0, 1.0);
-      vec3 mathCol = mix(vec3(0.04, 0.05, 0.30), vec3(0.04, 0.54, 0.52), smoothstep(0.04, 0.42, errM));
-      mathCol = mix(mathCol, vec3(0.88, 0.50, 0.08), smoothstep(0.38, 0.88, errM));
-      float vorBound = exp(-hitInfo.vorEdge * 28.0);
-      mathCol = mix(mathCol, vec3(0.98, 0.76, 0.18), vorBound);
-      if (hitInfo.matId > 0.5 && hitInfo.matId < 1.5) {
-        mathCol = mix(mathCol, vec3(0.08, 0.58, 0.54), 0.42);
-      }
-      float ndl = max(dot(n, l1Dir), 0.0);
-      float shade = (0.22 + 0.78 * ao) * (0.32 + 0.68 * ndl);
-      col = mathCol * shade;
-      // Depth fog AFTER MATH shading so mid-ground and distant facets recede.
-      col = mix(col, horizon, clamp(fogAmt, 0.0, 0.97));
     }
   } else {
     col = envHorizon(rd, pFog0, pLat0, pNoise0);
+    if (uMode == 1) col *= 0.16;
   }
 
   if (uMode == 0 && uHeat == 0) col += min(volGlow, vec3(0.85));
@@ -1077,7 +1084,8 @@ void main() {
     gl.uniform1i(UBH.uTex, 0);
     gl.uniform2f(UBH.uTexelSize, 1.0 / bloomW, 1.0 / bloomH);
     gl.uniform1i(UBH.uIsFloat, useFloatFbo ? 1 : 0);
-    gl.uniform1f(UBH.uBloom, (visMode !== 0 || heatOn) ? 0.0 : state.bloom);
+    const opticsOn = visMode === 0 && !heatOn;
+    gl.uniform1f(UBH.uBloom, opticsOn ? state.bloom : 0.0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // Pass 2B: Half-res Vertical Gaussian Bloom
@@ -1101,7 +1109,7 @@ void main() {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, bloomTex[1]);
     gl.uniform1i(UC.uBloomTex, 1);
-    gl.uniform1f(UC.uBloom, (visMode !== 0 || heatOn) ? 0.0 : state.bloom);
+    gl.uniform1f(UC.uBloom, opticsOn ? state.bloom : 0.0);
     gl.uniform1i(UC.uIsFloat, useFloatFbo ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 

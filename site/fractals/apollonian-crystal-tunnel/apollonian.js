@@ -325,7 +325,7 @@ void main() {
     float h = hash21(frag * 0.73 + float(uSample) * 31.7);
     float a = 6.28318 * fract(halton(uSample + 1, 5) + h);
     float r = sqrt(fract(halton(uSample + 1, 7) + h * 1.414));
-    vec2 disk = vec2(cos(a), sin(a)) * r * (uAperture * 0.045);
+    vec2 disk = vec2(cos(a), sin(a)) * r * (uAperture * 0.13);
     vec3 focusPt = ro + rd * focusD;
     ro += right * disk.x + up * disk.y;
     rd = normalize(focusPt - ro);
@@ -473,28 +473,35 @@ void main() {
       col = mathCol * lit;
     }
 
-    // Deep atmospheric tunnel recession into dark void + tight luminous core
-    float fogAmt = 1.0 - exp(-t * t * 0.016 - t * 0.065);
-    vec3 deepFog = mix(fogCol * 0.45, envRadiance(rd, fogCol, glowCol, 0.0), 0.55);
-    col = mix(col, deepFog, clamp(fogAmt, 0.0, 0.96) * ((uMode == 1) ? 0.35 : 1.0));
+    // Deep atmospheric tunnel recession. MATH / DEBUG skip fog washout so
+    // diagnostic ramps stay crisp. ART uses a lower fog floor so voids stay obsidian.
+    if (uMode == 0 && uHeat == 0) {
+      float fogAmt = 1.0 - exp(-t * t * 0.016 - t * 0.065);
+      vec3 deepFog = mix(fogCol * 0.08, envRadiance(rd, fogCol, glowCol, 0.0) * 0.22, 0.22);
+      col = mix(col, deepFog, clamp(fogAmt, 0.0, 0.94));
+    }
   } else {
     col = envRadiance(rd, pFog0, pGlow0, 0.0);
+    if (uMode == 0 && uHeat == 0) col = mix(pFog0 * 0.18, col, 0.38);
+    else if (uMode == 1) col *= 0.12;
   }
 
-  if (uMode != 1) col += min(volGlow, vec3(0.45));
+  if (uMode == 0 && uHeat == 0) col += min(volGlow, vec3(0.45));
   col = max(col, vec3(0.0));
   if (uHeat == 1 || uMode == 2) {
     col = heatRamp(float(gSteps) / float(max(maxSteps, 1)));
   }
 
   // Progressive temporal accumulation blend
+  float normDepth = clamp(t / 14.0, 0.0, 1.0);
   if (uSample > 0) {
     vec3 prev = decodeHdr(texture(uPrevTex, vUv).rgb);
     float w = 1.0 / float(uSample + 1);
     col = mix(prev, col, w);
+    normDepth = texture(uPrevTex, vUv).a;
   }
 
-  fragColor = vec4(encodeHdr(col), 1.0);
+  fragColor = vec4(encodeHdr(col), normDepth);
 }`;
 
   // Pass 2A: Bright-pass HDR threshold + Horizontal 9-tap Gaussian Blur
@@ -570,7 +577,13 @@ out vec4 fragColor;
 uniform sampler2D uSceneTex;
 uniform sampler2D uBloomTex;
 uniform float uBloom;
+uniform float uAperture;
+uniform float uFocusDist;
+uniform vec2 uResolution;
 uniform int uIsFloat;
+uniform int uBypassTone;
+uniform int uSample;
+uniform int uMode;
 
 vec3 decodeHdr(vec3 c) {
   if (uIsFloat == 1) return c;
@@ -586,12 +599,39 @@ void main() {
   // Subtle optical radial chromatic aberration near lens periphery
   vec2 caOff = d * (0.0042 * uBloom * r2);
   vec3 scene;
-  scene.r = decodeHdr(texture(uSceneTex, clamp(vUv + caOff, 0.001, 0.999)).rgb).r;
-  scene.g = decodeHdr(texture(uSceneTex, vUv).rgb).g;
-  scene.b = decodeHdr(texture(uSceneTex, clamp(vUv - caOff, 0.001, 0.999)).rgb).b;
+  bool liveDof = (uBypassTone == 0 && uMode == 0 && uSample == 0 && uAperture > 0.01);
+  if (liveDof) {
+    float depth = texture(uSceneTex, vUv).a;
+    float focusN = clamp(uFocusDist / 14.0, 0.0, 1.0);
+    float coc = clamp(abs(depth - focusN) / max(focusN, 0.0286) * uAperture, 0.0, 1.0);
+    float radiusPx = coc * 10.0;
+    vec2 texel = 1.0 / max(uResolution, vec2(1.0));
+    vec2 poisson[8] = vec2[8](
+      vec2(-0.326, -0.406), vec2(-0.840, -0.074), vec2(-0.696, 0.457), vec2(-0.203, 0.621),
+      vec2(0.962, -0.195), vec2(0.473, -0.480), vec2(0.519, 0.767), vec2(0.185, -0.893)
+    );
+    vec3 acc = decodeHdr(texture(uSceneTex, vUv).rgb);
+    for (int i = 0; i < 8; i++) {
+      vec2 uv = clamp(vUv + poisson[i] * radiusPx * texel, 0.001, 0.999);
+      acc += decodeHdr(texture(uSceneTex, uv).rgb);
+    }
+    scene = acc / 9.0;
+  } else {
+    scene.r = decodeHdr(texture(uSceneTex, clamp(vUv + caOff, 0.001, 0.999)).rgb).r;
+    scene.g = decodeHdr(texture(uSceneTex, vUv).rgb).g;
+    scene.b = decodeHdr(texture(uSceneTex, clamp(vUv - caOff, 0.001, 0.999)).rgb).b;
+  }
 
   vec3 bloom = decodeHdr(texture(uBloomTex, vUv).rgb);
   vec3 col = scene + bloom * (0.38 * uBloom * uBloom + 0.18 * uBloom);
+
+  if (uBypassTone == 1) {
+    // MATH / DEBUG: diagnostic ramps straight to sRGB, no bloom, CA, vignette, or AgX.
+    col = clamp(col, 0.0, 1.0);
+    col = pow(col, vec3(1.0 / 2.2));
+    fragColor = vec4(col, 1.0);
+    return;
+  }
 
   // Cinematic optical vignette
   float vig = 1.0 - 0.42 * r2;
@@ -599,7 +639,12 @@ void main() {
 
   // Exposure + AgX tone mapping to preserve cyan chromatic dispersion + sRGB gamma
   col = agxTone(col * 1.18);
-  col = pow(col, vec3(1.0 / 2.2));
+  col = pow(max(col, vec3(0.0)), vec3(1.0 / 2.2));
+  // Display-space shadow anchoring after gamma so AgX toe lift does not wash voids.
+  col = max(col - vec3(0.045), vec3(0.0)) / 0.955;
+  col = pow(max(col, vec3(0.0)), vec3(1.38));
+  vec3 curved = col * col * (3.0 - 2.0 * col);
+  col = mix(col, curved, 0.34);
   fragColor = vec4(col, 1.0);
 }`;
 
@@ -699,7 +744,7 @@ void main() {
   ]);
   const UBH = getUniforms(progBloomH, ["uTex","uTexelSize","uIsFloat","uBloom"]);
   const UBV = getUniforms(progBloomV, ["uTex","uTexelSize","uIsFloat"]);
-  const UC  = getUniforms(progComp,   ["uSceneTex","uBloomTex","uBloom","uIsFloat"]);
+  const UC  = getUniforms(progComp,   ["uSceneTex","uBloomTex","uBloom","uAperture","uFocusDist","uResolution","uIsFloat","uBypassTone","uSample","uMode"]);
 
   // Detect float render target support cleanly with RGBA8 fallback
   const hasFloatExt = !!(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"));
@@ -911,8 +956,15 @@ void main() {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, bloomTex[1]);
     gl.uniform1i(UC.uBloomTex, 1);
-    gl.uniform1f(UC.uBloom, (visMode == 1 || visMode == 2 || heatOn) ? 0.0 : state.bloom);
+    const opticsOn = visMode === 0 && !heatOn;
+    gl.uniform1f(UC.uBloom, opticsOn ? state.bloom : 0.0);
+    gl.uniform1f(UC.uAperture, state.aperture);
+    gl.uniform1f(UC.uFocusDist, state.focusDist);
+    gl.uniform2f(UC.uResolution, canvas.width, canvas.height);
     gl.uniform1i(UC.uIsFloat, useFloatFbo ? 1 : 0);
+    gl.uniform1i(UC.uBypassTone, opticsOn ? 0 : 1);
+    gl.uniform1i(UC.uSample, sIdx);
+    gl.uniform1i(UC.uMode, visMode | 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     updateRefineUI();

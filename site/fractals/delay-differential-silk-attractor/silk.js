@@ -73,6 +73,72 @@ void main() {
   fragColor = vec4(w, w * vAttr.x, w * vAttr.y, w * vAttr.z);
 }`;
 
+const VERT_CAPSULE = `#version 300 es
+layout(location=0) in vec3 aP0;
+layout(location=1) in vec3 aP1;
+layout(location=2) in vec4 aAttr;
+uniform mat4 uMVP;
+uniform float uSplat;
+uniform vec2 uResolution;
+uniform vec2 uJitter;
+out vec4 vAttr;
+out vec2 vLocal;
+out float vHalfW;
+out float vLen;
+void main() {
+  int vid = gl_VertexID;
+  float along = ((vid == 1) || (vid == 4) || (vid == 5)) ? 1.0 : 0.0;
+  float side  = ((vid == 2) || (vid == 3) || (vid == 5)) ? 1.0 : -1.0;
+  vec4 c0 = uMVP * vec4(aP0, 1.0);
+  vec4 c1 = uMVP * vec4(aP1, 1.0);
+  c0.xy += uJitter * c0.w * 2.0 / max(uResolution, vec2(1.0));
+  c1.xy += uJitter * c1.w * 2.0 / max(uResolution, vec2(1.0));
+  float w0 = max(c0.w, 0.08);
+  float w1 = max(c1.w, 0.08);
+  vec2 n0 = c0.xy / w0;
+  vec2 n1 = c1.xy / w1;
+  vec2 dir = n1 - n0;
+  float lenN = length(dir);
+  vec2 tang = (lenN > 1e-5) ? (dir / lenN) : vec2(1.0, 0.0);
+  vec2 nrm = vec2(-tang.y, tang.x);
+  float dist = mix(w0, w1, along);
+  float px = clamp(uSplat * (uResolution.y / 900.0) * (2.15 / max(dist, 0.18)), 1.0, 22.0);
+  vec2 rad = vec2(px / max(uResolution.x, 1.0), px / max(uResolution.y, 1.0)) * 2.0;
+  float radN = length(rad);
+  vec2 ndc = mix(n0, n1, along);
+  ndc += tang * ((along * 2.0 - 1.0) * radN);
+  ndc += nrm * (side * radN);
+  float w = mix(c0.w, c1.w, along);
+  float z = mix(c0.z / w0, c1.z / w1, along) * w;
+  gl_Position = vec4(ndc * w, z, w);
+  vAttr = aAttr;
+  vLocal = vec2(along, side);
+  vHalfW = px;
+  vLen = length((n1 - n0) * 0.5 * uResolution);
+}`;
+
+const FRAG_CAPSULE = `#version 300 es
+precision highp float;
+in vec4 vAttr;
+in vec2 vLocal;
+in float vHalfW;
+in float vLen;
+uniform int uIsFloat;
+out vec4 fragColor;
+void main() {
+  float x = mix(-vHalfW, vLen + vHalfW, vLocal.x);
+  float y = vLocal.y * vHalfW;
+  float cx = clamp(x, 0.0, max(vLen, 0.0));
+  float d = length(vec2(x - cx, y));
+  if (d > vHalfW) discard;
+  float r = d / max(vHalfW, 0.001);
+  float w = exp(-r * r * 3.15) * (1.0 - r);
+  float age = clamp(vAttr.w, 0.0, 1.0);
+  w *= mix(0.28, 1.0, age);
+  if (uIsFloat == 0) w *= 0.045;
+  fragColor = vec4(w, w * vAttr.x, w * vAttr.y, w * vAttr.z);
+}`;
+
 const FRAG_FADE = `#version 300 es
 precision highp float;
 uniform sampler2D uPrev;
@@ -158,6 +224,25 @@ void main() {
 }`;
 
 function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
+
+function axisLabelsForKind(kind) {
+  if (kind === 1) return ["x", "y", "x-tau"];
+  if (kind === 3) return ["x", "y", "z"];
+  return ["x(t)", "x(t-tau)", "x(t-2tau)"];
+}
+
+function projectPoint(mvp, p, w, h) {
+  const x = mvp[0] * p[0] + mvp[4] * p[1] + mvp[8] * p[2] + mvp[12];
+  const y = mvp[1] * p[0] + mvp[5] * p[1] + mvp[9] * p[2] + mvp[13];
+  const ww = mvp[3] * p[0] + mvp[7] * p[1] + mvp[11] * p[2] + mvp[15];
+  if (!(ww > 0.06)) return null;
+  const ndcX = x / ww;
+  const ndcY = y / ww;
+  return {
+    x: (ndcX * 0.5 + 0.5) * w,
+    y: (1.0 - (ndcY * 0.5 + 0.5)) * h,
+  };
+}
 
 function mat4Identity() {
   return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -339,6 +424,7 @@ function createSim(kind) {
 
 export function mount(host, opts = {}) {
   const MARKUP = `<canvas class="gl" aria-label="Delay-Differential Silk Attractor GPU point-splat of chaotic delay embeddings. Drag to orbit, scroll to zoom."></canvas>
+<canvas class="silk-triad" aria-hidden="true"></canvas>
 <div class="viewer-bar">
   <button class="bar-btn back-btn" type="button" title="Back to the index (Esc)"><- index</button>
   <div class="bar-route"><span class="dim">fractals.desync.us</span><span class="sep">/</span><span class="route-slug">delay-differential-silk-attractor</span></div>
@@ -361,6 +447,8 @@ ${PANEL_HTML}
   const ZOOM_MIN = 0.45, ZOOM_MAX = 4.2;
   const $ = (id) => host.querySelector("#" + id);
   const canvas = host.querySelector(".gl");
+  const triadCanvas = host.querySelector(".silk-triad");
+  const triadCtx = triadCanvas ? triadCanvas.getContext("2d") : null;
   const errorBox = host.querySelector(".error");
   function fail(msg) {
     errorBox.hidden = false;
@@ -401,9 +489,10 @@ ${PANEL_HTML}
     return prog;
   }
 
-  let progSplat = null, progFade = null, progTone = null;
+  let progSplat = null, progFade = null, progTone = null, progCapsule = null;
   try {
     progSplat = link(VERT_SPLAT, FRAG_SPLAT);
+    progCapsule = link(VERT_CAPSULE, FRAG_CAPSULE);
     progFade = link(VERT_BLIT, FRAG_FADE);
     progTone = link(VERT_BLIT, FRAG_TONE);
   } catch (e) {
@@ -413,8 +502,12 @@ ${PANEL_HTML}
 
   const blitVao = gl.createVertexArray();
   const splatVao = gl.createVertexArray();
+  const capVao = gl.createVertexArray();
   const posBuf = gl.createBuffer();
   const attrBuf = gl.createBuffer();
+  const capP0Buf = gl.createBuffer();
+  const capP1Buf = gl.createBuffer();
+  const capAttrBuf = gl.createBuffer();
   gl.bindVertexArray(splatVao);
   gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
   gl.enableVertexAttribArray(0);
@@ -422,11 +515,28 @@ ${PANEL_HTML}
   gl.bindBuffer(gl.ARRAY_BUFFER, attrBuf);
   gl.enableVertexAttribArray(1);
   gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
+  gl.bindVertexArray(capVao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, capP0Buf);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  gl.vertexAttribDivisor(0, 1);
+  gl.bindBuffer(gl.ARRAY_BUFFER, capP1Buf);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+  gl.vertexAttribDivisor(1, 1);
+  gl.bindBuffer(gl.ARRAY_BUFFER, capAttrBuf);
+  gl.enableVertexAttribArray(2);
+  gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
+  gl.vertexAttribDivisor(2, 1);
   gl.bindVertexArray(null);
 
   const US = {};
   ["uMVP", "uSplat", "uResolution", "uJitter", "uIsFloat"].forEach((n) => {
     US[n] = gl.getUniformLocation(progSplat, n);
+  });
+  const UC = {};
+  ["uMVP", "uSplat", "uResolution", "uJitter", "uIsFloat"].forEach((n) => {
+    UC[n] = gl.getUniformLocation(progCapsule, n);
   });
   const UF = {};
   ["uPrev", "uResolution", "uDecay"].forEach((n) => { UF[n] = gl.getUniformLocation(progFade, n); });
@@ -515,9 +625,15 @@ ${PANEL_HTML}
   const MAX_POINTS = 36000;
   const posData = new Float32Array(MAX_POINTS * 3);
   const attrData = new Float32Array(MAX_POINTS * 4);
+  const capP0Data = new Float32Array(MAX_POINTS * 3);
+  const capP1Data = new Float32Array(MAX_POINTS * 3);
+  const capAttrData = new Float32Array(MAX_POINTS * 4);
   let pointCount = 0;
+  let segCount = 0;
   let trail = [];
+  let segs = [];
   let lastByStrand = [];
+  let samplePhase = 0;
   let sim = createSim(0);
   let center = [0, 0, 0];
   let scaleN = 1.0;
@@ -531,8 +647,11 @@ ${PANEL_HTML}
     const pre = kind === 3 ? (state.qual === 1 ? 3600 : 6400) : (state.qual === 1 ? 1400 : 2400);
     sim.preroll(state.tau, state.gain, state.damp, pre);
     trail = [];
+    segs = [];
     lastByStrand = [];
     pointCount = 0;
+    segCount = 0;
+    samplePhase = 0;
     velMax = 0.2;
     curvMax = 0.05;
     needClear = true;
@@ -545,19 +664,40 @@ ${PANEL_HTML}
     curvMax = Math.max(curvMax * 0.999, p.curv, 0.01);
   }
 
+  function lerpPoint(a, b, u) {
+    return {
+      px: a.px + (b.px - a.px) * u,
+      py: a.py + (b.py - a.py) * u,
+      pz: a.pz + (b.pz - a.pz) * u,
+      vel: a.vel + (b.vel - a.vel) * u,
+      curv: a.curv + (b.curv - a.curv) * u,
+      phase: a.phase + (b.phase - a.phase) * u,
+    };
+  }
+
   function ingest(steps) {
     const strands = sim.strands();
     if (lastByStrand.length !== strands.length) lastByStrand = new Array(strands.length).fill(null);
+    samplePhase = (samplePhase + 0.38196601125) % 1;
     for (let n = 0; n < steps; n++) {
       for (let i = 0; i < strands.length; i++) {
         const p = sim.stepStrand(strands[i], state.tau, state.gain, state.damp);
         const prev = lastByStrand[i];
         const kind = (ATTRACTOR_PRESETS[state.view] || ATTRACTOR_PRESETS[0]).kind;
         if (prev && kind !== 1) {
-          pushPoint({
-            px: (prev.px + p.px) * 0.5,
-            py: (prev.py + p.py) * 0.5,
-            pz: (prev.pz + p.pz) * 0.5,
+          pushPoint(lerpPoint(prev, p, 0.5));
+        }
+        if (prev) {
+          const gap = Math.hypot(p.px - prev.px, p.py - prev.py, p.pz - prev.pz);
+          if (gap > 0.028) {
+            const u0 = 0.18 + 0.28 * samplePhase;
+            const u1 = 0.54 + 0.28 * ((samplePhase + 0.37) % 1);
+            pushPoint(lerpPoint(prev, p, u0));
+            pushPoint(lerpPoint(prev, p, u1));
+          }
+          segs.push({
+            ax: prev.px, ay: prev.py, az: prev.pz,
+            bx: p.px, by: p.py, bz: p.pz,
             vel: (prev.vel + p.vel) * 0.5,
             curv: (prev.curv + p.curv) * 0.5,
             phase: (prev.phase + p.phase) * 0.5,
@@ -569,6 +709,7 @@ ${PANEL_HTML}
     }
     const cap = trailCap();
     if (trail.length > cap) trail.splice(0, trail.length - cap);
+    if (segs.length > cap) segs.splice(0, segs.length - cap);
     packTrail();
   }
 
@@ -601,11 +742,47 @@ ${PANEL_HTML}
     gl.bufferData(gl.ARRAY_BUFFER, posData.subarray(0, n * 3), gl.DYNAMIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, attrBuf);
     gl.bufferData(gl.ARRAY_BUFFER, attrData.subarray(0, n * 4), gl.DYNAMIC_DRAW);
+
+    const sn = Math.min(segs.length, MAX_POINTS);
+    const s0 = segs.length - sn;
+    for (let i = 0; i < sn; i++) {
+      const s = segs[s0 + i];
+      const age = (i + 1) / Math.max(sn, 1);
+      capP0Data[i * 3 + 0] = (s.ax - center[0]) * scaleN;
+      capP0Data[i * 3 + 1] = (s.ay - center[1]) * scaleN;
+      capP0Data[i * 3 + 2] = (s.az - center[2]) * scaleN;
+      capP1Data[i * 3 + 0] = (s.bx - center[0]) * scaleN;
+      capP1Data[i * 3 + 1] = (s.by - center[1]) * scaleN;
+      capP1Data[i * 3 + 2] = (s.bz - center[2]) * scaleN;
+      capAttrData[i * 4 + 0] = clamp(s.vel / velMax, 0, 1);
+      capAttrData[i * 4 + 1] = clamp(s.curv / curvMax, 0, 1);
+      capAttrData[i * 4 + 2] = clamp(s.phase, 0, 1);
+      capAttrData[i * 4 + 3] = age;
+    }
+    segCount = sn;
+    gl.bindBuffer(gl.ARRAY_BUFFER, capP0Buf);
+    gl.bufferData(gl.ARRAY_BUFFER, capP0Data.subarray(0, sn * 3), gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, capP1Buf);
+    gl.bufferData(gl.ARRAY_BUFFER, capP1Data.subarray(0, sn * 3), gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, capAttrBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, capAttrData.subarray(0, sn * 4), gl.DYNAMIC_DRAW);
+  }
+
+  function resizeTriad() {
+    if (!triadCanvas) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
+    const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+    if (triadCanvas.width !== w || triadCanvas.height !== h) {
+      triadCanvas.width = w;
+      triadCanvas.height = h;
+    }
   }
 
   function resize() {
     const dpr = effectiveDpr() * drs.scale();
     applyCanvasSize(canvas, gl, dpr);
+    resizeTriad();
     if (canvas.width !== fboW || canvas.height !== fboH) rebuildTargets(canvas.width, canvas.height);
   }
   on(window, "resize", () => { resize(); needClear = true; render(); });
@@ -636,19 +813,99 @@ ${PANEL_HTML}
   }
 
   function splatPoints() {
-    if (pointCount < 1) return;
-    gl.useProgram(progSplat);
-    gl.bindVertexArray(splatVao);
-    gl.uniformMatrix4fv(US.uMVP, false, mvpMatrix());
-    gl.uniform1f(US.uSplat, state.splat);
-    gl.uniform2f(US.uResolution, fboW, fboH);
-    gl.uniform2f(US.uJitter, jitter[0], jitter[1]);
-    gl.uniform1i(US.uIsFloat, useFloatFbo ? 1 : 0);
+    if (pointCount < 1 && segCount < 1) return;
+    const mvp = mvpMatrix();
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
-    gl.drawArrays(gl.POINTS, 0, pointCount);
+    if (segCount > 0) {
+      gl.useProgram(progCapsule);
+      gl.bindVertexArray(capVao);
+      gl.uniformMatrix4fv(UC.uMVP, false, mvp);
+      gl.uniform1f(UC.uSplat, state.splat);
+      gl.uniform2f(UC.uResolution, fboW, fboH);
+      gl.uniform2f(UC.uJitter, jitter[0], jitter[1]);
+      gl.uniform1i(UC.uIsFloat, useFloatFbo ? 1 : 0);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, segCount);
+    }
+    if (pointCount > 0) {
+      gl.useProgram(progSplat);
+      gl.bindVertexArray(splatVao);
+      gl.uniformMatrix4fv(US.uMVP, false, mvp);
+      gl.uniform1f(US.uSplat, state.splat);
+      gl.uniform2f(US.uResolution, fboW, fboH);
+      gl.uniform2f(US.uJitter, jitter[0], jitter[1]);
+      gl.uniform1i(US.uIsFloat, useFloatFbo ? 1 : 0);
+      gl.drawArrays(gl.POINTS, 0, pointCount);
+    }
     gl.disable(gl.BLEND);
     gl.bindVertexArray(blitVao);
+  }
+
+  function drawTriad() {
+    if (!triadCtx || !triadCanvas) return;
+    resizeTriad();
+    const w = triadCanvas.width;
+    const h = triadCanvas.height;
+    triadCtx.setTransform(1, 0, 0, 1, 0, 0);
+    triadCtx.clearRect(0, 0, w, h);
+    if (visMode !== 1) return;
+    const kind = (ATTRACTOR_PRESETS[state.view] || ATTRACTOR_PRESETS[0]).kind;
+    const labels = axisLabelsForKind(kind);
+    const mvp = mvpMatrix();
+    const origin = [-center[0] * scaleN, -center[1] * scaleN, -center[2] * scaleN];
+    const axisLen = 0.62;
+    const o = projectPoint(mvp, origin, w, h);
+    if (!o) return;
+    const axes = [
+      [origin[0] + axisLen, origin[1], origin[2]],
+      [origin[0], origin[1] + axisLen, origin[2]],
+      [origin[0], origin[1], origin[2] + axisLen],
+    ];
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    triadCtx.lineCap = "round";
+    triadCtx.lineJoin = "round";
+    triadCtx.strokeStyle = "rgba(0, 255, 0, 0.38)";
+    triadCtx.fillStyle = "rgba(0, 255, 0, 0.62)";
+    triadCtx.lineWidth = Math.max(1, 1.15 * dpr);
+    triadCtx.font = Math.round(11 * dpr) + "px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+    triadCtx.textBaseline = "middle";
+    for (let a = 0; a < 3; a++) {
+      const tip = projectPoint(mvp, axes[a], w, h);
+      if (!tip) continue;
+      triadCtx.beginPath();
+      triadCtx.moveTo(o.x, o.y);
+      triadCtx.lineTo(tip.x, tip.y);
+      triadCtx.stroke();
+      const dx = tip.x - o.x;
+      const dy = tip.y - o.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const tx = dx / len;
+      const ty = dy / len;
+      const nx = -ty;
+      const ny = tx;
+      for (let k = 1; k <= 3; k++) {
+        const u = k / 4;
+        const px = o.x + dx * u;
+        const py = o.y + dy * u;
+        const tick = 4.2 * dpr;
+        triadCtx.beginPath();
+        triadCtx.moveTo(px - nx * tick, py - ny * tick);
+        triadCtx.lineTo(px + nx * tick, py + ny * tick);
+        triadCtx.stroke();
+      }
+      const ah = 8.5 * dpr;
+      const aw = 3.6 * dpr;
+      triadCtx.beginPath();
+      triadCtx.moveTo(tip.x, tip.y);
+      triadCtx.lineTo(tip.x - tx * ah + nx * aw, tip.y - ty * ah + ny * aw);
+      triadCtx.lineTo(tip.x - tx * ah - nx * aw, tip.y - ty * ah - ny * aw);
+      triadCtx.closePath();
+      triadCtx.fill();
+      triadCtx.fillText(labels[a], tip.x + tx * 10 * dpr + 4 * dpr, tip.y + ty * 10 * dpr);
+    }
+    triadCtx.beginPath();
+    triadCtx.arc(o.x, o.y, 2.2 * dpr, 0, Math.PI * 2);
+    triadCtx.fill();
   }
 
   function render(opt) {
@@ -690,6 +947,7 @@ ${PANEL_HTML}
     gl.uniform1i(UT.uHeat, heatOn ? 1 : 0);
     gl.uniform1i(UT.uIsFloat, useFloatFbo ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    drawTriad();
     if (chrome) chrome.paintTelemetry();
   }
 
@@ -1016,6 +1274,10 @@ ${PANEL_HTML}
     snapshot: () => { render(); return canvas.toDataURL("image/png"); },
     glError: () => gl.getError(),
     setKeepSize: (v) => { keepSize = !!v; },
+    visMode: () => visMode,
+    axisLabels: () => axisLabelsForKind((ATTRACTOR_PRESETS[state.view] || ATTRACTOR_PRESETS[0]).kind),
+    triadVisible: () => visMode === 1,
+    segCount: () => segCount,
   };
 
   decodeHash();
@@ -1043,12 +1305,18 @@ ${PANEL_HTML}
       try {
         destroyTargets();
         if (progSplat) gl.deleteProgram(progSplat);
+        if (progCapsule) gl.deleteProgram(progCapsule);
         if (progFade) gl.deleteProgram(progFade);
         if (progTone) gl.deleteProgram(progTone);
         if (posBuf) gl.deleteBuffer(posBuf);
         if (attrBuf) gl.deleteBuffer(attrBuf);
+        if (capP0Buf) gl.deleteBuffer(capP0Buf);
+        if (capP1Buf) gl.deleteBuffer(capP1Buf);
+        if (capAttrBuf) gl.deleteBuffer(capAttrBuf);
         if (splatVao) gl.deleteVertexArray(splatVao);
+        if (capVao) gl.deleteVertexArray(capVao);
         if (blitVao) gl.deleteVertexArray(blitVao);
+        if (triadCtx && triadCanvas) triadCtx.clearRect(0, 0, triadCanvas.width, triadCanvas.height);
         const lose = gl && gl.getExtension("WEBGL_lose_context");
         if (lose) lose.loseContext();
       } catch (_) {}

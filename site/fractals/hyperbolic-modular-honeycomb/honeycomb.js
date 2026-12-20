@@ -293,7 +293,9 @@ void main() {
     vec3 p = ro + rd * t;
     if (p.z < 0.008 && rd.z < 0.0) break;
     float d = mapScene(p);
-    float eps = max(0.00042, t * 0.00090);
+    // Gently grow the hit epsilon with ray distance so grazing corridors
+    // do not over-refine distant silhouettes.
+    float eps = max(0.00042, t * 0.00090) * (1.0 + t * 0.028);
 
     float glowK = (uMat == 3) ? 0.36 : 1.0;
     float nearGlow = exp(-max(d, 0.0) * 22.0) / (1.0 + t * t * 0.16);
@@ -307,6 +309,9 @@ void main() {
     }
     t += max(d * stepSafe, eps * 0.9);
     if (t > maxT) break;
+    // Distance fog ~98% opaque: remaining corridor samples cannot change ART.
+    float fogSat = 1.0 - exp(-t * t * 0.008 - (1.0 - clamp(p.z * 0.55, 0.0, 1.0)) * 0.08);
+    if (fogSat >= 0.98) break;
   }
 
   float skyGrad = clamp(0.42 + 0.58 * rd.z, 0.0, 1.0);
@@ -414,6 +419,19 @@ void main() {
     mathCol = mix(mathCol, vec3(1.00, 0.28, 0.08), cuspT);
     mathCol += vec3(0.95, 0.90, 0.20) * metricT * 0.55;
     mathCol = mix(mathCol, vec3(0.20, 1.00, 0.45), fordMask * 0.70);
+    if (hit > 0.5) {
+      vec3 p = ro + rd * t;
+      vec3 n = calcNormal(p, t);
+      // Fresnel edge lift separates overlapping navy posts in the upper viewport.
+      float fres = pow(1.0 - max(dot(n, -rd), 0.0), 3.0);
+      mathCol += vec3(0.16, 0.38, 0.52) * fres * 0.42;
+      // Upper half-space height is p.z. Octave horosphere contours at z = 1, 2, 4, ...
+      float oct = log2(max(p.z, 1e-4));
+      float dOct = abs(fract(oct + 0.5) - 0.5);
+      float aa = max(fwidth(oct), 1e-4);
+      float contour = 1.0 - smoothstep(0.0, aa * 1.35, dOct);
+      mathCol += vec3(0.42, 0.78, 0.95) * contour * 0.20;
+    }
     fragColor = vec4(mathCol, 1.0);
     return;
   }

@@ -457,10 +457,12 @@ void main() {
     }
     if (uMode == 1) {
         float tIter = clamp(float(gSteps) / float(max(uMaxIter, 1)), 0.0, 1.0);
-        vec3 mathCol = mix(vec3(0.03, 0.06, 0.20), vec3(0.10, 0.92, 0.78), tIter);
-        mathCol = mix(mathCol, vec3(1.00, 0.84, 0.18), smoothstep(0.55, 1.0, tIter));
-        col = mix(col * 0.18, mathCol, 0.88);
-        fragColor = vec4(col, 1.0);
+        vec3 mathLo = vec3(0.03, 0.06, 0.20);
+        vec3 mathMid = vec3(0.10, 0.72, 0.62);
+        vec3 mathHi = vec3(0.95, 0.62, 0.16);
+        vec3 mathCol = mix(mathLo, mathMid, smoothstep(0.0, 0.55, tIter));
+        mathCol = mix(mathCol, mathHi, smoothstep(0.42, 1.0, tIter));
+        fragColor = vec4(mathCol, 1.0);
         return;
     }
 

@@ -1,0 +1,118 @@
+/* Fractal registry - the single place to list fractals in the directory.
+ * To add a fractal, append an entry here (see /ADDING-FRACTALS.md).
+ * `load` lazily imports the fractal's viewer module so the index stays instant.
+ */
+export const fractals = [
+  {
+    id: "twin-spiral-kleinian-column",
+    index: "01",
+    slug: "twin-spiral-kleinian-column",
+    title: "Twin-Spiral Kleinian Column",
+    subtitle: "Kleinian limit set with twin Julia seahorse spirals",
+    year: 2026,
+    author: "Joseph Ball",
+    family: "Kleinian / Julia",
+    tags: ["webgl2", "kleinian", "julia spiral", "interactive"],
+    summary:
+      "A live WebGL2 Kleinian limit-set column wrapped by a giant Julia spiral above and a twin spiral below, " +
+      "with a filigree micro-spiral border and a hyperbolic orbit stipple. Pan, zoom, tune the Julia seed, iterations, " +
+      "stipple and animation, and recolor it with palette stops, presets and palette cycling.",
+    thumbnail: "/fractals/twin-spiral-kleinian-column/thumb.webp",
+    thumbnailFallback: "/fractals/twin-spiral-kleinian-column/thumb.png",
+    load: () => import("./twin-spiral-kleinian-column/index.js?v=11"),
+  },
+  {
+    id: "henon-atanh-bifolium-totem",
+    index: "02",
+    slug: "henon-atanh-bifolium-totem",
+    title: "Henon-Atanh Bifolium Totem",
+    subtitle: "Continuous full-plane complex atanh + z^2 iteration under a Henon domain warp, traced by a polar bifolium orbit trap",
+    year: 2026,
+    author: "Joseph Ball",
+    family: "Henon / Atanh / Orbit trap",
+    tags: ["webgl2", "henon", "atanh", "bifolium trap", "interactive"],
+    summary:
+      "A genuine continuous fractal across the whole plane: complex atanh orbits with a quadratic term, " +
+      "iterating z = gain*atanh(beta*z) - z^2 + c, folded by a smooth Henon domain warp and lit by a polar bifolium orbit trap. " +
+      "Pan and zoom, morph the seed, bend the plane with the Henon warp, set the atanh gain and trap strength, " +
+      "switch Mirror / None / Quad symmetry, and recolor it live with 5 palettes.",
+    thumbnail: "/fractals/henon-atanh-bifolium-totem/thumb.webp",
+    thumbnailFallback: "/fractals/henon-atanh-bifolium-totem/thumb.png",
+    load: () => import("./henon-atanh-bifolium-totem/index.js?v=11"),
+  },
+  {
+    id: "mandelbox-cathedral",
+    index: "03",
+    slug: "mandelbox-cathedral",
+    title: "3D Mandelbox Cathedral",
+    subtitle: "Real-time raymarched 3D AmazingBox architecture with volumetric light shafts, soft shadows, and live fold twisting",
+    year: 2026,
+    author: "Joseph Ball",
+    family: "3D Raymarching / Mandelbox",
+    tags: ["webgl2", "3d", "mandelbox", "volumetric", "interactive"],
+    summary:
+      "Infinite folded metallic cathedral geometry raymarched live in WebGL2 with ambient occlusion, " +
+      "soft penumbra shadows, Fresnel reflections, and volumetric light shafts. The camera slowly auto-orbits while playing. Orbit or glide through the nave " +
+      "and bend the entire cavern in real time with fold scale, fold twist, and min radius controls, across 5 palettes.",
+    thumbnail: "/fractals/mandelbox-cathedral/thumb.webp",
+    thumbnailFallback: "/fractals/mandelbox-cathedral/thumb.png",
+    load: () => import("./mandelbox-cathedral/index.js?v=11"),
+  },
+  {
+    id: "quaternion-julia-4d",
+    index: "04",
+    slug: "quaternion-julia-4d",
+    title: "4D Quaternion Julia Sculpture",
+    subtitle: "Real-time 3D cross-section of a 4D quaternion Julia set rendered in liquid chrome and backlit subsurface glass",
+    year: 2026,
+    author: "Joseph Ball",
+    family: "4D Raymarching / Quaternion Julia",
+    tags: ["webgl2", "4d", "quaternion", "subsurface", "interactive"],
+    summary:
+      "A smooth 3D slice through a four-dimensional quaternion Julia fractal with analytic derivative distance estimation, " +
+      "studio HDR chrome reflections, and luminous subsurface scattering. Scrub the 4D seed phase, the W-slice, " +
+      "the spatial twist and the glass glow to melt and reform the floating sculpture, across 5 palettes.",
+    thumbnail: "/fractals/quaternion-julia-4d/thumb.webp",
+    thumbnailFallback: "/fractals/quaternion-julia-4d/thumb.png",
+    load: () => import("./quaternion-julia-4d/index.js?v=11"),
+  },
+  {
+    id: "apollonian-crystal-tunnel",
+    index: "05",
+    slug: "apollonian-crystal-tunnel",
+    title: "Apollonian Crystal Tunnel",
+    subtitle: "Inside-the-world infinite 3D sphere-inversion fly-through with chromatic RGB glass dispersion, HDR optical bloom, and progressive DoF refinement",
+    year: 2026,
+    author: "Joseph Ball",
+    family: "3D Raymarching / Apollonian / Optics",
+    tags: ["webgl2", "3d", "apollonian", "dispersion", "bloom", "dof"],
+    summary:
+      "Fly inside an infinite 3D Apollonian sphere-inversion crystal tunnel carved along a curved flight path, " +
+      "with 2-bounce reflections, chromatic RGB dispersion, half-res HDR bloom, and progressive 32-sample subpixel AA + depth-of-field refinement whenever you pause. " +
+      "Switch autopilot or free look, pick view presets, and tune inversion scale, tunnel twist, bloom, DoF and 5 palettes.",
+    thumbnail: "/fractals/apollonian-crystal-tunnel/thumb.webp",
+    thumbnailFallback: "/fractals/apollonian-crystal-tunnel/thumb.png",
+    load: () => import("./apollonian-crystal-tunnel/index.js?v=11"),
+  },
+  {
+    id: "lwe-lattice-horizon",
+    index: "06",
+    slug: "lwe-lattice-horizon",
+    title: "LWE Lattice Horizon",
+    subtitle: "3D projection of Learning With Errors (B*z + e mod q) post-quantum lattice geometry with a continuous Primal / Dual Fourier crossfade, HDR bloom, and 32x progressive DoF",
+    year: 2026,
+    author: "Joseph Ball",
+    family: "3D Post-Quantum / LWE Lattice",
+    tags: ["webgl2", "3d", "post-quantum", "lwe", "lattice", "fourier", "bloom", "interactive"],
+    summary:
+      "A 3D projection of Learning With Errors (B*z + e mod q) - the lattice math behind NIST post-quantum standards (ML-KEM / ML-DSA), " +
+      "which run in hundreds of dimensions in practice. Inject Gaussian error (sigma) to dissolve crystalline periodicity into structured noise, " +
+      "shear the unimodular basis (det B = 1) from Good to Bad Basis, tune the modulus q fold, and crossfade continuously " +
+      "between Primal lattice space and Dual / Fourier space. Raymarch steps use exact Frobenius-norm Lipschitz bounds.",
+    thumbnail: "/fractals/lwe-lattice-horizon/thumb.webp",
+    thumbnailFallback: "/fractals/lwe-lattice-horizon/thumb.png",
+    load: () => import("./lwe-lattice-horizon/index.js?v=11"),
+  },
+];
+
+export const bySlug = (slug) => fractals.find((f) => f.slug === slug) || null;

@@ -1,0 +1,231 @@
+/* Shared URL hash state for the fractals.desync.us viewers.
+ * Each viewer declares its fields (state key, short hash key, type, precision).
+ * - decode(): read the hash on mount and on hashchange (missing keys reset to defaults)
+ * - watch(): a Proxy around the viewer's state that schedules a debounced
+ *   history.replaceState whenever a field changes, so dragging sliders or
+ *   orbiting never adds history entries. Default values are omitted.
+ * - bindCopy(): wires the [ copy link ] button (flush, copy, show [ copied ]).
+ * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
+ */
+
+function currentHash() {
+  return (location.hash || "").replace(/^#/, "");
+}
+
+function parseHash() {
+  const map = {};
+  const h = currentHash();
+  if (!h) return map;
+  h.split("&").forEach((kv) => {
+    if (!kv) return;
+    const i = kv.indexOf("=");
+    let k = i < 0 ? kv : kv.slice(0, i);
+    let v = i < 0 ? "" : kv.slice(i + 1);
+    try { k = decodeURIComponent(k); v = decodeURIComponent(v.replace(/\+/g, "%20")); } catch (_) {}
+    if (k && !(k in map)) map[k] = v;
+  });
+  return map;
+}
+
+function fmtNum(v, digits) {
+  let s = Number(v).toFixed(digits);
+  if (s.indexOf(".") >= 0) s = s.replace(/0+$/, "").replace(/\.$/, "");
+  if (s === "-0") s = "0";
+  return s;
+}
+
+function roundTo(v, digits) {
+  return Number(Number(v).toFixed(digits));
+}
+
+function clamp(v, lo, hi) {
+  if (lo != null && v < lo) v = lo;
+  if (hi != null && v > hi) v = hi;
+  return v;
+}
+
+export function createHashState(opts) {
+  const fields = opts.fields;
+  const defaults = opts.defaults;
+  const delay = opts.delay || 200;
+  const keys = new Set(fields.map((f) => f.key));
+  let timer = 0;
+  let pending = false;
+  let disposed = false;
+  let onHashChange = null;
+
+  function fieldRaw(map, f) {
+    if (f.hash in map) return map[f.hash];
+    for (const a of f.alias || []) if (a in map) return map[a];
+    return undefined;
+  }
+
+  function encode() {
+    const state = opts.getState();
+    const parts = [];
+    for (const f of fields) {
+      const v = state[f.key];
+      const d = defaults[f.key];
+      const t = f.type || "num";
+      if (t === "bool") {
+        if (!!v !== !!d) parts.push(f.hash + "=" + (v ? "1" : "0"));
+      } else if (t === "invbool") {
+        // stored inverted, e.g. p=1 means paused while the state key is "anim"
+        if (!!v !== !!d) parts.push(f.hash + "=" + (v ? "0" : "1"));
+      } else if (t === "color") {
+        const a = String(v || "").replace("#", "").toUpperCase();
+        const b = String(d || "").replace("#", "").toUpperCase();
+        if (a !== b) parts.push(f.hash + "=" + a);
+      } else if (t === "int") {
+        if (Math.round(v) !== Math.round(d)) parts.push(f.hash + "=" + String(Math.round(v)));
+      } else {
+        const dg = f.digits == null ? 3 : f.digits;
+        if (roundTo(v, dg) !== roundTo(d, dg)) parts.push(f.hash + "=" + fmtNum(v, dg));
+      }
+    }
+    return parts.join("&");
+  }
+
+  // Apply the current hash to state. Every field starts from its default so a
+  // hash that drops a key restores that key's default.
+  function decode() {
+    const state = opts.getState();
+    const map = parseHash();
+    for (const f of fields) state[f.key] = defaults[f.key];
+    for (const f of fields) {
+      const raw = fieldRaw(map, f);
+      if (raw === undefined) continue;
+      const t = f.type || "num";
+      if (t === "bool") {
+        state[f.key] = raw === "1" || raw === "true";
+      } else if (t === "invbool") {
+        state[f.key] = !(raw === "1" || raw === "true");
+      } else if (t === "color") {
+        const c = raw.replace(/^#/, "");
+        if (/^[0-9a-fA-F]{6}$/.test(c)) state[f.key] = "#" + c.toUpperCase();
+      } else {
+        const n = parseFloat(raw);
+        if (!Number.isFinite(n)) continue;
+        let v = clamp(n, f.min, f.max);
+        if (t === "int") v = Math.round(v);
+        state[f.key] = v;
+      }
+    }
+    if (opts.afterDecode) opts.afterDecode(map);
+    return map;
+  }
+
+  function targetURL(q) {
+    return location.pathname + location.search + (q ? "#" + q : "");
+  }
+
+  function flush() {
+    if (timer) { clearTimeout(timer); timer = 0; }
+    pending = false;
+    if (disposed) return "";
+    const q = encode();
+    const want = q ? "#" + q : "";
+    const have = location.hash === "#" ? "" : location.hash;
+    if (want !== have) {
+      try { history.replaceState(history.state, "", targetURL(q)); } catch (_) {}
+    }
+    return q;
+  }
+
+  function schedule() {
+    if (disposed) return;
+    pending = true;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => { timer = 0; flush(); }, delay);
+  }
+
+  function watch(state) {
+    return new Proxy(state, {
+      set(target, key, value) {
+        const prev = target[key];
+        const ok = Reflect.set(target, key, value);
+        if (prev !== value && keys.has(key)) schedule();
+        return ok;
+      },
+    });
+  }
+
+  function shareURL() {
+    const q = encode();
+    return location.origin + location.pathname + location.search + (q ? "#" + q : "");
+  }
+
+  function fallbackCopy(text) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "0";
+    ta.style.left = "0";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { ta.setSelectionRange(0, text.length); } catch (_) {}
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (_) {}
+    ta.remove();
+    return ok;
+  }
+
+  async function copyLink(btn) {
+    flush();
+    const url = location.origin + location.pathname + location.search + (location.hash === "#" ? "" : location.hash);
+    let ok = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext !== false) {
+        await navigator.clipboard.writeText(url);
+        ok = true;
+      }
+    } catch (_) { ok = false; }
+    if (!ok) ok = fallbackCopy(url);
+    if (btn) {
+      btn.textContent = ok ? "[ copied ]" : "[ copy failed ]";
+      btn.classList.add("copied");
+      clearTimeout(btn._copiedTimer);
+      btn._copiedTimer = setTimeout(() => {
+        btn.textContent = "[ copy link ]";
+        btn.classList.remove("copied");
+      }, 1500);
+    }
+    return ok;
+  }
+
+  function bindCopy(btn, signal) {
+    if (!btn) return;
+    btn.textContent = "[ copy link ]";
+    btn.classList.add("copy-link");
+    btn.setAttribute("aria-label", "Copy link to this view");
+    btn.addEventListener("click", () => { copyLink(btn); }, signal ? { signal } : undefined);
+  }
+
+  function listen(apply, signal) {
+    onHashChange = () => {
+      if (disposed) return;
+      // A hash typed or pasted by the user wins over a pending debounced write.
+      if (timer) { clearTimeout(timer); timer = 0; }
+      pending = false;
+      apply();
+    };
+    window.addEventListener("hashchange", onHashChange, signal ? { signal } : undefined);
+  }
+
+  function dispose() {
+    disposed = true;
+    if (timer) { clearTimeout(timer); timer = 0; }
+    pending = false;
+    if (onHashChange) window.removeEventListener("hashchange", onHashChange);
+  }
+
+  return { encode, decode, flush, schedule, watch, shareURL, copyLink, bindCopy, listen, dispose };
+}
+
+// Remove a leftover fractal hash from the address bar (used by the index route).
+export function clearHash() {
+  if (!location.hash) return;
+  try { history.replaceState(history.state, "", location.pathname + location.search); } catch (_) {}
+}

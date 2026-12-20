@@ -1,0 +1,618 @@
+/* Henon-Atanh Bifolium Totem - WebGL2 viewer module for fractals.desync.us.
+ * Rewritten from scratch (Dec 2026) as a genuine full-plane continuous fractal:
+ *   Henon domain warp  ->  iteration z = gain*atanh(beta*z) - z^2 + c  ->  polar bifolium orbit trap.
+ * No hard-cut regions, no pixel stipple. Same viewer architecture as entry 01 (scoped DOM,
+ * AbortController listeners, unmount frees the GL context). MIT, Copyright (c) 2026 Joseph Ball.
+ */
+import { PANEL_HTML } from "./panel.js?v=11";
+import { createHashState } from "../hash-state.js?v=11";
+
+export const VIEW_PRESETS = [
+  { name: "Full Totem", center: [-0.45, 0.0], zoom: 1.0 },
+  { name: "Heart Core", center: [-0.45, 0.0], zoom: 2.2 },
+  { name: "Left Rosette", center: [-1.55, 0.0], zoom: 2.6 },
+];
+export const DEFAULTS = Object.freeze({
+  view: 0, zoom: 1.0, panX: 0, panY: 0,
+  anim: true, speed: 1.0,
+  morph: 0.0, warp: 0.0, gain: 1.0, trap: 1.0, sym: 1,
+  pal: 0, palShift: 0.0, ss: 0,
+});
+
+export function mount(host, opts = {}) {
+
+  const MARKUP = `<canvas class="gl" aria-label="Henon-Atanh Bifolium Totem fractal. Drag to pan, scroll to zoom."></canvas>
+<div class="viewer-bar">
+  <button class="bar-btn back-btn" type="button" title="Back to the index (Esc)"><- index</button>
+  <div class="bar-route"><span class="dim">fractals.desync.us</span><span class="sep">/</span><span class="route-slug">henon-atanh-bifolium-totem</span></div>
+  <button class="bar-btn show-btn" id="showBtn" type="button" aria-controls="panel">[ controls ]</button>
+</div>
+${PANEL_HTML}
+<div class="toast" role="status" aria-live="polite"></div>
+<div class="error" hidden></div>`;
+  host.insertAdjacentHTML("beforeend", MARKUP);
+  const els = Array.from(host.children);
+  const ac = new AbortController();
+  const signal = ac.signal;
+  const on = (target, type, fn, o) => target.addEventListener(type, fn, Object.assign({ signal }, o || {}));
+  let alive = true;
+  let rafId = 0;
+
+  // ---------------------------------------------------------------- GLSL ----
+  const VERT = "#version 300 es\n" +
+    "void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }";
+
+  const FRAG = `#version 300 es
+precision highp float;
+uniform vec2 uSymC;
+out vec4 fragColor;
+uniform vec2 uResolution;
+uniform float uZoom; uniform vec2 uCenter;
+uniform float uMorph; uniform float uHenonWarp; uniform float uAtanhGain; uniform float uTrap;
+uniform int uSym; uniform float uBeta; uniform float uScale; uniform int uIter;
+uniform float uHA; uniform float uHB; uniform float uTime; uniform float uTrapScale; uniform int uJulia;
+uniform vec2 uSeedOff; uniform int uPal; uniform float uPalShift; uniform float uFreq; uniform float uSharp; uniform int uSS;
+vec2 cmul(vec2 a, vec2 b){ return vec2(a.x*b.x-a.y*b.y, a.x*b.y+a.y*b.x); }
+vec2 cdiv(vec2 a, vec2 b){ return vec2(a.x*b.x+a.y*b.y, a.y*b.x-a.x*b.y)/max(dot(b,b),1e-12); }
+vec2 clog(vec2 z){ return vec2(0.5*log(max(dot(z,z),1e-20)), atan(z.y, z.x)); }
+vec2 catanh(vec2 z){ return 0.5*clog(cdiv(vec2(1.0+z.x, z.y), vec2(1.0-z.x, -z.y))); }
+vec2 safeAtanhIn(vec2 w){
+  const float eps = 0.03;
+  vec2 a = vec2(1.0,0.0);
+  float d1 = length(w - a); float d2 = length(w + a);
+  if (d1 < eps) w = a + (w - a) * (eps / max(d1, 1e-6));
+  if (d2 < eps) w = -a + (w + a) * (eps / max(d2, 1e-6));
+  return w;
+}
+vec3 palN(float t, vec3 c0, vec3 c1, vec3 c2, vec3 c3){
+  float u = fract(t) * 4.0; float f = 0.5 - 0.5*cos(3.14159265*fract(u)); int s = int(floor(u));
+  if (s == 0) return mix(c0,c1,f); if (s == 1) return mix(c1,c2,f); if (s == 2) return mix(c2,c3,f); return mix(c3,c0,f);
+}
+vec3 pal(float t){
+  t += uPalShift;
+  if (uPal == 1) return palN(t, vec3(0.0,0.03,0.0), vec3(0.9,1.0,0.92), vec3(0.0,1.0,0.35), vec3(0.0,0.45,0.4));
+  if (uPal == 2) return palN(t, vec3(0.02,0.015,0.01), vec3(1.0,0.95,0.8), vec3(1.0,0.72,0.25), vec3(0.35,0.2,0.05));
+  if (uPal == 3) return palN(t, vec3(0.0,0.02,0.12), vec3(0.85,0.97,1.0), vec3(0.2,0.8,1.0), vec3(0.45,0.1,0.85));
+  if (uPal == 4) return palN(t, vec3(0.05,0.0,0.12), vec3(0.95,0.9,1.0), vec3(0.75,0.3,1.0), vec3(0.2,0.0,0.45));
+  return palN(t, vec3(0.0,0.0,0.52), vec3(1.0,1.0,0.96), vec3(1.0,0.71,0.0), vec3(0.61,0.0,0.0));
+}
+// returns vec4(logTrap, smoothEsc, escaped, acc)
+vec4 orbit(vec2 q){
+  float m = uMorph;
+  vec2 seed = vec2(-0.15 + 0.55*cos(m), 0.42*sin(m)) + uSeedOff;
+  seed += 0.03 * vec2(cos(uTime*0.45), sin(uTime*0.45));
+  vec2 c, z;
+  if (uJulia == 1) { z = q * uScale; c = seed; } else { z = vec2(0.0); c = q * uScale + seed; }
+  float minB = 1e5, acc = 0.0;
+  float esc = -1.0; float r2 = 0.0;
+  int maxIt = uIter > 0 ? uIter : 72;
+  for (int i = 0; i < 200; i++){
+    if (i >= maxIt) break;
+    vec2 w = safeAtanhIn(z * uBeta);
+    z = uAtanhGain * catanh(w) - cmul(z,z) + c;
+    r2 = dot(z,z);
+    float r = sqrt(r2);
+    float th = atan(z.y, z.x);
+    float ct = cos(th);
+    float bif = abs(r - uTrapScale*abs(sin(th))*ct*ct);
+    minB = min(minB, bif);
+    acc += exp(-6.0*bif);
+    if (r2 > 256.0) { esc = float(i) + 1.0 - log2(max(0.5*log2(r2), 1e-4)); break; }
+  }
+  if (esc < 0.0) esc = float(maxIt);
+  return vec4(log(minB + 1e-5), esc, r2 > 256.0 ? 1.0 : 0.0, acc);
+}
+vec2 planeAt(vec2 frag){
+  float scl = uResolution.y;
+  float asp = uResolution.x / uResolution.y;
+  if (asp < 1.0) scl = uResolution.x * 0.80;
+  vec2 p = (frag - 0.5*uResolution) / scl / max(uZoom, 0.01) + uCenter;
+  if (uSym == 1) p.x = abs(p.x);
+  else if (uSym == 2) {
+    vec2 d = p - uSymC;
+    float rr = length(d);
+    float an = atan(d.y, d.x);
+    float sec = 1.5707963;
+    an = abs(mod(an + 0.7853982, sec) - 0.7853982);
+    p = uSymC + rr * vec2(cos(an), sin(an));
+    p.x = uSymC.x + abs(p.x - uSymC.x);
+  }
+  vec2 s = p * 1.1;
+  vec2 h = vec2(1.0 - uHA*s.x*s.x + s.y, uHB*s.x);
+  h = (h - vec2(0.6, 0.0)) / 1.1;
+  return p + uHenonWarp * (h - p);
+}
+uniform float uRelief; uniform float uDark; uniform float uEscMix; uniform float uValFloor; uniform float uInt;
+vec3 shade(vec2 frag){
+  vec2 q = planeAt(frag);
+  vec4 o = orbit(q);
+  float lt = o.x;
+  float esc = o.y;
+  float lx = orbit(planeAt(frag + vec2(1.0, 0.0))).x;
+  float ly = orbit(planeAt(frag + vec2(0.0, 1.0))).x;
+  float gx = lx - lt, gy = ly - lt;
+  float g = length(vec2(gx, gy));
+  float tBoost = clamp(uTrap - 1.0, 0.0, 1.0);
+  float ph = lt * uFreq * (1.0 + 1.4 * tBoost);
+  float band = 0.5 + 0.5*cos(ph);
+  float trapAmt = smoothstep(0.0, 1.0, clamp(uTrap, 0.0, 1.0));
+  // colour index: trap phase plus escape depth
+  float coord = ph / 6.2831853 + esc * uEscMix;
+  vec3 base = pal(coord);
+  float crest = pow(band, uSharp);
+  float shadeL = mix(uValFloor * (1.0 - 0.75 * tBoost), 1.0, crest);
+  vec3 col = base * shadeL;
+  float fil = pow(band, 12.0);
+  col += mix(vec3(1.0), base, 0.5) * fil * 0.35;
+  // relief (mild, saturation-preserving)
+  vec2 gd = vec2(gx, gy) / max(g, 1e-6);
+  float slope = g / (g + 0.06);
+  float diff = dot(gd, normalize(vec2(-0.55, 0.83)));
+  col *= clamp(1.0 + uRelief * slope * diff * 0.45, 0.55, 1.45);
+  float spec = pow(clamp(slope * (0.5 + 0.5*diff), 0.0, 1.0), 10.0);
+  col += vec3(1.0, 0.98, 0.92) * spec * 0.25 * uRelief;
+  // trap slider 0 -> smooth escape bands
+  float eb = 0.5 + 0.5*cos(esc * 0.55);
+  vec3 escCol = pal(esc * 0.045) * (0.25 + 0.75*pow(eb, 1.5));
+  col = mix(escCol, col, trapAmt);
+  // trap > 1 intensifies filament glow
+  col += mix(vec3(1.0), base, 0.3) * fil * 0.5 * tBoost;
+  return col;
+}
+void main(){
+  vec3 col = vec3(0.0);
+  if (uSS == 1) col = shade(gl_FragCoord.xy);
+  else {
+    col += shade(gl_FragCoord.xy + vec2(-0.25,-0.25));
+    col += shade(gl_FragCoord.xy + vec2( 0.25,-0.25));
+    col += shade(gl_FragCoord.xy + vec2(-0.25, 0.25));
+    col += shade(gl_FragCoord.xy + vec2( 0.25, 0.25));
+    col *= 0.25;
+  }
+  col = pow(clamp(col, 0.0, 1.0), vec3(0.95));
+  fragColor = vec4(col, 1.0);
+}
+`;
+
+  // --------------------------------------------------------------- State ----
+  const PALETTES = [
+    { name: "Totem Fire" }, { name: "Phosphor" }, { name: "Obsidian Gold" }, { name: "Glacial Plasma" }, { name: "Ultraviolet" },
+  ];
+  let state = Object.assign({}, DEFAULTS);
+  let simTime = 0;
+  let uiVisible = true;
+
+  const BASE_ZOOM = 0.36;
+  const ZOOM_MIN = 0.2, ZOOM_MAX = 60.0, PAN_LIMIT = 6.0;
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const $ = (id) => host.querySelector("#" + id);
+
+  // ------------------------------------------------------------- WebGL ----
+  const canvas = host.querySelector(".gl");
+  const errorBox = host.querySelector(".error");
+  function fail(msg) {
+    errorBox.hidden = false;
+    errorBox.textContent = msg;
+    console.error(msg);
+  }
+  const gl = canvas.getContext("webgl2", {
+    antialias: false, alpha: false, depth: false, stencil: false,
+    preserveDrawingBuffer: true, powerPreference: "high-performance",
+  });
+  if (!gl) {
+    fail("WebGL2 is not available in this browser.");
+    return { canvas, state, render() {}, setUIVisible() {}, unmount() { els.forEach((e) => e.remove()); } };
+  }
+
+  function compile(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      throw new Error("Shader compile error:\n" + gl.getShaderInfoLog(sh));
+    }
+    return sh;
+  }
+  let program;
+  try {
+    program = gl.createProgram();
+    gl.attachShader(program, compile(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAG));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error("Program link error:\n" + gl.getProgramInfoLog(program));
+    }
+  } catch (e) { fail(String((e && e.message) || e)); program = null; }
+  gl.useProgram(program);
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+
+  const U = {};
+  ["uResolution","uTime","uZoom","uCenter","uMorph","uHenonWarp","uAtanhGain","uTrap","uSym","uBeta","uScale","uIter",
+   "uHA","uHB","uTrapScale","uJulia","uSeedOff","uPal","uPalShift","uFreq","uSharp","uSS","uRelief","uDark","uEscMix","uValFloor","uInt","uSymC"
+  ].forEach((n) => { U[n] = program ? gl.getUniformLocation(program, n) : null; });
+
+  let dpr = 1;
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
+    const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+  on(window, "resize", () => { resize(); render(); });
+
+  function ssFactor() {
+    if (state.ss === 1) return 1;
+    if (state.ss === 4) return 4;
+    return (window.innerWidth < 820 || (window.matchMedia && matchMedia("(pointer: coarse)").matches && window.innerWidth < 1100)) ? 1 : 4;
+  }
+  function viewCenter() {
+    const c = VIEW_PRESETS[state.view].center;
+    return [c[0] + state.panX, c[1] + state.panY];
+  }
+  function effZoom() { return BASE_ZOOM * VIEW_PRESETS[state.view].zoom * state.zoom; }
+
+  function render() {
+    if (!program || !alive) return;
+    resize();
+    gl.useProgram(program);
+    const c = viewCenter();
+    gl.uniform2f(U.uResolution, canvas.width, canvas.height);
+    gl.uniform1f(U.uTime, state.anim ? simTime : 0.0);
+    gl.uniform1f(U.uZoom, effZoom());
+    gl.uniform2f(U.uCenter, c[0], c[1]);
+    gl.uniform1f(U.uMorph, state.morph);
+    gl.uniform1f(U.uHenonWarp, state.warp);
+    gl.uniform1f(U.uAtanhGain, state.gain);
+    gl.uniform1f(U.uTrap, state.trap);
+    gl.uniform1i(U.uSym, state.sym | 0);
+    gl.uniform1f(U.uBeta, 0.8);
+    gl.uniform1f(U.uScale, 1.0);
+    gl.uniform1i(U.uIter, 72);
+    gl.uniform1f(U.uHA, 1.4);
+    gl.uniform1f(U.uHB, 0.3);
+    gl.uniform1f(U.uTrapScale, 0.9);
+    gl.uniform1i(U.uJulia, 0);
+    gl.uniform2f(U.uSeedOff, 0.0, 0.0);
+    gl.uniform1i(U.uPal, state.pal | 0);
+    gl.uniform1f(U.uPalShift, state.palShift);
+    gl.uniform1f(U.uFreq, 4.5);
+    gl.uniform1f(U.uSharp, 1.2);
+    gl.uniform1i(U.uSS, ssFactor());
+    gl.uniform1f(U.uRelief, 0.5);
+    gl.uniform1f(U.uDark, 0.0);
+    gl.uniform1f(U.uEscMix, 0.03);
+    gl.uniform1f(U.uValFloor, 0.72);
+    gl.uniform1f(U.uInt, 1.0);
+    gl.uniform2f(U.uSymC, -0.45, 0.0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  // Animation loop: time advances only while playing and Speed > 0.
+  let lastT = performance.now();
+  const keysHeld = new Set();
+  function frame(now) {
+    const dt = clamp((now - lastT) / 1000, 0, 0.1);
+    lastT = now;
+    let dirty = false, zoomKey = false;
+    if (keysHeld.has("ArrowUp")) { state.zoom = clamp(state.zoom * Math.exp(0.90 * dt), ZOOM_MIN, ZOOM_MAX); dirty = true; zoomKey = true; }
+    if (keysHeld.has("ArrowDown")) { state.zoom = clamp(state.zoom * Math.exp(-0.90 * dt), ZOOM_MIN, ZOOM_MAX); dirty = true; zoomKey = true; }
+    if (state.anim && state.speed > 0) { simTime += dt * state.speed; dirty = true; }
+    if (dirty) { if (zoomKey) syncUI(); render(); }
+    if (alive) rafId = requestAnimationFrame(frame);
+  }
+
+  // ---------------------------------------------------- Coordinate maths ----
+  function planeScale() {
+    const asp = canvas.width / canvas.height;
+    return asp < 1.0 ? canvas.width * 0.80 : canvas.height;
+  }
+  function pixelToPlane(px, py) {
+    const eff = Math.max(effZoom(), 0.001);
+    const c = viewCenter();
+    const s = planeScale();
+    return [
+      (px - 0.5 * canvas.width) / (s * eff) + c[0],
+      (py - 0.5 * canvas.height) / (s * eff) + c[1],
+    ];
+  }
+  function clientToBuffer(cx, cy) {
+    const r = canvas.getBoundingClientRect();
+    return [(cx - r.left) * (canvas.width / r.width), (r.height - (cy - r.top)) * (canvas.height / r.height)];
+  }
+  function zoomAt(newZoom, cx, cy) {
+    newZoom = clamp(newZoom, ZOOM_MIN, ZOOM_MAX);
+    const pb = clientToBuffer(cx, cy);
+    const before = pixelToPlane(pb[0], pb[1]);
+    state.zoom = newZoom;
+    const after = pixelToPlane(pb[0], pb[1]);
+    state.panX = clamp(state.panX + before[0] - after[0], -PAN_LIMIT, PAN_LIMIT);
+    state.panY = clamp(state.panY + before[1] - after[1], -PAN_LIMIT, PAN_LIMIT);
+  }
+  function panByPixels(dxBuf, dyBuf) {
+    const k = Math.max(planeScale(), 1) * Math.max(effZoom(), 0.001);
+    state.panX = clamp(state.panX - dxBuf / k, -PAN_LIMIT, PAN_LIMIT);
+    state.panY = clamp(state.panY + dyBuf / k, -PAN_LIMIT, PAN_LIMIT);
+  }
+
+  // ------------------------------------------------------------- Pointer ----
+  const pointers = new Map();
+  let lastPinch = null;
+  function bufScale() { const r = canvas.getBoundingClientRect(); return canvas.width / r.width; }
+  function pinchInfo() {
+    const pts = Array.from(pointers.values());
+    const a = pts[0], b = pts[1];
+    return { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+  }
+
+  on(canvas, "pointerdown", (e) => {
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2) lastPinch = pinchInfo();
+    canvas.classList.add("dragging");
+  });
+  on(canvas, "pointermove", (e) => {
+    const prev = pointers.get(e.pointerId);
+    if (!prev) return;
+    const cur = { x: e.clientX, y: e.clientY };
+    pointers.set(e.pointerId, cur);
+    const s = bufScale();
+    if (pointers.size === 1) {
+      panByPixels((cur.x - prev.x) * s, (cur.y - prev.y) * s);
+    } else if (pointers.size === 2 && lastPinch) {
+      const p = pinchInfo();
+      panByPixels((p.mx - lastPinch.mx) * s, (p.my - lastPinch.my) * s);
+      if (lastPinch.d > 0 && p.d > 0) zoomAt(state.zoom * (p.d / lastPinch.d), p.mx, p.my);
+      lastPinch = p;
+    }
+    syncUI(); render();
+  });
+  function endPointer(e) {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) lastPinch = null;
+    if (pointers.size === 0) canvas.classList.remove("dragging");
+  }
+  on(canvas, "pointerup", endPointer);
+  on(canvas, "pointercancel", endPointer);
+  on(canvas, "wheel", (e) => {
+    e.preventDefault();
+    let dy = e.deltaY;
+    if (e.deltaMode === 1) dy *= 16; else if (e.deltaMode === 2) dy *= canvas.clientHeight;
+    const factor = Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0016));
+    zoomAt(state.zoom * factor, e.clientX, e.clientY);
+    syncUI(); render();
+  }, { passive: false, signal });
+  on(canvas, "dblclick", () => {
+    resetView(); syncUI(); render(); toast("View reset");
+  });
+
+  // ------------------------------------------------------------ Keyboard ----
+  on(window, "keydown", (e) => {
+    const t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT") && t.type !== "range" && t.type !== "checkbox") return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key;
+    if (k === "ArrowUp" || k === "ArrowDown") { e.preventDefault(); keysHeld.add(k); return; }
+    if (e.repeat) return;
+    switch (k.toLowerCase()) {
+      case " ": if (t && t.tagName === "BUTTON") return; e.preventDefault(); state.anim = !state.anim; break;
+      case "s": state.sym = (state.sym + 1) % 3; break;
+      case "p": state.pal = (state.pal + 1) % PALETTES.length; break;
+      case "v": setView((state.view + 1) % VIEW_PRESETS.length); break;
+      case "h": setUIVisible(!uiVisible); break;
+      case "r": resetAll(); break;
+      default: return;
+    }
+    syncUI(); render();
+  });
+  on(window, "keyup", (e) => { keysHeld.delete(e.key); });
+  on(window, "blur", () => keysHeld.clear());
+
+  // -------------------------------------------------------------- Actions ---
+  function setView(v) { state.view = v; state.panX = 0; state.panY = 0; state.zoom = 1.0; }
+  function resetView() { state.view = 0; state.panX = 0; state.panY = 0; state.zoom = 1.0; }
+  function resetAll() {
+    Object.assign(state, DEFAULTS);
+    simTime = 0;
+    try { history.replaceState(history.state, "", location.href.split("#")[0]); } catch (_) {}
+  }
+  function setUIVisible(v) {
+    uiVisible = v;
+    host.classList.toggle("ui-hidden", !v);
+    updateShowBtn();
+  }
+
+  let toastTimer = null;
+  function toast(msg) {
+    const el = host.querySelector(".toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2000);
+  }
+
+  function savePNG() {
+    render();
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+    const name = "henon-atanh-bifolium-totem-" + stamp + ".png";
+    const download = (href, revoke) => {
+      const a = document.createElement("a");
+      a.href = href; a.download = name;
+      host.appendChild(a); a.click(); a.remove();
+      if (revoke) setTimeout(() => URL.revokeObjectURL(href), 4000);
+      toast("Saved PNG (" + canvas.width + "x" + canvas.height + ")");
+    };
+    if (canvas.toBlob) {
+      canvas.toBlob((blob) => { if (blob) download(URL.createObjectURL(blob), true); else toast("PNG export failed"); }, "image/png");
+    } else {
+      download(canvas.toDataURL("image/png"), false);
+    }
+  }
+
+  // ----------------------------------------------------------- URL hash -----
+  // Shared helper: compact, defaults omitted, debounced replaceState, hashchange.
+  const hashState = createHashState({
+    defaults: DEFAULTS,
+    getState: () => state,
+    delay: 200,
+    fields: [
+      { key: "view", hash: "v", type: "int", min: 0, max: VIEW_PRESETS.length - 1 },
+      { key: "zoom", hash: "z", digits: 4, min: ZOOM_MIN, max: ZOOM_MAX },
+      { key: "panX", hash: "px", digits: 4, min: -PAN_LIMIT, max: PAN_LIMIT },
+      { key: "panY", hash: "py", digits: 4, min: -PAN_LIMIT, max: PAN_LIMIT },
+      { key: "morph", hash: "m", digits: 3, min: 0, max: 6.2832 },
+      { key: "warp", hash: "w", digits: 3, min: 0, max: 1.4 },
+      { key: "gain", hash: "g", digits: 3, min: 0.4, max: 1.8 },
+      { key: "trap", hash: "t", digits: 3, min: 0, max: 2 },
+      { key: "sym", hash: "sy", type: "int", min: 0, max: 2 },
+      { key: "pal", hash: "pl", type: "int", min: 0, max: PALETTES.length - 1 },
+      { key: "palShift", hash: "ps", digits: 3, min: 0, max: 1 },
+      { key: "ss", hash: "q", type: "int", min: 0, max: 4 },
+      { key: "speed", hash: "sp", digits: 2, min: 0, max: 2.5 },
+      { key: "anim", hash: "a", type: "bool" },
+    ],
+    afterDecode: () => {
+      state.view = clamp(state.view | 0, 0, VIEW_PRESETS.length - 1);
+      state.ss = state.ss === 1 ? 1 : state.ss === 4 ? 4 : 0;
+    },
+  });
+  state = hashState.watch(state);
+  function encodeHash() { return hashState.encode(); }
+  function decodeHash() { return hashState.decode(); }
+  hashState.listen(() => {
+    decodeHash();
+    syncUI();
+    render();
+  }, signal);
+
+  // ------------------------------------------------------------ UI bind -----
+  const panel = $("panel");
+  function setPressed(container, attr, value) {
+    container.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[attr] === String(value))));
+  }
+  function paintRange(el) {
+    const min = +el.min, max = +el.max;
+    el.style.setProperty("--pct", (((+el.value - min) / (max - min)) * 100).toFixed(2) + "%");
+  }
+  const ranges = {
+    zoom:     { fmt: (v) => v.toFixed(2) + "x" },
+    speed:    { fmt: (v) => v.toFixed(2) + "x" },
+    morph:    { fmt: (v) => v.toFixed(2) },
+    warp:     { fmt: (v) => v.toFixed(2) },
+    gain:     { fmt: (v) => v.toFixed(2) },
+    trap:     { fmt: (v) => v.toFixed(2) },
+    palShift: { fmt: (v) => v.toFixed(2) },
+  };
+  const zoomToSlider = (z) => Math.log(z / ZOOM_MIN) / Math.log(ZOOM_MAX / ZOOM_MIN);
+  const sliderToZoom = (s) => ZOOM_MIN * Math.pow(ZOOM_MAX / ZOOM_MIN, s);
+
+  function syncUI() {
+    host.querySelectorAll("[data-range]").forEach((el) => {
+      const key = el.dataset.range;
+      el.value = key === "zoom" ? zoomToSlider(state.zoom) : state[key];
+      paintRange(el);
+      const out = host.querySelector('[data-val="' + key + '"]');
+      if (out) out.textContent = ranges[key].fmt(key === "zoom" ? state.zoom : +state[key]);
+    });
+    setPressed($("viewSeg"), "view", state.view);
+    setPressed($("ssSeg"), "ss", state.ss);
+    setPressed($("symSeg"), "sym", state.sym);
+    setPressed($("palPresets"), "pal", state.pal);
+    const pb = $("playBtn");
+    pb.textContent = state.anim ? "|| Pause" : "> Play";
+    pb.setAttribute("aria-pressed", String(state.anim));
+  }
+
+  function bindUI() {
+    host.querySelectorAll("[data-range]").forEach((el) => {
+      on(el, "input", () => {
+        const key = el.dataset.range;
+        state[key] = key === "zoom" ? sliderToZoom(+el.value) : (+el.value);
+        syncUI(); render();
+      });
+    });
+    $("viewSeg").querySelectorAll("button").forEach((b) => on(b, "click", () => { setView(+b.dataset.view); syncUI(); render(); }));
+    $("ssSeg").querySelectorAll("button").forEach((b) => on(b, "click", () => { state.ss = +b.dataset.ss; syncUI(); render(); }));
+    $("symSeg").querySelectorAll("button").forEach((b) => on(b, "click", () => { state.sym = +b.dataset.sym; syncUI(); render(); }));
+
+    const pp = $("palPresets");
+    PALETTES.forEach((p, i) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.dataset.pal = String(i);
+      b.textContent = p.name;
+      on(b, "click", () => { state.pal = i; syncUI(); render(); });
+      pp.appendChild(b);
+    });
+
+    on($("playBtn"), "click", () => { state.anim = !state.anim; syncUI(); render(); });
+    on($("resetViewBtn"), "click", () => { resetView(); syncUI(); render(); });
+    on($("resetAllBtn"), "click", () => { resetAll(); syncUI(); render(); toast("Reset to default"); });
+    on($("saveBtn"), "click", savePNG);
+    hashState.bindCopy($("linkBtn"), signal);
+    on($("collapseBtn"), "click", () => {
+      setCollapsed(!panel.classList.contains("collapsed"));
+    });
+    on($("hideBtn"), "click", () => setUIVisible(false));
+    on($("showBtn"), "click", () => { setCollapsed(false); setUIVisible(true); });
+    if (window.innerWidth < 700 && window.innerHeight > window.innerWidth) {
+      setCollapsed(true);
+    }
+  }
+
+  function setCollapsed(c) {
+    panel.classList.toggle("collapsed", !!c);
+    const b = $("collapseBtn");
+    b.setAttribute("aria-expanded", String(!c));
+    b.setAttribute("aria-label", c ? "Expand controls" : "Collapse controls");
+    const chev = b.querySelector(".chev");
+    if (chev) chev.textContent = c ? "[+]" : "[-]";
+  }
+  function updateShowBtn() {
+    const b = host.querySelector(".show-btn");
+    if (b) { b.hidden = uiVisible; b.setAttribute("aria-expanded", String(uiVisible)); }
+  }
+  on(host.querySelector(".back-btn"), "click", () => { if (opts.onBack) opts.onBack(); });
+
+  // Test / debug hook
+  window.henon = {
+    state: state,
+    render: render,
+    simTime: () => simTime,
+    snapshot: () => { render(); return canvas.toDataURL("image/png"); },
+    glError: () => gl.getError(),
+  };
+
+  decodeHash();
+  bindUI();
+  syncUI();
+  updateShowBtn();
+  resize();
+  render();
+  rafId = requestAnimationFrame((t) => { lastT = t; if (alive) rafId = requestAnimationFrame(frame); });
+
+  return {
+    canvas,
+    state,
+    render,
+    setUIVisible,
+    unmount() {
+      if (!alive) return;
+      alive = false;
+      cancelAnimationFrame(rafId);
+      ac.abort();
+      clearTimeout(toastTimer);
+      hashState.dispose();
+      keysHeld.clear();
+      try {
+        if (program) gl.deleteProgram(program);
+        if (vao) gl.deleteVertexArray(vao);
+        const lose = gl && gl.getExtension("WEBGL_lose_context");
+        if (lose) lose.loseContext();
+      } catch (_) {}
+      els.forEach((e) => e.remove());
+      host.classList.remove("ui-hidden");
+      if (window.henon && window.henon.state === state) delete window.henon;
+    },
+  };
+}

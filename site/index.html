@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="An interactive directory of 6 fractals by Joseph Ball, rendered live in WebGL2: Twin-Spiral Kleinian Column, Henon-Atanh Bifolium Totem, 3D Mandelbox Cathedral, 4D Quaternion Julia Sculpture, Apollonian Crystal Tunnel, and LWE Lattice Horizon.">
+<title>fractals.desync.us</title>
+<link rel="canonical" href="https://fractals.desync.us/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="fractals.desync.us">
+<meta property="og:title" content="fractals.desync.us">
+<meta property="og:description" content="An interactive directory of 6 fractals by Joseph Ball, rendered live in WebGL2: Twin-Spiral Kleinian Column, Henon-Atanh Bifolium Totem, 3D Mandelbox Cathedral, 4D Quaternion Julia Sculpture, Apollonian Crystal Tunnel, and LWE Lattice Horizon.">
+<meta property="og:url" content="https://fractals.desync.us/">
+<meta property="og:image" content="https://fractals.desync.us/og/index.png">
+<meta property="og:image:secure_url" content="https://fractals.desync.us/og/index.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="fractals.desync.us index showing 6 interactive fractals in a green terminal frame">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="fractals.desync.us">
+<meta name="twitter:description" content="An interactive directory of 6 fractals by Joseph Ball, rendered live in WebGL2: Twin-Spiral Kleinian Column, Henon-Atanh Bifolium Totem, 3D Mandelbox Cathedral, 4D Quaternion Julia Sculpture, Apollonian Crystal Tunnel, and LWE Lattice Horizon.">
+<meta name="twitter:image" content="https://fractals.desync.us/og/index.png">
+<meta name="twitter:image:alt" content="fractals.desync.us index showing 6 interactive fractals in a green terminal frame">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+<link rel="stylesheet" href="/styles.css?v=11">
+<link rel="stylesheet" href="/fractals/twin-spiral-kleinian-column/viewer.css?v=11">
+<link rel="stylesheet" href="/fractals/henon-atanh-bifolium-totem/viewer.css?v=11">
+<link rel="stylesheet" href="/fractals/mandelbox-cathedral/viewer.css?v=11">
+<link rel="stylesheet" href="/fractals/quaternion-julia-4d/viewer.css?v=11">
+<link rel="stylesheet" href="/fractals/apollonian-crystal-tunnel/viewer.css?v=11">
+<link rel="stylesheet" href="/fractals/lwe-lattice-horizon/viewer.css?v=11">
+</head>
+<body>
+<div class="vignette" aria-hidden="true"></div>
+
+<header class="topbar" id="topbar">
+  <a class="topbar-home" href="https://desync.us" title="Back to desync.us">desync.us</a>
+  <nav class="topbar-route" aria-label="Breadcrumb">
+    <a href="/" data-link id="routeHome">fractals.desync.us</a><span class="sep" id="routeSep" hidden>/</span><span class="route-here" id="routeHere"></span>
+  </nav>
+  <span class="topbar-count" id="topbarCount"></span>
+</header>
+
+<main class="index" id="index" aria-label="Fractal directory">
+  <section class="terminal" aria-labelledby="dirTitle">
+    <div class="terminal-header"><h1 class="terminal-title" id="dirTitle">fractals.desync.us</h1></div>
+    <div class="terminal-content">
+      <div class="dir-intro">
+        <p class="dir-line"><span class="prompt">&gt;</span> index of interactive fractals by Joseph Ball</p>
+        <p class="dir-meta" id="dirMeta"></p>
+      </div>
+      <ol class="dir-list" id="dirList" role="list"></ol>
+      <p class="dir-foot" id="dirFoot"><span class="keys">up / down</span> or <span class="keys">j k</span> to move / <span class="keys">Enter</span> to open / drag to pan / scroll to zoom</p>
+    </div>
+  </section>
+</main>
+
+<div class="stage" id="stage" hidden></div>
+<div class="flip" id="flip" aria-hidden="true" hidden><img alt="" draggable="false"></div>
+
+<noscript><p class="noscript">This directory needs JavaScript and WebGL2 to render the fractals.</p></noscript>
+<script type="module" src="/app.js?v=11"></script>
+</body>
+</html>

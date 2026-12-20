@@ -8,7 +8,7 @@
   ```bash
   CLOUDFLARE_API_TOKEN="$CF_DEPLOY_TOKEN" WRANGLER_CACHE_DIR=/workspace/.wr-cache npx wrangler pages deploy site --project-name fractals-desync-us --branch main --commit-dirty=true
   ```
-- Current live version: `?v=11` (6 indexed entries, shared `site/fractals/hash-state.js`, 0 non-ASCII characters).
+- Asset version in this tree: `?v=13` (7 indexed entries, shared `site/fractals/hash-state.js` and `site/fractals/engine.js`, 0 non-ASCII characters). Do not deploy live without Joe's explicit approval.
 
 ## Standing Rules for This Project
 - Use plain ASCII punctuation only (hyphens, colons, straight quotes, standard dots) in all copy, UI labels, comments, and HTML. No em-dashes or special unicode punctuation.
@@ -24,6 +24,7 @@
 4. `04` 4D Quaternion Julia (`/quaternion-julia-4d`)
 5. `05` Apollonian Crystal Tunnel (`/apollonian-crystal-tunnel`)
 6. `06` LWE Lattice Horizon (`/lwe-lattice-horizon`)
+7. `07` Hyperbolic H3 Modular Honeycomb (`/hyperbolic-modular-honeycomb`)
 
 ## Convergent Gemini + ChatGPT Review Priorities (Dec 19, 2026)
 ### Existing 6 Shaders

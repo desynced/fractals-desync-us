@@ -20,7 +20,7 @@ export const fractals = [
       "and recolor it with palette stops, presets and palette cycling.",
     thumbnail: "/fractals/twin-spiral-kleinian-column/thumb.webp",
     thumbnailFallback: "/fractals/twin-spiral-kleinian-column/thumb.png",
-    load: () => import("./twin-spiral-kleinian-column/index.js?v=12"),
+    load: () => import("./twin-spiral-kleinian-column/index.js?v=13"),
   },
   {
     id: "henon-atanh-bifolium-totem",
@@ -40,7 +40,7 @@ export const fractals = [
       "switch Mirror / None / Quad symmetry, and recolor it live with 5 palettes.",
     thumbnail: "/fractals/henon-atanh-bifolium-totem/thumb.webp",
     thumbnailFallback: "/fractals/henon-atanh-bifolium-totem/thumb.png",
-    load: () => import("./henon-atanh-bifolium-totem/index.js?v=12"),
+    load: () => import("./henon-atanh-bifolium-totem/index.js?v=13"),
   },
   {
     id: "mandelbox-cathedral",
@@ -60,7 +60,7 @@ export const fractals = [
       "and raymarch steps clamp when Fold Twist is non-zero.",
     thumbnail: "/fractals/mandelbox-cathedral/thumb.webp",
     thumbnailFallback: "/fractals/mandelbox-cathedral/thumb.png",
-    load: () => import("./mandelbox-cathedral/index.js?v=12"),
+    load: () => import("./mandelbox-cathedral/index.js?v=13"),
   },
   {
     id: "quaternion-julia-4d",
@@ -79,7 +79,7 @@ export const fractals = [
       "to melt and reform the floating sculpture, across 5 palettes.",
     thumbnail: "/fractals/quaternion-julia-4d/thumb.webp",
     thumbnailFallback: "/fractals/quaternion-julia-4d/thumb.png",
-    load: () => import("./quaternion-julia-4d/index.js?v=12"),
+    load: () => import("./quaternion-julia-4d/index.js?v=13"),
   },
   {
     id: "apollonian-crystal-tunnel",
@@ -98,7 +98,7 @@ export const fractals = [
       "Switch autopilot or free look, pick view presets, and tune inversion scale, tunnel twist, dispersion, bloom, aperture, focus distance and 5 palettes.",
     thumbnail: "/fractals/apollonian-crystal-tunnel/thumb.webp",
     thumbnailFallback: "/fractals/apollonian-crystal-tunnel/thumb.png",
-    load: () => import("./apollonian-crystal-tunnel/index.js?v=12"),
+    load: () => import("./apollonian-crystal-tunnel/index.js?v=13"),
   },
   {
     id: "lwe-lattice-horizon",
@@ -118,7 +118,28 @@ export const fractals = [
       "with an optional Babai vs shortest-error overlay and a clean spectral reciprocal mode.",
     thumbnail: "/fractals/lwe-lattice-horizon/thumb.webp",
     thumbnailFallback: "/fractals/lwe-lattice-horizon/thumb.png",
-    load: () => import("./lwe-lattice-horizon/index.js?v=12"),
+    load: () => import("./lwe-lattice-horizon/index.js?v=13"),
+  },
+  {
+    id: "hyperbolic-modular-honeycomb",
+    index: "07",
+    slug: "hyperbolic-modular-honeycomb",
+    title: "Hyperbolic H3 Modular Honeycomb",
+    subtitle: "Raymarched arithmetic geodesic labyrinth in upper half-space H^3, folded by Picard PSL(2, Z[i]) and PSL(2, Z) modular slices",
+    year: 2026,
+    author: "Joseph Ball",
+    family: "Hyperbolic H3 / Modular Group",
+    tags: ["webgl2", "3d", "hyperbolic", "modular", "picard", "interactive"],
+    summary:
+      "A live WebGL2 raymarch through upper half-space H^3 (z > 0), folded by Gaussian-integer lattice translations, " +
+      "unit hemisphere inversion, and fundamental-domain reflections of the Picard group PSL(2, Z[i]). " +
+      "The labyrinth is the geodesic 1-skeleton of vertical posts and hemispherical arches, with Ford spheres on the ideal boundary. " +
+      "Switch to extruded PSL(2, Z) modular slices, thicken the geodesic arches, raise Ford sphere and horosphere cusp prominence, " +
+      "twist the honeycomb, and rescale the hyperbolic metric. Orbit curated camera presets and recolor the labyrinth with lighting, material, and 5 palettes. " +
+      "MATH mode shades fold depth, cusp height, and hyperbolic metric; DEBUG shows the raymarch step-count heatmap.",
+    thumbnail: "/fractals/hyperbolic-modular-honeycomb/thumb.webp",
+    thumbnailFallback: "/fractals/hyperbolic-modular-honeycomb/thumb.png",
+    load: () => import("./hyperbolic-modular-honeycomb/index.js?v=13"),
   },
 ];
 

@@ -12,10 +12,11 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
 
     <section class="group">
       <h2>View</h2>
-      <div class="seg" id="viewSeg" role="group" aria-label="Framing preset">
+      <div class="seg2" id="viewSeg" role="group" aria-label="Framing preset">
         <button type="button" data-view="0">Cathedral Nave</button>
         <button type="button" data-view="1">Vault Spire</button>
         <button type="button" data-view="2">Deep Lattice</button>
+        <button type="button" data-view="3">Interior Nave</button>
       </div>
       <div class="slider-row">
         <label for="zoom">Zoom</label><span class="val" data-val="zoom"></span>
@@ -56,6 +57,11 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
     <section class="group">
       <h2>Palette &amp; Quality</h2>
       <div class="pal-presets" id="palPresets" role="group" aria-label="Palette presets"></div>
+      <div class="lbl" style="margin-top:6px">Material</div>
+      <div class="seg2" id="matSeg" role="group" aria-label="Material preset">
+        <button type="button" data-mat="0">Gilded Metal</button>
+        <button type="button" data-mat="1">Matte Obsidian</button>
+      </div>
       <div class="lbl" style="margin-top:6px">Quality</div>
       <div class="seg" id="qualSeg" role="group" aria-label="Render quality">
         <button type="button" data-qual="0">Auto</button>

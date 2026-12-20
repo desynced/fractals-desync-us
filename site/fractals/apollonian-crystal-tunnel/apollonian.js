@@ -4,8 +4,12 @@
  * HDR optical bloom, ACES filmic tone mapping, and progressive temporal subpixel AA + DoF bokeh.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=11";
-import { createHashState } from "../hash-state.js?v=11";
+import { PANEL_HTML } from "./panel.js?v=12";
+import { createHashState } from "../hash-state.js?v=12";
+import {
+  createDrs, nativeDpr, bindStandardHotkeys, exportHiResPNG, stampName,
+  toggleFullscreen, injectModePanel, mountChrome, updateHint, GLSL_HEAT, GLSL_AGX,
+} from "../engine.js?v=12";
 
 export const VIEW_PRESETS = [
   { name: "Infinite Nave",    zOff: 0.0,  xOff: 0.00, yOff: 0.00, yaw: 0.00,  pitch: 0.02, zoom: 1.00, focus: 2.65 },
@@ -25,7 +29,9 @@ export const DEFAULTS = Object.freeze({
   invScale: 1.28,
   twist: 0.38,
   bloom: 1.00,
-  dof: 0.65,
+  dispersion: 1.00,
+  aperture: 0.65,
+  focusDist: 2.65,
   pal: 0,
   qual: 0,
 });
@@ -73,12 +79,18 @@ uniform float uFocus;
 uniform float uInvScale;
 uniform float uTwist;
 uniform float uBloom;
-uniform float uDof;
+uniform float uDispersion;
+uniform float uAperture;
+uniform float uFocusDist;
 uniform int uPal;
 uniform int uQual;
 uniform int uSample;
 uniform int uIsFloat;
+uniform int uMode;
+uniform int uHeat;
 uniform sampler2D uPrevTex;
+int gSteps;
+float gInvScale;
 
 mat2 rot2(float a) {
   float c = cos(a), s = sin(a);
@@ -124,6 +136,7 @@ float mapDE(vec3 p) {
   }
 
   gTrap = trap;
+  gInvScale = sc;
   float dArch = 0.24 * min(abs(z.y), abs(z.x)) / sc;
   float dRib  = (0.26 * length(z.xy) - 0.015) / sc;
   float dApol = mix(dArch, dRib, 0.28);
@@ -272,7 +285,7 @@ vec3 decodeHdr(vec3 c) {
   if (uIsFloat == 1) return c;
   return c / max(1.0 - c, 0.002);
 }
-
+${GLSL_HEAT}
 void main() {
   vec2 frag = gl_FragCoord.xy;
   vec2 jitter = vec2(0.0);
@@ -307,12 +320,13 @@ void main() {
   vec3 rd = normalize(lookDir * fovScale + right * uv.x + up * uv.y);
 
   // Thin-lens Depth of Field bokeh during progressive refinement
-  if (uSample > 0 && uDof > 0.005) {
+  float focusD = (uFocusDist > 0.05) ? uFocusDist : uFocus;
+  if (uSample > 0 && uAperture > 0.005) {
     float h = hash21(frag * 0.73 + float(uSample) * 31.7);
     float a = 6.28318 * fract(halton(uSample + 1, 5) + h);
     float r = sqrt(fract(halton(uSample + 1, 7) + h * 1.414));
-    vec2 disk = vec2(cos(a), sin(a)) * r * (uDof * 0.045);
-    vec3 focusPt = ro + rd * uFocus;
+    vec2 disk = vec2(cos(a), sin(a)) * r * (uAperture * 0.045);
+    vec3 focusPt = ro + rd * focusD;
     ro += right * disk.x + up * disk.y;
     rd = normalize(focusPt - ro);
   }
@@ -328,6 +342,8 @@ void main() {
   bool hit = false;
   vec3 volGlow = vec3(0.0);
   vec4 hitTrap = vec4(1.0);
+  gSteps = 0;
+  float hitScale = 1.0;
 
   // Palette base for volumetric pass
   vec3 pBase0, pGlow0, pFog0, pSpec0;
@@ -335,6 +351,7 @@ void main() {
 
   for (int i = 0; i < 116; i++) {
     if (i >= maxSteps) break;
+    gSteps = i + 1;
     vec3 pos = ro + rd * t;
     float d = mapDE(pos);
 
@@ -348,6 +365,7 @@ void main() {
     if (d < 0.0012 * (1.0 + t * 0.55)) {
       hit = true;
       hitTrap = gTrap;
+      hitScale = gInvScale;
       break;
     }
     t += d * 0.78;
@@ -373,7 +391,11 @@ void main() {
     float sh1 = calcSoftShadow(p + n * 0.006, l1Dir, min(dL1, 4.5));
     float diff1 = max(dot(n, l1Dir), 0.0);
     vec3 h1 = normalize(l1Dir - rd);
-    float spec1 = pow(max(dot(n, h1), 0.0), 42.0);
+    // Cone-traced roughness: widen the specular lobe with pixel cone angle to calm autopilot shimmer.
+    float cone = t * (1.15 / max(uResolution.y, 1.0));
+    float rough = clamp(0.08 + cone * 18.0 + 0.04 * log(max(hitScale, 1.0)), 0.08, 0.85);
+    float specPow1 = mix(42.0, 10.0, rough);
+    float spec1 = pow(max(dot(n, h1), 0.0), specPow1);
 
     vec3 toL2 = l2Pos - p;
     float dL2 = length(toL2);
@@ -381,7 +403,7 @@ void main() {
     float att2 = 1.0 / (1.0 + 0.07 * dL2 * dL2);
     float diff2 = max(dot(n, l2Dir), 0.0);
     vec3 h2 = normalize(l2Dir - rd);
-    float spec2 = pow(max(dot(n, h2), 0.0), 28.0);
+    float spec2 = pow(max(dot(n, h2), 0.0), mix(28.0, 8.0, rough));
 
     // Emissive orbit-trap veins trapped inside crystal folds
     float veinMask = pow(clamp(1.0 - hitTrap.x * 1.45, 0.0, 1.0), 3.6) * (0.55 + 0.45 * sin(p.z * 2.6 - uTime * 1.8));
@@ -425,9 +447,9 @@ void main() {
     }
 
     // Chromatic RGB Glass Dispersion: prismatic rainbow edges & RGB-split specular caustics
-    float dispAmt = 0.11 * uBloom;
+    float dispAmt = 0.11 * uDispersion;
     vec3 dispCol = vec3(0.0);
-    if (uBloom > 0.01) {
+    if (uDispersion > 0.01) {
       vec3 rR = normalize(rDir + n * dispAmt + right * (dispAmt * 0.8));
       vec3 rG = rDir;
       vec3 rB = normalize(rDir - n * dispAmt - right * (dispAmt * 0.8));
@@ -435,7 +457,10 @@ void main() {
       float cG = envRadiance(rG, fogCol, glowCol, 0.33).g + pow(max(dot(rG, l1Dir), 0.0), 14.0) * 2.1;
       float cB = envRadiance(rB, fogCol, glowCol, 0.67).b + pow(max(dot(rB, l1Dir), 0.0), 14.0) * 2.1;
       vec3 irid = prismSpectrum(NdotV * 2.4 + t1 * 1.1 + p.z * 0.18);
-      dispCol = vec3(cR, cG, cB) * (0.40 * uBloom) + irid * (pow(1.0 - NdotV, 2.2) * (0.35 * uBloom * uBloom + 0.25 * uBloom));
+      dispCol = vec3(cR, cG, cB) * (0.40 * uDispersion) + irid * (pow(1.0 - NdotV, 2.2) * (0.35 * uDispersion * uDispersion + 0.25 * uDispersion));
+    }
+    if (uMode == 1) {
+      col = mix(col, glowCol * clamp(log(max(hitScale, 1.0)) * 0.18, 0.0, 1.0), 0.45);
     }
 
     col = direct * ao + (reflCol * (0.42 + 0.38 * fres) + dispCol * (0.28 + 0.72 * fres)) * fres;
@@ -450,6 +475,9 @@ void main() {
 
   col += min(volGlow, vec3(0.45));
   col = max(col, vec3(0.0));
+  if (uHeat == 1 || uMode == 2) {
+    col = heatRamp(float(gSteps) / float(max(maxSteps, 1)));
+  }
 
   // Progressive temporal accumulation blend
   if (uSample > 0) {
@@ -541,10 +569,8 @@ vec3 decodeHdr(vec3 c) {
   return c / max(1.0 - c, 0.002);
 }
 
-vec3 acesFilm(vec3 x) {
-  const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
-  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
-}
+${GLSL_AGX}
+${GLSL_HEAT}
 
 void main() {
   vec2 d = vUv - 0.5;
@@ -563,8 +589,8 @@ void main() {
   float vig = 1.0 - 0.42 * r2;
   col *= vig;
 
-  // Exposure + ACES Filmic tone mapping + sRGB gamma
-  col = acesFilm(col * 1.18);
+  // Exposure + AgX tone mapping to preserve cyan chromatic dispersion + sRGB gamma
+  col = agxTone(col * 1.18);
   col = pow(col, vec3(1.0 / 2.2));
   fragColor = vec4(col, 1.0);
 }`;
@@ -661,7 +687,7 @@ void main() {
   };
   const UM = getUniforms(progMarch, [
     "uResolution","uTime","uCamZ","uCamOffset","uYaw","uPitch","uRoll","uZoom","uFocus",
-    "uInvScale","uTwist","uBloom","uDof","uPal","uQual","uSample","uIsFloat","uPrevTex",
+    "uInvScale","uTwist","uBloom","uDispersion","uAperture","uFocusDist","uPal","uQual","uSample","uIsFloat","uMode","uHeat","uPrevTex",
   ]);
   const UBH = getUniforms(progBloomH, ["uTex","uTexelSize","uIsFloat","uBloom"]);
   const UBV = getUniforms(progBloomV, ["uTex","uTexelSize","uIsFloat"]);
@@ -740,11 +766,10 @@ void main() {
     return isMobileViewport() ? 0 : 1; // Auto
   }
   function effectiveDpr() {
-    const dev = window.devicePixelRatio || 1;
-    if (state.qual === 1) return 1.0;
-    if (state.qual === 2) return Math.min(dev, 1.75);
-    return isMobileViewport() ? 1.0 : Math.min(dev, 1.35);
+    return nativeDpr(state.qual, { highCap: 1.75, autoCap: 1.35 }) * drs.scale();
   }
+  const drs = createDrs({ isAuto: () => state.qual === 0, dragScale: 0.58 });
+  let visMode = 0, heatOn = false, chrome = null;
 
   function resetAccum() {
     sampleCount = 0;
@@ -798,9 +823,10 @@ void main() {
     }
   }
 
+  let keepSize = false;
   function render(stepSample = false) {
     if (!alive || !progMarch) return;
-    resize();
+    if (!keepSize) resize();
 
     const writeIdx = 1 - accumRead;
     const cam = getCameraParams();
@@ -825,11 +851,15 @@ void main() {
     gl.uniform1f(UM.uInvScale, state.invScale);
     gl.uniform1f(UM.uTwist, state.twist);
     gl.uniform1f(UM.uBloom, state.bloom);
-    gl.uniform1f(UM.uDof, state.dof);
+    gl.uniform1f(UM.uDispersion, state.dispersion);
+    gl.uniform1f(UM.uAperture, state.aperture);
+    gl.uniform1f(UM.uFocusDist, state.focusDist);
     gl.uniform1i(UM.uPal, state.pal | 0);
     gl.uniform1i(UM.uQual, effectiveQual());
     gl.uniform1i(UM.uSample, sIdx);
     gl.uniform1i(UM.uIsFloat, useFloatFbo ? 1 : 0);
+    gl.uniform1i(UM.uMode, visMode | 0);
+    gl.uniform1i(UM.uHeat, heatOn ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // Swap accumulation read/write
@@ -907,8 +937,10 @@ void main() {
     if (moved) {
       if (zoomKey) syncUI();
       sampleCount = 0;
+      drs.markInteract();
       render(false);
     } else if (!dragging && sampleCount < MAX_SAMPLES) {
+      drs.markSettle();
       // Progressive subpixel AA + DoF bokeh refinement while still/paused
       render(true);
     }
@@ -926,6 +958,7 @@ void main() {
       lastX = e.clientX;
       lastY = e.clientY;
       canvas.classList.add("dragging");
+      drs.markInteract();
     } else if (ptrs.size === 2) {
       const [a, b] = Array.from(ptrs.values());
       pinchDist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
@@ -957,6 +990,7 @@ void main() {
     if (ptrs.size === 0) {
       dragging = false;
       canvas.classList.remove("dragging");
+      drs.markSettle();
     }
   };
   on(canvas, "pointerup", endPtr);
@@ -974,32 +1008,34 @@ void main() {
   }, { passive: false });
   on(canvas, "dblclick", () => { resetView(); toast("View reset"); });
 
-  // Keyboard shortcuts
-  on(window, "keydown", (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    const tag = (e.target && e.target.tagName) || "";
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-    if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); keysHeld.add(e.key); return; }
-    if (e.code === "Space") {
-      e.preventDefault();
+  bindStandardHotkeys({
+    signal,
+    onSpace: () => {
       state.anim = !state.anim;
       syncUI();
       if (!state.anim) resetAccum();
       toast(state.anim ? "Playing flight" : "Paused / refining optics");
-    } else if (e.key === "p" || e.key === "P") {
-      state.pal = (state.pal + 1) % PALETTE_META.length;
-      syncUI(); resetAccum(); render(false);
-      toast("Palette: " + PALETTE_META[state.pal].name);
-    } else if (e.key === "v" || e.key === "V") {
-      state.view = (state.view + 1) % VIEW_PRESETS.length;
-      state.yawOff = 0; state.pitchOff = 0; state.zoom = 1.0; state.zFree = 0;
-      syncUI(); resetAccum(); render(false);
-      toast("View: " + VIEW_PRESETS[state.view].name);
-    } else if (e.key === "h" || e.key === "H") {
-      setUIVisible(!uiVisible);
-    } else if (e.key === "r" || e.key === "R") {
-      resetView(); toast("View reset");
-    }
+    },
+    onR: () => { resetView(); toast("View reset"); },
+    onH: () => { setUIVisible(!uiVisible); },
+    onF: () => { toggleFullscreen(host); },
+    onM: () => { if (chrome) chrome.cycleMode(); },
+    onD: () => { if (chrome) chrome.toggleHeat(); },
+    onC: () => { hashState.copyLink($("linkBtn")); },
+    onS: () => { saveHiRes(); },
+    onExtra: (e) => {
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); keysHeld.add(e.key); return; }
+      if (e.key === "p" || e.key === "P") {
+        state.pal = (state.pal + 1) % PALETTE_META.length;
+        syncUI(); resetAccum(); render(false);
+        toast("Palette: " + PALETTE_META[state.pal].name);
+      } else if (e.key === "v" || e.key === "V") {
+        state.view = (state.view + 1) % VIEW_PRESETS.length;
+        state.yawOff = 0; state.pitchOff = 0; state.zoom = 1.0; state.zFree = 0;
+        syncUI(); resetAccum(); render(false);
+        toast("View: " + VIEW_PRESETS[state.view].name);
+      }
+    },
   });
   on(window, "keyup", (e) => { keysHeld.delete(e.key); });
 
@@ -1035,7 +1071,9 @@ void main() {
       { key: "invScale", hash: "is", digits: 3, min: 1.05, max: 1.55 },
       { key: "twist", hash: "tw", digits: 2, min: 0, max: 1.2 },
       { key: "bloom", hash: "bl", digits: 2, min: 0, max: 2 },
-      { key: "dof", hash: "df", digits: 2, min: 0, max: 1.5 },
+      { key: "dispersion", hash: "ds", digits: 2, min: 0, max: 2 },
+      { key: "aperture", hash: "ap", digits: 2, min: 0, max: 1.5 },
+      { key: "focusDist", hash: "fd", digits: 2, min: 0.6, max: 6 },
       { key: "pal", hash: "pal", type: "int", min: 0, max: PALETTE_META.length - 1 },
       { key: "qual", hash: "q", type: "int", min: 0, max: 2 },
       { key: "speed", hash: "sp", digits: 2, min: 0, max: 2.5 },
@@ -1043,6 +1081,10 @@ void main() {
     ],
     afterDecode: (map) => {
       if (!("p" in map) && "a" in map) state.anim = map.a !== "0";
+      if (!("ap" in map) && "df" in map) {
+        const v = parseFloat(map.df);
+        if (Number.isFinite(v)) state.aperture = v;
+      }
     },
   });
   state = hashState.watch(state);
@@ -1070,7 +1112,9 @@ void main() {
     invScale: (v) => v.toFixed(3),
     twist: (v) => v.toFixed(2),
     bloom: (v) => v.toFixed(2),
-    dof: (v) => v.toFixed(2),
+    dispersion: (v) => v.toFixed(2),
+    aperture: (v) => v.toFixed(2),
+    focusDist: (v) => v.toFixed(2),
     speed: (v) => v.toFixed(2) + "x",
   };
 
@@ -1160,17 +1204,7 @@ void main() {
     });
     on($("resetViewBtn"), "click", () => { resetView(); toast("View reset"); });
     on($("resetAllBtn"), "click", () => { resetAll(); toast("All controls reset"); });
-    on($("saveBtn"), "click", () => {
-      try {
-        const url = canvas.toDataURL("image/png");
-        const a = document.createElement("a");
-        const ts = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19);
-        a.download = `apollonian-crystal-tunnel-${ts}.png`;
-        a.href = url;
-        a.click();
-        toast("PNG saved");
-      } catch (_) { toast("Export failed"); }
-    });
+    on($("saveBtn"), "click", () => { saveHiRes(); });
     hashState.bindCopy($("linkBtn"), signal);
 
     on($("collapseBtn"), "click", () => { setCollapsed(!panel.classList.contains("collapsed")); });
@@ -1194,6 +1228,39 @@ void main() {
     if (b) { b.hidden = uiVisible; b.setAttribute("aria-expanded", String(uiVisible)); }
   }
   on(host.querySelector(".back-btn"), "click", () => { if (opts.onBack) opts.onBack(); });
+
+  async function saveHiRes() {
+    toast("Exporting tiled PNG");
+    try {
+      render(false);
+      keepSize = true;
+      const info = await exportHiResPNG({
+        canvas, gl, slug: "apollonian-crystal-tunnel", filename: stampName("apollonian-crystal-tunnel"),
+        scale: 2,
+        rebuild: (w, h) => { rebuildTargets(w, h); },
+        render: () => { render(false); },
+        restore: () => { keepSize = false; resize(); resetAccum(); render(false); },
+      });
+      toast("Saved PNG (" + info.width + "x" + info.height + ")");
+    } catch (_) { toast("PNG export failed"); }
+  }
+
+  injectModePanel(host);
+  updateHint(host);
+  chrome = mountChrome(host, {
+    signal,
+    onMode: (m) => { visMode = m; resetAccum(); render(false); },
+    onHeat: (v) => { heatOn = v; resetAccum(); render(false); },
+    onToggleUI: () => setUIVisible(!uiVisible),
+    getTelemetry: () => "05 APOLLONIAN  " + (["ART","MATH","DEBUG"][visMode]) +
+      (heatOn ? "  HEAT" : "") +
+      "  inv " + state.invScale.toFixed(3) +
+      "  disp " + state.dispersion.toFixed(2) +
+      "  bloom " + state.bloom.toFixed(2) +
+      "  f/" + state.aperture.toFixed(2) +
+      "  focus " + state.focusDist.toFixed(2) +
+      "  drs " + drs.scale().toFixed(2),
+  });
 
   // Test / debug hook
   window.apollonian = {

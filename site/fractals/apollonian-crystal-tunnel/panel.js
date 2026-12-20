@@ -43,12 +43,20 @@ export const PANEL_HTML = `
         <input type="range" id="twist" data-range="twist" min="0" max="1.2" step="0.01">
       </div>
       <div class="slider-row">
-        <label for="bloom">Dispersion &amp; Bloom</label><span class="val" data-val="bloom"></span>
+        <label for="dispersion">Dispersion</label><span class="val" data-val="dispersion"></span>
+        <input type="range" id="dispersion" data-range="dispersion" min="0" max="2.0" step="0.02">
+      </div>
+      <div class="slider-row">
+        <label for="bloom">Bloom</label><span class="val" data-val="bloom"></span>
         <input type="range" id="bloom" data-range="bloom" min="0" max="2.0" step="0.02">
       </div>
       <div class="slider-row">
-        <label for="dof">Depth of Field</label><span class="val" data-val="dof"></span>
-        <input type="range" id="dof" data-range="dof" min="0" max="1.5" step="0.02">
+        <label for="aperture">Aperture</label><span class="val" data-val="aperture"></span>
+        <input type="range" id="aperture" data-range="aperture" min="0" max="1.5" step="0.02">
+      </div>
+      <div class="slider-row">
+        <label for="focusDist">Focus Distance</label><span class="val" data-val="focusDist"></span>
+        <input type="range" id="focusDist" data-range="focusDist" min="0.6" max="6.0" step="0.02">
       </div>
     </section>
 

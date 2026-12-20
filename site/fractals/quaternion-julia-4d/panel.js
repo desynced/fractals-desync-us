@@ -42,6 +42,22 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
         <label for="glass">Glass / Glow</label><span class="val" data-val="glass"></span>
         <input type="range" id="glass" data-range="glass" min="0" max="2.0" step="0.01">
       </div>
+      <div class="slider-row">
+        <label for="rotXW">Hyperplane XW</label><span class="val" data-val="rotXW"></span>
+        <input type="range" id="rotXW" data-range="rotXW" min="-1.57" max="1.57" step="0.01">
+      </div>
+      <div class="slider-row">
+        <label for="rotYW">Hyperplane YW</label><span class="val" data-val="rotYW"></span>
+        <input type="range" id="rotYW" data-range="rotYW" min="-1.57" max="1.57" step="0.01">
+      </div>
+      <div class="slider-row">
+        <label for="rotZW">Hyperplane ZW</label><span class="val" data-val="rotZW"></span>
+        <input type="range" id="rotZW" data-range="rotZW" min="-1.57" max="1.57" step="0.01">
+      </div>
+      <div class="slider-row">
+        <label for="absorb">Beer-Lambert Absorb</label><span class="val" data-val="absorb"></span>
+        <input type="range" id="absorb" data-range="absorb" min="0" max="2.0" step="0.01">
+      </div>
     </section>
 
     <section class="group">

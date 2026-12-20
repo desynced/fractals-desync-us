@@ -7,8 +7,13 @@
  * Port of Joseph Ball's Shadertoy (Common + Buffer A + Image). MIT, (c) 2026 Joseph Ball.
  * Shadertoy's Buffer A texel state and bitmap HUD are replaced by JS state + HTML controls.
  */
-import { PANEL_HTML } from "./panel.js?v=11";
-import { createHashState } from "../hash-state.js?v=11";
+import { PANEL_HTML } from "./panel.js?v=12";
+import { createHashState } from "../hash-state.js?v=12";
+import {
+  createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
+  exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
+  updateHint, GLSL_HEAT, halton2,
+} from "../engine.js?v=12";
 
 export const VIEW_PRESETS = [
   { name: "Full Composition", center: [0.0, 0.0], zoom: 1.0 },
@@ -74,6 +79,12 @@ uniform vec3  uPal2;
 uniform vec3  uPal3;
 uniform float uCycleSpeed;    // palette cycles per second of sim time (0.06)
 uniform float uPhaseShift;    // manual palette phase shift (0.0)
+uniform int   uMode;
+uniform int   uHeat;
+uniform vec2  uJitter;
+uniform vec2  uTileOrigin;
+uniform vec2  uFullRes;
+int gSteps;
 
 #define PI  3.14159265359
 #define TAU 6.28318530718
@@ -145,7 +156,11 @@ float hyperbolicStipple(vec2 z, float t) {
     vec2  g = z * 245.0 + vec2(m * 19.3, -m * 13.7);
     float h = fract(sin(dot(floor(g), vec2(127.1, 311.7))) * 43758.5453);
     float h2 = fract(sin(dot(floor(g * 0.5 + 17.0), vec2(269.5, 183.3))) * 28461.123);
-    return (h * 0.65 + h2 * 0.35) - 0.5;
+    float grain = (h * 0.65 + h2 * 0.35) - 0.5;
+    // Analytic fwidth Nyquist attenuation: fade stipple once the grain exceeds the pixel footprint.
+    float fw = fwidth(g.x) + fwidth(g.y);
+    float nyquist = 1.0 - smoothstep(0.55, 1.85, fw);
+    return grain * nyquist;
 }
 
 // --- True Complex Escape-Time Seahorse Spiral (z -> z^2 + cJ) ---------------
@@ -159,6 +174,7 @@ vec3 evalJuliaSpiral(vec2 z, vec2 cJ, int maxIt) {
         m2 = dot(z, z);
         it++;
     }
+    gSteps = max(gSteps, it);
     if (m2 <= 256.0) {
         return vec3(float(maxIt), atan(z.y, z.x), 0.0);
     }
@@ -387,8 +403,11 @@ vec3 evaluateFractal(vec2 p, float t, bool stipOn, float palShift) {
 }
 
 // --- Main Render with Rotated-Grid Supersampling (RGSS) ----------------------
+${GLSL_HEAT}
 void main() {
-    vec2 fragCoord = gl_FragCoord.xy;
+    vec2 res = (uFullRes.x > 1.0) ? uFullRes : uResolution;
+    vec2 fragCoord = gl_FragCoord.xy + uTileOrigin + uJitter;
+    gSteps = 0;
 
     bool  animOn     = uAnimOn == 1;
     bool  stipOn     = uStipOn == 1;
@@ -416,16 +435,24 @@ void main() {
     );
 
     vec3 col = vec3(0.0);
-    float invH = 1.0 / (max(uResolution.y, 1.0) * effZoom);
+    float invH = 1.0 / (max(res.y, 1.0) * effZoom);
     if (uSS == 1) {
-        vec2 p = (fragCoord - 0.5 * uResolution.xy) * invH + viewCenter + uPan;
+        vec2 p = (fragCoord - 0.5 * res.xy) * invH + viewCenter + uPan;
         col = evaluateFractal(p, t, stipOn, palShift);
     } else {
         for (int i = 0; i < 4; i++) {
-            vec2 p = (fragCoord + RGSS[i] - 0.5 * uResolution.xy) * invH + viewCenter + uPan;
+            vec2 p = (fragCoord + RGSS[i] - 0.5 * res.xy) * invH + viewCenter + uPan;
             col += evaluateFractal(p, t, stipOn, palShift);
         }
         col *= 0.25;
+    }
+
+    if (uHeat == 1 || uMode == 2) {
+        fragColor = vec4(heatRamp(float(gSteps) / 220.0), 1.0);
+        return;
+    }
+    if (uMode == 1) {
+        col = mix(col, vec3(col.b, col.g, col.r), 0.25);
     }
 
     // Subtle crisp output polish
@@ -494,7 +521,8 @@ void main() {
 
   const U = {};
   ["uResolution","uTime","uAnimOn","uStipOn","uCycleOn","uViewPreset","uZoom","uPan","uCJ","uBreath",
-   "uMaxIter","uSymmetry","uStipStrength","uSS","uGamma","uPal0","uPal1","uPal2","uPal3","uCycleSpeed","uPhaseShift"
+   "uMaxIter","uSymmetry","uStipStrength","uSS","uGamma","uPal0","uPal1","uPal2","uPal3","uCycleSpeed","uPhaseShift",
+   "uMode","uHeat","uJitter","uTileOrigin","uFullRes"
   ].forEach((n) => { U[n] = program ? gl.getUniformLocation(program, n) : null; });
 
   function hexToRgb(hex) {
@@ -502,19 +530,20 @@ void main() {
     return [parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255];
   }
 
+  const drs = createDrs({ isAuto: () => state.ss !== 1, dragScale: 0.58 });
+  let accum = null;
+  try { accum = createAccum(gl); } catch (_) { accum = null; }
+  let visMode = 0, heatOn = false, jitter = [0, 0];
+  let tile = { x: 0, y: 0, fullW: 0, fullH: 0 };
+  let chrome = null, interacting = false;
   let dpr = 1;
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
-    const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    gl.viewport(0, 0, canvas.width, canvas.height);
+    dpr = nativeDpr(state.ss === 1 ? 1 : 0, { highCap: 2.0, autoCap: 2.0 }) * drs.scale();
+    applyCanvasSize(canvas, gl, dpr);
   }
-  on(window, "resize", () => { resize(); render(); });
+  on(window, "resize", () => { resize(); if (accum) accum.reset(); render(); });
 
-  function render() {
-    if (!program || !alive) return;
-    resize();
+  function drawOnce() {
     gl.useProgram(program);
     gl.uniform2f(U.uResolution, canvas.width, canvas.height);
     gl.uniform1f(U.uTime, simTime);
@@ -537,7 +566,33 @@ void main() {
     gl.uniform3fv(U.uPal3, hexToRgb(state.c3));
     gl.uniform1f(U.uCycleSpeed, state.cycleSpeed);
     gl.uniform1f(U.uPhaseShift, state.phase);
+    gl.uniform1i(U.uMode, visMode | 0);
+    gl.uniform1i(U.uHeat, heatOn ? 1 : 0);
+    gl.uniform2f(U.uJitter, jitter[0], jitter[1]);
+    gl.uniform2f(U.uTileOrigin, tile.x, tile.y);
+    gl.uniform2f(U.uFullRes, tile.fullW || canvas.width, tile.fullH || canvas.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  function render(opt) {
+    if (!program || !alive) return;
+    const tiling = opt && opt.tile;
+    if (!tiling) resize();
+    const settle = !interacting && drs.settled() && accum && !heatOn && visMode === 0 && !tiling;
+    if (settle) {
+      const s = accum.samples();
+      jitter = s > 0 ? halton2(s + 1) : [0, 0];
+      accum.captureCurr();
+      drawOnce();
+      accum.blendAndPresent();
+    } else {
+      jitter = [0, 0];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      drawOnce();
+      if (accum) accum.reset();
+    }
+    if (chrome) chrome.paintTelemetry();
   }
 
   // Animation loop (matches Buffer A: dt clamped to 0.1; time advances while anim or cycle is on)
@@ -552,8 +607,12 @@ void main() {
     if (state.anim || state.cycle) {
       simTime += dt * (state.anim ? state.animSpeed : 1.0);
       dirty = true;
+      interacting = true; drs.markInteract();
     }
-    if (dirty) { if (zoomKey) syncUI(); render(); }
+    drs.tick(now);
+    if (!dirty && !interacting && accum && accum.needsMore() && drs.settled() && !heatOn && visMode === 0) render();
+    else if (dirty) { if (zoomKey) syncUI(); render(); }
+    if (!(state.anim || state.cycle) && !keysHeld.size) interacting = false;
     if (alive) rafId = requestAnimationFrame(frame);
   }
 
@@ -605,6 +664,7 @@ void main() {
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) lastPinch = pinchInfo();
     canvas.classList.add("dragging");
+    interacting = true; drs.markInteract(); if (accum) accum.reset();
   });
   on(canvas, "pointermove", (e) => {
     const prev = pointers.get(e.pointerId);
@@ -625,7 +685,7 @@ void main() {
   function endPointer(e) {
     pointers.delete(e.pointerId);
     if (pointers.size < 2) lastPinch = null;
-    if (pointers.size === 0) canvas.classList.remove("dragging");
+    if (pointers.size === 0) { canvas.classList.remove("dragging"); interacting = false; drs.markSettle(); if (accum) accum.reset(); }
   }
   on(canvas, "pointerup", endPointer);
   on(canvas, "pointercancel", endPointer);
@@ -642,24 +702,21 @@ void main() {
     syncUI(); render();
   });
 
-  // ------------------------------------------------------------ Keyboard ----
-  on(window, "keydown", (e) => {
-    const t = e.target;
-    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT") && t.type !== "range" && t.type !== "checkbox") return;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const k = e.key;
-    if (k === "ArrowUp" || k === "ArrowDown") { e.preventDefault(); keysHeld.add(k); return; }
-    if (e.repeat) return;
-    switch (k.toLowerCase()) {
-      case " ": if (t && t.tagName === "BUTTON") return; e.preventDefault(); state.anim = !state.anim; break;
-      case "s": state.stip = !state.stip; break;
-      case "c": state.cycle = !state.cycle; break;
-      case "v": setView((state.view + 1) % 3); break;
-      case "h": setUIVisible(!uiVisible); break;
-      case "r": resetAll(); break;
-      default: return;
-    }
-    syncUI(); render();
+  bindStandardHotkeys({
+    signal,
+    onSpace: () => { state.anim = !state.anim; syncUI(); render(); },
+    onR: () => { resetView(); syncUI(); render(); toast("View reset"); },
+    onH: () => { setUIVisible(!uiVisible); },
+    onF: () => { toggleFullscreen(host); },
+    onM: () => { if (chrome) chrome.cycleMode(); },
+    onD: () => { if (chrome) chrome.toggleHeat(); },
+    onC: () => { hashState.copyLink($("linkBtn")); },
+    onS: () => { savePNG(); },
+    onExtra: (e) => {
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); keysHeld.add(e.key); interacting = true; drs.markInteract(); return; }
+      const k = e.key.toLowerCase();
+      if (k === "v") { setView((state.view + 1) % 3); syncUI(); render(); }
+    },
   });
   on(window, "keyup", (e) => { keysHeld.delete(e.key); });
   on(window, "blur", () => keysHeld.clear());
@@ -687,22 +744,19 @@ void main() {
     toastTimer = setTimeout(() => el.classList.remove("show"), 2000);
   }
 
-  function savePNG() {
-    render();
-    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-    const name = "twin-spiral-kleinian-column-" + stamp + ".png";
-    const download = (href, revoke) => {
-      const a = document.createElement("a");
-      a.href = href; a.download = name;
-      host.appendChild(a); a.click(); a.remove();
-      if (revoke) setTimeout(() => URL.revokeObjectURL(href), 4000);
-      toast("Saved PNG (" + canvas.width + "x" + canvas.height + ")");
-    };
-    if (canvas.toBlob) {
-      canvas.toBlob((blob) => { if (blob) download(URL.createObjectURL(blob), true); else toast("PNG export failed"); }, "image/png");
-    } else {
-      download(canvas.toDataURL("image/png"), false);
-    }
+  async function savePNG() {
+    toast("Exporting tiled PNG");
+    try {
+      const info = await exportTiledPNG({
+        canvas, gl, slug: "twin-spiral-kleinian-column", filename: stampName("twin-spiral-kleinian-column"),
+        renderTile: (t) => {
+          tile = { x: t.tileX, y: t.tileY, fullW: t.fullW, fullH: t.fullH };
+          render({ tile: true });
+        },
+        restore: () => { tile = { x: 0, y: 0, fullW: 0, fullH: 0 }; resize(); render(); },
+      });
+      toast("Saved PNG (" + info.width + "x" + info.height + ")");
+    } catch (_) { toast("PNG export failed"); }
   }
 
   // ----------------------------------------------------------- URL hash -----
@@ -857,6 +911,20 @@ void main() {
   }
   on(host.querySelector(".back-btn"), "click", () => { if (opts.onBack) opts.onBack(); });
 
+  injectModePanel(host);
+  updateHint(host);
+  chrome = mountChrome(host, {
+    signal,
+    onMode: (m) => { visMode = m; if (accum) accum.reset(); render(); },
+    onHeat: (v) => { heatOn = v; if (accum) accum.reset(); render(); },
+    onToggleUI: () => setUIVisible(!uiVisible),
+    getTelemetry: () => "01 KLEINIAN  " + (["ART","MATH","DEBUG"][visMode]) +
+      (heatOn ? "  HEAT" : "") +
+      "  zoom " + state.zoom.toFixed(2) +
+      "  stip " + (state.stip ? "on" : "off") +
+      "  drs " + drs.scale().toFixed(2),
+  });
+
   // Test / debug hook
   window.kleinian = {
     state: state,
@@ -906,6 +974,7 @@ void main() {
       hashState.dispose();
       keysHeld.clear();
       try {
+        if (accum) accum.dispose();
         if (program) gl.deleteProgram(program);
         if (vao) gl.deleteVertexArray(vao);
         const lose = gl && gl.getExtension("WEBGL_lose_context");

@@ -1,0 +1,627 @@
+/* Shared viewer engine for fractals.desync.us.
+ * DRS, Halton settle accumulation helpers, ART/MATH/DEBUG chrome, standardized
+ * hotkeys, tiled PNG export, and mobile [H] drawer. Plain ASCII. MIT, (c) 2026 Joseph Ball.
+ */
+
+export const ASSET_V = "12";
+export const MODE_ART = 0;
+export const MODE_MATH = 1;
+export const MODE_DEBUG = 2;
+export const MODE_NAMES = ["ART", "MATH", "DEBUG"];
+
+export function clamp(v, a, b) {
+  return Math.min(b, Math.max(a, v));
+}
+
+export function isFormField(el) {
+  if (!el || !el.tagName) return false;
+  const tag = el.tagName;
+  if (tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (tag === "INPUT") {
+    const t = (el.type || "").toLowerCase();
+    return t !== "range" && t !== "checkbox" && t !== "button" && t !== "submit";
+  }
+  if (el.isContentEditable) return true;
+  return false;
+}
+
+export function isMobileViewport() {
+  return window.innerWidth < 820 ||
+    (window.matchMedia && matchMedia("(pointer: coarse)").matches && window.innerWidth < 1100);
+}
+
+export function nativeDpr(qual, opts) {
+  const dev = window.devicePixelRatio || 1;
+  const mobile = isMobileViewport();
+  if (qual === 1) return 1.0;
+  if (qual === 2) return Math.min(dev, (opts && opts.highCap) || 2.0);
+  return mobile ? 1.0 : Math.min(dev, (opts && opts.autoCap) || 1.5);
+}
+
+export function halton(index, base) {
+  let f = 1.0;
+  let r = 0.0;
+  let i = index | 0;
+  while (i > 0) {
+    f /= base;
+    r += f * (i % base);
+    i = Math.floor(i / base);
+  }
+  return r;
+}
+
+export function halton2(index) {
+  return [halton(index, 2) - 0.5, halton(index, 3) - 0.5];
+}
+
+/* Adaptive DRS: under Auto, drop resolution while dragging or flying, then
+ * snap back to native DPR when the view settles. */
+export function createDrs(opts) {
+  const dragScale = (opts && opts.dragScale) || 0.58;
+  let interacting = false;
+  let settleAt = 0;
+  const settleMs = (opts && opts.settleMs) || 140;
+
+  function isAuto() {
+    return !opts || !opts.isAuto || !!opts.isAuto();
+  }
+
+  function markInteract() {
+    if (!isAuto()) return;
+    interacting = true;
+    settleAt = 0;
+  }
+
+  function markSettle() {
+    interacting = false;
+    settleAt = (typeof performance !== "undefined" ? performance.now() : Date.now()) + settleMs;
+  }
+
+  function tick(now) {
+    if (!interacting && settleAt && now >= settleAt) settleAt = 0;
+  }
+
+  function scale() {
+    if (!isAuto()) return 1;
+    return interacting ? dragScale : 1;
+  }
+
+  function settled() {
+    return !interacting && !settleAt;
+  }
+
+  return { markInteract, markSettle, tick, scale, settled, isInteracting: () => interacting };
+}
+
+export function applyCanvasSize(canvas, gl, dpr) {
+  const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
+  const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+  let changed = false;
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+    changed = true;
+  }
+  if (gl) gl.viewport(0, 0, canvas.width, canvas.height);
+  return changed;
+}
+
+const VERT_BLIT = "#version 300 es\n" +
+  "void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }";
+
+const FRAG_ACCUM = `#version 300 es
+precision highp float;
+uniform sampler2D uPrev;
+uniform sampler2D uCurr;
+uniform float uWeight;
+uniform vec2 uResolution;
+out vec4 fragColor;
+void main() {
+  vec2 uv = gl_FragCoord.xy / uResolution;
+  vec3 a = texture(uPrev, uv).rgb;
+  vec3 b = texture(uCurr, uv).rgb;
+  fragColor = vec4(mix(a, b, uWeight), 1.0);
+}`;
+
+const FRAG_BLIT = `#version 300 es
+precision highp float;
+uniform sampler2D uTex;
+uniform vec2 uResolution;
+out vec4 fragColor;
+void main() {
+  vec2 uv = gl_FragCoord.xy / uResolution;
+  fragColor = vec4(texture(uTex, uv).rgb, 1.0);
+}`;
+
+function compile(gl, type, src) {
+  const sh = gl.createShader(type);
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+    const log = gl.getShaderInfoLog(sh);
+    gl.deleteShader(sh);
+    throw new Error("engine shader: " + log);
+  }
+  return sh;
+}
+
+function link(gl, vs, fs) {
+  const p = gl.createProgram();
+  gl.attachShader(p, vs);
+  gl.attachShader(p, fs);
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    const log = gl.getProgramInfoLog(p);
+    gl.deleteProgram(p);
+    throw new Error("engine link: " + log);
+  }
+  return p;
+}
+
+function makeTarget(gl, w, h) {
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  const fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return { tex, fbo };
+}
+
+/* Progressive Halton accumulation for single-pass viewers (01-04). */
+export function createAccum(gl) {
+  const vs = compile(gl, gl.VERTEX_SHADER, VERT_BLIT);
+  const progAccum = link(gl, vs, compile(gl, gl.FRAGMENT_SHADER, FRAG_ACCUM));
+  const progBlit = link(gl, vs, compile(gl, gl.FRAGMENT_SHADER, FRAG_BLIT));
+  gl.deleteShader(vs);
+  let curr = null, ping = [null, null];
+  let w = 0, h = 0;
+  let read = 0;
+  let samples = 0;
+  const maxSamples = 16;
+
+  function ensure(nw, nh) {
+    if (curr && w === nw && h === nh) return;
+    destroyTargets();
+    w = nw; h = nh;
+    curr = makeTarget(gl, w, h);
+    ping = [makeTarget(gl, w, h), makeTarget(gl, w, h)];
+    samples = 0;
+    read = 0;
+  }
+
+  function destroyTargets() {
+    const drop = (t) => {
+      if (!t) return;
+      if (t.fbo) gl.deleteFramebuffer(t.fbo);
+      if (t.tex) gl.deleteTexture(t.tex);
+    };
+    drop(curr); drop(ping[0]); drop(ping[1]);
+    curr = ping[0] = ping[1] = null;
+  }
+
+  function reset() { samples = 0; }
+
+  function captureCurr() {
+    ensure(gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, curr.fbo);
+    gl.viewport(0, 0, w, h);
+  }
+
+  function blendAndPresent() {
+    ensure(w, h);
+    const write = 1 - read;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, ping[write].fbo);
+    gl.viewport(0, 0, w, h);
+    gl.useProgram(progAccum);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, samples === 0 ? curr.tex : ping[read].tex);
+    gl.uniform1i(gl.getUniformLocation(progAccum, "uPrev"), 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, curr.tex);
+    gl.uniform1i(gl.getUniformLocation(progAccum, "uCurr"), 1);
+    const weight = samples === 0 ? 1.0 : 1.0 / (samples + 1);
+    gl.uniform1f(gl.getUniformLocation(progAccum, "uWeight"), weight);
+    gl.uniform2f(gl.getUniformLocation(progAccum, "uResolution"), w, h);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    read = write;
+    samples = Math.min(samples + 1, maxSamples);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, w, h);
+    gl.useProgram(progBlit);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, ping[read].tex);
+    gl.uniform1i(gl.getUniformLocation(progBlit, "uTex"), 0);
+    gl.uniform2f(gl.getUniformLocation(progBlit, "uResolution"), w, h);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  function dispose() {
+    destroyTargets();
+    try { gl.deleteProgram(progAccum); gl.deleteProgram(progBlit); } catch (_) {}
+  }
+
+  return {
+    reset,
+    captureCurr,
+    blendAndPresent,
+    samples: () => samples,
+    maxSamples: () => maxSamples,
+    needsMore: () => samples < maxSamples,
+    dispose,
+  };
+}
+
+export function downloadBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+export function stampName(slug) {
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+  return slug + "-" + stamp + ".png";
+}
+
+/* 2x PNG export for multi-pass viewers: enlarge the drawing buffer, render once, download. */
+export async function exportHiResPNG(opts) {
+  const canvas = opts.canvas;
+  const scale = opts.scale || 2;
+  const prevW = canvas.width;
+  const prevH = canvas.height;
+  const w = Math.max(1, Math.round(prevW * scale));
+  const h = Math.max(1, Math.round(prevH * scale));
+  canvas.width = w;
+  canvas.height = h;
+  try {
+    if (opts.rebuild) opts.rebuild(w, h);
+    opts.render();
+    const name = opts.filename || stampName(opts.slug || "fractal");
+    await new Promise((resolve) => {
+      if (canvas.toBlob) {
+        canvas.toBlob((blob) => {
+          if (blob) downloadBlob(blob, name);
+          resolve();
+        }, "image/png");
+      } else {
+        const a = document.createElement("a");
+        a.download = name;
+        a.href = canvas.toDataURL("image/png");
+        a.click();
+        resolve();
+      }
+    });
+    return { width: w, height: h, name };
+  } finally {
+    canvas.width = prevW;
+    canvas.height = prevH;
+    if (opts.restore) opts.restore();
+  }
+}
+
+/* Tiled high-res PNG: render 2x the current canvas in tiles, stitch, download. */
+export async function exportTiledPNG(opts) {
+  const canvas = opts.canvas;
+  const gl = opts.gl;
+  const renderTile = opts.renderTile;
+  const scale = opts.scale || 2;
+  const tile = opts.tile || 1024;
+  const fullW = Math.max(1, Math.round(canvas.width * scale));
+  const fullH = Math.max(1, Math.round(canvas.height * scale));
+  const out = document.createElement("canvas");
+  out.width = fullW;
+  out.height = fullH;
+  const ctx = out.getContext("2d");
+  const prevW = canvas.width;
+  const prevH = canvas.height;
+
+  try {
+    for (let y = 0; y < fullH; y += tile) {
+      for (let x = 0; x < fullW; x += tile) {
+        const tw = Math.min(tile, fullW - x);
+        const th = Math.min(tile, fullH - y);
+        canvas.width = tw;
+        canvas.height = th;
+        if (gl) gl.viewport(0, 0, tw, th);
+        renderTile({
+          tileX: x, tileY: fullH - y - th, tileW: tw, tileH: th,
+          fullW, fullH,
+        });
+        ctx.drawImage(canvas, 0, 0, tw, th, x, y, tw, th);
+      }
+    }
+  } finally {
+    canvas.width = prevW;
+    canvas.height = prevH;
+    if (gl) gl.viewport(0, 0, prevW, prevH);
+    if (opts.restore) opts.restore();
+  }
+
+  const name = opts.filename || stampName(opts.slug || "fractal");
+  await new Promise((resolve) => {
+    if (out.toBlob) {
+      out.toBlob((blob) => {
+        if (blob) downloadBlob(blob, name);
+        resolve();
+      }, "image/png");
+    } else {
+      const a = document.createElement("a");
+      a.download = name;
+      a.href = out.toDataURL("image/png");
+      a.click();
+      resolve();
+    }
+  });
+  return { width: fullW, height: fullH, name };
+}
+
+export function toggleFullscreen(el) {
+  const node = el || document.documentElement;
+  const doc = document;
+  if (!doc.fullscreenElement) {
+    const req = node.requestFullscreen || node.webkitRequestFullscreen;
+    if (req) req.call(node);
+  } else {
+    const exit = doc.exitFullscreen || doc.webkitExitFullscreen;
+    if (exit) exit.call(doc);
+  }
+}
+
+export function bindStandardHotkeys(opts) {
+  const signal = opts.signal;
+  const on = (type, fn) => window.addEventListener(type, fn, signal ? { signal } : undefined);
+  on("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (isFormField(e.target) || isFormField(document.activeElement)) return;
+    if (e.repeat && e.code !== "Space") return;
+    const k = (e.key || "").toLowerCase();
+    if (e.code === "Space") {
+      if (e.target && e.target.tagName === "BUTTON") return;
+      e.preventDefault();
+      if (opts.onSpace) opts.onSpace(e);
+      return;
+    }
+    if (k === "r") { e.preventDefault(); if (opts.onR) opts.onR(e); }
+    else if (k === "h") { e.preventDefault(); if (opts.onH) opts.onH(e); }
+    else if (k === "f") { e.preventDefault(); if (opts.onF) opts.onF(e); }
+    else if (k === "m") { e.preventDefault(); if (opts.onM) opts.onM(e); }
+    else if (k === "d") { e.preventDefault(); if (opts.onD) opts.onD(e); }
+    else if (k === "c") { e.preventDefault(); if (opts.onC) opts.onC(e); }
+    else if (k === "s") { e.preventDefault(); if (opts.onS) opts.onS(e); }
+    else if (opts.onExtra) opts.onExtra(e);
+  });
+}
+
+export function chromeMarkup() {
+  return `<div class="telemetry" id="telemetryBar" hidden></div>
+<button class="h-touch" id="hTouchBtn" type="button" title="Hide or show controls (H)" aria-label="Hide or show controls">[H]</button>`;
+}
+
+export function modePanelMarkup() {
+  return `<section class="group">
+      <h2>View Mode</h2>
+      <div class="seg" id="modeViewSeg" role="group" aria-label="ART MATH DEBUG">
+        <button type="button" data-vismode="0">ART</button>
+        <button type="button" data-vismode="1">MATH</button>
+        <button type="button" data-vismode="2">DEBUG</button>
+      </div>
+      <div class="row"><label for="teleToggle">Telemetry</label><label class="switch"><input type="checkbox" id="teleToggle"><span class="track"></span></label></div>
+    </section>`;
+}
+
+export function mountChrome(host, opts) {
+  const signal = opts.signal;
+  const on = (target, type, fn) => target.addEventListener(type, fn, signal ? { signal } : undefined);
+  if (!host.querySelector("#telemetryBar")) {
+    host.insertAdjacentHTML("beforeend", chromeMarkup());
+  }
+  const bar = host.querySelector("#telemetryBar");
+  const hBtn = host.querySelector("#hTouchBtn");
+  const panel = host.querySelector("#panel");
+  let telemetryOn = false;
+  let visMode = 0;
+  let heat = false;
+
+  function syncModeButtons() {
+    host.querySelectorAll("#modeViewSeg button").forEach((b) => {
+      b.setAttribute("aria-pressed", String(Number(b.dataset.vismode) === visMode));
+    });
+    const tog = host.querySelector("#teleToggle");
+    if (tog) tog.checked = telemetryOn;
+  }
+
+  function setTelemetry(onFlag) {
+    telemetryOn = !!onFlag;
+    if (bar) bar.hidden = !telemetryOn;
+    syncModeButtons();
+    paintTelemetry();
+  }
+
+  function paintTelemetry() {
+    if (!bar || !telemetryOn) return;
+    const line = opts.getTelemetry ? opts.getTelemetry() : "";
+    bar.textContent = line;
+  }
+
+  function setMode(m) {
+    visMode = ((m % 3) + 3) % 3;
+    syncModeButtons();
+    if (opts.onMode) opts.onMode(visMode);
+    paintTelemetry();
+  }
+
+  function cycleMode() { setMode(visMode + 1); }
+
+  function setHeat(v) {
+    heat = !!v;
+    if (opts.onHeat) opts.onHeat(heat);
+    paintTelemetry();
+  }
+
+  function toggleHeat() { setHeat(!heat); }
+
+  host.querySelectorAll("#modeViewSeg button").forEach((b) => {
+    on(b, "click", () => setMode(Number(b.dataset.vismode)));
+  });
+  const tog = host.querySelector("#teleToggle");
+  if (tog) on(tog, "change", () => setTelemetry(tog.checked));
+
+  if (hBtn) {
+    on(hBtn, "click", () => {
+      if (opts.onToggleUI) opts.onToggleUI();
+    });
+  }
+
+  if (panel && window.innerWidth < 1024) {
+    panel.classList.add("drawer");
+  }
+
+  syncModeButtons();
+  return {
+    setMode, cycleMode, setHeat, toggleHeat, setTelemetry, paintTelemetry,
+    getMode: () => visMode,
+    getHeat: () => heat,
+    telemetryOn: () => telemetryOn,
+  };
+}
+
+export function injectModePanel(host) {
+  const body = host.querySelector("#panelBody") || host.querySelector(".panel-body");
+  if (!body || host.querySelector("#modeViewSeg")) return;
+  const exportGroup = Array.from(body.querySelectorAll("section.group")).find((s) => {
+    const h = s.querySelector("h2");
+    return h && /export/i.test(h.textContent || "");
+  });
+  const wrap = document.createElement("div");
+  wrap.innerHTML = modePanelMarkup();
+  const node = wrap.firstElementChild;
+  if (exportGroup) body.insertBefore(node, exportGroup);
+  else body.appendChild(node);
+}
+
+export function updateHint(host) {
+  const hint = host.querySelector(".hint");
+  if (!hint) return;
+  hint.innerHTML =
+    "<kbd>Space</kbd> play / pause / <kbd>R</kbd> reset / <kbd>H</kbd> hide / " +
+    "<kbd>F</kbd> fullscreen / <kbd>M</kbd> ART MATH DEBUG / <kbd>D</kbd> heatmap / " +
+    "<kbd>C</kbd> copy link / <kbd>S</kbd> save PNG / <kbd>Esc</kbd> index";
+}
+
+/* 3x3 helpers for LWE spectral norm (largest singular value). */
+export function mat3Mul(a, b) {
+  const o = new Array(9);
+  for (let c = 0; c < 3; c++) {
+    for (let r = 0; r < 3; r++) {
+      o[c * 3 + r] = a[0 * 3 + r] * b[c * 3 + 0] + a[1 * 3 + r] * b[c * 3 + 1] + a[2 * 3 + r] * b[c * 3 + 2];
+    }
+  }
+  return o;
+}
+
+export function mat3Transpose(a) {
+  return [a[0], a[3], a[6], a[1], a[4], a[7], a[2], a[5], a[8]];
+}
+
+export function largestSingularValue(m) {
+  const mt = mat3Transpose(m);
+  const ata = mat3Mul(mt, m);
+  let v = [1, 0.3, 0.2];
+  for (let i = 0; i < 18; i++) {
+    const nv = [
+      ata[0] * v[0] + ata[3] * v[1] + ata[6] * v[2],
+      ata[1] * v[0] + ata[4] * v[1] + ata[7] * v[2],
+      ata[2] * v[0] + ata[5] * v[1] + ata[8] * v[2],
+    ];
+    const n = Math.hypot(nv[0], nv[1], nv[2]) || 1;
+    v = [nv[0] / n, nv[1] / n, nv[2] / n];
+  }
+  const av = [
+    ata[0] * v[0] + ata[3] * v[1] + ata[6] * v[2],
+    ata[1] * v[0] + ata[4] * v[1] + ata[7] * v[2],
+    ata[2] * v[0] + ata[5] * v[1] + ata[8] * v[2],
+  ];
+  const lambda = av[0] * v[0] + av[1] * v[1] + av[2] * v[2];
+  return Math.sqrt(Math.max(lambda, 1e-12));
+}
+
+export function buildLweBasis(s) {
+  // Match GLSL column-major mat3 constructors in lwe.js.
+  const U = [
+    1.0, 0.0, 0.0,
+    0.62 * s, 1.0, 0.0,
+    0.34 * s, 0.52 * s, 1.0,
+  ];
+  const L = [
+    1.0, 0.28 * s, -0.18 * s,
+    0.0, 1.0, 0.32 * s,
+    0.0, 0.0, 1.0,
+  ];
+  const Uinv = [
+    1.0, -0.62 * s, -0.34 * s + 0.3224 * s * s,
+    0.0, 1.0, -0.52 * s,
+    0.0, 0.0, 1.0,
+  ];
+  const Linv = [
+    1.0, 0.0, 0.0,
+    -0.28 * s, 1.0, 0.0,
+    0.18 * s + 0.0896 * s * s, -0.32 * s, 1.0,
+  ];
+  const B = mat3Mul(U, L);
+  const Binv = mat3Mul(Linv, Uinv);
+  return {
+    B, Binv,
+    specB: largestSingularValue(B),
+    specBinv: largestSingularValue(Binv),
+  };
+}
+
+export const GLSL_HEAT = `
+vec3 heatRamp(float t) {
+  t = clamp(t, 0.0, 1.0);
+  vec3 c0 = vec3(0.02, 0.02, 0.08);
+  vec3 c1 = vec3(0.05, 0.35, 0.85);
+  vec3 c2 = vec3(0.10, 0.90, 0.35);
+  vec3 c3 = vec3(0.98, 0.85, 0.12);
+  vec3 c4 = vec3(0.95, 0.12, 0.08);
+  if (t < 0.25) return mix(c0, c1, t / 0.25);
+  if (t < 0.50) return mix(c1, c2, (t - 0.25) / 0.25);
+  if (t < 0.75) return mix(c2, c3, (t - 0.50) / 0.25);
+  return mix(c3, c4, (t - 0.75) / 0.25);
+}
+`;
+
+export const GLSL_AGX = `
+vec3 agxContrast(vec3 x) {
+  vec3 x2 = x * x;
+  vec3 x4 = x2 * x2;
+  return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;
+}
+vec3 agxTone(vec3 col) {
+  const mat3 agxMat = mat3(
+    0.842479062253094, 0.0423282422610123, 0.0423756549057051,
+    0.0784335999999992, 0.878468636469772, 0.0784336,
+    0.0792237451477643, 0.0791661274605434, 0.879142973793104
+  );
+  const mat3 agxMatInv = mat3(
+    1.19687900512017, -0.0528968517574562, -0.0529716355144438,
+    -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
+    -0.0990297440797205, -0.0989611768448433, 1.15107367264116
+  );
+  col = agxMat * col;
+  col = clamp(log2(max(col, vec3(1e-10))), -12.47393, 4.026069);
+  col = (col + 12.47393) / (4.026069 + 12.47393);
+  col = agxContrast(col);
+  col = agxMatInv * col;
+  return clamp(col, 0.0, 1.0);
+}
+`;

@@ -1,2 +1,96 @@
-// Control panel markup for Henon-Atanh Bifolium Totem (continuous v2).
-export const PANEL_HTML = "<aside class=\"panel\" id=\"panel\" aria-label=\"Fractal controls\">\n  <div class=\"panel-head\">\n    <div class=\"brand\"><strong>Controls</strong><span>02 / Henon-Atanh Bifolium Totem</span></div>\n    <div class=\"head-actions\">\n      <button class=\"icon-btn\" id=\"collapseBtn\" type=\"button\" aria-expanded=\"true\" aria-controls=\"panelBody\" title=\"Collapse / expand panel\"><span class=\"chev\">[-]</span></button>\n      <button class=\"icon-btn\" id=\"hideBtn\" type=\"button\" title=\"Hide controls (H)\" aria-label=\"Hide controls\">[x]</button>\n    </div>\n  </div>\n  <div class=\"panel-body\" id=\"panelBody\">\n\n    <section class=\"group\">\n      <h2>View</h2>\n      <div class=\"seg\" id=\"viewSeg\" role=\"group\" aria-label=\"Framing preset\">\n        <button type=\"button\" data-view=\"0\">Full Totem</button>\n        <button type=\"button\" data-view=\"1\">Heart Core</button>\n        <button type=\"button\" data-view=\"2\">Left Rosette</button>\n      </div>\n      <div class=\"slider-row\">\n        <label for=\"zoom\">Zoom</label><span class=\"val\" data-val=\"zoom\"></span>\n        <input type=\"range\" id=\"zoom\" data-range=\"zoom\" min=\"0\" max=\"1\" step=\"0.001\">\n      </div>\n      <div class=\"actions\"><button class=\"btn wide\" id=\"resetViewBtn\" type=\"button\">Reset View</button></div>\n    </section>\n\n    <section class=\"group\">\n      <h2>Shape the Fractal</h2>\n      <div class=\"slider-row\">\n        <label for=\"morph\">Morph / Seed</label><span class=\"val\" data-val=\"morph\"></span>\n        <input type=\"range\" id=\"morph\" data-range=\"morph\" min=\"0\" max=\"6.283\" step=\"0.01\">\n      </div>\n      <div class=\"slider-row\">\n        <label for=\"warp\">Henon Warp</label><span class=\"val\" data-val=\"warp\"></span>\n        <input type=\"range\" id=\"warp\" data-range=\"warp\" min=\"0\" max=\"1.4\" step=\"0.005\">\n      </div>\n      <div class=\"slider-row\">\n        <label for=\"gain\">Atanh Gain</label><span class=\"val\" data-val=\"gain\"></span>\n        <input type=\"range\" id=\"gain\" data-range=\"gain\" min=\"0.4\" max=\"1.8\" step=\"0.005\">\n      </div>\n      <div class=\"slider-row\">\n        <label for=\"trap\">Bifolium Trap</label><span class=\"val\" data-val=\"trap\"></span>\n        <input type=\"range\" id=\"trap\" data-range=\"trap\" min=\"0\" max=\"2\" step=\"0.01\">\n      </div>\n      <div class=\"lbl\" style=\"margin-top:6px\">Symmetry</div>\n      <div class=\"seg\" id=\"symSeg\" role=\"group\" aria-label=\"Symmetry\">\n        <button type=\"button\" data-sym=\"1\">Mirror</button>\n        <button type=\"button\" data-sym=\"0\">None</button>\n        <button type=\"button\" data-sym=\"2\">Quad</button>\n      </div>\n    </section>\n\n    <section class=\"group\">\n      <h2>Motion</h2>\n      <div class=\"actions\"><button class=\"btn wide\" id=\"playBtn\" type=\"button\" aria-pressed=\"true\">|| Pause</button></div>\n      <div class=\"slider-row\">\n        <label for=\"speed\">Speed</label><span class=\"val\" data-val=\"speed\"></span>\n        <input type=\"range\" id=\"speed\" data-range=\"speed\" min=\"0\" max=\"2.5\" step=\"0.05\">\n      </div>\n    </section>\n\n    <section class=\"group\">\n      <h2>Palette</h2>\n      <div class=\"pal-presets\" id=\"palPresets\" role=\"group\" aria-label=\"Palette presets\"></div>\n      <div class=\"slider-row\">\n        <label for=\"palShift\">Palette Shift</label><span class=\"val\" data-val=\"palShift\"></span>\n        <input type=\"range\" id=\"palShift\" data-range=\"palShift\" min=\"0\" max=\"1\" step=\"0.005\">\n      </div>\n      <div class=\"lbl\" style=\"margin-top:6px\">Supersampling</div>\n      <div class=\"seg\" id=\"ssSeg\" role=\"group\" aria-label=\"Supersampling\">\n        <button type=\"button\" data-ss=\"0\">Auto</button>\n        <button type=\"button\" data-ss=\"1\">1x Fast</button>\n        <button type=\"button\" data-ss=\"4\">2x2 Crisp</button>\n      </div>\n    </section>\n\n    <section class=\"group\">\n      <h2>Export &amp; Share</h2>\n      <div class=\"actions\">\n        <button class=\"btn primary\" id=\"saveBtn\" type=\"button\">Save PNG</button>\n        <button class=\"btn\" id=\"linkBtn\" type=\"button\">[ copy link ]</button>\n        <button class=\"btn wide\" id=\"resetAllBtn\" type=\"button\">Reset All</button>\n      </div>\n      <p class=\"hint\">\n        <kbd>Space</kbd> play / pause / <kbd>S</kbd> symmetry / <kbd>P</kbd> palette / <kbd>V</kbd> view preset /\n        <kbd>H</kbd> hide controls / <kbd>R</kbd> reset / <kbd>up</kbd><kbd>down</kbd> zoom / <kbd>Esc</kbd> back to index /\n        drag to pan / scroll / pinch to zoom / double-click resets the view\n      </p>\n    </section>\n  </div>\n</aside>";
+// Control panel markup for Henon-Atanh Bifolium Totem.
+export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal controls">
+  <div class="panel-head">
+    <div class="brand"><strong>Controls</strong><span>02 / Henon-Atanh Bifolium Totem</span></div>
+    <div class="head-actions">
+      <button class="icon-btn" id="collapseBtn" type="button" aria-expanded="true" aria-controls="panelBody" title="Collapse / expand panel"><span class="chev">[-]</span></button>
+      <button class="icon-btn" id="hideBtn" type="button" title="Hide controls (H)" aria-label="Hide controls">[x]</button>
+    </div>
+  </div>
+  <div class="panel-body" id="panelBody">
+
+    <section class="group">
+      <h2>View</h2>
+      <div class="seg" id="viewSeg" role="group" aria-label="Framing preset">
+        <button type="button" data-view="0">Full Totem</button>
+        <button type="button" data-view="1">Heart Core</button>
+        <button type="button" data-view="2">Left Rosette</button>
+      </div>
+      <div class="slider-row">
+        <label for="zoom">Zoom</label><span class="val" data-val="zoom"></span>
+        <input type="range" id="zoom" data-range="zoom" min="0" max="1" step="0.001">
+      </div>
+      <div class="actions"><button class="btn wide" id="resetViewBtn" type="button">Reset View</button></div>
+    </section>
+
+    <section class="group">
+      <h2>Shape the Fractal</h2>
+      <div class="slider-row">
+        <label for="morph">Morph / Seed</label><span class="val" data-val="morph"></span>
+        <input type="range" id="morph" data-range="morph" min="0" max="6.283" step="0.01">
+      </div>
+      <div class="slider-row">
+        <label for="warp">Henon Warp</label><span class="val" data-val="warp"></span>
+        <input type="range" id="warp" data-range="warp" min="0" max="1.4" step="0.005">
+      </div>
+      <div class="slider-row">
+        <label for="gain">Atanh Gain</label><span class="val" data-val="gain"></span>
+        <input type="range" id="gain" data-range="gain" min="0.4" max="1.8" step="0.005">
+      </div>
+      <div class="slider-row">
+        <label for="trap">Bifolium Trap</label><span class="val" data-val="trap"></span>
+        <input type="range" id="trap" data-range="trap" min="0" max="2" step="0.01">
+      </div>
+      <div class="lbl" style="margin-top:6px">Exterior Mode</div>
+      <div class="seg2" id="vizSeg" role="group" aria-label="Exterior visualization">
+        <button type="button" data-viz="0">Bifolium Trap</button>
+        <button type="button" data-viz="1">Lyapunov Stretch</button>
+      </div>
+      <div class="row"><label for="cuts">Atanh Branch Cuts</label><label class="switch"><input type="checkbox" id="cuts" checked><span class="track"></span></label></div>
+      <div class="lbl" style="margin-top:6px">Symmetry</div>
+      <div class="seg" id="symSeg" role="group" aria-label="Symmetry">
+        <button type="button" data-sym="1">Mirror</button>
+        <button type="button" data-sym="0">None</button>
+        <button type="button" data-sym="2">Quad</button>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2>Motion</h2>
+      <div class="actions"><button class="btn wide" id="playBtn" type="button" aria-pressed="true">|| Pause</button></div>
+      <div class="slider-row">
+        <label for="speed">Speed</label><span class="val" data-val="speed"></span>
+        <input type="range" id="speed" data-range="speed" min="0" max="2.5" step="0.05">
+      </div>
+    </section>
+
+    <section class="group">
+      <h2>Palette</h2>
+      <div class="pal-presets" id="palPresets" role="group" aria-label="Palette presets"></div>
+      <div class="slider-row">
+        <label for="palShift">Palette Shift</label><span class="val" data-val="palShift"></span>
+        <input type="range" id="palShift" data-range="palShift" min="0" max="1" step="0.005">
+      </div>
+      <div class="lbl" style="margin-top:6px">Supersampling</div>
+      <div class="seg" id="ssSeg" role="group" aria-label="Supersampling">
+        <button type="button" data-ss="0">Auto</button>
+        <button type="button" data-ss="1">1x Fast</button>
+        <button type="button" data-ss="4">2x2 Crisp</button>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2>Export &amp; Share</h2>
+      <div class="actions">
+        <button class="btn primary" id="saveBtn" type="button">Save PNG</button>
+        <button class="btn" id="linkBtn" type="button">[ copy link ]</button>
+        <button class="btn wide" id="resetAllBtn" type="button">Reset All</button>
+      </div>
+      <p class="hint">
+        <kbd>Space</kbd> play / pause / <kbd>P</kbd> palette / <kbd>V</kbd> view preset /
+        <kbd>H</kbd> hide controls / <kbd>R</kbd> reset / <kbd>up</kbd><kbd>down</kbd> zoom / <kbd>Esc</kbd> back to index /
+        drag to pan / scroll / pinch to zoom / double-click resets the view
+      </p>
+    </section>
+  </div>
+</aside>`;

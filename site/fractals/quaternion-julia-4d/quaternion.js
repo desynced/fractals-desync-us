@@ -411,7 +411,9 @@ void main() {
         col += pal.sssGlow * (1.0 - beer.b) * 0.35 * uGlass;
       }
       if (uMode == 1) {
-        col = mix(col, pal.rimAccent * trap.y + pal.keyAccent * (1.0 - t1), 0.45);
+        vec3 mathCol = pal.rimAccent * trap.y + pal.keyAccent * (1.0 - t1);
+        mathCol = mix(mathCol, vec3(1.00, 0.84, 0.18), t1);
+        col = mix(col * 0.20, mathCol, 0.86);
       }
     }
   }

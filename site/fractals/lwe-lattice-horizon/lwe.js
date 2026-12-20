@@ -664,7 +664,9 @@ void main() {
       col += latticeCol * fresWire * 0.18 * aerial;
     }
     if (uMode == 1) {
-      col = mix(col, mix(latticeCol, noiseCol, errT), 0.40);
+      vec3 mathCol = mix(latticeCol, noiseCol, errT);
+      mathCol = mix(mathCol, vec3(1.00, 0.84, 0.18), clamp(hitInfo.vorEdge * 6.0, 0.0, 1.0));
+      col = mix(col * 0.22, mathCol, 0.84);
     }
   } else {
     col = envHorizon(rd, pFog0, pLat0, pNoise0);
@@ -978,7 +980,7 @@ void main() {
     const bank = (state.mode === 0) ? (0.09 * Math.cos(zPos * 0.16)) : 0.0;
     const yaw = p.yaw + state.yawOff;
     const pitch = clamp(p.pitch + state.pitchOff, -1.25, 1.25);
-    const effZoom = clamp(p.zoom * state.zoom, 0.45, 3.2);
+    const effZoom = clamp(state.zoom, 0.45, 3.2);
     return { zPos, yaw, pitch, roll: bank, zoom: effZoom, focus: p.focus };
   }
 
@@ -1191,7 +1193,16 @@ void main() {
   bindStandardHotkeys({
     signal,
     onSpace: () => { state.anim = !state.anim; syncUI(); resetAccum(); render(false); },
-    onR: () => { applyPreset(state.preset); toast("View reset"); },
+    onR: () => {
+      state.zoom = (PRESETS[state.preset] || PRESETS[0]).zoom;
+      state.yawOff = 0.0;
+      state.pitchOff = 0.0;
+      state.zFree = 0.0;
+      syncUI();
+      resetAccum();
+      render(false);
+      toast("View reset");
+    },
     onH: () => { setUIVisible(!uiVisible); },
     onF: () => { toggleFullscreen(host); },
     onM: () => { if (chrome) chrome.cycleMode(); },
@@ -1212,7 +1223,7 @@ void main() {
     state.skew = p.skew;
     state.modQ = p.modQ;
     state.bloom = p.bloom;
-    state.zoom = 1.0;
+    state.zoom = p.zoom;
     state.yawOff = 0.0;
     state.pitchOff = 0.0;
     state.zFree = 0.0;
@@ -1251,6 +1262,11 @@ void main() {
         const v = parseFloat(map.vm);
         if (Number.isFinite(v)) state.dualMix = clamp(Math.round(v), 0, 1);
       }
+      // Older links stored user zoom as a multiplier on the preset zoom.
+      if (!("z" in map)) {
+        const p = PRESETS[state.preset] || PRESETS[0];
+        state.zoom = p.zoom;
+      }
     },
   });
   state = hashState.watch(state);
@@ -1271,6 +1287,9 @@ void main() {
     host.querySelectorAll("[data-range]").forEach((el) => {
       const k = el.getAttribute("data-range");
       if (k in state) el.value = String(state[k]);
+      const min = parseFloat(el.min), max = parseFloat(el.max);
+      const pct = ((Number(el.value) - min) / (max - min)) * 100;
+      el.style.setProperty("--pct", clamp(pct, 0, 100).toFixed(1) + "%");
     });
     const fmt = {
       zoom: (v) => v.toFixed(2) + "x",
@@ -1286,21 +1305,22 @@ void main() {
       if (k in state) el.textContent = fmt[k] ? fmt[k](state[k]) : String(state[k]);
     });
     host.querySelectorAll("#modeSeg button").forEach((b) => {
-      b.classList.toggle("active", Number(b.dataset.mode) === state.mode);
+      b.setAttribute("aria-pressed", String(Number(b.dataset.mode) === state.mode));
     });
     host.querySelectorAll("#viewModeSeg button").forEach((b) => {
       const target = Number(b.dataset.vmode);
-      b.classList.toggle("active", target === 0 ? state.dualMix <= 0.005 : state.dualMix >= 0.995);
+      const pressed = target === 0 ? state.dualMix <= 0.005 : state.dualMix >= 0.995;
+      b.setAttribute("aria-pressed", String(pressed));
       b.classList.toggle("partial", state.dualMix > 0.005 && state.dualMix < 0.995);
     });
     host.querySelectorAll("#presetSeg button").forEach((b) => {
-      b.classList.toggle("active", Number(b.dataset.preset) === state.preset);
+      b.setAttribute("aria-pressed", String(Number(b.dataset.preset) === state.preset));
     });
     host.querySelectorAll("#qualSeg button").forEach((b) => {
-      b.classList.toggle("active", Number(b.dataset.qual) === state.qual);
+      b.setAttribute("aria-pressed", String(Number(b.dataset.qual) === state.qual));
     });
-    host.querySelectorAll("#palPresets button").forEach((b, i) => {
-      b.classList.toggle("active", i === state.pal);
+    host.querySelectorAll("#palPresets button").forEach((b) => {
+      b.setAttribute("aria-pressed", String(Number(b.dataset.pal) === state.pal));
     });
     const babaiEl = $("babai");
     if (babaiEl) babaiEl.checked = !!state.babai;
@@ -1383,7 +1403,7 @@ void main() {
       render(false);
     });
     on($("resetViewBtn"), "click", () => {
-      state.zoom = 1.0;
+      state.zoom = (PRESETS[state.preset] || PRESETS[0]).zoom;
       state.yawOff = 0.0;
       state.pitchOff = 0.0;
       state.zFree = 0.0;
@@ -1408,7 +1428,7 @@ void main() {
 
     on($("collapseBtn"), "click", () => setCollapsed(!panel.classList.contains("collapsed")));
     on($("hideBtn"), "click", () => setUIVisible(false));
-    on($("showBtn"), "click", () => setUIVisible(true));
+    on($("showBtn"), "click", () => { setCollapsed(false); setUIVisible(true); });
 
     // Collapse panel by default on narrow mobile screens so the fractal shines first
     if (window.innerWidth < 820) setCollapsed(true);

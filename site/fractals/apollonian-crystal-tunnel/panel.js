@@ -3,8 +3,8 @@ export const PANEL_HTML = `
 <aside class="panel" id="panel" aria-label="Fractal controls">
   <div class="panel-head">
     <div class="brand">
-      <strong>Apollonian Crystal Tunnel</strong>
-      <span>3D Sphere-Inversion / Dispersion / Bloom / DoF</span>
+      <strong>Controls</strong>
+      <span>05 / Apollonian Crystal Tunnel</span>
     </div>
     <div class="head-btns">
       <button class="icon-btn" id="collapseBtn" type="button" title="Collapse or expand controls" aria-expanded="true" aria-label="Collapse controls"><span class="chev">[-]</span></button>
@@ -91,9 +91,10 @@ export const PANEL_HTML = `
         <button class="btn wide" id="resetAllBtn" type="button">Reset All</button>
       </div>
       <p class="hint">
-        <kbd>Space</kbd> play / pause (refines DoF) / <kbd>P</kbd> palette / <kbd>V</kbd> view preset /
-        <kbd>H</kbd> hide controls / <kbd>R</kbd> reset / <kbd>up</kbd><kbd>down</kbd> zoom / <kbd>Esc</kbd> back to index /
-        drag to look / scroll / pinch to zoom / double-click resets view
+        <kbd>Space</kbd> play / pause / <kbd>R</kbd> reset / <kbd>H</kbd> hide /
+        <kbd>F</kbd> fullscreen / <kbd>M</kbd> ART MATH DEBUG / <kbd>D</kbd> heatmap /
+        <kbd>C</kbd> copy link / <kbd>S</kbd> save PNG / <kbd>Esc</kbd> index /
+        drag to look / scroll / pinch to zoom
       </p>
     </section>
   </div>

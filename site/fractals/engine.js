@@ -3,7 +3,7 @@
  * hotkeys, tiled PNG export, and mobile [H] drawer. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-export const ASSET_V = "14";
+export const ASSET_V = "15";
 export const MODE_ART = 0;
 export const MODE_MATH = 1;
 export const MODE_DEBUG = 2;
@@ -433,7 +433,9 @@ export function mountChrome(host, opts) {
 
   function syncModeButtons() {
     host.querySelectorAll("#modeViewSeg button").forEach((b) => {
-      b.setAttribute("aria-pressed", String(Number(b.dataset.vismode) === visMode));
+      const pressed = Number(b.dataset.vismode) === visMode;
+      b.setAttribute("aria-pressed", String(pressed));
+      b.classList.toggle("active", pressed);
     });
     const tog = host.querySelector("#teleToggle");
     if (tog) tog.checked = telemetryOn;
@@ -567,14 +569,14 @@ export function buildLweBasis(s) {
     0.0, 0.0, 1.0,
   ];
   const Uinv = [
-    1.0, -0.62 * s, -0.34 * s + 0.3224 * s * s,
-    0.0, 1.0, -0.52 * s,
-    0.0, 0.0, 1.0,
+    1.0, 0.0, 0.0,
+    -0.62 * s, 1.0, 0.0,
+    -0.34 * s + 0.3224 * s * s, -0.52 * s, 1.0,
   ];
   const Linv = [
-    1.0, 0.0, 0.0,
-    -0.28 * s, 1.0, 0.0,
-    0.18 * s + 0.0896 * s * s, -0.32 * s, 1.0,
+    1.0, -0.28 * s, 0.18 * s + 0.0896 * s * s,
+    0.0, 1.0, -0.32 * s,
+    0.0, 0.0, 1.0,
   ];
   const B = mat3Mul(U, L);
   const Binv = mat3Mul(Linv, Uinv);

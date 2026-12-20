@@ -3,8 +3,8 @@ export const PANEL_HTML = `
 <aside class="panel" id="panel" aria-label="Fractal controls">
   <div class="panel-head">
     <div class="brand">
-      <strong>LWE Lattice Horizon</strong>
-      <span>3D Post-Quantum B*z + e (mod q) / Bloom / DoF</span>
+      <strong>Controls</strong>
+      <span>07 / LWE Lattice Horizon</span>
     </div>
     <div class="head-btns">
       <button class="icon-btn" id="collapseBtn" type="button" title="Collapse or expand controls" aria-expanded="true" aria-label="Collapse controls"><span class="chev">[-]</span></button>
@@ -60,7 +60,7 @@ export const PANEL_HTML = `
         <label for="bloom">Bloom &amp; DoF</label><span class="val" data-val="bloom"></span>
         <input type="range" id="bloom" data-range="bloom" min="0" max="2.0" step="0.02">
       </div>
-      <div class="row"><label for="babai">Babai vs Shortest e</label><label class="switch"><input type="checkbox" id="babai"><span class="track"></span></label></div>
+      <div class="row"><label for="babai">Babai vs Nearest Site</label><label class="switch"><input type="checkbox" id="babai"><span class="track"></span></label></div>
       <div class="row"><label for="spectral">Spectral Reciprocal</label><label class="switch"><input type="checkbox" id="spectral"><span class="track"></span></label></div>
     </section>
 
@@ -94,7 +94,12 @@ export const PANEL_HTML = `
         <button class="btn" id="shareBtn" type="button">[ copy link ]</button>
         <button class="btn wide" id="resetBtn" type="button">Reset All</button>
       </div>
-      <p class="hint">Drag to look / Scroll/pinch to zoom / Pause to refine 32x DoF / Space / R reset / H hide UI / Esc index</p>
+      <p class="hint">
+        <kbd>Space</kbd> play / pause / <kbd>R</kbd> reset / <kbd>H</kbd> hide /
+        <kbd>F</kbd> fullscreen / <kbd>M</kbd> ART MATH DEBUG / <kbd>D</kbd> heatmap /
+        <kbd>C</kbd> copy link / <kbd>S</kbd> save PNG / <kbd>Esc</kbd> index /
+        drag to look / scroll to zoom
+      </p>
     </section>
   </div>
 </aside>`;

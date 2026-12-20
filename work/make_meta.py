@@ -10,21 +10,21 @@ import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SITE = os.path.join(ROOT, "site")
-ASSET_V = "14"
+ASSET_V = "15"
 
 ENTRIES = [
     {
         "index": "01",
         "slug": "twin-spiral-kleinian-column",
         "title": "Twin-Spiral Kleinian Column",
-        "desc": "01 // Twin-Spiral Kleinian Column by Joseph Ball: a live WebGL2 Kleinian limit-set column wrapped by twin Julia seahorse spirals, with analytic fwidth Nyquist attenuation on the hyperbolic stipple. Pan, zoom, tune the Julia seed, stipple and animation, and recolor it with palette presets and cycling.",
+        "desc": "01 // Twin-Spiral Kleinian Column by Joseph Ball: a live WebGL2 stacked-disc column wrapped by twin Julia seahorse spirals, with analytic fwidth Nyquist attenuation on the hyperbolic stipple. Pan, zoom, tune the Julia seed, stipple and animation, and recolor it with palette presets and cycling.",
         "alt": "Twin-Spiral Kleinian Column fractal preview in a green terminal frame",
     },
     {
         "index": "02",
         "slug": "henon-atanh-bifolium-totem",
         "title": "Henon-Atanh Bifolium Totem",
-        "desc": "02 // Henon-Atanh Bifolium Totem by Joseph Ball: a continuous full-plane complex fractal, z = gain*atanh(beta*z) - z^2 + c, under a smooth Henon domain warp, with a polar bifolium trap, finite-time Lyapunov stretch, and toggleable atanh branch cuts at +/- 1/beta.",
+        "desc": "02 // Henon-Atanh Bifolium Totem by Joseph Ball: a continuous full-plane complex fractal, z = gain*atanh(beta*z) - z^2 + c, under a smooth Henon domain warp, with a polar bifolium trap, finite-time Lyapunov stretch, and toggleable vertical markers at the atanh branch-cut abscissae +/- 1/beta.",
         "alt": "Henon-Atanh Bifolium Totem fractal preview in a green terminal frame",
     },
     {
@@ -52,21 +52,21 @@ ENTRIES = [
         "index": "06",
         "slug": "hyperbolic-modular-honeycomb",
         "title": "Hyperbolic H3 Modular Honeycomb",
-        "desc": "06 // Hyperbolic H3 Modular Honeycomb by Joseph Ball: a real-time raymarched arithmetic geodesic labyrinth in upper half-space H^3, folded by the Picard group PSL(2, Z[i]) and PSL(2, Z) modular slices, with geodesic arch tubes, Ford spheres, horosphere cusp glow, ART / MATH / DEBUG modes, and 5 palettes in WebGL2.",
+        "desc": "06 // Hyperbolic H3 Modular Honeycomb by Joseph Ball: a real-time raymarched labyrinth in upper half-space H^3, folded by Picard-style PSL(2, Z[i]) and PSL(2, Z) lattice inversions, with arch tubes, Ford-like spheres, cusp-height glow, ART / MATH / DEBUG modes, and 5 palettes in WebGL2.",
         "alt": "Hyperbolic H3 Modular Honeycomb raymarched fractal preview in a green terminal frame",
     },
     {
         "index": "07",
         "slug": "lwe-lattice-horizon",
         "title": "LWE Lattice Horizon",
-        "desc": "07 // LWE Lattice Horizon by Joseph Ball: a 3D projection of Learning With Errors (B*z + e mod q) with unimodular basis shear, Gaussian error sigma, modulus q fold, exact largest-singular-value Lipschitz bounds, Babai vs shortest-error overlay, and a continuous Primal / Dual Fourier crossfade.",
+        "desc": "07 // LWE Lattice Horizon by Joseph Ball: a 3D lattice projection of B*(z + e) with unimodular basis shear, hashed error sigma, modulus q fold, exact largest-singular-value distance scaling, Babai vs nearest-site overlay, and a continuous Primal / Dual Fourier crossfade.",
         "alt": "LWE Lattice Horizon raymarched 3D fractal preview in a green terminal frame",
     },
     {
         "index": "08",
         "slug": "delay-differential-silk-attractor",
         "title": "Delay-Differential Silk Attractor",
-        "desc": "08 // Delay-Differential Silk Attractor by Joseph Ball: a live WebGL2 GPU point-splat of Mackey-Glass, Ikeda, and sine-delay attractors in Takens delay coordinates, plus Chua double-scroll filaments, with progressive additive HDR accumulation, log-density AgX tone mapping, velocity and curvature spectral coloring, MATH false-color, and a DEBUG density heatmap.",
+        "desc": "08 // Delay-Differential Silk Attractor by Joseph Ball: a live WebGL2 GPU point-splat of Mackey-Glass and sine-delay Takens embeddings, Ikeda ribbons, and Chua double-scroll filaments, with progressive additive HDR accumulation, log-density AgX tone mapping, velocity and curvature spectral coloring, MATH false-color, and a DEBUG density heatmap.",
         "alt": "Delay-Differential Silk Attractor GPU point-splat preview in a green terminal frame",
     },
 ]
@@ -110,7 +110,7 @@ BODY = """<body>
         <p class="dir-line"><span class="prompt">&gt;</span> index of interactive fractals by Joseph Ball</p>
         <div class="dir-progress">
           <p>The directory climbs cleanly in dimension and math from 01 through 08.</p>
-          <p>01-02 stay on the 2D complex plane: Mobius / Kleinian limit sets, then iterated complex maps with branch cuts and domain warps.</p>
+          <p>01-02 stay on the 2D complex plane: twin Julia spiral compositions, then iterated complex maps with branch cuts and domain warps.</p>
           <p>03-04 step into 3D Euclidean folding (Mandelbox), then 4D hypercomplex quaternion slices.</p>
           <p>05-06 move from conformal 3D sphere inversions (Apollonian) into non-Euclidean hyperbolic H3 reflections (Picard modular honeycomb).</p>
           <p>07-08 leave classic fractals for discrete modular crypto lattices with Fourier duality (LWE) and continuous chaotic phase-space flows (Delay-Differential Silk Attractor).</p>

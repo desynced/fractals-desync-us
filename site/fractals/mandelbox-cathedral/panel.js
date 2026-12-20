@@ -78,9 +78,10 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
         <button class="btn wide" id="resetAllBtn" type="button">Reset All</button>
       </div>
       <p class="hint">
-        <kbd>Space</kbd> play / pause / <kbd>P</kbd> palette / <kbd>V</kbd> view preset /
-        <kbd>H</kbd> hide controls / <kbd>R</kbd> reset / <kbd>up</kbd><kbd>down</kbd> zoom / <kbd>Esc</kbd> back to index /
-        drag to orbit / scroll / pinch to zoom / double-click resets view
+        <kbd>Space</kbd> play / pause / <kbd>R</kbd> reset / <kbd>H</kbd> hide /
+        <kbd>F</kbd> fullscreen / <kbd>M</kbd> ART MATH DEBUG / <kbd>D</kbd> heatmap /
+        <kbd>C</kbd> copy link / <kbd>S</kbd> save PNG / <kbd>Esc</kbd> index /
+        drag to orbit / scroll / pinch to zoom
       </p>
     </section>
   </div>

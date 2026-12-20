@@ -1,18 +1,18 @@
 /* LWE Lattice Horizon (07) - WebGL2 multi-pass raymarched post-quantum visualization for fractals.desync.us.
- * Genuine 3D Learning With Errors (B*z + e mod q) lattice geometry:
+ * 3D lattice projection of B*(z + e) with a modulus-q fold:
  *   - Exact unimodular basis shear B(skew) with det(B) = 1 (Good Basis -> Bad Basis SVP orthogonality defect)
- *   - Per-cell Irwin-Hall Gaussian LWE error perturbation e(z) * sigma
+ *   - Per-cell hashed error perturbation e(z) * sigma
  *   - Closest-Vector Voronoi decision boundaries (d2 - d1) & Modulus q triangle-wave mirror fold with crisp q-box seam lines
  *   - Dual / Fourier reciprocal lattice mode (B^{-T}) illustrating QFT period-finding breakdown under LWE noise
  *   - Multi-pass RGBA16F HDR optical pipeline: reflections, chromatic dispersion, separable bloom, ACES, 32x progressive DoF.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=14";
-import { createHashState } from "../hash-state.js?v=14";
+import { PANEL_HTML } from "./panel.js?v=15";
+import { createHashState } from "../hash-state.js?v=15";
 import {
   createDrs, nativeDpr, bindStandardHotkeys, exportHiResPNG, stampName,
   toggleFullscreen, injectModePanel, mountChrome, updateHint, GLSL_HEAT, buildLweBasis,
-} from "../engine.js?v=14";
+} from "../engine.js?v=15";
 
 export const PRESETS = [
   { name: "Quantum Horizon",    dualMix: 0.0, sigma: 0.28, skew: 0.45, modQ: 0.65, bloom: 1.05, zoom: 1.00, yaw: 0.14,  pitch: -0.06, focus: 3.4 },
@@ -181,7 +181,7 @@ struct HitInfo {
 
 const float LAT_A = 1.95;
 
-// Evaluate Lattice Space (B*z + e mod q)
+// Evaluate Lattice Space (B*(z + e) with modulus-q fold)
 HitInfo evalLattice(vec3 p) {
   HitInfo hi;
 
@@ -230,7 +230,7 @@ HitInfo evalLattice(vec3 p) {
         if (iy >= ny) break;
         for (int iz = 0; iz < 3; iz++) {
           if (iz >= nz) break;
-          vec3 z = z0 + vec3(float(ix), float(iy), float(iz));
+          vec3 z = z0 + vec3(float(ix) - float(nx > 2 ? 1 : 0), float(iy) - float(ny > 2 ? 1 : 0), float(iz) - float(nz > 2 ? 1 : 0));
           vec3 eRaw = lweGauss3(z);
           vec3 eLat = clamp(eRaw * (0.36 * uSigma), vec3(-0.40), vec3(0.40));
           vec3 q = LAT_A * (gB * (z + eLat));
@@ -980,7 +980,7 @@ void main() {
     const bank = (state.mode === 0) ? (0.09 * Math.cos(zPos * 0.16)) : 0.0;
     const yaw = p.yaw + state.yawOff;
     const pitch = clamp(p.pitch + state.pitchOff, -1.25, 1.25);
-    const effZoom = clamp(state.zoom, 0.45, 3.2);
+    const effZoom = clamp(state.zoom, ZOOM_MIN, ZOOM_MAX);
     return { zPos, yaw, pitch, roll: bank, zoom: effZoom, focus: p.focus };
   }
 
@@ -1304,24 +1304,25 @@ void main() {
       if (k === "dualMix") { el.textContent = Math.round(state.dualMix * 100) + "%"; return; }
       if (k in state) el.textContent = fmt[k] ? fmt[k](state[k]) : String(state[k]);
     });
-    host.querySelectorAll("#modeSeg button").forEach((b) => {
-      b.setAttribute("aria-pressed", String(Number(b.dataset.mode) === state.mode));
-    });
+    const mark = (sel, onFn) => {
+      host.querySelectorAll(sel).forEach((b) => {
+        const pressed = !!onFn(b);
+        b.setAttribute("aria-pressed", String(pressed));
+        b.classList.toggle("active", pressed);
+      });
+    };
+    mark("#modeSeg button", (b) => Number(b.dataset.mode) === state.mode);
     host.querySelectorAll("#viewModeSeg button").forEach((b) => {
       const target = Number(b.dataset.vmode);
       const pressed = target === 0 ? state.dualMix <= 0.005 : state.dualMix >= 0.995;
       b.setAttribute("aria-pressed", String(pressed));
+      b.classList.toggle("active", pressed);
       b.classList.toggle("partial", state.dualMix > 0.005 && state.dualMix < 0.995);
     });
-    host.querySelectorAll("#presetSeg button").forEach((b) => {
-      b.setAttribute("aria-pressed", String(Number(b.dataset.preset) === state.preset));
-    });
-    host.querySelectorAll("#qualSeg button").forEach((b) => {
-      b.setAttribute("aria-pressed", String(Number(b.dataset.qual) === state.qual));
-    });
-    host.querySelectorAll("#palPresets button").forEach((b) => {
-      b.setAttribute("aria-pressed", String(Number(b.dataset.pal) === state.pal));
-    });
+    mark("#presetSeg button", (b) => Number(b.dataset.preset) === state.preset);
+    mark("#qualSeg button", (b) => Number(b.dataset.qual) === state.qual);
+    mark("#palPresets button", (b) => Number(b.dataset.pal) === state.pal);
+    mark("#modeViewSeg button", (b) => Number(b.dataset.vismode) === visMode);
     const babaiEl = $("babai");
     if (babaiEl) babaiEl.checked = !!state.babai;
     const specEl = $("spectral");
@@ -1479,7 +1480,7 @@ void main() {
     getTelemetry: () => {
       const basis = buildLweBasis(state.skew);
       return "07 LWE  " + (["ART","MATH","DEBUG"][visMode]) +
-        (heatOn ? "  HEAT" : "") +
+        ((heatOn || visMode === 2) ? "  HEAT" : "") +
         "  sigma " + state.sigma.toFixed(2) +
         "  skew " + state.skew.toFixed(2) +
         "  s1(B) " + basis.specB.toFixed(3) +

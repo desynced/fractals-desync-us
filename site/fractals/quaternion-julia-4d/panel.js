@@ -2,7 +2,7 @@
 // MIT, Copyright (c) 2026 Joseph Ball.
 export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal controls">
   <div class="panel-head">
-    <div class="brand"><strong>Controls</strong><span>04 / 4D Quaternion Julia</span></div>
+    <div class="brand"><strong>Controls</strong><span>04 / 4D Quaternion Julia Sculpture</span></div>
     <div class="head-actions">
       <button class="icon-btn" id="collapseBtn" type="button" aria-expanded="true" aria-controls="panelBody" title="Collapse / expand panel"><span class="chev">[-]</span></button>
       <button class="icon-btn" id="hideBtn" type="button" title="Hide controls (H)" aria-label="Hide controls">[x]</button>
@@ -88,9 +88,10 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
         <button class="btn wide" id="resetAllBtn" type="button">Reset All</button>
       </div>
       <p class="hint">
-        <kbd>Space</kbd> play / pause / <kbd>P</kbd> palette / <kbd>V</kbd> view preset /
-        <kbd>H</kbd> hide controls / <kbd>R</kbd> reset / <kbd>up</kbd><kbd>down</kbd> zoom / <kbd>Esc</kbd> back to index /
-        drag to orbit / scroll / pinch to zoom / double-click resets view
+        <kbd>Space</kbd> play / pause / <kbd>R</kbd> reset / <kbd>H</kbd> hide /
+        <kbd>F</kbd> fullscreen / <kbd>M</kbd> ART MATH DEBUG / <kbd>D</kbd> heatmap /
+        <kbd>C</kbd> copy link / <kbd>S</kbd> save PNG / <kbd>Esc</kbd> index /
+        drag to orbit / scroll / pinch to zoom
       </p>
     </section>
   </div>

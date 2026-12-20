@@ -4,13 +4,13 @@
  * and continuous 4D seed/W-slice morphing.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=14";
-import { createHashState } from "../hash-state.js?v=14";
+import { PANEL_HTML } from "./panel.js?v=15";
+import { createHashState } from "../hash-state.js?v=15";
 import {
   createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=14";
+} from "../engine.js?v=15";
 
 export const VIEW_PRESETS = [
   { name: "Hero Sculpture", dist: 3.10, yaw: 0.62, pitch: 0.26, target: [0.52, 0.0, 0.0] },
@@ -319,13 +319,13 @@ void main() {
   vec2 sph = intersectSphere(ro, rd, 2.15);
   vec3 col = bg;
   float haloAcc = 0.0;
+  int maxSteps = (uQual == 0) ? 72 : ((uQual == 2) ? 116 : 94);
+  gSteps = 0;
 
   if (sph.y > 0.0) {
     float t = max(sph.x, 0.02);
     float maxT = sph.y;
     float hit = 0.0;
-    int maxSteps = (uQual == 0) ? 72 : ((uQual == 2) ? 116 : 94);
-    gSteps = 0;
 
     for (int i = 0; i < 116; i++) {
       if (i >= maxSteps) break;
@@ -422,7 +422,7 @@ void main() {
   col += pal.sssGlow * haloAcc * (0.18 * uGlass);
 
   if (uHeat == 1 || uMode == 2) {
-    col = heatRamp(float(gSteps) / 116.0);
+    col = heatRamp(float(gSteps) / float(max(maxSteps, 1)));
     fragColor = vec4(col, 1.0);
     return;
   }
@@ -759,9 +759,17 @@ void main() {
     setR("absorb", state.absorb, state.absorb.toFixed(2));
     setR("speed", state.speed, state.speed.toFixed(2) + "x");
 
-    host.querySelectorAll("#viewSeg button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.view) === state.view)));
-    host.querySelectorAll("#qualSeg button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.qual) === state.qual)));
-    host.querySelectorAll("#palPresets button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.pal) === state.pal)));
+    const mark = (sel, onFn) => {
+      host.querySelectorAll(sel).forEach((b) => {
+        const pressed = !!onFn(b);
+        b.setAttribute("aria-pressed", String(pressed));
+        b.classList.toggle("active", pressed);
+      });
+    };
+    mark("#viewSeg button", (b) => Number(b.dataset.view) === state.view);
+    mark("#qualSeg button", (b) => Number(b.dataset.qual) === state.qual);
+    mark("#palPresets button", (b) => Number(b.dataset.pal) === state.pal);
+    mark("#modeViewSeg button", (b) => Number(b.dataset.vismode) === visMode);
     const pb = $("playBtn");
     if (pb) {
       pb.setAttribute("aria-pressed", String(state.anim));
@@ -853,7 +861,7 @@ void main() {
     onHeat: (v) => { heatOn = v; if (accum) accum.reset(); render(); },
     onToggleUI: () => setUIVisible(!uiVisible),
     getTelemetry: () => "04 JULIA  " + (["ART","MATH","DEBUG"][visMode]) +
-      (heatOn ? "  HEAT" : "") +
+      ((heatOn || visMode === 2) ? "  HEAT" : "") +
       "  XW " + state.rotXW.toFixed(2) + " YW " + state.rotYW.toFixed(2) +
       " ZW " + state.rotZW.toFixed(2) + "  absorb " + state.absorb.toFixed(2) +
       "  drs " + drs.scale().toFixed(2),

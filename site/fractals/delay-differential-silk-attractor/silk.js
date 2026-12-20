@@ -1,18 +1,18 @@
 /* Delay-Differential Silk Attractor (08) - WebGL2 GPU point-splat of chaotic delay flows.
- * Mackey-Glass, Ikeda, sine-delay, and coupled delay-differential systems are integrated
- * on the CPU, embedded with Takens delay coordinates (x(t), x(t-tau), x(t-2*tau)),
- * then splatted as silk-ribbon trajectories into a progressive additive HDR buffer.
+ * Mackey-Glass and sine-delay flows are integrated on the CPU and embedded with
+ * Takens delay coordinates (x(t), x(t-tau), x(t-2*tau)). Ikeda uses (x, y, x(t-tau));
+ * Chua uses native (x, y, z). Trajectories are splatted into a progressive additive HDR buffer.
  * Log-density AgX tone mapping, velocity / curvature spectral coloring, MATH false-color,
  * and a DEBUG density heatmap complete the viewer.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=14";
-import { createHashState } from "../hash-state.js?v=14";
+import { PANEL_HTML } from "./panel.js?v=15";
+import { createHashState } from "../hash-state.js?v=15";
 import {
   createDrs, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=14";
+} from "../engine.js?v=15";
 
 export const ATTRACTOR_PRESETS = [
   { name: "Mackey-Glass Silk",       kind: 0, tau: 1.85, gain: 1.00, damp: 1.00, yaw: 0.42, pitch: 0.28, dist: 3.35 },
@@ -993,7 +993,7 @@ ${PANEL_HTML}
       const cam = getCamera();
       const preset = ATTRACTOR_PRESETS[state.view] || ATTRACTOR_PRESETS[0];
       return "08 SILK ATTRACTOR  " + (["ART", "MATH", "DEBUG"][visMode]) +
-        (heatOn ? "  HEAT" : "") +
+        ((heatOn || visMode === 2) ? "  HEAT" : "") +
         "  " + preset.name +
         "  tau " + state.tau.toFixed(2) +
         "  gain " + state.gain.toFixed(2) +

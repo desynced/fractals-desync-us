@@ -20,7 +20,7 @@ export const fractals = [
       "and recolor it with palette stops, presets and palette cycling.",
     thumbnail: "/fractals/twin-spiral-kleinian-column/thumb.webp",
     thumbnailFallback: "/fractals/twin-spiral-kleinian-column/thumb.png",
-    load: () => import("./twin-spiral-kleinian-column/index.js?v=13"),
+    load: () => import("./twin-spiral-kleinian-column/index.js?v=14"),
   },
   {
     id: "henon-atanh-bifolium-totem",
@@ -40,7 +40,7 @@ export const fractals = [
       "switch Mirror / None / Quad symmetry, and recolor it live with 5 palettes.",
     thumbnail: "/fractals/henon-atanh-bifolium-totem/thumb.webp",
     thumbnailFallback: "/fractals/henon-atanh-bifolium-totem/thumb.png",
-    load: () => import("./henon-atanh-bifolium-totem/index.js?v=13"),
+    load: () => import("./henon-atanh-bifolium-totem/index.js?v=14"),
   },
   {
     id: "mandelbox-cathedral",
@@ -60,7 +60,7 @@ export const fractals = [
       "and raymarch steps clamp when Fold Twist is non-zero.",
     thumbnail: "/fractals/mandelbox-cathedral/thumb.webp",
     thumbnailFallback: "/fractals/mandelbox-cathedral/thumb.png",
-    load: () => import("./mandelbox-cathedral/index.js?v=13"),
+    load: () => import("./mandelbox-cathedral/index.js?v=14"),
   },
   {
     id: "quaternion-julia-4d",
@@ -79,7 +79,7 @@ export const fractals = [
       "to melt and reform the floating sculpture, across 5 palettes.",
     thumbnail: "/fractals/quaternion-julia-4d/thumb.webp",
     thumbnailFallback: "/fractals/quaternion-julia-4d/thumb.png",
-    load: () => import("./quaternion-julia-4d/index.js?v=13"),
+    load: () => import("./quaternion-julia-4d/index.js?v=14"),
   },
   {
     id: "apollonian-crystal-tunnel",
@@ -98,31 +98,11 @@ export const fractals = [
       "Switch autopilot or free look, pick view presets, and tune inversion scale, tunnel twist, dispersion, bloom, aperture, focus distance and 5 palettes.",
     thumbnail: "/fractals/apollonian-crystal-tunnel/thumb.webp",
     thumbnailFallback: "/fractals/apollonian-crystal-tunnel/thumb.png",
-    load: () => import("./apollonian-crystal-tunnel/index.js?v=13"),
-  },
-  {
-    id: "lwe-lattice-horizon",
-    index: "06",
-    slug: "lwe-lattice-horizon",
-    title: "LWE Lattice Horizon",
-    subtitle: "3D projection of Learning With Errors (B*z + e mod q) with spectral-norm Lipschitz bounds, Babai vs shortest-error overlay, and a Primal / Dual Fourier crossfade",
-    year: 2026,
-    author: "Joseph Ball",
-    family: "3D Post-Quantum / LWE Lattice",
-    tags: ["webgl2", "3d", "post-quantum", "lwe", "lattice", "fourier", "bloom", "interactive"],
-    summary:
-      "A 3D projection of Learning With Errors (B*z + e mod q) - the lattice math behind NIST post-quantum standards (ML-KEM / ML-DSA), " +
-      "which run in hundreds of dimensions in practice. Inject Gaussian error (sigma) to dissolve crystalline periodicity into structured noise, " +
-      "shear the unimodular basis (det B = 1) from Good to Bad Basis, tune the modulus q fold, and crossfade continuously " +
-      "between Primal lattice space and Dual / Fourier space. Raymarch steps use the exact largest singular value of B, " +
-      "with an optional Babai vs shortest-error overlay and a clean spectral reciprocal mode.",
-    thumbnail: "/fractals/lwe-lattice-horizon/thumb.webp",
-    thumbnailFallback: "/fractals/lwe-lattice-horizon/thumb.png",
-    load: () => import("./lwe-lattice-horizon/index.js?v=13"),
+    load: () => import("./apollonian-crystal-tunnel/index.js?v=14"),
   },
   {
     id: "hyperbolic-modular-honeycomb",
-    index: "07",
+    index: "06",
     slug: "hyperbolic-modular-honeycomb",
     title: "Hyperbolic H3 Modular Honeycomb",
     subtitle: "Raymarched arithmetic geodesic labyrinth in upper half-space H^3, folded by Picard PSL(2, Z[i]) and PSL(2, Z) modular slices",
@@ -139,7 +119,48 @@ export const fractals = [
       "MATH mode shades fold depth, cusp height, and hyperbolic metric; DEBUG shows the raymarch step-count heatmap.",
     thumbnail: "/fractals/hyperbolic-modular-honeycomb/thumb.webp",
     thumbnailFallback: "/fractals/hyperbolic-modular-honeycomb/thumb.png",
-    load: () => import("./hyperbolic-modular-honeycomb/index.js?v=13"),
+    load: () => import("./hyperbolic-modular-honeycomb/index.js?v=14"),
+  },
+  {
+    id: "lwe-lattice-horizon",
+    index: "07",
+    slug: "lwe-lattice-horizon",
+    title: "LWE Lattice Horizon",
+    subtitle: "3D projection of Learning With Errors (B*z + e mod q) with spectral-norm Lipschitz bounds, Babai vs shortest-error overlay, and a Primal / Dual Fourier crossfade",
+    year: 2026,
+    author: "Joseph Ball",
+    family: "3D Post-Quantum / LWE Lattice",
+    tags: ["webgl2", "3d", "post-quantum", "lwe", "lattice", "fourier", "bloom", "interactive"],
+    summary:
+      "A 3D projection of Learning With Errors (B*z + e mod q) - the lattice math behind NIST post-quantum standards (ML-KEM / ML-DSA), " +
+      "which run in hundreds of dimensions in practice. Inject Gaussian error (sigma) to dissolve crystalline periodicity into structured noise, " +
+      "shear the unimodular basis (det B = 1) from Good to Bad Basis, tune the modulus q fold, and crossfade continuously " +
+      "between Primal lattice space and Dual / Fourier space. Raymarch steps use the exact largest singular value of B, " +
+      "with an optional Babai vs shortest-error overlay and a clean spectral reciprocal mode.",
+    thumbnail: "/fractals/lwe-lattice-horizon/thumb.webp",
+    thumbnailFallback: "/fractals/lwe-lattice-horizon/thumb.png",
+    load: () => import("./lwe-lattice-horizon/index.js?v=14"),
+  },
+  {
+    id: "delay-differential-silk-attractor",
+    index: "08",
+    slug: "delay-differential-silk-attractor",
+    title: "Delay-Differential Silk Attractor",
+    subtitle: "GPU point-splatted Takens delay embeddings of Mackey-Glass, Ikeda, and sine-delay flows, plus Chua double-scroll filaments, with HDR log-density tone mapping",
+    year: 2026,
+    author: "Joseph Ball",
+    family: "Chaotic Flow / Delay Embedding",
+    tags: ["webgl2", "gpu splat", "dde", "takens", "hdr", "interactive"],
+    summary:
+      "A live WebGL2 GPU point-splat of continuous delay-differential and chaotic phase-space attractors. " +
+      "Mackey-Glass, Ikeda, and sine-delay orbits are embedded with Takens delay coordinates (x(t), x(t-tau), x(t-2*tau)); " +
+      "Double-Scroll Filaments traces the 3D Chua flow. Progressive additive HDR accumulation and log-density AgX tone mapping " +
+      "keep luminous filaments readable, with velocity and curvature spectral coloring. Tune delay tau, nonlinearity, damping, " +
+      "splat size, exposure, orbit, zoom, speed, and 5 palettes. MATH mode false-colors velocity, curvature, and delay phase " +
+      "after accumulation; DEBUG / D shows the splat density heatmap.",
+    thumbnail: "/fractals/delay-differential-silk-attractor/thumb.webp",
+    thumbnailFallback: "/fractals/delay-differential-silk-attractor/thumb.png",
+    load: () => import("./delay-differential-silk-attractor/index.js?v=14"),
   },
 ];
 

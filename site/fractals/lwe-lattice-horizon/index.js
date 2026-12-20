@@ -1,8 +1,8 @@
-/* Viewer module interface for LWE Lattice Horizon (06).
+/* Viewer module interface for LWE Lattice Horizon (07).
  * Every fractal module exports: mount(host, opts) -> { unmount() }, plus presets / defaults / controls.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { mount as mountLwe, DEFAULTS, PRESETS } from "./lwe.js?v=13";
+import { mount as mountLwe, DEFAULTS, PRESETS } from "./lwe.js?v=14";
 
 export const defaults = DEFAULTS;
 export const presets = { views: PRESETS };

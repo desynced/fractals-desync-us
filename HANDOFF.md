@@ -8,7 +8,7 @@
   ```bash
   CLOUDFLARE_API_TOKEN="$CF_DEPLOY_TOKEN" WRANGLER_CACHE_DIR=/workspace/.wr-cache npx wrangler pages deploy site --project-name fractals-desync-us --branch main --commit-dirty=true
   ```
-- Asset version in this tree: `?v=13` (7 indexed entries, shared `site/fractals/hash-state.js` and `site/fractals/engine.js`, 0 non-ASCII characters). Do not deploy live without Joe's explicit approval.
+- Asset version in this tree: `?v=14` (8 indexed entries, shared `site/fractals/hash-state.js` and `site/fractals/engine.js`, 0 non-ASCII characters). Do not deploy live without Joe's explicit approval.
 
 ## Standing Rules for This Project
 - Use plain ASCII punctuation only (hyphens, colons, straight quotes, standard dots) in all copy, UI labels, comments, and HTML. No em-dashes or special unicode punctuation.
@@ -17,14 +17,15 @@
 - Keep verification lean and fast (avoid slow SwiftShader full-page Playwright screenshot retry loops that burn usage).
 - For heavy coding updates, offload work to the Jetson (`grok` CLI via GrokPlane jobs API using `/home/box/secrets/grokplane-jobs-access.env`) or Cursor Cloud Agents, as Joe requested on Dec 19, 2026.
 
-## Live Entries (as of ?v=11)
+## Live Entries (as of ?v=14 in this tree)
 1. `01` Twin-Spiral Kleinian Column (`/twin-spiral-kleinian-column`)
 2. `02` Henon-Atanh Bifolium Totem (`/henon-atanh-bifolium-totem`)
 3. `03` 3D Mandelbox Cathedral (`/mandelbox-cathedral`)
 4. `04` 4D Quaternion Julia (`/quaternion-julia-4d`)
 5. `05` Apollonian Crystal Tunnel (`/apollonian-crystal-tunnel`)
-6. `06` LWE Lattice Horizon (`/lwe-lattice-horizon`)
-7. `07` Hyperbolic H3 Modular Honeycomb (`/hyperbolic-modular-honeycomb`)
+6. `06` Hyperbolic H3 Modular Honeycomb (`/hyperbolic-modular-honeycomb`)
+7. `07` LWE Lattice Horizon (`/lwe-lattice-horizon`)
+8. `08` Delay-Differential Silk Attractor (`/delay-differential-silk-attractor`)
 
 ## Convergent Gemini + ChatGPT Review Priorities (Dec 19, 2026)
 ### Existing 6 Shaders
@@ -32,7 +33,7 @@
 - **04 Quaternion Julia:** Add 4D hyperplane rotation controls (`XW`, `YW`, `ZW` Givens rotations) before slicing rather than linear `W` translation alone; adjust default framing so the sculpture does not hide behind the right-hand HUD; optionally add Beer-Lambert interior thickness absorption.
 - **02 Henon-Atanh Bifolium Totem:** Add a finite-time Lyapunov exponent / Jacobian stretch visualization mode for the exterior; make the `atanh(beta*z)` branch cuts at `+/- 1/beta` an explicit visible/toggleable feature.
 - **05 Apollonian Crystal Tunnel:** Swap ACES for AgX tone mapping to preserve cyan chromatic dispersion; add cone-traced roughness scaling to calm autopilot shimmer; split `Dispersion & Bloom` and `Depth of Field` (Aperture vs. Focus Distance) into independent sliders; track accumulated inversion scale.
-- **06 LWE Lattice Horizon:** Upload the exact largest singular value of `B` as a uniform (tighter than Frobenius bound); expand shear lookup asymmetrically (`3x2x2` along dominant shear) to stop high-skew cell popping; add depth aerial extinction + Fresnel falloff on high `Modulus q Fold` wires; add an optional single-target toggle showing Babai rounding vs. true shortest error vector `e`; consider a true Fourier/spectral reciprocal mode.
+- **07 LWE Lattice Horizon:** Upload the exact largest singular value of `B` as a uniform (tighter than Frobenius bound); expand shear lookup asymmetrically (`3x2x2` along dominant shear) to stop high-skew cell popping; add depth aerial extinction + Fresnel falloff on high `Modulus q Fold` wires; add an optional single-target toggle showing Babai rounding vs. true shortest error vector `e`; consider a true Fourier/spectral reciprocal mode.
 - **01 Twin-Spiral Kleinian Column:** Analytic `fwidth` Nyquist attenuation on the hyperbolic stipple to eliminate ultrawide shimmer in motion.
 
 ### Shared UX & Engine
@@ -42,7 +43,5 @@
 
 ### Entry 07+ Candidates
 - Fricke-Vogt / KKT Quasicrystal Cavity (`x^2 + y^2 + z^2 - 2xyz - 1 = V^2`)
-- Hyperbolic H3 Modular Honeycomb / Arithmetic Geodesic Labyrinth (`PSL(2, Z)` / `PSL(2, Z[i])`)
-- Cut-and-Project Aperiodic Observatory (higher-dimensional quasicrystal bridging 04 and 06)
-- GPU Delay-Differential Silk Attractor (WebGL2 point splatting + log-density tone mapping)
+- Cut-and-Project Aperiodic Observatory (higher-dimensional quasicrystal bridging 04 and 07)
 - Hofstadter Spectral Monolith (Harper's equation / Hofstadter butterfly)

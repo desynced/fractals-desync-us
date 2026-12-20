@@ -72,6 +72,15 @@ ENTRIES = [
     },
     {
         "index": "06",
+        "slug": "hyperbolic-modular-honeycomb",
+        "title": "Hyperbolic H3 Modular Honeycomb",
+        "short": "H3 Modular Honeycomb",
+        "blurb": "Picard PSL(2,Z[i]) geodesic labyrinth in upper half-space H^3",
+        "family": "Hyperbolic H3 / Modular Group",
+        "tags": "webgl2 / 3d / hyperbolic / modular / picard / interactive",
+    },
+    {
+        "index": "07",
         "slug": "lwe-lattice-horizon",
         "title": "LWE Lattice Horizon",
         "short": "LWE Lattice Horizon",
@@ -80,13 +89,13 @@ ENTRIES = [
         "tags": "webgl2 / 3d / post-quantum / lwe / lattice / fourier",
     },
     {
-        "index": "07",
-        "slug": "hyperbolic-modular-honeycomb",
-        "title": "Hyperbolic H3 Modular Honeycomb",
-        "short": "H3 Modular Honeycomb",
-        "blurb": "Picard PSL(2,Z[i]) geodesic labyrinth in upper half-space H^3",
-        "family": "Hyperbolic H3 / Modular Group",
-        "tags": "webgl2 / 3d / hyperbolic / modular / picard / interactive",
+        "index": "08",
+        "slug": "delay-differential-silk-attractor",
+        "title": "Delay-Differential Silk Attractor",
+        "short": "Silk Attractor",
+        "blurb": "GPU Takens delay embeddings with HDR log-density silk filaments",
+        "family": "Chaotic Flow / Delay Embedding",
+        "tags": "webgl2 / gpu splat / dde / takens / hdr / interactive",
     },
 ]
 
@@ -208,8 +217,8 @@ def make_index_card(entries):
     draw.text((36, 68), sub, font=sub_font, fill=GREEN_DIM)
     draw.line([(36, 96), (1164, 96)], fill=GREEN, width=1)
 
-    # 7 entries: 4 on the first row, 3 on the second.
-    cols_top, cols_bot = 4, 3
+    # 8 entries: 4 on the first row, 4 on the second.
+    cols_top, cols_bot = 4, 4
     gap = 16
     left, right = 36, 1164
     top, mid, bot = 112, 360, 600
@@ -226,10 +235,8 @@ def make_index_card(entries):
         return boxes
 
     boxes = row_boxes(cols_top, top, mid) + row_boxes(cols_bot, mid + 18, bot)
-    # Center the shorter second row.
+    # Center a shorter second row when the directory is not a full 4+4 grid.
     if cols_bot < cols_top:
-        shift = ((right - left) - ((right - left - gap * (cols_bot - 1)) // cols_bot * cols_bot + gap * (cols_bot - 1))) // 2
-        # Recompute second row centered with the same card width as row 1.
         cw = (right - left - gap * (cols_top - 1)) // cols_top
         total = cols_bot * cw + (cols_bot - 1) * gap
         x0 = left + ((right - left) - total) // 2

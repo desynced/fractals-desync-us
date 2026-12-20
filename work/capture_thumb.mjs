@@ -1,4 +1,4 @@
-/* Single lean headless mount + 1440x900 thumbnail capture for Entry 07.
+/* Single lean headless mount + 1440x900 thumbnail capture for Entry 08.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 import puppeteer from "puppeteer-core";
@@ -7,9 +7,9 @@ import path from "path";
 import { fileURLToPath } from "url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const OUT_DIR = path.join(ROOT, "site/fractals/hyperbolic-modular-honeycomb");
+const OUT_DIR = path.join(ROOT, "site/fractals/delay-differential-silk-attractor");
 const CHROME = process.env.CHROME || "/usr/bin/google-chrome";
-const URL = process.env.FRACTAL_URL || "http://127.0.0.1:8765/hyperbolic-modular-honeycomb";
+const URL = process.env.FRACTAL_URL || "http://127.0.0.1:8765/delay-differential-silk-attractor";
 
 const browser = await puppeteer.launch({
   executablePath: CHROME,
@@ -33,36 +33,40 @@ try {
     if (msg.type() === "error") errors.push(msg.text());
   });
   await page.goto(URL, { waitUntil: "networkidle0", timeout: 30000 });
-  await page.waitForFunction(() => window.hyperbolicHoneycomb && window.fractalsApp, { timeout: 15000 });
+  await page.waitForFunction(() => window.silkAttractor && window.fractalsApp, { timeout: 15000 });
   await page.evaluate(() => {
     const app = window.fractalsApp;
     const inst = app && app.current && app.current.instance;
     if (inst && inst.setUIVisible) inst.setUIVisible(false);
-    const h = window.hyperbolicHoneycomb;
+    const s = window.silkAttractor;
     const resetBtn = document.querySelector("#resetViewBtn");
     if (resetBtn) resetBtn.click();
-    if (h && h.state) {
-      h.state.anim = false;
-      h.state.speed = 0;
+    if (s && s.state) {
+      s.state.anim = false;
+      s.state.speed = 0;
     }
-    if (h && h.render) h.render();
+    if (s && s.accumulate) s.accumulate(18);
+    else if (s && s.render) s.render();
   });
-  await new Promise((r) => setTimeout(r, 350));
+  await new Promise((r) => setTimeout(r, 200));
   await page.evaluate(() => {
     const canvas = document.querySelector("#stage canvas.gl");
+    const s = window.silkAttractor;
+    if (s && s.setKeepSize) s.setKeepSize(true);
     canvas.width = 1440;
     canvas.height = 900;
-    window.hyperbolicHoneycomb.render({ tile: true });
+    s.accumulate(12);
   });
   const report = await page.evaluate(() => {
     const err = document.querySelector("#stage .error");
-    const h = window.hyperbolicHoneycomb;
+    const s = window.silkAttractor;
     return {
       errorHidden: !err || err.hidden,
       errorText: err ? (err.textContent || "") : "",
-      glError: h && h.glError ? h.glError() : -1,
+      glError: s && s.glError ? s.glError() : -1,
       canvasW: document.querySelector("#stage canvas.gl") && document.querySelector("#stage canvas.gl").width,
       canvasH: document.querySelector("#stage canvas.gl") && document.querySelector("#stage canvas.gl").height,
+      points: s && s.pointCount ? s.pointCount() : -1,
     };
   });
   const dataUrl = await page.evaluate(() => {
@@ -72,9 +76,7 @@ try {
   const b64 = dataUrl.replace(/^data:image\/png;base64,/, "");
   const pngPath = path.join(OUT_DIR, "thumb.png");
   fs.writeFileSync(pngPath, Buffer.from(b64, "base64"));
-  const viewerShot = path.join("/tmp", "honeycomb-viewer.png");
-  await page.screenshot({ path: viewerShot, type: "png" });
-  console.log(JSON.stringify({ report, errors, pngPath, viewerShot }, null, 2));
+  console.log(JSON.stringify({ report, errors, pngPath }, null, 2));
   if (!report.errorHidden || report.errorText || report.glError !== 0) process.exit(2);
 } finally {
   await browser.close();

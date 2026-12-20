@@ -4,12 +4,12 @@
  * HDR optical bloom, ACES filmic tone mapping, and progressive temporal subpixel AA + DoF bokeh.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=13";
-import { createHashState } from "../hash-state.js?v=13";
+import { PANEL_HTML } from "./panel.js?v=14";
+import { createHashState } from "../hash-state.js?v=14";
 import {
   createDrs, nativeDpr, bindStandardHotkeys, exportHiResPNG, stampName,
   toggleFullscreen, injectModePanel, mountChrome, updateHint, GLSL_HEAT, GLSL_AGX,
-} from "../engine.js?v=13";
+} from "../engine.js?v=14";
 
 export const VIEW_PRESETS = [
   { name: "Infinite Nave",    zOff: 0.0,  xOff: 0.00, yOff: 0.00, yaw: 0.00,  pitch: 0.02, zoom: 1.00, focus: 2.65 },

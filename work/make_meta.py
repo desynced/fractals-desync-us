@@ -10,7 +10,7 @@ import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SITE = os.path.join(ROOT, "site")
-ASSET_V = "13"
+ASSET_V = "14"
 
 ENTRIES = [
     {
@@ -50,27 +50,33 @@ ENTRIES = [
     },
     {
         "index": "06",
-        "slug": "lwe-lattice-horizon",
-        "title": "LWE Lattice Horizon",
-        "desc": "06 // LWE Lattice Horizon by Joseph Ball: a 3D projection of Learning With Errors (B*z + e mod q) with unimodular basis shear, Gaussian error sigma, modulus q fold, exact largest-singular-value Lipschitz bounds, Babai vs shortest-error overlay, and a continuous Primal / Dual Fourier crossfade.",
-        "alt": "LWE Lattice Horizon raymarched 3D fractal preview in a green terminal frame",
+        "slug": "hyperbolic-modular-honeycomb",
+        "title": "Hyperbolic H3 Modular Honeycomb",
+        "desc": "06 // Hyperbolic H3 Modular Honeycomb by Joseph Ball: a real-time raymarched arithmetic geodesic labyrinth in upper half-space H^3, folded by the Picard group PSL(2, Z[i]) and PSL(2, Z) modular slices, with geodesic arch tubes, Ford spheres, horosphere cusp glow, ART / MATH / DEBUG modes, and 5 palettes in WebGL2.",
+        "alt": "Hyperbolic H3 Modular Honeycomb raymarched fractal preview in a green terminal frame",
     },
     {
         "index": "07",
-        "slug": "hyperbolic-modular-honeycomb",
-        "title": "Hyperbolic H3 Modular Honeycomb",
-        "desc": "07 // Hyperbolic H3 Modular Honeycomb by Joseph Ball: a real-time raymarched arithmetic geodesic labyrinth in upper half-space H^3, folded by the Picard group PSL(2, Z[i]) and PSL(2, Z) modular slices, with geodesic arch tubes, Ford spheres, horosphere cusp glow, ART / MATH / DEBUG modes, and 5 palettes in WebGL2.",
-        "alt": "Hyperbolic H3 Modular Honeycomb raymarched fractal preview in a green terminal frame",
+        "slug": "lwe-lattice-horizon",
+        "title": "LWE Lattice Horizon",
+        "desc": "07 // LWE Lattice Horizon by Joseph Ball: a 3D projection of Learning With Errors (B*z + e mod q) with unimodular basis shear, Gaussian error sigma, modulus q fold, exact largest-singular-value Lipschitz bounds, Babai vs shortest-error overlay, and a continuous Primal / Dual Fourier crossfade.",
+        "alt": "LWE Lattice Horizon raymarched 3D fractal preview in a green terminal frame",
+    },
+    {
+        "index": "08",
+        "slug": "delay-differential-silk-attractor",
+        "title": "Delay-Differential Silk Attractor",
+        "desc": "08 // Delay-Differential Silk Attractor by Joseph Ball: a live WebGL2 GPU point-splat of Mackey-Glass, Ikeda, and sine-delay attractors in Takens delay coordinates, plus Chua double-scroll filaments, with progressive additive HDR accumulation, log-density AgX tone mapping, velocity and curvature spectral coloring, MATH false-color, and a DEBUG density heatmap.",
+        "alt": "Delay-Differential Silk Attractor GPU point-splat preview in a green terminal frame",
     },
 ]
 
 INDEX_DESC = (
-    "An interactive directory of 7 fractals by Joseph Ball, rendered live in WebGL2: "
-    "Twin-Spiral Kleinian Column, Henon-Atanh Bifolium Totem, 3D Mandelbox Cathedral, "
-    "4D Quaternion Julia Sculpture, Apollonian Crystal Tunnel, LWE Lattice Horizon, "
-    "and Hyperbolic H3 Modular Honeycomb."
+    "An interactive directory of 8 fractals by Joseph Ball, rendered live in WebGL2. "
+    "The index climbs from 2D complex-plane maps (01-02) through 3D Euclidean folding and 4D quaternion slices (03-04), "
+    "conformal sphere inversions and hyperbolic H3 reflections (05-06), then modular crypto lattices and chaotic delay-differential phase-space flows (07-08)."
 )
-INDEX_ALT = "fractals.desync.us index showing 7 interactive fractals in a green terminal frame"
+INDEX_ALT = "fractals.desync.us index showing 8 interactive fractals in a green terminal frame"
 
 CSS_LINKS = [
     "/styles.css",
@@ -79,8 +85,9 @@ CSS_LINKS = [
     "/fractals/mandelbox-cathedral/viewer.css",
     "/fractals/quaternion-julia-4d/viewer.css",
     "/fractals/apollonian-crystal-tunnel/viewer.css",
-    "/fractals/lwe-lattice-horizon/viewer.css",
     "/fractals/hyperbolic-modular-honeycomb/viewer.css",
+    "/fractals/lwe-lattice-horizon/viewer.css",
+    "/fractals/delay-differential-silk-attractor/viewer.css",
     "/fractals/viewer-shared.css",
 ]
 
@@ -101,6 +108,13 @@ BODY = """<body>
     <div class="terminal-content">
       <div class="dir-intro">
         <p class="dir-line"><span class="prompt">&gt;</span> index of interactive fractals by Joseph Ball</p>
+        <div class="dir-progress">
+          <p>The directory climbs cleanly in dimension and math from 01 through 08.</p>
+          <p>01-02 stay on the 2D complex plane: Mobius / Kleinian limit sets, then iterated complex maps with branch cuts and domain warps.</p>
+          <p>03-04 step into 3D Euclidean folding (Mandelbox), then 4D hypercomplex quaternion slices.</p>
+          <p>05-06 move from conformal 3D sphere inversions (Apollonian) into non-Euclidean hyperbolic H3 reflections (Picard modular honeycomb).</p>
+          <p>07-08 leave classic fractals for discrete modular crypto lattices with Fourier duality (LWE) and continuous chaotic phase-space flows (Delay-Differential Silk Attractor).</p>
+        </div>
         <p class="dir-meta" id="dirMeta"></p>
       </div>
       <ol class="dir-list" id="dirList" role="list"></ol>

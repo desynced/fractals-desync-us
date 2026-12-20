@@ -1,4 +1,4 @@
-/* LWE Lattice Horizon (06) - WebGL2 multi-pass raymarched post-quantum visualization for fractals.desync.us.
+/* LWE Lattice Horizon (07) - WebGL2 multi-pass raymarched post-quantum visualization for fractals.desync.us.
  * Genuine 3D Learning With Errors (B*z + e mod q) lattice geometry:
  *   - Exact unimodular basis shear B(skew) with det(B) = 1 (Good Basis -> Bad Basis SVP orthogonality defect)
  *   - Per-cell Irwin-Hall Gaussian LWE error perturbation e(z) * sigma
@@ -7,12 +7,12 @@
  *   - Multi-pass RGBA16F HDR optical pipeline: reflections, chromatic dispersion, separable bloom, ACES, 32x progressive DoF.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=13";
-import { createHashState } from "../hash-state.js?v=13";
+import { PANEL_HTML } from "./panel.js?v=14";
+import { createHashState } from "../hash-state.js?v=14";
 import {
   createDrs, nativeDpr, bindStandardHotkeys, exportHiResPNG, stampName,
   toggleFullscreen, injectModePanel, mountChrome, updateHint, GLSL_HEAT, buildLweBasis,
-} from "../engine.js?v=13";
+} from "../engine.js?v=14";
 
 export const PRESETS = [
   { name: "Quantum Horizon",    dualMix: 0.0, sigma: 0.28, skew: 0.45, modQ: 0.65, bloom: 1.05, zoom: 1.00, yaw: 0.14,  pitch: -0.06, focus: 3.4 },
@@ -1478,7 +1478,7 @@ void main() {
     onToggleUI: () => setUIVisible(!uiVisible),
     getTelemetry: () => {
       const basis = buildLweBasis(state.skew);
-      return "06 LWE  " + (["ART","MATH","DEBUG"][visMode]) +
+      return "07 LWE  " + (["ART","MATH","DEBUG"][visMode]) +
         (heatOn ? "  HEAT" : "") +
         "  sigma " + state.sigma.toFixed(2) +
         "  skew " + state.skew.toFixed(2) +

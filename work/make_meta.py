@@ -119,6 +119,7 @@ BODY = """<body>
       </div>
       <ol class="dir-list" id="dirList" role="list"></ol>
       <p class="dir-foot" id="dirFoot"><span class="keys">up / down</span> or <span class="keys">j k</span> to move / <span class="keys">Enter</span> to open / drag to pan / scroll to zoom</p>
+      <p class="dir-foot" id="dirPrivacy">Privacy: zero cookies, zero analytics, zero third-party requests - runs 100% locally in your browser.</p>
     </div>
   </section>
 </main>

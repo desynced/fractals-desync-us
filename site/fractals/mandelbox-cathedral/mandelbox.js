@@ -4,13 +4,13 @@
  * accumulated volumetric light shafts.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=14";
-import { createHashState } from "../hash-state.js?v=14";
+import { PANEL_HTML } from "./panel.js?v=15";
+import { createHashState } from "../hash-state.js?v=15";
 import {
   createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=14";
+} from "../engine.js?v=15";
 
 export const VIEW_PRESETS = [
   { name: "Cathedral Nave", dist: 5.35, yaw: 0.56, pitch: 0.30, target: [0.0, 0.0, 0.0] },
@@ -706,10 +706,18 @@ void main() {
     setR("glow", state.glow, Math.round(state.glow * 100) + "%");
     setR("speed", state.speed, state.speed.toFixed(2) + "x");
 
-    host.querySelectorAll("#viewSeg button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.view) === state.view)));
-    host.querySelectorAll("#qualSeg button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.qual) === state.qual)));
-    host.querySelectorAll("#matSeg button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.mat) === state.mat)));
-    host.querySelectorAll("#palPresets button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.pal) === state.pal)));
+    const mark = (sel, onFn) => {
+      host.querySelectorAll(sel).forEach((b) => {
+        const pressed = !!onFn(b);
+        b.setAttribute("aria-pressed", String(pressed));
+        b.classList.toggle("active", pressed);
+      });
+    };
+    mark("#viewSeg button", (b) => Number(b.dataset.view) === state.view);
+    mark("#qualSeg button", (b) => Number(b.dataset.qual) === state.qual);
+    mark("#matSeg button", (b) => Number(b.dataset.mat) === state.mat);
+    mark("#palPresets button", (b) => Number(b.dataset.pal) === state.pal);
+    mark("#modeViewSeg button", (b) => Number(b.dataset.vismode) === visMode);
     const pb = $("playBtn");
     if (pb) {
       pb.setAttribute("aria-pressed", String(state.anim));
@@ -803,7 +811,7 @@ void main() {
     getTelemetry: () => {
       const cam = getCamera();
       return "03 MANDELBOX  " + (["ART","MATH","DEBUG"][visMode]) +
-        (heatOn ? "  HEAT" : "") +
+        ((heatOn || visMode === 2) ? "  HEAT" : "") +
         "  twist " + state.twist.toFixed(2) +
         "  mat " + (state.mat ? "matte" : "metal") +
         "  drs " + drs.scale().toFixed(2) +

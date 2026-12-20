@@ -4,13 +4,13 @@
  * No hard-cut regions, no pixel stipple. Same viewer architecture as entry 01 (scoped DOM,
  * AbortController listeners, unmount frees the GL context). MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=14";
-import { createHashState } from "../hash-state.js?v=14";
+import { PANEL_HTML } from "./panel.js?v=15";
+import { createHashState } from "../hash-state.js?v=15";
 import {
   createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=14";
+} from "../engine.js?v=15";
 
 export const VIEW_PRESETS = [
   { name: "Full Totem", center: [-0.45, 0.0], zoom: 1.0 },
@@ -85,7 +85,8 @@ vec3 pal(float t){
   return palN(t, vec3(0.0,0.0,0.52), vec3(1.0,1.0,0.96), vec3(1.0,0.71,0.0), vec3(0.61,0.0,0.0));
 }
 vec2 catanhDeriv(vec2 w){
-  vec2 den = vec2(1.0 - dot(w,w), -2.0*w.x*w.y);
+  vec2 w2 = cmul(w, w);
+  vec2 den = vec2(1.0 - w2.x, -w2.y);
   return cdiv(vec2(1.0, 0.0), den);
 }
 // returns vec4(logTrap, smoothEsc, escaped, acc)
@@ -575,7 +576,11 @@ void main(){
   // ------------------------------------------------------------ UI bind -----
   const panel = $("panel");
   function setPressed(container, attr, value) {
-    container.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[attr] === String(value))));
+    container.querySelectorAll("button").forEach((b) => {
+      const pressed = b.dataset[attr] === String(value);
+      b.setAttribute("aria-pressed", String(pressed));
+      b.classList.toggle("active", pressed);
+    });
   }
   function paintRange(el) {
     const min = +el.min, max = +el.max;
@@ -673,7 +678,7 @@ void main(){
     onHeat: (v) => { heatOn = v; if (accum) accum.reset(); render(); },
     onToggleUI: () => setUIVisible(!uiVisible),
     getTelemetry: () => "02 HENON  " + (["ART","MATH","DEBUG"][visMode]) +
-      (heatOn ? "  HEAT" : "") +
+      ((heatOn || visMode === 2) ? "  HEAT" : "") +
       "  viz " + (state.viz ? "lyapunov" : "trap") +
       "  cuts " + (state.cuts ? "on" : "off") +
       "  beta 0.80  drs " + drs.scale().toFixed(2),

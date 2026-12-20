@@ -1,17 +1,17 @@
 /* Hyperbolic H3 Modular Honeycomb (06) - WebGL2 raymarched arithmetic geodesic labyrinth.
  * Upper half-space H^3 (z > 0) folded by the Picard modular group PSL(2, Z[i]):
- * Gaussian-integer lattice translations, unit hemisphere inversion, and fundamental
+ * Gaussian-integer lattice translations, unit-sphere inversion, and fundamental
  * domain reflections. A second mode extrudes the PSL(2, Z) modular tessellation as
  * a slice. Ford spheres and a cusp horosphere sit on the ideal boundary.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=14";
-import { createHashState } from "../hash-state.js?v=14";
+import { PANEL_HTML } from "./panel.js?v=15";
+import { createHashState } from "../hash-state.js?v=15";
 import {
   createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=14";
+} from "../engine.js?v=15";
 
 export const VIEW_PRESETS = [
   { name: "Arch Nave",      dist: 3.55, yaw: 0.00, pitch: 0.22, target: [0.00, 0.55, 0.98], group: 0, cusp: 0.52 },
@@ -756,7 +756,7 @@ void main() {
     setR("zoom", zoomToSlider(state.zoom), state.zoom.toFixed(2) + "x");
     setR("thick", state.thick, state.thick.toFixed(3));
     setR("cusp", state.cusp, state.cusp.toFixed(2));
-    setR("twist", state.twist, state.twist.toFixed(2) + " rad");
+    setR("twist", state.twist, state.twist.toFixed(2));
     setR("metric", state.metric, state.metric.toFixed(2));
     setR("glow", state.glow, Math.round(state.glow * 100) + "%");
     setR("speed", state.speed, state.speed.toFixed(2) + "x");
@@ -869,7 +869,7 @@ void main() {
     getTelemetry: () => {
       const cam = getCamera();
       return "06 HYPERBOLIC  " + (["ART","MATH","DEBUG"][visMode]) +
-        (heatOn ? "  HEAT" : "") +
+        ((heatOn || visMode === 2) ? "  HEAT" : "") +
         "  " + (state.group ? "PSL(2,Z)" : "PSL(2,Z[i])") +
         "  thick " + state.thick.toFixed(3) +
         "  cusp " + state.cusp.toFixed(2) +

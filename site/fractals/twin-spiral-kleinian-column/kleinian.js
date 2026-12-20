@@ -7,13 +7,13 @@
  * Port of Joseph Ball's Shadertoy (Common + Buffer A + Image). MIT, (c) 2026 Joseph Ball.
  * Shadertoy's Buffer A texel state and bitmap HUD are replaced by JS state + HTML controls.
  */
-import { PANEL_HTML } from "./panel.js?v=14";
-import { createHashState } from "../hash-state.js?v=14";
+import { PANEL_HTML } from "./panel.js?v=15";
+import { createHashState } from "../hash-state.js?v=15";
 import {
   createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=14";
+} from "../engine.js?v=15";
 
 export const VIEW_PRESETS = [
   { name: "Full Composition", center: [0.0, 0.0], zoom: 1.0 },
@@ -208,7 +208,11 @@ vec3 evaluateFractal(vec2 p, float t, bool stipOn, float palShift) {
     float animPhase = 0.20 * uBreath * sin(t * 0.35);
     vec2  cJ        = vec2(uCJ.x + 0.0014 * uBreath * sin(t * 0.32), uCJ.y + 0.0008 * uBreath * cos(t * 0.27));
     // Exact repelling spiral fixed point of z^2 + cJ
-    vec2  zStar     = spiralFixedPoint(uCJ);
+    vec2  zStar     = spiralFixedPoint(cJ);
+    // Full-frame Julia orbit so MATH / DEBUG heatmaps stay meaningful off the spiral disks.
+    if (uHeat == 1 || uMode != 0) {
+        evalJuliaSpiral(s, cJ, uMaxIter);
+    }
 
     // ========================================================================
     // 1. CENTRAL KLEINIAN STACKED-DISC COLUMN & SOLID MAROON CORE (Front-to-Back)
@@ -456,6 +460,8 @@ void main() {
         vec3 mathCol = mix(vec3(0.03, 0.06, 0.20), vec3(0.10, 0.92, 0.78), tIter);
         mathCol = mix(mathCol, vec3(1.00, 0.84, 0.18), smoothstep(0.55, 1.0, tIter));
         col = mix(col * 0.18, mathCol, 0.88);
+        fragColor = vec4(col, 1.0);
+        return;
     }
 
     // Subtle crisp output polish
@@ -810,7 +816,11 @@ void main() {
   // ------------------------------------------------------------ UI bind -----
   const panel = $("panel");
   function setPressed(container, attr, value) {
-    container.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[attr] === String(value))));
+    container.querySelectorAll("button").forEach((b) => {
+      const pressed = b.dataset[attr] === String(value);
+      b.setAttribute("aria-pressed", String(pressed));
+      b.classList.toggle("active", pressed);
+    });
   }
   function paintRange(el) {
     const min = +el.min, max = +el.max;
@@ -849,7 +859,9 @@ void main() {
     setPressed($("ssSeg"), "ss", state.ss);
     const cur = [state.c0, state.c1, state.c2, state.c3].map((c) => c.toUpperCase()).join(",");
     $("palPresets").querySelectorAll("button").forEach((b) => {
-      b.setAttribute("aria-pressed", String(PALETTE_PRESETS[+b.dataset.pal].colors.join(",") === cur));
+      const pressed = PALETTE_PRESETS[+b.dataset.pal].colors.join(",") === cur;
+      b.setAttribute("aria-pressed", String(pressed));
+      b.classList.toggle("active", pressed);
     });
   }
 
@@ -922,7 +934,7 @@ void main() {
     onHeat: (v) => { heatOn = v; if (accum) accum.reset(); render(); },
     onToggleUI: () => setUIVisible(!uiVisible),
     getTelemetry: () => "01 KLEINIAN  " + (["ART","MATH","DEBUG"][visMode]) +
-      (heatOn ? "  HEAT" : "") +
+      ((heatOn || visMode === 2) ? "  HEAT" : "") +
       "  zoom " + state.zoom.toFixed(2) +
       "  stip " + (state.stip ? "on" : "off") +
       "  drs " + drs.scale().toFixed(2),

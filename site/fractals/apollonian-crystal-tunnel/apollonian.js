@@ -1,15 +1,15 @@
 /* Apollonian Crystal Tunnel (05) - WebGL2 multi-pass raymarched viewer for fractals.desync.us.
  * Inside-the-world infinite 3D Apollonian sphere-inversion gasket carved along a sinusoidal tunnel path,
- * with helical tunnel twist, 2-bounce reflections, chromatic RGB glass dispersion, separable half-res
- * HDR optical bloom, ACES filmic tone mapping, and progressive temporal subpixel AA + DoF bokeh.
+ * with helical tunnel twist, one traced reflection plus an environment second bounce, chromatic RGB glass dispersion, separable half-res
+ * HDR optical bloom, AgX tone mapping, and progressive temporal subpixel AA + DoF bokeh.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=14";
-import { createHashState } from "../hash-state.js?v=14";
+import { PANEL_HTML } from "./panel.js?v=15";
+import { createHashState } from "../hash-state.js?v=15";
 import {
   createDrs, nativeDpr, bindStandardHotkeys, exportHiResPNG, stampName,
   toggleFullscreen, injectModePanel, mountChrome, updateHint, GLSL_HEAT, GLSL_AGX,
-} from "../engine.js?v=14";
+} from "../engine.js?v=15";
 
 export const VIEW_PRESETS = [
   { name: "Infinite Nave",    zOff: 0.0,  xOff: 0.00, yOff: 0.00, yaw: 0.00,  pitch: 0.02, zoom: 1.00, focus: 2.65 },
@@ -561,7 +561,7 @@ void main() {
   fragColor = vec4(outCol, 1.0);
 }`;
 
-  // Pass 3: Optical Composite (Chromatic Edge Aberration + Additive HDR Bloom + Vignette + ACES Filmic)
+  // Pass 3: Optical Composite (Chromatic Edge Aberration + Additive HDR Bloom + Vignette + AgX)
   const FRAG_COMP = `#version 300 es
 precision highp float;
 in vec2 vUv;
@@ -980,7 +980,7 @@ void main() {
       const dx = e.clientX - lastX, dy = e.clientY - lastY;
       lastX = e.clientX; lastY = e.clientY;
       state.yawOff -= dx * 0.0052;
-      state.pitchOff = clamp(state.pitchOff + dy * 0.0046, -1.15, 1.15);
+      state.pitchOff = clamp(state.pitchOff + dy * 0.0046, -1.25, 1.25);
       resetAccum();
       render(false);
     } else if (ptrs.size === 2) {
@@ -1137,18 +1137,18 @@ void main() {
       const vEl = panel.querySelector(`[data-val="${k}"]`);
       if (vEl && fmt[k]) vEl.textContent = fmt[k](state[k]);
     });
-    panel.querySelectorAll("#modeSeg button").forEach((b) => {
-      b.setAttribute("aria-pressed", String(Number(b.dataset.mode) === state.mode));
-    });
-    panel.querySelectorAll("#viewSeg button").forEach((b) => {
-      b.setAttribute("aria-pressed", String(Number(b.dataset.view) === state.view));
-    });
-    panel.querySelectorAll("#qualSeg button").forEach((b) => {
-      b.setAttribute("aria-pressed", String(Number(b.dataset.qual) === state.qual));
-    });
-    panel.querySelectorAll("#palPresets button").forEach((b) => {
-      b.setAttribute("aria-pressed", String(Number(b.dataset.pal) === state.pal));
-    });
+    const mark = (sel, onFn) => {
+      panel.querySelectorAll(sel).forEach((b) => {
+        const pressed = !!onFn(b);
+        b.setAttribute("aria-pressed", String(pressed));
+        b.classList.toggle("active", pressed);
+      });
+    };
+    mark("#modeSeg button", (b) => Number(b.dataset.mode) === state.mode);
+    mark("#viewSeg button", (b) => Number(b.dataset.view) === state.view);
+    mark("#qualSeg button", (b) => Number(b.dataset.qual) === state.qual);
+    mark("#palPresets button", (b) => Number(b.dataset.pal) === state.pal);
+    mark("#modeViewSeg button", (b) => Number(b.dataset.vismode) === visMode);
     const pb = $("playBtn");
     if (pb) {
       pb.textContent = state.anim ? "|| Pause" : "> Play";
@@ -1263,7 +1263,7 @@ void main() {
     onHeat: (v) => { heatOn = v; resetAccum(); render(false); },
     onToggleUI: () => setUIVisible(!uiVisible),
     getTelemetry: () => "05 APOLLONIAN  " + (["ART","MATH","DEBUG"][visMode]) +
-      (heatOn ? "  HEAT" : "") +
+      ((heatOn || visMode === 2) ? "  HEAT" : "") +
       "  inv " + state.invScale.toFixed(3) +
       "  disp " + state.dispersion.toFixed(2) +
       "  bloom " + state.bloom.toFixed(2) +

@@ -1,4 +1,8 @@
 /* Shared viewer chrome for Pass 1: telemetry, modes, mobile [H], drawer. */
+.stage #modeViewSeg button[aria-pressed=true],
+.stage #modeViewSeg button.active {
+  background: #0f0; color: #000; border-color: #0f0; font-weight: bold;
+}
 .stage .telemetry {
   position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 12;
   padding: 6px 10px;

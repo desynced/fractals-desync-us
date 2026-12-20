@@ -104,7 +104,8 @@ input[type=range]:focus-visible { outline: 2px solid #0f0; outline-offset: 2px; 
   transition: background-color .2s ease-in-out, box-shadow .2s ease-in-out;
 }
 .seg button:hover, .seg2 button:hover { background: rgba(0, 255, 0, 0.1); }
-.seg button[aria-pressed=true], .seg2 button[aria-pressed=true] {
+.seg button[aria-pressed=true], .seg2 button[aria-pressed=true],
+.seg button.active, .seg2 button.active {
   background: #0f0; color: #000; border-color: #0f0; font-weight: bold;
 }
 
@@ -128,7 +129,8 @@ input[type=range]:focus-visible { outline: 2px solid #0f0; outline-offset: 2px; 
   color: #0f0; padding: 5px 10px 5px 6px; font: inherit; font-size: 12.5px; cursor: pointer;
 }
 .pal-presets button:hover { background: rgba(0, 255, 0, 0.1); }
-.pal-presets button[aria-pressed=true] { background: #0f0; color: #000; border-color: #0f0; font-weight: bold; }
+.pal-presets button[aria-pressed=true],
+.pal-presets button.active { background: #0f0; color: #000; border-color: #0f0; font-weight: bold; }
 .swatch { width: 34px; height: 14px; display: inline-block; border: 1px solid rgba(0, 0, 0, 0.6); }
 
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }

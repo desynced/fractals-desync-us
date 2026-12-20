@@ -358,7 +358,9 @@ void main() {
     float filigree = (uMat == 1) ? 0.28 : 1.0;
     lit += pal.glowCol * (f4 * 0.42 + f2 * 0.18) * uGlow * (0.35 + 0.65 * ao) * filigree;
     if (uMode == 1) {
-      lit = mix(lit, pal.highlight * (0.25 + 0.75 * f1) + pal.rim * f3, 0.55);
+      vec3 mathCol = pal.highlight * (0.20 + 0.80 * f1) + pal.rim * f3;
+      mathCol = mix(mathCol, vec3(0.15, 0.95, 0.78), clamp(f4, 0.0, 1.0));
+      lit = mix(lit * 0.18, mathCol, 0.88);
     }
 
     float fog = 1.0 - exp(-t * t * 0.015);

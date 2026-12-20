@@ -448,11 +448,14 @@ void main() {
     }
 
     if (uHeat == 1 || uMode == 2) {
-        fragColor = vec4(heatRamp(float(gSteps) / 220.0), 1.0);
+        fragColor = vec4(heatRamp(float(gSteps) / float(max(uMaxIter, 1))), 1.0);
         return;
     }
     if (uMode == 1) {
-        col = mix(col, vec3(col.b, col.g, col.r), 0.25);
+        float tIter = clamp(float(gSteps) / float(max(uMaxIter, 1)), 0.0, 1.0);
+        vec3 mathCol = mix(vec3(0.03, 0.06, 0.20), vec3(0.10, 0.92, 0.78), tIter);
+        mathCol = mix(mathCol, vec3(1.00, 0.84, 0.18), smoothstep(0.55, 1.0, tIter));
+        col = mix(col * 0.18, mathCol, 0.88);
     }
 
     // Subtle crisp output polish

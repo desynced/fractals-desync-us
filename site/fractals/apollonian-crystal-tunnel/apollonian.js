@@ -13,7 +13,7 @@ import {
 
 export const VIEW_PRESETS = [
   { name: "Infinite Nave",    zOff: 0.0,  xOff: 0.00, yOff: 0.00, yaw: 0.00,  pitch: 0.02, zoom: 1.00, focus: 2.65 },
-  { name: "Prism Vault",      zOff: 4.15, xOff: 0.14, yOff: -0.09, yaw: -0.26, pitch: 0.16, zoom: 1.28, focus: 1.95 },
+  { name: "Prism Vault",      zOff: 4.15, xOff: 0.14, yOff: -0.09, yaw: -0.26, pitch: 0.16, zoom: 1.28, focus: 1.96 },
   { name: "Deep Singularity", zOff: 8.60, xOff: -0.10, yOff: 0.08, yaw: 0.18,  pitch: -0.10, zoom: 0.86, focus: 3.10 },
 ];
 
@@ -459,21 +459,29 @@ void main() {
       vec3 irid = prismSpectrum(NdotV * 2.4 + t1 * 1.1 + p.z * 0.18);
       dispCol = vec3(cR, cG, cB) * (0.40 * uDispersion) + irid * (pow(1.0 - NdotV, 2.2) * (0.35 * uDispersion * uDispersion + 0.25 * uDispersion));
     }
-    if (uMode == 1) {
-      col = mix(col, glowCol * clamp(log(max(hitScale, 1.0)) * 0.18, 0.0, 1.0), 0.45);
-    }
 
     col = direct * ao + (reflCol * (0.42 + 0.38 * fres) + dispCol * (0.28 + 0.72 * fres)) * fres;
+
+    // MATH: false-color the accumulated inversion scale so it reads clearly vs ART.
+    if (uMode == 1) {
+      float s = clamp(log(max(hitScale, 1.0)) / 5.5, 0.0, 1.0);
+      vec3 mathCol;
+      if (s < 0.33) mathCol = mix(vec3(0.08, 0.02, 0.28), vec3(0.92, 0.08, 0.62), s / 0.33);
+      else if (s < 0.66) mathCol = mix(vec3(0.92, 0.08, 0.62), vec3(1.00, 0.55, 0.08), (s - 0.33) / 0.33);
+      else mathCol = mix(vec3(1.00, 0.55, 0.08), vec3(1.00, 0.95, 0.28), (s - 0.66) / 0.34);
+      float lit = 0.42 + 0.58 * clamp(diff1 * att1 * 0.85 + 0.25, 0.0, 1.0);
+      col = mathCol * lit;
+    }
 
     // Deep atmospheric tunnel recession into dark void + tight luminous core
     float fogAmt = 1.0 - exp(-t * t * 0.016 - t * 0.065);
     vec3 deepFog = mix(fogCol * 0.45, envRadiance(rd, fogCol, glowCol, 0.0), 0.55);
-    col = mix(col, deepFog, clamp(fogAmt, 0.0, 0.96));
+    col = mix(col, deepFog, clamp(fogAmt, 0.0, 0.96) * ((uMode == 1) ? 0.35 : 1.0));
   } else {
     col = envRadiance(rd, pFog0, pGlow0, 0.0);
   }
 
-  col += min(volGlow, vec3(0.45));
+  if (uMode != 1) col += min(volGlow, vec3(0.45));
   col = max(col, vec3(0.0));
   if (uHeat == 1 || uMode == 2) {
     col = heatRamp(float(gSteps) / float(max(maxSteps, 1)));
@@ -879,7 +887,7 @@ void main() {
     gl.uniform1i(UBH.uTex, 0);
     gl.uniform2f(UBH.uTexelSize, 1.0 / bloomW, 1.0 / bloomH);
     gl.uniform1i(UBH.uIsFloat, useFloatFbo ? 1 : 0);
-    gl.uniform1f(UBH.uBloom, state.bloom);
+    gl.uniform1f(UBH.uBloom, (visMode == 1 || visMode == 2 || heatOn) ? 0.0 : state.bloom);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // Pass 2B: Half-res Vertical Gaussian Bloom
@@ -903,7 +911,7 @@ void main() {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, bloomTex[1]);
     gl.uniform1i(UC.uBloomTex, 1);
-    gl.uniform1f(UC.uBloom, state.bloom);
+    gl.uniform1f(UC.uBloom, (visMode == 1 || visMode == 2 || heatOn) ? 0.0 : state.bloom);
     gl.uniform1i(UC.uIsFloat, useFloatFbo ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
@@ -1032,6 +1040,7 @@ void main() {
       } else if (e.key === "v" || e.key === "V") {
         state.view = (state.view + 1) % VIEW_PRESETS.length;
         state.yawOff = 0; state.pitchOff = 0; state.zoom = 1.0; state.zFree = 0;
+        state.focusDist = VIEW_PRESETS[state.view].focus;
         syncUI(); resetAccum(); render(false);
         toast("View: " + VIEW_PRESETS[state.view].name);
       }
@@ -1186,6 +1195,7 @@ void main() {
       on(b, "click", () => {
         state.view = Number(b.dataset.view);
         state.yawOff = 0; state.pitchOff = 0; state.zoom = 1.0; state.zFree = 0;
+        state.focusDist = (VIEW_PRESETS[state.view] || VIEW_PRESETS[0]).focus;
         syncUI(); resetAccum(); render(false);
       });
     });

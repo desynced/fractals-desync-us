@@ -161,6 +161,12 @@ vec3 shade(vec2 frag){
     float t = clamp(0.5 + 0.35 * lt, 0.0, 1.0);
     vec3 ly = pal(t);
     if (o.z < 0.5) ly *= 0.35;
+    if (uMode == 1) {
+      float e = clamp(esc / 72.0, 0.0, 1.0);
+      vec3 mathCol = mix(vec3(0.04, 0.08, 0.22), vec3(0.15, 0.95, 0.70), e);
+      mathCol = mix(mathCol, vec3(1.00, 0.82, 0.20), smoothstep(0.55, 1.0, e));
+      ly = mix(ly * 0.20, mathCol, 0.86);
+    }
     return ly;
   }
   float lx = orbit(planeAt(frag + vec2(1.0, 0.0))).x;
@@ -200,7 +206,10 @@ vec3 shade(vec2 frag){
     col = mix(col, vec3(1.0, 0.92, 0.35), slit * 0.85);
   }
   if (uMode == 1) {
-    col = mix(col, pal(esc * 0.04), 0.35);
+    float e = clamp(esc / 72.0, 0.0, 1.0);
+    vec3 mathCol = mix(vec3(0.04, 0.08, 0.22), vec3(0.15, 0.95, 0.70), e);
+    mathCol = mix(mathCol, vec3(1.00, 0.82, 0.20), smoothstep(0.55, 1.0, e));
+    col = mix(col * 0.20, mathCol, 0.86);
   }
   return col;
 }

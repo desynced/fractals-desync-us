@@ -7,12 +7,12 @@
  *   - Multi-pass RGBA16F HDR optical pipeline: reflections, chromatic dispersion, separable bloom, ACES, 32x progressive DoF.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=15";
-import { createHashState } from "../hash-state.js?v=15";
+import { PANEL_HTML } from "./panel.js?v=16";
+import { createHashState } from "../hash-state.js?v=16";
 import {
   createDrs, nativeDpr, bindStandardHotkeys, exportHiResPNG, stampName,
   toggleFullscreen, injectModePanel, mountChrome, updateHint, GLSL_HEAT, buildLweBasis,
-} from "../engine.js?v=15";
+} from "../engine.js?v=16";
 
 export const PRESETS = [
   { name: "Quantum Horizon",    dualMix: 0.0, sigma: 0.28, skew: 0.45, modQ: 0.65, bloom: 1.05, zoom: 1.00, yaw: 0.14,  pitch: -0.06, focus: 3.4 },
@@ -595,6 +595,9 @@ void main() {
     }
     t += clamp(hi.d * 0.86, 0.018, 0.95);
     if (t > maxDist) break;
+    // Near-full fog opacity: remaining geometry is already mixed ~97% into the
+    // horizon, so open-corridor rays can stop instead of burning max steps.
+    if (1.0 - exp(-t * t * 0.011 - t * 0.055) >= 0.97) break;
   }
 
   vec3 col;
@@ -656,23 +659,36 @@ void main() {
 
     float fogAmt = 1.0 - exp(-t * t * 0.011 - t * 0.055);
     vec3 horizon = envHorizon(rd, fogCol, latticeCol, noiseCol);
-    col = mix(col, horizon, clamp(fogAmt, 0.0, 0.97));
-    if (hitInfo.matId > 0.5 && hitInfo.matId < 1.5) {
-      float aerial = exp(-t * (0.08 + 0.22 * clamp(uModQ / 1.5, 0.0, 1.0)));
-      float fresWire = pow(1.0 - NdotV, 2.2);
-      col *= mix(0.55, 1.0, aerial);
-      col += latticeCol * fresWire * 0.18 * aerial;
-    }
-    if (uMode == 1) {
-      vec3 mathCol = mix(latticeCol, noiseCol, errT);
-      mathCol = mix(mathCol, vec3(1.00, 0.84, 0.18), clamp(hitInfo.vorEdge * 6.0, 0.0, 1.0));
-      col = mix(col * 0.22, mathCol, 0.84);
+    if (uMode != 1) {
+      col = mix(col, horizon, clamp(fogAmt, 0.0, 0.97));
+      if (hitInfo.matId > 0.5 && hitInfo.matId < 1.5) {
+        float aerial = exp(-t * (0.08 + 0.22 * clamp(uModQ / 1.5, 0.0, 1.0)));
+        float fresWire = pow(1.0 - NdotV, 2.2);
+        col *= mix(0.55, 1.0, aerial);
+        col += latticeCol * fresWire * 0.18 * aerial;
+      }
+    } else {
+      // MATH: darker indigo -> teal -> amber encoding error magnitude and
+      // lattice / Voronoi structure. vorEdge is d2-d1, so boundaries sit near 0.
+      float errM = clamp(hitInfo.errMag, 0.0, 1.0);
+      vec3 mathCol = mix(vec3(0.04, 0.05, 0.30), vec3(0.04, 0.54, 0.52), smoothstep(0.04, 0.42, errM));
+      mathCol = mix(mathCol, vec3(0.88, 0.50, 0.08), smoothstep(0.38, 0.88, errM));
+      float vorBound = exp(-hitInfo.vorEdge * 28.0);
+      mathCol = mix(mathCol, vec3(0.98, 0.76, 0.18), vorBound);
+      if (hitInfo.matId > 0.5 && hitInfo.matId < 1.5) {
+        mathCol = mix(mathCol, vec3(0.08, 0.58, 0.54), 0.42);
+      }
+      float ndl = max(dot(n, l1Dir), 0.0);
+      float shade = (0.22 + 0.78 * ao) * (0.32 + 0.68 * ndl);
+      col = mathCol * shade;
+      // Depth fog AFTER MATH shading so mid-ground and distant facets recede.
+      col = mix(col, horizon, clamp(fogAmt, 0.0, 0.97));
     }
   } else {
     col = envHorizon(rd, pFog0, pLat0, pNoise0);
   }
 
-  col += min(volGlow, vec3(0.85));
+  if (uMode == 0 && uHeat == 0) col += min(volGlow, vec3(0.85));
   col = max(col, vec3(0.0));
   if (uHeat == 1 || uMode == 2) {
     col = heatRamp(float(gSteps) / float(max(maxSteps, 1)));
@@ -1061,7 +1077,7 @@ void main() {
     gl.uniform1i(UBH.uTex, 0);
     gl.uniform2f(UBH.uTexelSize, 1.0 / bloomW, 1.0 / bloomH);
     gl.uniform1i(UBH.uIsFloat, useFloatFbo ? 1 : 0);
-    gl.uniform1f(UBH.uBloom, state.bloom);
+    gl.uniform1f(UBH.uBloom, (visMode !== 0 || heatOn) ? 0.0 : state.bloom);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // Pass 2B: Half-res Vertical Gaussian Bloom
@@ -1085,7 +1101,7 @@ void main() {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, bloomTex[1]);
     gl.uniform1i(UC.uBloomTex, 1);
-    gl.uniform1f(UC.uBloom, state.bloom);
+    gl.uniform1f(UC.uBloom, (visMode !== 0 || heatOn) ? 0.0 : state.bloom);
     gl.uniform1i(UC.uIsFloat, useFloatFbo ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 

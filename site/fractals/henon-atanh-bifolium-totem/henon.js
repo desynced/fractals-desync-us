@@ -4,8 +4,13 @@
  * No hard-cut regions, no pixel stipple. Same viewer architecture as entry 01 (scoped DOM,
  * AbortController listeners, unmount frees the GL context). MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=11";
-import { createHashState } from "../hash-state.js?v=11";
+import { PANEL_HTML } from "./panel.js?v=12";
+import { createHashState } from "../hash-state.js?v=12";
+import {
+  createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
+  exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
+  updateHint, GLSL_HEAT, halton2,
+} from "../engine.js?v=12";
 
 export const VIEW_PRESETS = [
   { name: "Full Totem", center: [-0.45, 0.0], zoom: 1.0 },
@@ -16,7 +21,7 @@ export const DEFAULTS = Object.freeze({
   view: 0, zoom: 1.0, panX: 0, panY: 0,
   anim: true, speed: 1.0,
   morph: 0.0, warp: 0.0, gain: 1.0, trap: 1.0, sym: 1,
-  pal: 0, palShift: 0.0, ss: 0,
+  pal: 0, palShift: 0.0, ss: 0, viz: 0, cuts: 1,
 });
 
 export function mount(host, opts = {}) {
@@ -52,6 +57,9 @@ uniform float uMorph; uniform float uHenonWarp; uniform float uAtanhGain; unifor
 uniform int uSym; uniform float uBeta; uniform float uScale; uniform int uIter;
 uniform float uHA; uniform float uHB; uniform float uTime; uniform float uTrapScale; uniform int uJulia;
 uniform vec2 uSeedOff; uniform int uPal; uniform float uPalShift; uniform float uFreq; uniform float uSharp; uniform int uSS;
+uniform int uViz; uniform int uCuts; uniform int uMode; uniform int uHeat;
+uniform vec2 uJitter; uniform vec2 uTileOrigin; uniform vec2 uFullRes;
+int gSteps;
 vec2 cmul(vec2 a, vec2 b){ return vec2(a.x*b.x-a.y*b.y, a.x*b.y+a.y*b.x); }
 vec2 cdiv(vec2 a, vec2 b){ return vec2(a.x*b.x+a.y*b.y, a.y*b.x-a.x*b.y)/max(dot(b,b),1e-12); }
 vec2 clog(vec2 z){ return vec2(0.5*log(max(dot(z,z),1e-20)), atan(z.y, z.x)); }
@@ -76,6 +84,10 @@ vec3 pal(float t){
   if (uPal == 4) return palN(t, vec3(0.05,0.0,0.12), vec3(0.95,0.9,1.0), vec3(0.75,0.3,1.0), vec3(0.2,0.0,0.45));
   return palN(t, vec3(0.0,0.0,0.52), vec3(1.0,1.0,0.96), vec3(1.0,0.71,0.0), vec3(0.61,0.0,0.0));
 }
+vec2 catanhDeriv(vec2 w){
+  vec2 den = vec2(1.0 - dot(w,w), -2.0*w.x*w.y);
+  return cdiv(vec2(1.0, 0.0), den);
+}
 // returns vec4(logTrap, smoothEsc, escaped, acc)
 vec4 orbit(vec2 q){
   float m = uMorph;
@@ -85,11 +97,19 @@ vec4 orbit(vec2 q){
   if (uJulia == 1) { z = q * uScale; c = seed; } else { z = vec2(0.0); c = q * uScale + seed; }
   float minB = 1e5, acc = 0.0;
   float esc = -1.0; float r2 = 0.0;
+  float lyap = 0.0;
+  float jac = 1.0;
   int maxIt = uIter > 0 ? uIter : 72;
+  gSteps = 0;
   for (int i = 0; i < 200; i++){
     if (i >= maxIt) break;
-    vec2 w = safeAtanhIn(z * uBeta);
-    z = uAtanhGain * catanh(w) - cmul(z,z) + c;
+    gSteps = i + 1;
+    vec2 w = z * uBeta;
+    vec2 wSafe = safeAtanhIn(w);
+    vec2 dz = uAtanhGain * catanhDeriv(wSafe) * uBeta - 2.0 * z;
+    jac *= max(length(dz), 1e-6);
+    lyap += log(max(length(dz), 1e-6));
+    z = uAtanhGain * catanh(wSafe) - cmul(z,z) + c;
     r2 = dot(z,z);
     float r = sqrt(r2);
     float th = atan(z.y, z.x);
@@ -100,13 +120,18 @@ vec4 orbit(vec2 q){
     if (r2 > 256.0) { esc = float(i) + 1.0 - log2(max(0.5*log2(r2), 1e-4)); break; }
   }
   if (esc < 0.0) esc = float(maxIt);
+  float ftle = lyap / max(float(gSteps), 1.0);
+  if (uViz == 1) {
+    return vec4(ftle, esc, r2 > 256.0 ? 1.0 : 0.0, jac);
+  }
   return vec4(log(minB + 1e-5), esc, r2 > 256.0 ? 1.0 : 0.0, acc);
 }
 vec2 planeAt(vec2 frag){
-  float scl = uResolution.y;
-  float asp = uResolution.x / uResolution.y;
-  if (asp < 1.0) scl = uResolution.x * 0.80;
-  vec2 p = (frag - 0.5*uResolution) / scl / max(uZoom, 0.01) + uCenter;
+  vec2 res = (uFullRes.x > 1.0) ? uFullRes : uResolution;
+  float scl = res.y;
+  float asp = res.x / res.y;
+  if (asp < 1.0) scl = res.x * 0.80;
+  vec2 p = (frag - 0.5*res) / scl / max(uZoom, 0.01) + uCenter;
   if (uSym == 1) p.x = abs(p.x);
   else if (uSym == 2) {
     vec2 d = p - uSymC;
@@ -123,11 +148,21 @@ vec2 planeAt(vec2 frag){
   return p + uHenonWarp * (h - p);
 }
 uniform float uRelief; uniform float uDark; uniform float uEscMix; uniform float uValFloor; uniform float uInt;
+${GLSL_HEAT}
 vec3 shade(vec2 frag){
   vec2 q = planeAt(frag);
   vec4 o = orbit(q);
   float lt = o.x;
   float esc = o.y;
+  if (uHeat == 1 || uMode == 2) {
+    return heatRamp(float(gSteps) / 72.0);
+  }
+  if (uViz == 1) {
+    float t = clamp(0.5 + 0.35 * lt, 0.0, 1.0);
+    vec3 ly = pal(t);
+    if (o.z < 0.5) ly *= 0.35;
+    return ly;
+  }
   float lx = orbit(planeAt(frag + vec2(1.0, 0.0))).x;
   float ly = orbit(planeAt(frag + vec2(0.0, 1.0))).x;
   float gx = lx - lt, gy = ly - lt;
@@ -157,16 +192,27 @@ vec3 shade(vec2 frag){
   col = mix(escCol, col, trapAmt);
   // trap > 1 intensifies filament glow
   col += mix(vec3(1.0), base, 0.3) * fil * 0.5 * tBoost;
+  if (uCuts == 1) {
+    float cut = 1.0 / max(uBeta, 1e-4);
+    float dx = min(abs(q.x - cut), abs(q.x + cut));
+    float band = 1.0 - smoothstep(0.0, 0.018, dx);
+    float slit = band * smoothstep(0.0, 0.04, abs(q.y));
+    col = mix(col, vec3(1.0, 0.92, 0.35), slit * 0.85);
+  }
+  if (uMode == 1) {
+    col = mix(col, pal(esc * 0.04), 0.35);
+  }
   return col;
 }
 void main(){
+  vec2 frag0 = gl_FragCoord.xy + uTileOrigin + uJitter;
   vec3 col = vec3(0.0);
-  if (uSS == 1) col = shade(gl_FragCoord.xy);
+  if (uSS == 1) col = shade(frag0);
   else {
-    col += shade(gl_FragCoord.xy + vec2(-0.25,-0.25));
-    col += shade(gl_FragCoord.xy + vec2( 0.25,-0.25));
-    col += shade(gl_FragCoord.xy + vec2(-0.25, 0.25));
-    col += shade(gl_FragCoord.xy + vec2( 0.25, 0.25));
+    col += shade(frag0 + vec2(-0.25,-0.25));
+    col += shade(frag0 + vec2( 0.25,-0.25));
+    col += shade(frag0 + vec2(-0.25, 0.25));
+    col += shade(frag0 + vec2( 0.25, 0.25));
     col *= 0.25;
   }
   col = pow(clamp(col, 0.0, 1.0), vec3(0.95));
@@ -229,18 +275,22 @@ void main(){
 
   const U = {};
   ["uResolution","uTime","uZoom","uCenter","uMorph","uHenonWarp","uAtanhGain","uTrap","uSym","uBeta","uScale","uIter",
-   "uHA","uHB","uTrapScale","uJulia","uSeedOff","uPal","uPalShift","uFreq","uSharp","uSS","uRelief","uDark","uEscMix","uValFloor","uInt","uSymC"
+   "uHA","uHB","uTrapScale","uJulia","uSeedOff","uPal","uPalShift","uFreq","uSharp","uSS","uRelief","uDark","uEscMix","uValFloor","uInt","uSymC",
+   "uViz","uCuts","uMode","uHeat","uJitter","uTileOrigin","uFullRes"
   ].forEach((n) => { U[n] = program ? gl.getUniformLocation(program, n) : null; });
 
+  const drs = createDrs({ isAuto: () => state.ss === 0, dragScale: 0.58 });
+  let accum = null;
+  try { accum = createAccum(gl); } catch (_) { accum = null; }
+  let visMode = 0, heatOn = false, jitter = [0, 0];
+  let tile = { x: 0, y: 0, fullW: 0, fullH: 0 };
+  let chrome = null, interacting = false;
   let dpr = 1;
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
-    const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    gl.viewport(0, 0, canvas.width, canvas.height);
+    dpr = nativeDpr(state.ss === 1 ? 1 : state.ss === 4 ? 2 : 0, { highCap: 2.0, autoCap: 2.0 }) * drs.scale();
+    applyCanvasSize(canvas, gl, dpr);
   }
-  on(window, "resize", () => { resize(); render(); });
+  on(window, "resize", () => { resize(); if (accum) accum.reset(); render(); });
 
   function ssFactor() {
     if (state.ss === 1) return 1;
@@ -253,9 +303,7 @@ void main(){
   }
   function effZoom() { return BASE_ZOOM * VIEW_PRESETS[state.view].zoom * state.zoom; }
 
-  function render() {
-    if (!program || !alive) return;
-    resize();
+  function drawOnce() {
     gl.useProgram(program);
     const c = viewCenter();
     gl.uniform2f(U.uResolution, canvas.width, canvas.height);
@@ -286,7 +334,35 @@ void main(){
     gl.uniform1f(U.uValFloor, 0.72);
     gl.uniform1f(U.uInt, 1.0);
     gl.uniform2f(U.uSymC, -0.45, 0.0);
+    gl.uniform1i(U.uViz, state.viz | 0);
+    gl.uniform1i(U.uCuts, state.cuts ? 1 : 0);
+    gl.uniform1i(U.uMode, visMode | 0);
+    gl.uniform1i(U.uHeat, heatOn ? 1 : 0);
+    gl.uniform2f(U.uJitter, jitter[0], jitter[1]);
+    gl.uniform2f(U.uTileOrigin, tile.x, tile.y);
+    gl.uniform2f(U.uFullRes, tile.fullW || canvas.width, tile.fullH || canvas.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  function render(opt) {
+    if (!program || !alive) return;
+    const tiling = opt && opt.tile;
+    if (!tiling) resize();
+    const settle = !interacting && drs.settled() && accum && !heatOn && visMode === 0 && !tiling;
+    if (settle) {
+      const s = accum.samples();
+      jitter = s > 0 ? halton2(s + 1) : [0, 0];
+      accum.captureCurr();
+      drawOnce();
+      accum.blendAndPresent();
+    } else {
+      jitter = [0, 0];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      drawOnce();
+      if (accum) accum.reset();
+    }
+    if (chrome) chrome.paintTelemetry();
   }
 
   // Animation loop: time advances only while playing and Speed > 0.
@@ -298,8 +374,11 @@ void main(){
     let dirty = false, zoomKey = false;
     if (keysHeld.has("ArrowUp")) { state.zoom = clamp(state.zoom * Math.exp(0.90 * dt), ZOOM_MIN, ZOOM_MAX); dirty = true; zoomKey = true; }
     if (keysHeld.has("ArrowDown")) { state.zoom = clamp(state.zoom * Math.exp(-0.90 * dt), ZOOM_MIN, ZOOM_MAX); dirty = true; zoomKey = true; }
-    if (state.anim && state.speed > 0) { simTime += dt * state.speed; dirty = true; }
-    if (dirty) { if (zoomKey) syncUI(); render(); }
+    if (state.anim && state.speed > 0) { simTime += dt * state.speed; dirty = true; interacting = true; drs.markInteract(); }
+    drs.tick(now);
+    if (!dirty && !interacting && accum && accum.needsMore() && drs.settled() && !heatOn && visMode === 0) render();
+    else if (dirty) { if (zoomKey) syncUI(); render(); }
+    if (!(state.anim && state.speed > 0) && !keysHeld.size) interacting = false;
     if (alive) rafId = requestAnimationFrame(frame);
   }
 
@@ -351,6 +430,7 @@ void main(){
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) lastPinch = pinchInfo();
     canvas.classList.add("dragging");
+    interacting = true; drs.markInteract(); if (accum) accum.reset();
   });
   on(canvas, "pointermove", (e) => {
     const prev = pointers.get(e.pointerId);
@@ -371,7 +451,7 @@ void main(){
   function endPointer(e) {
     pointers.delete(e.pointerId);
     if (pointers.size < 2) lastPinch = null;
-    if (pointers.size === 0) canvas.classList.remove("dragging");
+    if (pointers.size === 0) { canvas.classList.remove("dragging"); interacting = false; drs.markSettle(); if (accum) accum.reset(); }
   }
   on(canvas, "pointerup", endPointer);
   on(canvas, "pointercancel", endPointer);
@@ -387,24 +467,22 @@ void main(){
     resetView(); syncUI(); render(); toast("View reset");
   });
 
-  // ------------------------------------------------------------ Keyboard ----
-  on(window, "keydown", (e) => {
-    const t = e.target;
-    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT") && t.type !== "range" && t.type !== "checkbox") return;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const k = e.key;
-    if (k === "ArrowUp" || k === "ArrowDown") { e.preventDefault(); keysHeld.add(k); return; }
-    if (e.repeat) return;
-    switch (k.toLowerCase()) {
-      case " ": if (t && t.tagName === "BUTTON") return; e.preventDefault(); state.anim = !state.anim; break;
-      case "s": state.sym = (state.sym + 1) % 3; break;
-      case "p": state.pal = (state.pal + 1) % PALETTES.length; break;
-      case "v": setView((state.view + 1) % VIEW_PRESETS.length); break;
-      case "h": setUIVisible(!uiVisible); break;
-      case "r": resetAll(); break;
-      default: return;
-    }
-    syncUI(); render();
+  bindStandardHotkeys({
+    signal,
+    onSpace: () => { state.anim = !state.anim; syncUI(); render(); },
+    onR: () => { resetView(); syncUI(); render(); toast("View reset"); },
+    onH: () => { setUIVisible(!uiVisible); },
+    onF: () => { toggleFullscreen(host); },
+    onM: () => { if (chrome) chrome.cycleMode(); },
+    onD: () => { if (chrome) chrome.toggleHeat(); },
+    onC: () => { hashState.copyLink($("linkBtn")); },
+    onS: () => { savePNG(); },
+    onExtra: (e) => {
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); keysHeld.add(e.key); interacting = true; drs.markInteract(); return; }
+      const k = e.key.toLowerCase();
+      if (k === "p") { state.pal = (state.pal + 1) % PALETTES.length; syncUI(); render(); }
+      else if (k === "v") { setView((state.view + 1) % VIEW_PRESETS.length); syncUI(); render(); }
+    },
   });
   on(window, "keyup", (e) => { keysHeld.delete(e.key); });
   on(window, "blur", () => keysHeld.clear());
@@ -432,22 +510,19 @@ void main(){
     toastTimer = setTimeout(() => el.classList.remove("show"), 2000);
   }
 
-  function savePNG() {
-    render();
-    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-    const name = "henon-atanh-bifolium-totem-" + stamp + ".png";
-    const download = (href, revoke) => {
-      const a = document.createElement("a");
-      a.href = href; a.download = name;
-      host.appendChild(a); a.click(); a.remove();
-      if (revoke) setTimeout(() => URL.revokeObjectURL(href), 4000);
-      toast("Saved PNG (" + canvas.width + "x" + canvas.height + ")");
-    };
-    if (canvas.toBlob) {
-      canvas.toBlob((blob) => { if (blob) download(URL.createObjectURL(blob), true); else toast("PNG export failed"); }, "image/png");
-    } else {
-      download(canvas.toDataURL("image/png"), false);
-    }
+  async function savePNG() {
+    toast("Exporting tiled PNG");
+    try {
+      const info = await exportTiledPNG({
+        canvas, gl, slug: "henon-atanh-bifolium-totem", filename: stampName("henon-atanh-bifolium-totem"),
+        renderTile: (t) => {
+          tile = { x: t.tileX, y: t.tileY, fullW: t.fullW, fullH: t.fullH };
+          render({ tile: true });
+        },
+        restore: () => { tile = { x: 0, y: 0, fullW: 0, fullH: 0 }; resize(); render(); },
+      });
+      toast("Saved PNG (" + info.width + "x" + info.height + ")");
+    } catch (_) { toast("PNG export failed"); }
   }
 
   // ----------------------------------------------------------- URL hash -----
@@ -469,6 +544,8 @@ void main(){
       { key: "pal", hash: "pl", type: "int", min: 0, max: PALETTES.length - 1 },
       { key: "palShift", hash: "ps", digits: 3, min: 0, max: 1 },
       { key: "ss", hash: "q", type: "int", min: 0, max: 4 },
+      { key: "viz", hash: "vz", type: "int", min: 0, max: 1 },
+      { key: "cuts", hash: "cu", type: "bool" },
       { key: "speed", hash: "sp", digits: 2, min: 0, max: 2.5 },
       { key: "anim", hash: "a", type: "bool" },
     ],
@@ -518,6 +595,9 @@ void main(){
     setPressed($("viewSeg"), "view", state.view);
     setPressed($("ssSeg"), "ss", state.ss);
     setPressed($("symSeg"), "sym", state.sym);
+    setPressed($("vizSeg"), "viz", state.viz);
+    const cutsEl = $("cuts");
+    if (cutsEl) cutsEl.checked = !!state.cuts;
     setPressed($("palPresets"), "pal", state.pal);
     const pb = $("playBtn");
     pb.textContent = state.anim ? "|| Pause" : "> Play";
@@ -535,6 +615,8 @@ void main(){
     $("viewSeg").querySelectorAll("button").forEach((b) => on(b, "click", () => { setView(+b.dataset.view); syncUI(); render(); }));
     $("ssSeg").querySelectorAll("button").forEach((b) => on(b, "click", () => { state.ss = +b.dataset.ss; syncUI(); render(); }));
     $("symSeg").querySelectorAll("button").forEach((b) => on(b, "click", () => { state.sym = +b.dataset.sym; syncUI(); render(); }));
+    if ($("vizSeg")) $("vizSeg").querySelectorAll("button").forEach((b) => on(b, "click", () => { state.viz = +b.dataset.viz; syncUI(); render(); }));
+    if ($("cuts")) on($("cuts"), "change", () => { state.cuts = $("cuts").checked; syncUI(); render(); });
 
     const pp = $("palPresets");
     PALETTES.forEach((p, i) => {
@@ -574,6 +656,20 @@ void main(){
   }
   on(host.querySelector(".back-btn"), "click", () => { if (opts.onBack) opts.onBack(); });
 
+  injectModePanel(host);
+  updateHint(host);
+  chrome = mountChrome(host, {
+    signal,
+    onMode: (m) => { visMode = m; if (accum) accum.reset(); render(); },
+    onHeat: (v) => { heatOn = v; if (accum) accum.reset(); render(); },
+    onToggleUI: () => setUIVisible(!uiVisible),
+    getTelemetry: () => "02 HENON  " + (["ART","MATH","DEBUG"][visMode]) +
+      (heatOn ? "  HEAT" : "") +
+      "  viz " + (state.viz ? "lyapunov" : "trap") +
+      "  cuts " + (state.cuts ? "on" : "off") +
+      "  beta 0.80  drs " + drs.scale().toFixed(2),
+  });
+
   // Test / debug hook
   window.henon = {
     state: state,
@@ -605,6 +701,7 @@ void main(){
       hashState.dispose();
       keysHeld.clear();
       try {
+        if (accum) accum.dispose();
         if (program) gl.deleteProgram(program);
         if (vao) gl.deleteVertexArray(vao);
         const lose = gl && gl.getExtension("WEBGL_lose_context");

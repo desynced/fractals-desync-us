@@ -4,19 +4,25 @@
  * and continuous 4D seed/W-slice morphing.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=11";
-import { createHashState } from "../hash-state.js?v=11";
+import { PANEL_HTML } from "./panel.js?v=12";
+import { createHashState } from "../hash-state.js?v=12";
+import {
+  createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
+  exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
+  updateHint, GLSL_HEAT, halton2,
+} from "../engine.js?v=12";
 
 export const VIEW_PRESETS = [
-  { name: "Hero Sculpture", dist: 3.10, yaw: 0.62, pitch: 0.26, target: [0.0, 0.0, 0.0] },
-  { name: "Crystal Core",   dist: 2.05, yaw: -0.45, pitch: 0.14, target: [0.0, 0.02, 0.0] },
-  { name: "Side Crest",     dist: 2.70, yaw: 1.62, pitch: -0.22, target: [0.0, 0.0, 0.0] },
+  { name: "Hero Sculpture", dist: 3.10, yaw: 0.62, pitch: 0.26, target: [0.52, 0.0, 0.0] },
+  { name: "Crystal Core",   dist: 2.05, yaw: -0.45, pitch: 0.14, target: [0.48, 0.02, 0.0] },
+  { name: "Side Crest",     dist: 2.70, yaw: 1.62, pitch: -0.22, target: [0.46, 0.0, 0.0] },
 ];
 
 export const DEFAULTS = Object.freeze({
   view: 0, zoom: 1.0, yawOff: 0.0, pitchOff: 0.0,
   anim: true, speed: 1.0,
   phase: 2.55, wslice: 0.0, twist: 0.25, glass: 0.95,
+  rotXW: 0.0, rotYW: 0.0, rotZW: 0.0, absorb: 0.0,
   pal: 0, qual: 0,
 });
 
@@ -53,8 +59,18 @@ uniform float uPhase;
 uniform float uWSlice;
 uniform float uTwist;
 uniform float uGlass;
+uniform float uRotXW;
+uniform float uRotYW;
+uniform float uRotZW;
+uniform float uAbsorb;
 uniform int uPal;
 uniform int uQual;
+uniform int uMode;
+uniform int uHeat;
+uniform vec2 uJitter;
+uniform vec2 uTileOrigin;
+uniform vec2 uFullRes;
+int gSteps;
 
 mat2 rot2(float a) {
   float c = cos(a), s = sin(a);
@@ -92,11 +108,22 @@ float getW() {
 
 vec4 gTrap;
 
+vec4 givens4(vec4 q) {
+  float c, s, a, b;
+  c = cos(uRotXW); s = sin(uRotXW);
+  a = c * q.x - s * q.w; b = s * q.x + c * q.w; q.x = a; q.w = b;
+  c = cos(uRotYW); s = sin(uRotYW);
+  a = c * q.y - s * q.w; b = s * q.y + c * q.w; q.y = a; q.w = b;
+  c = cos(uRotZW); s = sin(uRotZW);
+  a = c * q.z - s * q.w; b = s * q.z + c * q.w; q.z = a; q.w = b;
+  return q;
+}
+
 float mapDE(vec3 p, vec4 c, float wVal) {
   if (uTwist > 0.001) {
     p.xz = rot2(uTwist * p.y * 0.85) * p.xz;
   }
-  vec4 q = vec4(p, wVal);
+  vec4 q = givens4(vec4(p, wVal));
   vec4 dq = vec4(1.0, 0.0, 0.0, 0.0);
   vec4 trap = vec4(1e6);
   float m2 = 0.0;
@@ -124,7 +151,7 @@ float mapFast(vec3 p, vec4 c, float wVal) {
   if (uTwist > 0.001) {
     p.xz = rot2(uTwist * p.y * 0.85) * p.xz;
   }
-  vec4 q = vec4(p, wVal);
+  vec4 q = givens4(vec4(p, wVal));
   vec4 dq = vec4(1.0, 0.0, 0.0, 0.0);
   float m2 = 0.0;
   int maxIter = (uQual == 0) ? 10 : 12;
@@ -264,9 +291,11 @@ vec3 acesTone(vec3 x) {
   const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
   return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
 }
-
+${GLSL_HEAT}
 void main() {
-  vec2 uv = (gl_FragCoord.xy - 0.5 * uResolution) / min(uResolution.x, uResolution.y);
+  vec2 res = (uFullRes.x > 1.0) ? uFullRes : uResolution;
+  vec2 frag = gl_FragCoord.xy + uTileOrigin + uJitter;
+  vec2 uv = (frag - 0.5 * res) / min(res.x, res.y);
 
   vec3 ro = uCamPos;
   vec3 ta = uCamTarget;
@@ -296,9 +325,11 @@ void main() {
     float maxT = sph.y;
     float hit = 0.0;
     int maxSteps = (uQual == 0) ? 72 : ((uQual == 2) ? 116 : 94);
+    gSteps = 0;
 
     for (int i = 0; i < 116; i++) {
       if (i >= maxSteps) break;
+      gSteps = i + 1;
       vec3 p = ro + rd * t;
       float d = mapDE(p, seedC, wVal);
       float eps = max(0.00038, t * 0.0008);
@@ -364,15 +395,39 @@ void main() {
                     + pal.rimAccent * pow(1.0 - ndv, 3.0) * 0.52 * uGlass;
 
       col = mix(chromeCol, glassCol, clamp(uGlass, 0.0, 1.0));
+
+      if (uAbsorb > 0.001) {
+        float thickness = 0.0;
+        float td = 0.02;
+        for (int k = 0; k < 10; k++) {
+          vec3 ip = p + rd * td;
+          float hd = mapFast(ip, seedC, wVal);
+          if (hd > 0.0) break;
+          thickness += 0.035;
+          td += 0.035;
+        }
+        vec3 beer = exp(-vec3(0.55, 0.85, 1.15) * thickness * uAbsorb * 2.4);
+        col *= beer;
+        col += pal.sssGlow * (1.0 - beer.b) * 0.35 * uGlass;
+      }
+      if (uMode == 1) {
+        col = mix(col, pal.rimAccent * trap.y + pal.keyAccent * (1.0 - t1), 0.45);
+      }
     }
   }
 
   // Subtle luminous atmospheric aura around thin 4D edges
   col += pal.sssGlow * haloAcc * (0.18 * uGlass);
 
+  if (uHeat == 1 || uMode == 2) {
+    col = heatRamp(float(gSteps) / 116.0);
+    fragColor = vec4(col, 1.0);
+    return;
+  }
+
   // ACES tone map + subtle studio vignette + gamma
   col = acesTone(col * 1.08);
-  vec2 q = gl_FragCoord.xy / uResolution - 0.5;
+  vec2 q = frag / res - 0.5;
   col *= clamp(1.06 - 0.52 * dot(q, q), 0.58, 1.0);
   col = pow(col, vec3(1.0 / 2.2));
   fragColor = vec4(col, 1.0);
@@ -434,7 +489,8 @@ void main() {
   gl.bindVertexArray(vao);
 
   const U = {};
-  ["uResolution","uTime","uCamPos","uCamTarget","uPhase","uWSlice","uTwist","uGlass","uPal","uQual"]
+  ["uResolution","uTime","uCamPos","uCamTarget","uPhase","uWSlice","uTwist","uGlass",
+   "uRotXW","uRotYW","uRotZW","uAbsorb","uPal","uQual","uMode","uHeat","uJitter","uTileOrigin","uFullRes"]
     .forEach((n) => { U[n] = program ? gl.getUniformLocation(program, n) : null; });
 
   function isMobileViewport() {
@@ -446,20 +502,23 @@ void main() {
     return isMobileViewport() ? 0 : 1;
   }
   function effectiveDpr() {
-    const dev = window.devicePixelRatio || 1;
-    if (state.qual === 1) return 1.0;
-    if (state.qual === 2) return Math.min(dev, 2.0);
-    return isMobileViewport() ? 1.0 : Math.min(dev, 1.5);
+    return nativeDpr(state.qual, { highCap: 2.0, autoCap: 1.5 });
   }
 
+  const drs = createDrs({ isAuto: () => state.qual === 0, dragScale: 0.58 });
+  let accum = null;
+  try { accum = createAccum(gl); } catch (_) { accum = null; }
+  let visMode = 0;
+  let heatOn = false;
+  let jitter = [0, 0];
+  let tile = { x: 0, y: 0, fullW: 0, fullH: 0 };
+  let chrome = null;
+  let interacting = false;
+
   function resize() {
-    const dpr = effectiveDpr();
-    const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
-    const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    gl.viewport(0, 0, canvas.width, canvas.height);
+    applyCanvasSize(canvas, gl, effectiveDpr() * drs.scale());
   }
-  on(window, "resize", () => { resize(); render(); });
+  on(window, "resize", () => { resize(); if (accum) accum.reset(); render(); });
 
   function getCamera() {
     const p = VIEW_PRESETS[state.view] || VIEW_PRESETS[0];
@@ -477,9 +536,7 @@ void main() {
     return { pos, target };
   }
 
-  function render() {
-    if (!program || !alive) return;
-    resize();
+  function drawOnce() {
     gl.useProgram(program);
     const cam = getCamera();
     gl.uniform2f(U.uResolution, canvas.width, canvas.height);
@@ -490,9 +547,39 @@ void main() {
     gl.uniform1f(U.uWSlice, state.wslice);
     gl.uniform1f(U.uTwist, state.twist);
     gl.uniform1f(U.uGlass, state.glass);
+    gl.uniform1f(U.uRotXW, state.rotXW);
+    gl.uniform1f(U.uRotYW, state.rotYW);
+    gl.uniform1f(U.uRotZW, state.rotZW);
+    gl.uniform1f(U.uAbsorb, state.absorb);
     gl.uniform1i(U.uPal, state.pal | 0);
     gl.uniform1i(U.uQual, effectiveQual());
+    gl.uniform1i(U.uMode, visMode | 0);
+    gl.uniform1i(U.uHeat, heatOn ? 1 : 0);
+    gl.uniform2f(U.uJitter, jitter[0], jitter[1]);
+    gl.uniform2f(U.uTileOrigin, tile.x, tile.y);
+    gl.uniform2f(U.uFullRes, tile.fullW || canvas.width, tile.fullH || canvas.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  function render(opt) {
+    if (!program || !alive) return;
+    const tiling = opt && opt.tile;
+    if (!tiling) resize();
+    const settle = !interacting && drs.settled() && accum && !heatOn && visMode === 0 && !tiling;
+    if (settle) {
+      const s = accum.samples();
+      jitter = s > 0 ? halton2(s + 1) : [0, 0];
+      accum.captureCurr();
+      drawOnce();
+      accum.blendAndPresent();
+    } else {
+      jitter = [0, 0];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      drawOnce();
+      if (accum) accum.reset();
+    }
+    if (chrome) chrome.paintTelemetry();
   }
 
   let lastT = performance.now();
@@ -503,8 +590,12 @@ void main() {
     let dirty = false, zoomKey = false;
     if (keysHeld.has("ArrowUp"))   { state.zoom = clamp(state.zoom * Math.exp(0.90 * dt), ZOOM_MIN, ZOOM_MAX); dirty = true; zoomKey = true; }
     if (keysHeld.has("ArrowDown")) { state.zoom = clamp(state.zoom * Math.exp(-0.90 * dt), ZOOM_MIN, ZOOM_MAX); dirty = true; zoomKey = true; }
-    if (state.anim && state.speed > 0) { simTime += dt * state.speed; dirty = true; }
-    if (dirty) { if (zoomKey) syncUI(); render(); }
+    if (state.anim && state.speed > 0) { simTime += dt * state.speed; dirty = true; interacting = true; drs.markInteract(); }
+    drs.tick(now);
+    if (!dirty && !interacting && accum && accum.needsMore() && drs.settled() && !heatOn && visMode === 0) {
+      render();
+    } else if (dirty) { if (zoomKey) syncUI(); render(); }
+    if (!(state.anim && state.speed > 0) && !keysHeld.size) interacting = false;
     if (alive) rafId = requestAnimationFrame(frame);
   }
 
@@ -521,6 +612,7 @@ void main() {
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) lastPinch = pinchInfo();
     canvas.classList.add("dragging");
+    interacting = true; drs.markInteract(); if (accum) accum.reset();
   });
   on(canvas, "pointermove", (e) => {
     const prev = pointers.get(e.pointerId);
@@ -543,7 +635,7 @@ void main() {
   function endPointer(e) {
     pointers.delete(e.pointerId);
     if (pointers.size < 2) lastPinch = null;
-    if (pointers.size === 0) canvas.classList.remove("dragging");
+    if (pointers.size === 0) { canvas.classList.remove("dragging"); interacting = false; drs.markSettle(); if (accum) accum.reset(); }
   }
   on(canvas, "pointerup", endPointer);
   on(canvas, "pointercancel", endPointer);
@@ -553,22 +645,28 @@ void main() {
     if (e.deltaMode === 1) dy *= 16; else if (e.deltaMode === 2) dy *= canvas.clientHeight;
     const factor = Math.exp(-dy * (e.ctrlKey ? 0.008 : 0.0014));
     state.zoom = clamp(state.zoom * factor, ZOOM_MIN, ZOOM_MAX);
+    interacting = true; drs.markInteract(); if (accum) accum.reset();
     syncUI(); render();
+    interacting = false; drs.markSettle();
   }, { passive: false });
   on(canvas, "dblclick", () => { resetView(); toast("View reset"); });
 
-  // Keyboard shortcuts
-  on(window, "keydown", (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const tag = document.activeElement && document.activeElement.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-    if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); keysHeld.add(e.key); return; }
-    const k = e.key.toLowerCase();
-    if (e.code === "Space") { e.preventDefault(); state.anim = !state.anim; syncUI(); render(); }
-    else if (k === "h") { e.preventDefault(); setUIVisible(!uiVisible); }
-    else if (k === "r") { e.preventDefault(); resetView(); toast("View reset"); }
-    else if (k === "p") { e.preventDefault(); state.pal = (state.pal + 1) % PALETTES.length; syncUI(); render(); toast("Palette: " + PALETTES[state.pal].name); }
-    else if (k === "v") { e.preventDefault(); state.view = (state.view + 1) % VIEW_PRESETS.length; state.yawOff = 0; state.pitchOff = 0; state.zoom = 1; syncUI(); render(); toast("View: " + VIEW_PRESETS[state.view].name); }
+  bindStandardHotkeys({
+    signal,
+    onSpace: () => { state.anim = !state.anim; syncUI(); render(); },
+    onR: () => { resetView(); toast("View reset"); },
+    onH: () => { setUIVisible(!uiVisible); },
+    onF: () => { toggleFullscreen(host); },
+    onM: () => { if (chrome) chrome.cycleMode(); },
+    onD: () => { if (chrome) chrome.toggleHeat(); },
+    onC: () => { hashState.copyLink($("linkBtn")); },
+    onS: () => { saveHiRes(); },
+    onExtra: (e) => {
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); keysHeld.add(e.key); interacting = true; drs.markInteract(); return; }
+      const k = e.key.toLowerCase();
+      if (k === "p") { state.pal = (state.pal + 1) % PALETTES.length; syncUI(); render(); toast("Palette: " + PALETTES[state.pal].name); }
+      else if (k === "v") { state.view = (state.view + 1) % VIEW_PRESETS.length; state.yawOff = 0; state.pitchOff = 0; state.zoom = 1; syncUI(); render(); toast("View: " + VIEW_PRESETS[state.view].name); }
+    },
   });
   on(window, "keyup", (e) => { keysHeld.delete(e.key); });
   on(window, "blur", () => { keysHeld.clear(); });
@@ -587,6 +685,10 @@ void main() {
       { key: "wslice", hash: "w", digits: 3, min: -0.55, max: 0.55 },
       { key: "twist", hash: "tw", digits: 2, min: 0, max: 2.2 },
       { key: "glass", hash: "gl", digits: 2, min: 0, max: 2 },
+      { key: "rotXW", hash: "xw", digits: 3, min: -1.57, max: 1.57 },
+      { key: "rotYW", hash: "yw", digits: 3, min: -1.57, max: 1.57 },
+      { key: "rotZW", hash: "zw", digits: 3, min: -1.57, max: 1.57 },
+      { key: "absorb", hash: "ab", digits: 2, min: 0, max: 2 },
       { key: "pal", hash: "pal", type: "int", min: 0, max: PALETTES.length - 1 },
       { key: "qual", hash: "q", type: "int", min: 0, max: 2 },
       { key: "speed", hash: "sp", digits: 2, min: 0, max: 2.5 },
@@ -649,6 +751,10 @@ void main() {
     setR("wslice", state.wslice, (state.wslice >= 0 ? "+" : "") + state.wslice.toFixed(2));
     setR("twist", state.twist, state.twist.toFixed(2));
     setR("glass", state.glass, Math.round(state.glass * 100) + "%");
+    setR("rotXW", state.rotXW, state.rotXW.toFixed(2) + " rad");
+    setR("rotYW", state.rotYW, state.rotYW.toFixed(2) + " rad");
+    setR("rotZW", state.rotZW, state.rotZW.toFixed(2) + " rad");
+    setR("absorb", state.absorb, state.absorb.toFixed(2));
     setR("speed", state.speed, state.speed.toFixed(2) + "x");
 
     host.querySelectorAll("#viewSeg button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.view) === state.view)));
@@ -688,19 +794,16 @@ void main() {
     bindRange("wslice", (v) => { state.wslice = v; });
     bindRange("twist", (v) => { state.twist = v; });
     bindRange("glass", (v) => { state.glass = v; });
+    bindRange("rotXW", (v) => { state.rotXW = v; });
+    bindRange("rotYW", (v) => { state.rotYW = v; });
+    bindRange("rotZW", (v) => { state.rotZW = v; });
+    bindRange("absorb", (v) => { state.absorb = v; });
     bindRange("speed", (v) => { state.speed = v; });
 
     on($("playBtn"), "click", () => { state.anim = !state.anim; syncUI(); render(); });
     on($("resetViewBtn"), "click", () => { resetView(); toast("View reset"); });
     on($("resetAllBtn"), "click", () => { resetAll(); toast("All controls reset"); });
-    on($("saveBtn"), "click", () => {
-      render();
-      const a = document.createElement("a");
-      a.download = "quaternion-julia-4d.png";
-      a.href = canvas.toDataURL("image/png");
-      a.click();
-      toast("Saved PNG");
-    });
+    on($("saveBtn"), "click", () => { saveHiRes(); });
     hashState.bindCopy($("linkBtn"), signal);
 
     on($("collapseBtn"), "click", () => { setCollapsed(!panel.classList.contains("collapsed")); });
@@ -724,6 +827,35 @@ void main() {
     if (b) { b.hidden = uiVisible; b.setAttribute("aria-expanded", String(uiVisible)); }
   }
   on(host.querySelector(".back-btn"), "click", () => { if (opts.onBack) opts.onBack(); });
+
+  async function saveHiRes() {
+    toast("Exporting tiled PNG");
+    try {
+      const info = await exportTiledPNG({
+        canvas, gl, slug: "quaternion-julia-4d", filename: stampName("quaternion-julia-4d"),
+        renderTile: (t) => {
+          tile = { x: t.tileX, y: t.tileY, fullW: t.fullW, fullH: t.fullH };
+          render({ tile: true });
+        },
+        restore: () => { tile = { x: 0, y: 0, fullW: 0, fullH: 0 }; resize(); render(); },
+      });
+      toast("Saved PNG (" + info.width + "x" + info.height + ")");
+    } catch (_) { toast("PNG export failed"); }
+  }
+
+  injectModePanel(host);
+  updateHint(host);
+  chrome = mountChrome(host, {
+    signal,
+    onMode: (m) => { visMode = m; if (accum) accum.reset(); render(); },
+    onHeat: (v) => { heatOn = v; if (accum) accum.reset(); render(); },
+    onToggleUI: () => setUIVisible(!uiVisible),
+    getTelemetry: () => "04 JULIA  " + (["ART","MATH","DEBUG"][visMode]) +
+      (heatOn ? "  HEAT" : "") +
+      "  XW " + state.rotXW.toFixed(2) + " YW " + state.rotYW.toFixed(2) +
+      " ZW " + state.rotZW.toFixed(2) + "  absorb " + state.absorb.toFixed(2) +
+      "  drs " + drs.scale().toFixed(2),
+  });
 
   // Test / debug hook
   window.quatJulia = {
@@ -756,6 +888,7 @@ void main() {
       hashState.dispose();
       keysHeld.clear();
       try {
+        if (accum) accum.dispose();
         if (program) gl.deleteProgram(program);
         if (vao) gl.deleteVertexArray(vao);
         const lose = gl && gl.getExtension("WEBGL_lose_context");

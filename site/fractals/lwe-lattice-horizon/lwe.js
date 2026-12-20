@@ -7,8 +7,12 @@
  *   - Multi-pass RGBA16F HDR optical pipeline: reflections, chromatic dispersion, separable bloom, ACES, 32x progressive DoF.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=11";
-import { createHashState } from "../hash-state.js?v=11";
+import { PANEL_HTML } from "./panel.js?v=12";
+import { createHashState } from "../hash-state.js?v=12";
+import {
+  createDrs, nativeDpr, bindStandardHotkeys, exportHiResPNG, stampName,
+  toggleFullscreen, injectModePanel, mountChrome, updateHint, GLSL_HEAT, buildLweBasis,
+} from "../engine.js?v=12";
 
 export const PRESETS = [
   { name: "Quantum Horizon",    dualMix: 0.0, sigma: 0.28, skew: 0.45, modQ: 0.65, bloom: 1.05, zoom: 1.00, yaw: 0.14,  pitch: -0.06, focus: 3.4 },
@@ -33,6 +37,8 @@ export const DEFAULTS = Object.freeze({
   bloom: 1.05,
   pal: 0,
   qual: 0,
+  babai: 0,
+  spectral: 0,
 });
 
 const MAX_SAMPLES = 32;
@@ -79,11 +85,18 @@ uniform float uSkew;
 uniform float uModQ;
 uniform float uBloom;
 uniform float uDualMix;
+uniform float uSpecB;
+uniform float uSpecBinv;
 uniform int uPal;
 uniform int uQual;
 uniform int uSample;
 uniform int uIsFloat;
+uniform int uMode;
+uniform int uHeat;
+uniform int uBabai;
+uniform int uSpectral;
 uniform sampler2D uPrevTex;
+int gSteps;
 
 // Global unimodular basis matrices (det = 1 identically)
 mat3 gB;
@@ -119,9 +132,9 @@ void buildBasis(float s) {
   gBinv = Linv * Uinv;
   gDualB = transpose(gBinv);
   gDualBinv = transpose(gB);
-  // Exact Frobenius norms (tight upper bounds on the spectral norm ||.||_2)
-  gNormB = length(vec3(length(gB[0]), length(gB[1]), length(gB[2])));
-  gNormBinv = length(vec3(length(gBinv[0]), length(gBinv[1]), length(gBinv[2])));
+  // CPU-uploaded largest singular values (tighter than the Frobenius bound).
+  gNormB = max(uSpecB, 1e-4);
+  gNormBinv = max(uSpecBinv, 1e-4);
 }
 
 vec3 camPath(float z) {
@@ -203,10 +216,20 @@ HitInfo evalLattice(vec3 p) {
     dNode = sdOctahedron(v, 0.21);
     bestErr = 0.0;
   } else {
-    // 2x2x2 neighborhood for perturbed LWE lattice points B*z + e(z)*sigma
-    for (int ix = 0; ix <= 1; ix++) {
-      for (int iy = 0; iy <= 1; iy++) {
-        for (int iz = 0; iz <= 1; iz++) {
+    // Asymmetric 3x2x2 neighborhood along the dominant shear axis to stop high-skew cell popping.
+    int nx = 2, ny = 2, nz = 2;
+    float sx = abs(gB[1].x) + abs(gB[2].x);
+    float sy = abs(gB[0].y) + abs(gB[2].y);
+    float sz = abs(gB[0].z) + abs(gB[1].z);
+    if (sx >= sy && sx >= sz) nx = 3;
+    else if (sy >= sz) ny = 3;
+    else nz = 3;
+    for (int ix = 0; ix < 3; ix++) {
+      if (ix >= nx) break;
+      for (int iy = 0; iy < 3; iy++) {
+        if (iy >= ny) break;
+        for (int iz = 0; iz < 3; iz++) {
+          if (iz >= nz) break;
           vec3 z = z0 + vec3(float(ix), float(iy), float(iz));
           vec3 eRaw = lweGauss3(z);
           vec3 eLat = clamp(eRaw * (0.36 * uSigma), vec3(-0.40), vec3(0.40));
@@ -243,6 +266,9 @@ HitInfo evalLattice(vec3 p) {
   float wLine = min(min(length(fw.yz), length(fw.xz)), length(fw.xy));
   float wireR = mix(0.011, 0.006, clamp(uSigma * 0.8, 0.0, 1.0));
   float dWire = (wLine - wireR) * (LAT_A / gNormBinv);
+  // Depth aerial extinction + Fresnel falloff on high Modulus q Fold wires.
+  float qWireFade = mix(1.0, 0.42, clamp(uModQ / 1.5, 0.0, 1.0));
+  dWire += (1.0 - qWireFade) * 0.012;
 
   // Exact distance to the q-box seam planes: seamDist = qHalf - max(|pFold|).
   // Edge distance (where two seam planes meet) gives crisp modular wrap frame lines.
@@ -268,6 +294,12 @@ HitInfo evalLattice(vec3 p) {
   hi.matId = (dSeam < dLat + 0.004 && dSeam < dNode && dSeam < dWire) ? 1.0 : ((dNode < dWire + 0.015) ? 0.0 : 1.0);
   hi.vorEdge = max(d2 - d1, 0.0);
   hi.errMag = bestErr;
+  if (uBabai == 1) {
+    vec3 zBabai = floor(u + 0.5);
+    vec3 qBabai = LAT_A * (gB * zBabai);
+    float babaiErr = length(pL - qBabai);
+    hi.errMag = clamp(abs(babaiErr - d1) * 2.4, 0.0, 1.5);
+  }
   hi.modVal = seamLine;
   return hi;
 }
@@ -323,7 +355,12 @@ HitInfo evalFourier(vec3 p) {
 
   float qHarm = abs(fract(p.y * (0.55 + uModQ * 0.75) - uTime * 0.16) - 0.5);
   float dGeom = smin(smin(dSpire, dPeak, 0.04), dRing, 0.03) + phaseNoise * 0.045;
-  if (subW > 0.0) dGeom = smin(dGeom, dSub, 0.02);
+  if (uSpectral == 1) {
+    // Clean Fourier / spectral reciprocal: Dirac comb without extra noise smear.
+    dGeom = smin(dSpire, dPeak, 0.03);
+    phaseNoise = 0.0;
+  }
+  if (subW > 0.0 && uSpectral == 0) dGeom = smin(dGeom, dSub, 0.02);
 
   float camClear = 0.62 - length(p - gCamPos);
   dGeom = smax(dGeom, camClear, 0.14);
@@ -460,9 +497,10 @@ float hash21(vec2 p) {
 
 vec3 encodeHdr(vec3 c) { return (uIsFloat == 1) ? c : (c / (1.0 + c)); }
 vec3 decodeHdr(vec3 c) { return (uIsFloat == 1) ? c : (c / max(1.0 - c, 0.002)); }
-
+${GLSL_HEAT}
 void main() {
   buildBasis(uSkew);
+  gSteps = 0;
 
   vec2 frag = gl_FragCoord.xy;
   vec2 jitter = vec2(0.0);
@@ -521,6 +559,7 @@ void main() {
 
   for (int i = 0; i < 78; i++) {
     if (i >= maxSteps) break;
+    gSteps = i + 1;
     vec3 pos = ro + rd * t;
     HitInfo hi = mapScene(pos);
 
@@ -618,12 +657,24 @@ void main() {
     float fogAmt = 1.0 - exp(-t * t * 0.011 - t * 0.055);
     vec3 horizon = envHorizon(rd, fogCol, latticeCol, noiseCol);
     col = mix(col, horizon, clamp(fogAmt, 0.0, 0.97));
+    if (hitInfo.matId > 0.5 && hitInfo.matId < 1.5) {
+      float aerial = exp(-t * (0.08 + 0.22 * clamp(uModQ / 1.5, 0.0, 1.0)));
+      float fresWire = pow(1.0 - NdotV, 2.2);
+      col *= mix(0.55, 1.0, aerial);
+      col += latticeCol * fresWire * 0.18 * aerial;
+    }
+    if (uMode == 1) {
+      col = mix(col, mix(latticeCol, noiseCol, errT), 0.40);
+    }
   } else {
     col = envHorizon(rd, pFog0, pLat0, pNoise0);
   }
 
   col += min(volGlow, vec3(0.85));
   col = max(col, vec3(0.0));
+  if (uHeat == 1 || uMode == 2) {
+    col = heatRamp(float(gSteps) / float(max(maxSteps, 1)));
+  }
 
   if (uSample > 0) {
     vec3 prev = decodeHdr(texture(uPrevTex, vUv).rgb);
@@ -821,7 +872,7 @@ void main() {
   };
   const UM = getUniforms(progMarch, [
     "uResolution","uTime","uCamZ","uYaw","uPitch","uRoll","uZoom","uFocus",
-    "uSigma","uSkew","uModQ","uBloom","uDualMix","uPal","uQual","uSample","uIsFloat","uPrevTex",
+    "uSigma","uSkew","uModQ","uBloom","uDualMix","uSpecB","uSpecBinv","uPal","uQual","uSample","uIsFloat","uMode","uHeat","uBabai","uSpectral","uPrevTex",
   ]);
   const UBH = getUniforms(progBloomH, ["uTex","uTexelSize","uIsFloat","uBloom"]);
   const UBV = getUniforms(progBloomV, ["uTex","uTexelSize","uIsFloat"]);
@@ -899,11 +950,10 @@ void main() {
     return isMobileViewport() ? 0 : 1;
   }
   function effectiveDpr() {
-    const dev = window.devicePixelRatio || 1;
-    if (state.qual === 1) return 1.0;
-    if (state.qual === 2) return Math.min(dev, 1.75);
-    return isMobileViewport() ? 1.0 : Math.min(dev, 1.35);
+    return nativeDpr(state.qual, { highCap: 1.75, autoCap: 1.35 }) * drs.scale();
   }
+  const drs = createDrs({ isAuto: () => state.qual === 0, dragScale: 0.58 });
+  let visMode = 0, heatOn = false, chrome = null;
 
   function resetAccum() {
     sampleCount = 0;
@@ -955,9 +1005,10 @@ void main() {
     }
   }
 
+  let keepSize = false;
   function render(stepSample = false) {
     if (!alive || !progMarch) return;
-    resize();
+    if (!keepSize) resize();
 
     const writeIdx = 1 - accumRead;
     const cam = getCameraParams();
@@ -983,10 +1034,17 @@ void main() {
     gl.uniform1f(UM.uModQ, state.modQ);
     gl.uniform1f(UM.uBloom, state.bloom);
     gl.uniform1f(UM.uDualMix, state.dualMix);
+    const basis = buildLweBasis(state.skew);
+    gl.uniform1f(UM.uSpecB, basis.specB);
+    gl.uniform1f(UM.uSpecBinv, basis.specBinv);
     gl.uniform1i(UM.uPal, state.pal | 0);
     gl.uniform1i(UM.uQual, effectiveQual());
     gl.uniform1i(UM.uSample, sIdx);
     gl.uniform1i(UM.uIsFloat, useFloatFbo ? 1 : 0);
+    gl.uniform1i(UM.uMode, visMode | 0);
+    gl.uniform1i(UM.uHeat, heatOn ? 1 : 0);
+    gl.uniform1i(UM.uBabai, state.babai ? 1 : 0);
+    gl.uniform1i(UM.uSpectral, state.spectral ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     accumRead = writeIdx;
@@ -1055,8 +1113,10 @@ void main() {
     if (moved) {
       if (zoomKey) syncUI();
       sampleCount = 0;
+      drs.markInteract();
       render(false);
     } else if (!dragging && sampleCount < MAX_SAMPLES) {
+      drs.markSettle();
       render(true);
     }
     if (alive) rafId = requestAnimationFrame(frame);
@@ -1074,6 +1134,7 @@ void main() {
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     dragging = true;
+    drs.markInteract();
     if (pointers.size === 1) {
       lastDrag = { x: e.clientX, y: e.clientY };
       pinchStart = null;
@@ -1107,6 +1168,7 @@ void main() {
       dragging = false;
       lastDrag = null;
       pinchStart = null;
+      drs.markSettle();
       updateRefineUI();
     } else if (pointers.size === 1) {
       const pt = Array.from(pointers.values())[0];
@@ -1126,28 +1188,19 @@ void main() {
     render(false);
   }, { passive: false });
 
-  // Keyboard shortcuts
-  on(window, "keydown", (e) => {
-    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-      keysHeld.add(e.key);
-      e.preventDefault();
-      return;
-    }
-    if (e.code === "Space") {
-      e.preventDefault();
-      state.anim = !state.anim;
-      syncUI();
-      resetAccum();
-      render(false);
-    } else if (e.key === "r" || e.key === "R") {
-      applyPreset(state.preset);
-      toast("View reset");
-    } else if (e.key === "h" || e.key === "H") {
-      setUIVisible(!uiVisible);
-    } else if (e.key === "Escape") {
-      if (opts.onBack) opts.onBack();
-    }
+  bindStandardHotkeys({
+    signal,
+    onSpace: () => { state.anim = !state.anim; syncUI(); resetAccum(); render(false); },
+    onR: () => { applyPreset(state.preset); toast("View reset"); },
+    onH: () => { setUIVisible(!uiVisible); },
+    onF: () => { toggleFullscreen(host); },
+    onM: () => { if (chrome) chrome.cycleMode(); },
+    onD: () => { if (chrome) chrome.toggleHeat(); },
+    onC: () => { hashState.copyLink($("shareBtn")); },
+    onS: () => { saveHiRes(); },
+    onExtra: (e) => {
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") { keysHeld.add(e.key); e.preventDefault(); }
+    },
   });
   on(window, "keyup", (e) => { keysHeld.delete(e.key); });
 
@@ -1185,6 +1238,8 @@ void main() {
       { key: "skew", hash: "sk", digits: 2, min: 0, max: 1.8 },
       { key: "modQ", hash: "mq", digits: 2, min: 0, max: 1.5 },
       { key: "bloom", hash: "bl", digits: 2, min: 0, max: 2 },
+      { key: "babai", hash: "bb", type: "bool" },
+      { key: "spectral", hash: "sf", type: "bool" },
       { key: "pal", hash: "pal", type: "int", min: 0, max: PALETTE_META.length - 1 },
       { key: "qual", hash: "q", type: "int", min: 0, max: 2 },
       { key: "speed", hash: "sp", digits: 2, min: 0, max: 2.5 },
@@ -1247,6 +1302,10 @@ void main() {
     host.querySelectorAll("#palPresets button").forEach((b, i) => {
       b.classList.toggle("active", i === state.pal);
     });
+    const babaiEl = $("babai");
+    if (babaiEl) babaiEl.checked = !!state.babai;
+    const specEl = $("spectral");
+    if (specEl) specEl.checked = !!state.spectral;
     const playBtn = $("playBtn");
     if (playBtn) {
       playBtn.textContent = state.anim ? "|| Pause" : "> Play";
@@ -1342,14 +1401,9 @@ void main() {
       render(false);
       toast("All settings reset");
     });
-    on($("saveBtn"), "click", () => {
-      render(false);
-      const a = document.createElement("a");
-      a.download = "lwe-lattice-horizon.png";
-      a.href = canvas.toDataURL("image/png");
-      a.click();
-      toast("Saved PNG");
-    });
+    on($("saveBtn"), "click", () => { saveHiRes(); });
+    if ($("babai")) on($("babai"), "change", () => { state.babai = $("babai").checked ? 1 : 0; syncUI(); resetAccum(); render(false); });
+    if ($("spectral")) on($("spectral"), "change", () => { state.spectral = $("spectral").checked ? 1 : 0; syncUI(); resetAccum(); render(false); });
     hashState.bindCopy($("shareBtn"), signal);
 
     on($("collapseBtn"), "click", () => setCollapsed(!panel.classList.contains("collapsed")));
@@ -1379,6 +1433,40 @@ void main() {
     if (b) { b.hidden = uiVisible; b.setAttribute("aria-expanded", String(uiVisible)); }
   }
   on(host.querySelector(".back-btn"), "click", () => { if (opts.onBack) opts.onBack(); });
+
+  async function saveHiRes() {
+    toast("Exporting tiled PNG");
+    try {
+      keepSize = true;
+      const info = await exportHiResPNG({
+        canvas, gl, slug: "lwe-lattice-horizon", filename: stampName("lwe-lattice-horizon"),
+        scale: 2,
+        rebuild: (w, h) => { rebuildTargets(w, h); },
+        render: () => { render(false); },
+        restore: () => { keepSize = false; resize(); resetAccum(); render(false); },
+      });
+      toast("Saved PNG (" + info.width + "x" + info.height + ")");
+    } catch (_) { toast("PNG export failed"); }
+  }
+
+  injectModePanel(host);
+  updateHint(host);
+  chrome = mountChrome(host, {
+    signal,
+    onMode: (m) => { visMode = m; resetAccum(); render(false); },
+    onHeat: (v) => { heatOn = v; resetAccum(); render(false); },
+    onToggleUI: () => setUIVisible(!uiVisible),
+    getTelemetry: () => {
+      const basis = buildLweBasis(state.skew);
+      return "06 LWE  " + (["ART","MATH","DEBUG"][visMode]) +
+        (heatOn ? "  HEAT" : "") +
+        "  sigma " + state.sigma.toFixed(2) +
+        "  skew " + state.skew.toFixed(2) +
+        "  s1(B) " + basis.specB.toFixed(3) +
+        "  q " + state.modQ.toFixed(2) +
+        "  drs " + drs.scale().toFixed(2);
+    },
+  });
 
   window.lweLattice = {
     state,

@@ -4,20 +4,26 @@
  * accumulated volumetric light shafts.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=11";
-import { createHashState } from "../hash-state.js?v=11";
+import { PANEL_HTML } from "./panel.js?v=12";
+import { createHashState } from "../hash-state.js?v=12";
+import {
+  createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
+  exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
+  updateHint, GLSL_HEAT, halton2,
+} from "../engine.js?v=12";
 
 export const VIEW_PRESETS = [
   { name: "Cathedral Nave", dist: 5.35, yaw: 0.56, pitch: 0.30, target: [0.0, 0.0, 0.0] },
   { name: "Vault Spire",    dist: 3.85, yaw: -0.78, pitch: -0.44, target: [0.0, 0.45, 0.0] },
   { name: "Deep Lattice",   dist: 2.95, yaw: 0.92, pitch: 0.36, target: [0.35, -0.15, 0.35] },
+  { name: "Interior Nave",  dist: 2.15, yaw: 0.08, pitch: 0.06, target: [0.0, 0.18, 0.0] },
 ];
 
 export const DEFAULTS = Object.freeze({
   view: 0, zoom: 1.0, yawOff: 0.0, pitchOff: 0.0,
   anim: true, speed: 1.0,
   scale: -1.94, twist: 0.10, minR: 0.48, glow: 1.10,
-  pal: 0, qual: 0,
+  pal: 0, qual: 0, mat: 0,
 });
 
 export function mount(host, opts = {}) {
@@ -55,6 +61,13 @@ uniform float uMinR;
 uniform float uGlow;
 uniform int uPal;
 uniform int uQual;
+uniform int uMode;
+uniform int uHeat;
+uniform int uMat;
+uniform vec2 uJitter;
+uniform vec2 uTileOrigin;
+uniform vec2 uFullRes;
+int gSteps;
 
 mat2 rot2(float a) {
   float c = cos(a), s = sin(a);
@@ -232,9 +245,11 @@ vec3 acesTone(vec3 x) {
   const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
   return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
 }
-
+${GLSL_HEAT}
 void main() {
-  vec2 uv = (gl_FragCoord.xy - 0.5 * uResolution) / min(uResolution.x, uResolution.y);
+  vec2 res = (uFullRes.x > 1.0) ? uFullRes : uResolution;
+  vec2 frag = gl_FragCoord.xy + uTileOrigin + uJitter;
+  vec2 uv = (frag - 0.5 * res) / min(res.x, res.y);
 
   // Camera basis
   vec3 ro = uCamPos;
@@ -259,20 +274,24 @@ void main() {
   float glowAcc = 0.0;
   float shaftAcc = 0.0;
   int maxSteps = (uQual == 0) ? 76 : ((uQual == 2) ? 120 : 96);
-  float stepSafe = (uTwist > 0.25) ? 0.80 : 0.88;
+  // Conservative step clamp when Fold Twist is non-zero so thin walls do not overstep.
+  float stepSafe = 0.88 / (1.0 + abs(uTwist) * 1.35);
+  gSteps = 0;
 
   for (int i = 0; i < 120; i++) {
     if (i >= maxSteps) break;
+    gSteps = i + 1;
     vec3 p = ro + rd * t;
     float d = mapDE(p);
     float eps = max(0.00045, t * 0.00095);
 
     // Volumetric glow near folded arches + directional light shafts
+    float glowK = (uMat == 1) ? 0.38 : 1.0;
     float nearGlow = exp(-max(d, 0.0) * 20.0) / (1.0 + t * t * 0.14);
-    glowAcc += nearGlow * 0.018;
+    glowAcc += nearGlow * 0.018 * glowK;
     float beam = pow(max(dot(rd, keyDir), 0.0), 5.0);
     float archWave = 0.5 + 0.5 * sin(p.x * 2.4 + p.y * 1.8 - uTime * 0.5);
-    shaftAcc += (0.0022 + nearGlow * 0.024) * (0.18 + 0.82 * beam) * (0.45 + 0.55 * archWave) * exp(-t * 0.16);
+    shaftAcc += (0.0022 + nearGlow * 0.024) * (0.18 + 0.82 * beam) * (0.45 + 0.55 * archWave) * exp(-t * 0.16) * glowK;
 
     if (d < eps) {
       hit = 1.0;
@@ -307,15 +326,23 @@ void main() {
     vec3 albedo = mix(pal.baseDark, pal.midMetal, f1 * 0.78 + 0.08);
     albedo = mix(albedo, pal.highlight, clamp(f2 * 0.55 + f4 * 0.45, 0.0, 0.85));
     albedo += pal.rim * f3 * 0.18;
+    if (uMat == 1) {
+      // Matte obsidian / restrained gold: keep recursive geometry readable.
+      albedo = mix(pal.baseDark * 1.15, pal.midMetal * 0.55, f1 * 0.42 + 0.06);
+      albedo = mix(albedo, pal.highlight * 0.55, clamp(f2 * 0.22 + f4 * 0.16, 0.0, 0.38));
+    }
 
     // High-contrast cathedral lighting + crisp metallic specular
     float diffKey = max(dot(n, keyDir), 0.0);
     float diffFill = max(dot(n, fillDir), 0.0);
     vec3 hKey = normalize(keyDir - rd);
     vec3 hFill = normalize(fillDir - rd);
-    float specKey = pow(max(dot(n, hKey), 0.0), 56.0);
+    float specPow = (uMat == 1) ? 18.0 : 56.0;
+    float specKey = pow(max(dot(n, hKey), 0.0), specPow);
     float specFill = pow(max(dot(n, hFill), 0.0), 22.0);
     float fres = pow(1.0 - max(dot(n, -rd), 0.0), 4.2);
+    float specAmt = (uMat == 1) ? 0.28 : 1.65;
+    float fresAmt = (uMat == 1) ? 0.16 : 1.0;
 
     vec3 ref = reflect(rd, n);
     float refBand = smoothstep(-0.15, 0.75, ref.y);
@@ -323,12 +350,16 @@ void main() {
 
     vec3 lit = albedo * (0.06 * aoDeep + 1.35 * diffKey * (0.08 + 0.92 * sh) * aoDeep);
     lit += albedo * pal.rim * 0.24 * diffFill * aoDeep;
-    lit += mix(pal.highlight, vec3(1.0), 0.30) * specKey * (0.12 + 0.88 * sh) * 1.65;
-    lit += pal.rim * specFill * 0.45 * aoDeep;
-    lit += envRef * fres * (0.45 + 0.55 * aoDeep);
+    lit += mix(pal.highlight, vec3(1.0), 0.30) * specKey * (0.12 + 0.88 * sh) * specAmt;
+    lit += pal.rim * specFill * 0.45 * aoDeep * ((uMat == 1) ? 0.25 : 1.0);
+    lit += envRef * fres * (0.45 + 0.55 * aoDeep) * fresAmt;
 
     // Molten glowing filigree in deep arches
-    lit += pal.glowCol * (f4 * 0.42 + f2 * 0.18) * uGlow * (0.35 + 0.65 * ao);
+    float filigree = (uMat == 1) ? 0.28 : 1.0;
+    lit += pal.glowCol * (f4 * 0.42 + f2 * 0.18) * uGlow * (0.35 + 0.65 * ao) * filigree;
+    if (uMode == 1) {
+      lit = mix(lit, pal.highlight * (0.25 + 0.75 * f1) + pal.rim * f3, 0.55);
+    }
 
     float fog = 1.0 - exp(-t * t * 0.015);
     col = mix(lit, bg, clamp(fog, 0.0, 0.95));
@@ -338,9 +369,15 @@ void main() {
   col += pal.glowCol * glowAcc * 0.52 * uGlow;
   col += mix(pal.glowCol, pal.rim, 0.35) * shaftAcc * 1.05 * uGlow;
 
+  if (uHeat == 1 || uMode == 2) {
+    col = heatRamp(float(gSteps) / float(max(maxSteps, 1)));
+    fragColor = vec4(col, 1.0);
+    return;
+  }
+
   // ACES filmic tone mapping + subtle radial vignette + gamma
   col = acesTone(col * 1.12);
-  vec2 q = gl_FragCoord.xy / uResolution - 0.5;
+  vec2 q = frag / res - 0.5;
   col *= clamp(1.08 - 0.55 * dot(q, q), 0.55, 1.0);
   col = pow(col, vec3(1.0 / 2.2));
   fragColor = vec4(col, 1.0);
@@ -402,7 +439,8 @@ void main() {
   gl.bindVertexArray(vao);
 
   const U = {};
-  ["uResolution","uTime","uCamPos","uCamTarget","uScale","uTwist","uMinR","uGlow","uPal","uQual"]
+  ["uResolution","uTime","uCamPos","uCamTarget","uScale","uTwist","uMinR","uGlow","uPal","uQual",
+   "uMode","uHeat","uMat","uJitter","uTileOrigin","uFullRes"]
     .forEach((n) => { U[n] = program ? gl.getUniformLocation(program, n) : null; });
 
   function isMobileViewport() {
@@ -414,20 +452,24 @@ void main() {
     return isMobileViewport() ? 0 : 1; // Auto
   }
   function effectiveDpr() {
-    const dev = window.devicePixelRatio || 1;
-    if (state.qual === 1) return 1.0;
-    if (state.qual === 2) return Math.min(dev, 2.0);
-    return isMobileViewport() ? 1.0 : Math.min(dev, 1.5);
+    return nativeDpr(state.qual, { highCap: 2.0, autoCap: 1.5 });
   }
 
+  const drs = createDrs({ isAuto: () => state.qual === 0, dragScale: 0.58 });
+  let accum = null;
+  try { accum = createAccum(gl); } catch (_) { accum = null; }
+  let visMode = 0;
+  let heatOn = false;
+  let jitter = [0, 0];
+  let tile = { x: 0, y: 0, fullW: 0, fullH: 0 };
+  let chrome = null;
+  let interacting = false;
+
   function resize() {
-    const dpr = effectiveDpr();
-    const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
-    const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    gl.viewport(0, 0, canvas.width, canvas.height);
+    const dpr = effectiveDpr() * drs.scale();
+    applyCanvasSize(canvas, gl, dpr);
   }
-  on(window, "resize", () => { resize(); render(); });
+  on(window, "resize", () => { resize(); if (accum) accum.reset(); render(); });
 
   function getCamera() {
     const p = VIEW_PRESETS[state.view] || VIEW_PRESETS[0];
@@ -448,11 +490,11 @@ void main() {
     return { pos, target };
   }
 
-  function render() {
-    if (!program || !alive) return;
-    resize();
+  function drawOnce() {
     gl.useProgram(program);
     const cam = getCamera();
+    const fullW = tile.fullW || canvas.width;
+    const fullH = tile.fullH || canvas.height;
     gl.uniform2f(U.uResolution, canvas.width, canvas.height);
     gl.uniform1f(U.uTime, simTime);
     gl.uniform3f(U.uCamPos, cam.pos[0], cam.pos[1], cam.pos[2]);
@@ -463,7 +505,34 @@ void main() {
     gl.uniform1f(U.uGlow, state.glow);
     gl.uniform1i(U.uPal, state.pal | 0);
     gl.uniform1i(U.uQual, effectiveQual());
+    gl.uniform1i(U.uMode, visMode | 0);
+    gl.uniform1i(U.uHeat, heatOn ? 1 : 0);
+    gl.uniform1i(U.uMat, state.mat | 0);
+    gl.uniform2f(U.uJitter, jitter[0], jitter[1]);
+    gl.uniform2f(U.uTileOrigin, tile.x, tile.y);
+    gl.uniform2f(U.uFullRes, fullW, fullH);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  function render(opt) {
+    if (!program || !alive) return;
+    const tiling = opt && opt.tile;
+    if (!tiling) resize();
+    const settle = !interacting && drs.settled() && accum && !heatOn && visMode === 0 && !tiling;
+    if (settle) {
+      const s = accum.samples();
+      jitter = s > 0 ? halton2(s + 1) : [0, 0];
+      accum.captureCurr();
+      drawOnce();
+      accum.blendAndPresent();
+    } else {
+      jitter = [0, 0];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      drawOnce();
+      if (accum) accum.reset();
+    }
+    if (chrome) chrome.paintTelemetry();
   }
 
   // Animation loop
@@ -475,8 +544,12 @@ void main() {
     let dirty = false, zoomKey = false;
     if (keysHeld.has("ArrowUp"))   { state.zoom = clamp(state.zoom * Math.exp(0.90 * dt), ZOOM_MIN, ZOOM_MAX); dirty = true; zoomKey = true; }
     if (keysHeld.has("ArrowDown")) { state.zoom = clamp(state.zoom * Math.exp(-0.90 * dt), ZOOM_MIN, ZOOM_MAX); dirty = true; zoomKey = true; }
-    if (state.anim && state.speed > 0) { simTime += dt * state.speed; dirty = true; }
-    if (dirty) { if (zoomKey) syncUI(); render(); }
+    if (state.anim && state.speed > 0) { simTime += dt * state.speed; dirty = true; interacting = true; drs.markInteract(); }
+    drs.tick(now);
+    if (!dirty && !interacting && accum && accum.needsMore() && drs.settled() && !heatOn && visMode === 0) {
+      render();
+    } else if (dirty) { if (zoomKey) syncUI(); render(); }
+    if (!(state.anim && state.speed > 0) && !keysHeld.size) interacting = false;
     if (alive) rafId = requestAnimationFrame(frame);
   }
 
@@ -493,6 +566,7 @@ void main() {
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) lastPinch = pinchInfo();
     canvas.classList.add("dragging");
+    interacting = true; drs.markInteract(); if (accum) accum.reset();
   });
   on(canvas, "pointermove", (e) => {
     const prev = pointers.get(e.pointerId);
@@ -515,7 +589,7 @@ void main() {
   function endPointer(e) {
     pointers.delete(e.pointerId);
     if (pointers.size < 2) lastPinch = null;
-    if (pointers.size === 0) canvas.classList.remove("dragging");
+    if (pointers.size === 0) { canvas.classList.remove("dragging"); interacting = false; drs.markSettle(); if (accum) accum.reset(); }
   }
   on(canvas, "pointerup", endPointer);
   on(canvas, "pointercancel", endPointer);
@@ -525,22 +599,28 @@ void main() {
     if (e.deltaMode === 1) dy *= 16; else if (e.deltaMode === 2) dy *= canvas.clientHeight;
     const factor = Math.exp(-dy * (e.ctrlKey ? 0.008 : 0.0014));
     state.zoom = clamp(state.zoom * factor, ZOOM_MIN, ZOOM_MAX);
+    interacting = true; drs.markInteract(); if (accum) accum.reset();
     syncUI(); render();
+    interacting = false; drs.markSettle();
   }, { passive: false });
   on(canvas, "dblclick", () => { resetView(); toast("View reset"); });
 
-  // Keyboard shortcuts
-  on(window, "keydown", (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const tag = document.activeElement && document.activeElement.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-    if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); keysHeld.add(e.key); return; }
-    const k = e.key.toLowerCase();
-    if (e.code === "Space") { e.preventDefault(); state.anim = !state.anim; syncUI(); render(); }
-    else if (k === "h") { e.preventDefault(); setUIVisible(!uiVisible); }
-    else if (k === "r") { e.preventDefault(); resetView(); toast("View reset"); }
-    else if (k === "p") { e.preventDefault(); state.pal = (state.pal + 1) % PALETTES.length; syncUI(); render(); toast("Palette: " + PALETTES[state.pal].name); }
-    else if (k === "v") { e.preventDefault(); state.view = (state.view + 1) % VIEW_PRESETS.length; state.yawOff = 0; state.pitchOff = 0; state.zoom = 1; syncUI(); render(); toast("View: " + VIEW_PRESETS[state.view].name); }
+  bindStandardHotkeys({
+    signal,
+    onSpace: () => { state.anim = !state.anim; syncUI(); render(); },
+    onR: () => { resetView(); toast("View reset"); },
+    onH: () => { setUIVisible(!uiVisible); },
+    onF: () => { toggleFullscreen(host); },
+    onM: () => { if (chrome) chrome.cycleMode(); },
+    onD: () => { if (chrome) chrome.toggleHeat(); },
+    onC: () => { hashState.copyLink($("linkBtn")); },
+    onS: () => { saveHiRes(); },
+    onExtra: (e) => {
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); keysHeld.add(e.key); interacting = true; drs.markInteract(); return; }
+      const k = e.key.toLowerCase();
+      if (k === "p") { state.pal = (state.pal + 1) % PALETTES.length; syncUI(); render(); toast("Palette: " + PALETTES[state.pal].name); }
+      else if (k === "v") { state.view = (state.view + 1) % VIEW_PRESETS.length; state.yawOff = 0; state.pitchOff = 0; state.zoom = 1; syncUI(); render(); toast("View: " + VIEW_PRESETS[state.view].name); }
+    },
   });
   on(window, "keyup", (e) => { keysHeld.delete(e.key); });
   on(window, "blur", () => { keysHeld.clear(); });
@@ -561,6 +641,7 @@ void main() {
       { key: "glow", hash: "gl", digits: 2, min: 0, max: 2 },
       { key: "pal", hash: "pal", type: "int", min: 0, max: PALETTES.length - 1 },
       { key: "qual", hash: "q", type: "int", min: 0, max: 2 },
+      { key: "mat", hash: "mt", type: "int", min: 0, max: 1 },
       { key: "speed", hash: "sp", digits: 2, min: 0, max: 2.5 },
       { key: "anim", hash: "anim", type: "bool" },
     ],
@@ -625,6 +706,7 @@ void main() {
 
     host.querySelectorAll("#viewSeg button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.view) === state.view)));
     host.querySelectorAll("#qualSeg button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.qual) === state.qual)));
+    host.querySelectorAll("#matSeg button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.mat) === state.mat)));
     host.querySelectorAll("#palPresets button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.pal) === state.pal)));
     const pb = $("playBtn");
     if (pb) {
@@ -651,6 +733,9 @@ void main() {
     host.querySelectorAll("#qualSeg button").forEach((b) => on(b, "click", () => {
       state.qual = Number(b.dataset.qual); syncUI(); render();
     }));
+    host.querySelectorAll("#matSeg button").forEach((b) => on(b, "click", () => {
+      state.mat = Number(b.dataset.mat); syncUI(); render();
+    }));
 
     const bindRange = (name, fn) => {
       const el = host.querySelector(`[data-range="${name}"]`);
@@ -666,14 +751,7 @@ void main() {
     on($("playBtn"), "click", () => { state.anim = !state.anim; syncUI(); render(); });
     on($("resetViewBtn"), "click", () => { resetView(); toast("View reset"); });
     on($("resetAllBtn"), "click", () => { resetAll(); toast("All controls reset"); });
-    on($("saveBtn"), "click", () => {
-      render();
-      const a = document.createElement("a");
-      a.download = "mandelbox-cathedral.png";
-      a.href = canvas.toDataURL("image/png");
-      a.click();
-      toast("Saved PNG");
-    });
+    on($("saveBtn"), "click", () => { saveHiRes(); });
     hashState.bindCopy($("linkBtn"), signal);
 
     on($("collapseBtn"), "click", () => { setCollapsed(!panel.classList.contains("collapsed")); });
@@ -697,6 +775,39 @@ void main() {
     if (b) { b.hidden = uiVisible; b.setAttribute("aria-expanded", String(uiVisible)); }
   }
   on(host.querySelector(".back-btn"), "click", () => { if (opts.onBack) opts.onBack(); });
+
+  async function saveHiRes() {
+    toast("Exporting tiled PNG");
+    try {
+      const info = await exportTiledPNG({
+        canvas, gl, slug: "mandelbox-cathedral", filename: stampName("mandelbox-cathedral"),
+        renderTile: (t) => {
+          tile = { x: t.tileX, y: t.tileY, fullW: t.fullW, fullH: t.fullH };
+          render({ tile: true });
+        },
+        restore: () => { tile = { x: 0, y: 0, fullW: 0, fullH: 0 }; resize(); render(); },
+      });
+      toast("Saved PNG (" + info.width + "x" + info.height + ")");
+    } catch (_) { toast("PNG export failed"); }
+  }
+
+  injectModePanel(host);
+  updateHint(host);
+  chrome = mountChrome(host, {
+    signal,
+    onMode: (m) => { visMode = m; if (accum) accum.reset(); render(); },
+    onHeat: (v) => { heatOn = v; if (accum) accum.reset(); render(); },
+    onToggleUI: () => setUIVisible(!uiVisible),
+    getTelemetry: () => {
+      const cam = getCamera();
+      return "03 MANDELBOX  " + (["ART","MATH","DEBUG"][visMode]) +
+        (heatOn ? "  HEAT" : "") +
+        "  twist " + state.twist.toFixed(2) +
+        "  mat " + (state.mat ? "matte" : "metal") +
+        "  drs " + drs.scale().toFixed(2) +
+        "  cam " + cam.pos.map((n) => n.toFixed(2)).join(",");
+    },
+  });
 
   // Test / debug hook
   window.mandelbox = {
@@ -729,6 +840,7 @@ void main() {
       hashState.dispose();
       keysHeld.clear();
       try {
+        if (accum) accum.dispose();
         if (program) gl.deleteProgram(program);
         if (vao) gl.deleteVertexArray(vao);
         const lose = gl && gl.getExtension("WEBGL_lose_context");

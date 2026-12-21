@@ -71,6 +71,11 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
     </section>
 
     <section class="group">
+      <h2>Math Notes</h2>
+      <p class="math-note">The translucent Humbert membrane is a schematic 3D embedding of the Humbert locus H_1. Elliptic-product vertices sit on that visual slice. The surface is not a literal Euclidean realization of the underlying moduli space of genus-2 curves.</p>
+    </section>
+
+    <section class="group">
       <h2>Export &amp; Share</h2>
       <div class="actions">
         <button class="btn primary" id="saveBtn" type="button">Save PNG</button>

@@ -51,6 +51,7 @@ Append an entry to `site/fractals/registry.js`:
 {
   id: "my-fractal",
   index: "02",                 // next number in order
+  track: "geometry",           // "geometry" or "pqzk"
   slug: "my-fractal",
   title: "My Fractal",
   subtitle: "Short one-line description",

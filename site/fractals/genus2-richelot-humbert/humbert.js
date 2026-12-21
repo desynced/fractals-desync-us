@@ -3,17 +3,17 @@
  * elliptic-product nodes on H_1 and gold splitting bridges.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=24";
-import { createHashState } from "../hash-state.js?v=24";
+import { PANEL_HTML } from "./panel.js?v=25";
+import { createHashState } from "../hash-state.js?v=25";
 import {
   createDrs, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=24";
+} from "../engine.js?v=25";
 import {
   PRIMES, buildGraph, walkInit, walkStep, massSum, splitMass,
   firstJacobian, firstProduct, humbertHeight,
-} from "./richelot.js?v=24";
+} from "./richelot.js?v=25";
 
 export const VIEW_PRESETS = [
   { name: "Humbert Wall Overview", prime: 1, cam: 0, opacity: 0.52, wall: true, splitHi: true, impulse: "jac" },
@@ -537,13 +537,14 @@ void main() {
 }`;
 
 export function mount(host, opts = {}) {
-  const MARKUP = `<canvas class="gl" aria-label="Genus-2 Richelot Humbert slice with a translucent H_1 membrane and splitting bridges. Drag to orbit, scroll to zoom, click a vertex to drop a Dirac impulse."></canvas>
+  const MARKUP = `<canvas class="gl" aria-label="Genus-2 Richelot Humbert slice with a schematic translucent H_1 membrane and splitting bridges. Drag to orbit, scroll to zoom, click a vertex to drop a Dirac impulse."></canvas>
 <div class="viewer-bar">
   <button class="bar-btn back-btn" type="button" title="Back to the index (Esc)"><- index</button>
   <div class="bar-route"><span class="dim">fractals.desync.us</span><span class="sep">/</span><span class="route-slug">genus2-richelot-humbert</span></div>
   <button class="bar-btn show-btn" id="showBtn" type="button" aria-controls="panel">[ controls ]</button>
 </div>
 ${PANEL_HTML}
+<div class="math-hud" id="mathHud" hidden>Schematic 3D embedding of the Humbert locus H_1, not a literal Euclidean realization of the genus-2 moduli space.</div>
 <div class="toast" role="status" aria-live="polite"></div>
 <div class="error" hidden></div>`;
   host.insertAdjacentHTML("beforeend", MARKUP);
@@ -1040,6 +1041,8 @@ ${PANEL_HTML}
     mark("#qualSeg button", (b) => Number(b.dataset.qual) === state.qual);
     mark("#palPresets button", (b) => Number(b.dataset.pal) === state.pal);
     mark("#modeViewSeg button", (b) => Number(b.dataset.vismode) === visMode);
+    const mathHud = $("mathHud");
+    if (mathHud) mathHud.hidden = visMode !== 1;
     const wt = $("wallToggle"); if (wt) wt.checked = !!state.wall;
     const st = $("splitToggle"); if (st) st.checked = !!state.splitHi;
     const pb = $("playBtn");

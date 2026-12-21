@@ -2,7 +2,9 @@
  * Primes p = 11, 19, 23, 31 with p = 3 (mod 4), so F_{p^2} = F_p[i], i^2 = -1.
  * Jacobian vertices are Igusa-Clebsch isomorphism classes. A vanishing Richelot
  * determinant delta splits onto the Humbert wall H_1, an elliptic product
- * E_1 x E_2. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
+ * E_1 x E_2. The translucent membrane is a schematic 3D embedding of that
+ * Humbert locus, not a literal Euclidean realization of the moduli space.
+ * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
 export const PRIMES = [11, 19, 23, 31];
@@ -1261,7 +1263,7 @@ export function buildGraph(p) {
 }
 
 export function humbertHeight(x, z) {
-  /* Hyperbolic saddle / Siegel membrane slice. */
+  /* Schematic hyperbolic saddle used as a 3D embedding of the Humbert locus. */
   return 0.62 * (x * x - z * z) + 0.08 * Math.sin(2.6 * x) * Math.cos(2.2 * z);
 }
 

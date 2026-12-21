@@ -1,82 +1,195 @@
 /* fractals.desync.us - directory index + SPA router with FLIP transitions. */
-import { fractals, bySlug } from "./fractals/registry.js?v=24";
-import { clearHash } from "./fractals/hash-state.js?v=24";
+import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=25";
+import { clearHash } from "./fractals/hash-state.js?v=25";
 
 const $ = (id) => document.getElementById(id);
 const indexEl = $("index"), stage = $("stage"), flip = $("flip"), flipImg = flip.querySelector("img");
-const dirList = $("dirList");
+const dirGroups = $("dirGroups");
+const dirFilters = $("dirFilters");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+const TRACK_IDS = TRACKS.map((t) => t.id);
 
 let current = null;      // { entry, instance, module }
 let busy = false;
 let lastOpenedSlug = null;
+let activeTrack = "all";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const nextFrame = () => Promise.race([new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), sleep(250)]);
 
 /* ------------------------------------------------------------ Index ---- */
+function trackFromURL() {
+  const q = new URLSearchParams(location.search).get("track");
+  return TRACK_IDS.indexOf(q) >= 0 ? q : "all";
+}
+
+function indexURL(track) {
+  return track && track !== "all" ? "/?track=" + encodeURIComponent(track) : "/";
+}
+
+function writeTrackURL(track, push) {
+  const next = indexURL(track);
+  const cur = location.pathname + location.search;
+  if (cur === next || (next === "/" && (cur === "/" || cur === "/index.html"))) return;
+  try {
+    if (push) history.pushState(history.state, "", next);
+    else history.replaceState(history.state, "", next);
+  } catch (_) {}
+}
+
+function countFor(trackId) {
+  return fractals.filter((f) => f.track === trackId).length;
+}
+
+function pillLabel(trackId) {
+  if (trackId === "all") return "All (" + fractals.length + ")";
+  const track = TRACKS.find((t) => t.id === trackId);
+  return (track ? track.label : trackId) + " (" + countFor(trackId) + ")";
+}
+
+function syncPills() {
+  if (!dirFilters) return;
+  dirFilters.querySelectorAll(".dir-pill").forEach((btn) => {
+    const on = btn.dataset.track === activeTrack;
+    btn.setAttribute("aria-selected", on ? "true" : "false");
+    btn.tabIndex = on ? 0 : -1;
+  });
+}
+
+function makeCard(f, i) {
+  const li = document.createElement("li");
+  li.className = "dir-item";
+  li.style.setProperty("--i", String(i));
+  const a = document.createElement("a");
+  a.className = "card";
+  a.href = "/" + f.slug;
+  a.dataset.slug = f.slug;
+  a.dataset.link = "";
+  a.setAttribute("aria-label", `${f.index} ${f.title}, open interactive fractal`);
+
+  const media = document.createElement("span");
+  media.className = "card-media";
+  const pic = document.createElement("picture");
+  const img = document.createElement("img");
+  img.src = f.thumbnailFallback || f.thumbnail;
+  if (f.thumbnail && f.thumbnail.endsWith(".webp")) {
+    const src = document.createElement("source");
+    src.type = "image/webp"; src.srcset = f.thumbnail;
+    pic.appendChild(src);
+  }
+  img.alt = `${f.title} preview`;
+  img.width = 1440; img.height = 900;
+  img.decoding = "async";
+  img.draggable = false;
+  pic.appendChild(img);
+  media.appendChild(pic);
+  const open = document.createElement("span");
+  open.className = "card-open";
+  open.setAttribute("aria-hidden", "true");
+  open.textContent = "[ open ]";
+  media.appendChild(open);
+
+  const body = document.createElement("span");
+  body.className = "card-body";
+  body.innerHTML =
+    `<span class="card-kicker"><span class="card-index">${f.index}</span><span class="card-family">${f.family}</span></span>` +
+    `<span class="card-title">${f.title}</span>` +
+    `<span class="card-sub">${f.subtitle}</span>` +
+    `<span class="card-summary">${f.summary}</span>` +
+    `<span class="card-meta"><span>${f.author}</span><span>${f.year}</span><span>${f.tags.join(" / ")}</span></span>`;
+  a.appendChild(media);
+  a.appendChild(body);
+  li.appendChild(a);
+  return li;
+}
+
 function renderIndex() {
-  dirList.innerHTML = "";
-  fractals.forEach((f, i) => {
-    const li = document.createElement("li");
-    li.className = "dir-item";
-    li.style.setProperty("--i", String(i));
-    const a = document.createElement("a");
-    a.className = "card";
-    a.href = "/" + f.slug;
-    a.dataset.slug = f.slug;
-    a.dataset.link = "";
-    a.setAttribute("aria-label", `${f.index} ${f.title}, open interactive fractal`);
-
-    const media = document.createElement("span");
-    media.className = "card-media";
-    const pic = document.createElement("picture");
-    const img = document.createElement("img");
-    img.src = f.thumbnailFallback || f.thumbnail;
-    if (f.thumbnail && f.thumbnail.endsWith(".webp")) {
-      const src = document.createElement("source");
-      src.type = "image/webp"; src.srcset = f.thumbnail;
-      pic.appendChild(src);
-    }
-    img.alt = `${f.title} preview`;
-    img.width = 1440; img.height = 900;
-    img.decoding = "async";
-    img.draggable = false;
-    pic.appendChild(img);
-    media.appendChild(pic);
-    const open = document.createElement("span");
-    open.className = "card-open";
-    open.setAttribute("aria-hidden", "true");
-    open.textContent = "[ open ]";
-    media.appendChild(open);
-
-    const body = document.createElement("span");
-    body.className = "card-body";
-    body.innerHTML =
-      `<span class="card-kicker"><span class="card-index">${f.index}</span><span class="card-family">${f.family}</span></span>` +
-      `<span class="card-title">${f.title}</span>` +
-      `<span class="card-sub">${f.subtitle}</span>` +
-      `<span class="card-summary">${f.summary}</span>` +
-      `<span class="card-meta"><span>${f.author}</span><span>${f.year}</span><span>${f.tags.join(" / ")}</span></span>`;
-    a.appendChild(media);
-    a.appendChild(body);
-    li.appendChild(a);
-    dirList.appendChild(li);
+  if (!dirGroups) return;
+  dirGroups.innerHTML = "";
+  let delay = 0;
+  TRACKS.forEach((track) => {
+    if (activeTrack !== "all" && activeTrack !== track.id) return;
+    const items = fractals.filter((f) => f.track === track.id);
+    if (!items.length) return;
+    const section = document.createElement("section");
+    section.className = "dir-group";
+    section.dataset.track = track.id;
+    const headId = "trackHead-" + track.id;
+    section.setAttribute("aria-labelledby", headId);
+    const h = document.createElement("h2");
+    h.className = "dir-group-title";
+    h.id = headId;
+    h.innerHTML = `${track.label} <span class="dir-group-count">(${items.length})</span>`;
+    const ol = document.createElement("ol");
+    ol.className = "dir-list";
+    ol.setAttribute("role", "list");
+    items.forEach((f) => { ol.appendChild(makeCard(f, delay++)); });
+    section.appendChild(h);
+    section.appendChild(ol);
+    dirGroups.appendChild(section);
   });
   const n = String(fractals.length).padStart(2, "0");
   $("dirMeta").textContent = `${n} indexed`;
   $("topbarCount").textContent = `${n} indexed`;
+  syncPills();
 }
 
-const cards = () => Array.from(dirList.querySelectorAll(".card"));
-function cardFor(slug) { return dirList.querySelector(`.card[data-slug="${CSS.escape(slug)}"]`); }
+function setTrack(track, { syncURL = true, push = false } = {}) {
+  const next = track === "all" || TRACK_IDS.indexOf(track) >= 0 ? track : "all";
+  if (next === activeTrack && dirGroups && dirGroups.childElementCount) {
+    syncPills();
+    if (syncURL) writeTrackURL(next, push);
+    return;
+  }
+  activeTrack = next;
+  renderIndex();
+  if (syncURL) writeTrackURL(next, push);
+}
+
+function ensureSlugVisible(slug) {
+  if (!slug) return;
+  const entry = bySlug(slug);
+  if (!entry) return;
+  if (activeTrack !== "all" && entry.track !== activeTrack) setTrack("all", { syncURL: true });
+}
+
+const cards = () => Array.from(dirGroups ? dirGroups.querySelectorAll(".card") : []);
+function cardFor(slug) { return dirGroups ? dirGroups.querySelector(`.card[data-slug="${CSS.escape(slug)}"]`) : null; }
 
 function focusCard(i) {
   const c = cards();
   if (!c.length) return;
   const k = (i + c.length) % c.length;
   c[k].focus({ preventScroll: false });
+}
+
+function bindFilters() {
+  if (!dirFilters) return;
+  dirFilters.querySelectorAll(".dir-pill").forEach((btn) => {
+    btn.textContent = pillLabel(btn.dataset.track);
+  });
+  dirFilters.addEventListener("click", (e) => {
+    const btn = e.target.closest(".dir-pill");
+    if (!btn || busy) return;
+    setTrack(btn.dataset.track, { syncURL: true, push: false });
+    btn.focus({ preventScroll: true });
+  });
+  dirFilters.addEventListener("keydown", (e) => {
+    const pills = Array.from(dirFilters.querySelectorAll(".dir-pill"));
+    const i = pills.indexOf(document.activeElement);
+    if (i < 0) return;
+    let next = -1;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (i + 1) % pills.length;
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (i - 1 + pills.length) % pills.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = pills.length - 1;
+    if (next < 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setTrack(pills[next].dataset.track, { syncURL: true });
+    pills[next].focus({ preventScroll: true });
+  });
 }
 
 /* ---------------------------------------------------------- Routing ---- */
@@ -220,6 +333,7 @@ async function closeToIndex({ animateIt = true } = {}) {
   busy = true;
   const slug = current.entry.slug;
   try {
+    ensureSlugVisible(slug);
     indexEl.hidden = false;
     indexEl.classList.add("is-returning");
     const card = cardFor(slug);
@@ -280,8 +394,10 @@ async function applyRoute(animateIt) {
     await openFractal(r.entry, { animateIt: animateIt && !indexEl.hidden });
   } else {
     if (r.kind === "missing" && location.pathname !== "/") {
-      history.replaceState(history.state, "", "/");
+      history.replaceState(history.state, "", indexURL(activeTrack));
     }
+    const urlTrack = trackFromURL();
+    if (urlTrack !== activeTrack) setTrack(urlTrack, { syncURL: false });
     if (current) await closeToIndex({ animateIt });
     else showIndex(lastOpenedSlug);
     // The directory never carries fractal settings in its URL.
@@ -294,7 +410,7 @@ function goIndex(fromUI) {
   if (history.state && history.state.spa && history.state.from === "index") {
     history.back();
   } else {
-    history.pushState({ spa: true }, "", "/");
+    history.pushState({ spa: true }, "", indexURL(activeTrack));
     applyRoute(true);
   }
 }
@@ -323,6 +439,7 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (indexEl.hidden || busy) return;
+  if (document.activeElement && document.activeElement.classList.contains("dir-pill")) return;
   const c = cards();
   const i = c.indexOf(document.activeElement);
   const k = e.key;
@@ -334,6 +451,8 @@ window.addEventListener("keydown", (e) => {
 });
 
 /* ------------------------------------------------------------- Boot ---- */
+activeTrack = trackFromURL();
+bindFilters();
 renderIndex();
 history.replaceState(Object.assign({}, history.state || {}, { spa: false }), "", location.href);
 applyRoute(false);
@@ -343,5 +462,8 @@ requestAnimationFrame(() => document.body.classList.add("ready"));
 window.fractalsApp = {
   get current() { return current; },
   get busy() { return busy; },
+  get track() { return activeTrack; },
   registry: fractals,
+  tracks: TRACKS,
+  setTrack: (id) => setTrack(id, { syncURL: true }),
 };

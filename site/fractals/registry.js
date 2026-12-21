@@ -1,11 +1,18 @@
 /* Fractal registry - the single place to list fractals in the directory.
  * To add a fractal, append an entry here (see /ADDING-FRACTALS.md).
  * `load` lazily imports the fractal's viewer module so the index stays instant.
+ * `track` is "geometry" (Geometry & Dynamics) or "pqzk" (Post-Quantum & ZK).
  */
+export const TRACKS = [
+  { id: "geometry", label: "Geometry & Dynamics" },
+  { id: "pqzk", label: "Post-Quantum & ZK" },
+];
+
 export const fractals = [
   {
     id: "twin-spiral-kleinian-column",
     index: "01",
+    track: "geometry",
     slug: "twin-spiral-kleinian-column",
     title: "Twin-Spiral Kleinian Column",
     subtitle: "Stacked-disc column wrapped by twin Julia seahorse spirals",
@@ -21,11 +28,12 @@ export const fractals = [
       "DEBUG / D shows the iteration heatmap.",
     thumbnail: "/fractals/twin-spiral-kleinian-column/thumb.webp",
     thumbnailFallback: "/fractals/twin-spiral-kleinian-column/thumb.png",
-    load: () => import("./twin-spiral-kleinian-column/index.js?v=24"),
+    load: () => import("./twin-spiral-kleinian-column/index.js?v=25"),
   },
   {
     id: "henon-atanh-bifolium-totem",
     index: "02",
+    track: "geometry",
     slug: "henon-atanh-bifolium-totem",
     title: "Henon-Atanh Bifolium Totem",
     subtitle: "Continuous full-plane complex atanh + z^2 iteration under a Henon domain warp, with bifolium trap, Lyapunov stretch, and atanh branch cuts",
@@ -41,11 +49,12 @@ export const fractals = [
       "switch Mirror / None / Quad symmetry, and recolor it live with 5 palettes.",
     thumbnail: "/fractals/henon-atanh-bifolium-totem/thumb.webp",
     thumbnailFallback: "/fractals/henon-atanh-bifolium-totem/thumb.png",
-    load: () => import("./henon-atanh-bifolium-totem/index.js?v=24"),
+    load: () => import("./henon-atanh-bifolium-totem/index.js?v=25"),
   },
   {
     id: "mandelbox-cathedral",
     index: "03",
+    track: "geometry",
     slug: "mandelbox-cathedral",
     title: "3D Mandelbox Cathedral",
     subtitle: "Real-time raymarched 3D AmazingBox architecture with volumetric light shafts, soft shadows, live fold twisting, and a matte-obsidian material preset",
@@ -61,11 +70,12 @@ export const fractals = [
       "and raymarch steps clamp when Fold Twist is non-zero.",
     thumbnail: "/fractals/mandelbox-cathedral/thumb.webp",
     thumbnailFallback: "/fractals/mandelbox-cathedral/thumb.png",
-    load: () => import("./mandelbox-cathedral/index.js?v=24"),
+    load: () => import("./mandelbox-cathedral/index.js?v=25"),
   },
   {
     id: "quaternion-julia-4d",
     index: "04",
+    track: "geometry",
     slug: "quaternion-julia-4d",
     title: "4D Quaternion Julia Sculpture",
     subtitle: "Real-time 3D cross-section of a 4D quaternion Julia set with XW/YW/ZW hyperplane rotations, liquid chrome, and optional Beer-Lambert absorption",
@@ -80,11 +90,12 @@ export const fractals = [
       "to melt and reform the floating sculpture, across 5 palettes.",
     thumbnail: "/fractals/quaternion-julia-4d/thumb.webp",
     thumbnailFallback: "/fractals/quaternion-julia-4d/thumb.png",
-    load: () => import("./quaternion-julia-4d/index.js?v=24"),
+    load: () => import("./quaternion-julia-4d/index.js?v=25"),
   },
   {
     id: "apollonian-crystal-tunnel",
     index: "05",
+    track: "geometry",
     slug: "apollonian-crystal-tunnel",
     title: "Apollonian Crystal Tunnel",
     subtitle: "Inside-the-world infinite 3D sphere-inversion fly-through with chromatic RGB glass dispersion, AgX tone mapping, HDR bloom, and progressive DoF refinement",
@@ -99,11 +110,12 @@ export const fractals = [
       "Switch autopilot or free look, pick view presets, and tune inversion scale, tunnel twist, dispersion, bloom, aperture, focus distance and 5 palettes.",
     thumbnail: "/fractals/apollonian-crystal-tunnel/thumb.webp",
     thumbnailFallback: "/fractals/apollonian-crystal-tunnel/thumb.png",
-    load: () => import("./apollonian-crystal-tunnel/index.js?v=24"),
+    load: () => import("./apollonian-crystal-tunnel/index.js?v=25"),
   },
   {
     id: "hyperbolic-modular-honeycomb",
     index: "06",
+    track: "geometry",
     slug: "hyperbolic-modular-honeycomb",
     title: "Hyperbolic H3 Modular Honeycomb",
     subtitle: "Raymarched labyrinth in upper half-space H^3, folded by Picard-style PSL(2, Z[i]) and PSL(2, Z) lattice inversions",
@@ -120,11 +132,12 @@ export const fractals = [
       "MATH mode shades fold depth, cusp height, and 1/z metric; DEBUG shows the raymarch step-count heatmap.",
     thumbnail: "/fractals/hyperbolic-modular-honeycomb/thumb.webp",
     thumbnailFallback: "/fractals/hyperbolic-modular-honeycomb/thumb.png",
-    load: () => import("./hyperbolic-modular-honeycomb/index.js?v=24"),
+    load: () => import("./hyperbolic-modular-honeycomb/index.js?v=25"),
   },
   {
     id: "lwe-lattice-horizon",
     index: "07",
+    track: "pqzk",
     slug: "lwe-lattice-horizon",
     title: "LWE Lattice Horizon",
     subtitle: "3D lattice projection of B*(z + e) with a modulus-q fold, Babai vs nearest-site overlay, and a Primal / Dual Fourier crossfade",
@@ -141,11 +154,12 @@ export const fractals = [
       "with an optional Babai vs nearest-site overlay and a clean spectral reciprocal mode.",
     thumbnail: "/fractals/lwe-lattice-horizon/thumb.webp",
     thumbnailFallback: "/fractals/lwe-lattice-horizon/thumb.png",
-    load: () => import("./lwe-lattice-horizon/index.js?v=24"),
+    load: () => import("./lwe-lattice-horizon/index.js?v=25"),
   },
   {
     id: "delay-differential-silk-attractor",
     index: "08",
+    track: "geometry",
     slug: "delay-differential-silk-attractor",
     title: "Delay-Differential Silk Attractor",
     subtitle: "GPU point-splatted Mackey-Glass and sine-delay Takens embeddings, Ikeda ribbons, and Chua double-scroll filaments, with HDR log-density tone mapping",
@@ -162,11 +176,12 @@ export const fractals = [
       "after accumulation; DEBUG / D shows the splat density heatmap.",
     thumbnail: "/fractals/delay-differential-silk-attractor/thumb.webp",
     thumbnailFallback: "/fractals/delay-differential-silk-attractor/thumb.png",
-    load: () => import("./delay-differential-silk-attractor/index.js?v=24"),
+    load: () => import("./delay-differential-silk-attractor/index.js?v=25"),
   },
   {
     id: "supersingular-isogeny-expander",
     index: "09",
+    track: "pqzk",
     slug: "supersingular-isogeny-expander",
     title: "Supersingular Isogeny Expander",
     subtitle: "Real supersingular 2-isogeny graph G_2(F_p^2) as a 3D Ramanujan constellation with Dirac random-walk diffusion",
@@ -183,11 +198,12 @@ export const fractals = [
       "MATH mode colors signed log-deviation from that stationary law; DEBUG / D shows wavefront flux and multiplicity.",
     thumbnail: "/fractals/supersingular-isogeny-expander/thumb.webp",
     thumbnailFallback: "/fractals/supersingular-isogeny-expander/thumb.png",
-    load: () => import("./supersingular-isogeny-expander/index.js?v=24"),
+    load: () => import("./supersingular-isogeny-expander/index.js?v=25"),
   },
   {
     id: "fricke-vogt-quasicrystal-cavity",
     index: "10",
+    track: "geometry",
     slug: "fricke-vogt-quasicrystal-cavity",
     title: "Fricke-Vogt / KKT Quasicrystal Cavity",
     subtitle: "Raymarched Fricke-Vogt cubic I = C with Fibonacci trace-map escape bands, local Lyapunov stretch, and Cayley pinch topology",
@@ -202,11 +218,12 @@ export const fractals = [
       "Toggle Cayley cone markers to draw gold ray-space reticles at the four tetrahedral pinch points, breathe C, orbit the cavity, and switch ART ceramic glass, MATH Lyapunov coloring, and a DEBUG step-count heatmap.",
     thumbnail: "/fractals/fricke-vogt-quasicrystal-cavity/thumb.webp",
     thumbnailFallback: "/fractals/fricke-vogt-quasicrystal-cavity/thumb.png",
-    load: () => import("./fricke-vogt-quasicrystal-cavity/index.js?v=24"),
+    load: () => import("./fricke-vogt-quasicrystal-cavity/index.js?v=25"),
   },
   {
     id: "hqc-syndrome-decoding",
     index: "11",
+    track: "pqzk",
     slug: "hqc-syndrome-decoding",
     title: "HQC / Quasi-Cyclic Syndrome Decoding",
     subtitle: "Real GF(2) quasi-cyclic Tanner ring with min-sum BP and bit-flip syndrome decoding",
@@ -221,11 +238,12 @@ export const fractals = [
       "MATH mode paints signed LLRs; DEBUG / D shows the unsatisfied-check heatmap.",
     thumbnail: "/fractals/hqc-syndrome-decoding/thumb.webp",
     thumbnailFallback: "/fractals/hqc-syndrome-decoding/thumb.png",
-    load: () => import("./hqc-syndrome-decoding/index.js?v=24"),
+    load: () => import("./hqc-syndrome-decoding/index.js?v=25"),
   },
   {
     id: "fri-polynomial-folding",
     index: "12",
+    track: "pqzk",
     slug: "fri-polynomial-folding",
     title: "ZK-STARK / FRI Polynomial Folding",
     subtitle: "Exact FRI folding of a roots-of-unity Reed-Solomon codeword through a 3D spectral cascade to a constant-check apex",
@@ -234,18 +252,20 @@ export const fractals = [
     family: "ZK-STARK / FRI Folding",
     tags: ["webgl2", "3d", "fri", "stark", "reed-solomon", "interactive"],
     summary:
-      "A live WebGL2 instrument for exact FRI polynomial folding on the N-th roots of unity. " +
+      "A live WebGL2 instrument for exact FRI polynomial folding on the complex N-th roots of unity, as a geometric demo rather than a production finite-field FRI protocol. " +
       "A degree-<= D Reed-Solomon codeword is evaluated on domain D_0 and folded by the antipodal butterfly " +
       "f_even + alpha * f_odd until the remaining B evaluations are a constant. " +
-      "Inject a 1-bit fraud or a degree-(D+1) cheat and watch the high-frequency residual climb the tower until the apex splinters and the verifier rejects. " +
-      "Scrub the Fiat-Shamir challenge alpha, trace query-pair collinearity beams, and switch ART holographic ribbons, MATH phase-wheel spectra, and a DEBUG discrepancy heatmap.",
+      "Inject a 1-bit fraud or a degree-(D+1) cheat and watch the high-frequency residual climb the tower until the apex splinters. " +
+      "The apex ACCEPT / REJECT lamp is a deterministic standard-deviation check, not Merkle / Fiat-Shamir probabilistic verification. " +
+      "Scrub the folding challenge alpha, trace query-pair collinearity beams, and switch ART holographic ribbons, MATH phase-wheel spectra, and a DEBUG discrepancy heatmap.",
     thumbnail: "/fractals/fri-polynomial-folding/thumb.webp",
     thumbnailFallback: "/fractals/fri-polynomial-folding/thumb.png",
-    load: () => import("./fri-polynomial-folding/index.js?v=24"),
+    load: () => import("./fri-polynomial-folding/index.js?v=25"),
   },
   {
     id: "genus2-richelot-humbert",
     index: "13",
+    track: "pqzk",
     slug: "genus2-richelot-humbert",
     title: "Genus-2 / Superspecial Richelot Isogenies & Humbert Slice",
     subtitle: "Exact superspecial Richelot (2,2)-isogeny lattice piercing a translucent Humbert H_1 membrane, with gold splitting bridges onto elliptic products",
@@ -255,12 +275,13 @@ export const fractals = [
     tags: ["webgl2", "3d", "post-quantum", "richelot", "humbert", "interactive"],
     summary:
       "A live WebGL2 instrument for the exact superspecial genus-2 Richelot (2,2)-isogeny graph over F_p^2, for primes p = 11, 19, 23, 31. " +
-      "Irreducible Jacobian vertices float in arches above and below a translucent Humbert surface H_1; when the Richelot determinant vanishes, a gold splitting bridge drops onto an elliptic-product node E_1 x E_2 embedded on the membrane. " +
+      "Irreducible Jacobian vertices float in arches above and below a translucent Humbert membrane H_1, a schematic 3D embedding of the Humbert locus rather than a literal Euclidean moduli space. " +
+      "When the Richelot determinant vanishes, a gold splitting bridge drops onto an elliptic-product node E_1 x E_2 embedded on the membrane. " +
       "Click a vertex to drop a Dirac impulse and watch walk mass cascade down the splitting bridges onto H_1. " +
       "MATH mode colors distance to H_1 and Igusa class; DEBUG / D shows degree and wave-flux.",
     thumbnail: "/fractals/genus2-richelot-humbert/thumb.webp",
     thumbnailFallback: "/fractals/genus2-richelot-humbert/thumb.png",
-    load: () => import("./genus2-richelot-humbert/index.js?v=24"),
+    load: () => import("./genus2-richelot-humbert/index.js?v=25"),
   },
 ];
 

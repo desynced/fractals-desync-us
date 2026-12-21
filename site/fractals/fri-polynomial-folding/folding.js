@@ -2,19 +2,19 @@
  * cascade. Exact roots-of-unity evaluations and FRI butterfly folds from fri.js.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=24";
-import { createHashState } from "../hash-state.js?v=24";
+import { PANEL_HTML } from "./panel.js?v=25";
+import { createHashState } from "../hash-state.js?v=25";
 import {
   createDrs, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=24";
+} from "../engine.js?v=25";
 import {
   DOMAIN_SIZES, BLOWUPS, DEFAULT_N, DEFAULT_B, DEFAULT_SEED, DEFAULT_QUERY_SEED,
   DEFAULT_FRAUD_INDEX, DEFAULT_ALPHA_PHASE, DEFAULT_FRAUD_AMP, QUERY_COUNT,
   nFromIndex, bFromIndex, foldRounds, buildInstance, queryPath,
   telemetry, cAbs, complexMean,
-} from "./fri.js?v=24";
+} from "./fri.js?v=25";
 
 export const VIEW_PRESETS = [
   { name: "Honest Codeword", nIdx: 1, bIdx: 1, highDegree: false, fraudOn: false, cam: 0, foldFocus: 0 },
@@ -571,13 +571,14 @@ function hexToRgb(hex) {
 }
 
 export function mount(host, opts = {}) {
-  const MARKUP = `<canvas class="gl" aria-label="FRI Polynomial Folding 3D spectral cascade. Drag to orbit, scroll to zoom, click a base leaf to corrupt it."></canvas>
+  const MARKUP = `<canvas class="gl" aria-label="FRI Polynomial Folding 3D spectral cascade on the complex roots of unity. Drag to orbit, scroll to zoom, click a base leaf to corrupt it."></canvas>
 <div class="viewer-bar">
   <button class="bar-btn back-btn" type="button" title="Back to the index (Esc)"><- index</button>
   <div class="bar-route"><span class="dim">fractals.desync.us</span><span class="sep">/</span><span class="route-slug">fri-polynomial-folding</span></div>
   <button class="bar-btn show-btn" id="showBtn" type="button" aria-controls="panel">[ controls ]</button>
 </div>
 ${PANEL_HTML}
+<div class="math-hud" id="mathHud" hidden>Complex roots-of-unity FRI demo, not a finite-field STARK protocol. Apex std is a deterministic constant check, not Merkle / Fiat-Shamir verification.</div>
 <div class="toast" role="status" aria-live="polite"></div>
 <div class="error" hidden></div>`;
   host.insertAdjacentHTML("beforeend", MARKUP);
@@ -1296,6 +1297,8 @@ ${PANEL_HTML}
     mark("#qualSeg button", (b) => Number(b.dataset.qual) === state.qual);
     mark("#palPresets button", (b) => Number(b.dataset.pal) === state.pal);
     mark("#modeViewSeg button", (b) => Number(b.dataset.vismode) === visMode);
+    const mathHud = $("mathHud");
+    if (mathHud) mathHud.hidden = visMode !== 1;
     const at = $("arcToggle"); if (at) at.checked = !!state.butterflies;
     const qt = $("queryToggle"); if (qt) qt.checked = !!state.queriesOn;
     const pb = $("playBtn");

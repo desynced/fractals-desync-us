@@ -73,6 +73,12 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
     </section>
 
     <section class="group">
+      <h2>Math Notes</h2>
+      <p class="math-note">This cascade folds a Reed-Solomon codeword on the complex N-th roots of unity. It is a geometric FRI butterfly demonstration, not a production finite-field FRI protocol over a cryptographic field F_q.</p>
+      <p class="math-note">The apex ACCEPT / REJECT lamp is a deterministic check: the standard deviation of the B folded evaluations at the apex. A production STARK verifier is probabilistic. Merkle commitments bind each oracle, Fiat-Shamir derives the folding challenges, and random query openings test consistency. The query beams here illustrate antipodal collinearity. They are not Merkle proofs.</p>
+    </section>
+
+    <section class="group">
       <h2>Export &amp; Share</h2>
       <div class="actions">
         <button class="btn primary" id="saveBtn" type="button">Save PNG</button>

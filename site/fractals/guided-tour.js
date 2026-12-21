@@ -34,7 +34,7 @@ export const TOURS = {
     { hash: "v=0", caption: "Infinite nave: autopilot flight through the Apollonian inversion tunnel." },
     { hash: "v=1", caption: "Prism vault preset, closer to the chromatic glass ribs." },
     { hash: "v=2", caption: "Deep singularity fly-through toward the far inversion throat." },
-    { hash: "v=1&ds=1.8&bl=1.4", mode: 1, caption: "Prism vault in MATH mode with stronger dispersion and bloom." },
+    { hash: "v=1", mode: 1, caption: "Prism vault in MATH mode, showing crisp diagnostic inversion geometry." },
   ],
   "hyperbolic-modular-honeycomb": [
     { hash: "v=0", caption: "Arch nave: Picard-style PSL(2, Z[i]) labyrinth in upper half-space H^3." },
@@ -50,9 +50,9 @@ export const TOURS = {
   ],
   "delay-differential-silk-attractor": [
     { hash: "v=0", caption: "Mackey-Glass silk: Takens delay embedding of the Mackey-Glass DDE." },
-    { hash: "v=1", caption: "Ikeda ribbon: (x, y, x(t-tau)) delay coordinates as a luminous strip." },
-    { hash: "v=2", caption: "Sine-delay vortex, a second Takens embedding with longer tau." },
-    { hash: "v=3", mode: 1, caption: "Double-scroll filaments in MATH mode, false-coloring velocity and curvature." },
+    { hash: "v=1&tau=1.15&g=1&dmp=0.88", caption: "Ikeda ribbon: (x, y, x(t-tau)) delay coordinates as a luminous strip." },
+    { hash: "v=2&tau=2.2&g=1.18&dmp=0.74", caption: "Sine-delay vortex, a second Takens embedding with longer tau." },
+    { hash: "v=3&tau=1.55&g=1.1&dmp=0.92", mode: 1, caption: "Double-scroll filaments in MATH mode, false-coloring velocity and curvature." },
   ],
   "supersingular-isogeny-expander": [
     { hash: "p=1&ai=1&lz=0.18", caption: "Single-node pulse: Dirac impulse on the supersingular 2-isogeny graph." },
@@ -100,6 +100,15 @@ function currentSlug() {
 
 function currentHash() {
   return (location.hash || "").replace(/^#/, "");
+}
+
+function stepHash(step) {
+  let next = step && step.hash ? String(step.hash).replace(/^#/, "") : "";
+  const mode = step && step.mode;
+  if (mode === 1 || mode === 2) {
+    next = next ? next + "&vm=" + mode : "vm=" + mode;
+  }
+  return next;
 }
 
 function applyHash(hash) {
@@ -198,7 +207,7 @@ export function mountGuidedTour(host, opts) {
     applying = true;
     active = i;
     setDismissed(false);
-    applyHash(step.hash);
+    applyHash(stepHash(step));
     applyMode(host, step.mode == null ? 0 : step.mode);
     syncButtons();
     setTimeout(() => { applying = false; }, 80);

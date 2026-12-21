@@ -130,11 +130,18 @@ body.ready .index { opacity: 1; }
 .dir-view:focus-visible { outline: 2px solid #0f0; outline-offset: 2px; }
 
 .dir-lineage { margin-top: 4px; }
+.lineage-swipe {
+  display: none;
+  margin: 0 0 8px;
+  font-size: 12px;
+  opacity: .72;
+}
 .lineage-scroll {
   overflow-x: auto;
   overflow-y: hidden;
   max-width: 100%;
   scrollbar-width: thin; scrollbar-color: #0a0 #000;
+  touch-action: pan-x;
 }
 .lineage-map {
   display: block;
@@ -198,6 +205,13 @@ body.ready .index { opacity: 1; }
   opacity: .78;
   min-height: 2.8em;
 }
+.lineage-open {
+  color: #0f0;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(0, 255, 0, 0.45);
+  margin-left: 6px;
+}
+.lineage-open:hover, .lineage-open:focus-visible { border-bottom-color: #0f0; }
 .dir-pill {
   border: 1px solid rgba(0, 255, 0, 0.6);
   background: transparent;
@@ -331,6 +345,11 @@ body.ready .dir-item { opacity: 1; transform: none; }
   .dir-pill { font-size: 14px; min-height: 44px; padding: 8px 12px; }
   .dir-views { min-height: 44px; }
   .dir-view { font-size: 14px; min-height: 36px; }
+  .lineage-swipe { display: block; }
+  .lineage-scroll {
+    mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+  }
   .lineage-map { min-width: 920px; }
   .lineage-legend { font-size: 14px; }
   .dir-group-title { font-size: 14px; }

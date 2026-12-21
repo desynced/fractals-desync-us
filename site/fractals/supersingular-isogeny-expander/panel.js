@@ -82,7 +82,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
       <p class="hint">
         <kbd>Space</kbd> play / pause / <kbd>R</kbd> reset / <kbd>H</kbd> hide /
         <kbd>F</kbd> fullscreen / <kbd>M</kbd> ART MATH DEBUG / <kbd>D</kbd> heatmap /
-        <kbd>C</kbd> copy link / <kbd>S</kbd> save PNG / <kbd>I</kbd> drop impulse /
+        <kbd>V</kbd> presets / <kbd>I</kbd> impulse / <kbd>C</kbd> copy link / <kbd>S</kbd> save PNG / <kbd>I</kbd> drop impulse /
         click a node to drop a Dirac impulse / drag to orbit / scroll to zoom
       </p>
     </section>

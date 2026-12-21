@@ -3,16 +3,16 @@
  * diffusion, Dirac impulses, F_p spine highlighting, and ART / MATH / DEBUG modes.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=29";
-import { createHashState } from "../hash-state.js?v=29";
+import { PANEL_HTML } from "./panel.js?v=30";
+import { createHashState } from "../hash-state.js?v=30";
 import {
   createDrs, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=29";
+} from "../engine.js?v=30";
 import {
   PRIMES, buildGraph, incomingSlots, walkStep, totalVariation,
-} from "./graph.js?v=29";
+} from "./graph.js?v=30";
 
 export const CAMERA_PRESETS = [
   { name: "Constellation", yaw: 0.58, pitch: 0.30, dist: 2.72 },
@@ -609,6 +609,7 @@ ${PANEL_HTML}
   let edgeCount = 0, loopCount = 0;
   let edgeList = [];
   let loopList = [];
+  let probTexW = 0;
 
   function destroyGraphGpu() {
     const dropT = (t) => { if (t) gl.deleteTexture(t); };
@@ -619,10 +620,13 @@ ${PANEL_HTML}
     posTex = metaTex = edgeTex = loopTex = inTex0 = inTex1 = null;
     probTex = [null, null];
     probFbo = [null, null];
+    probTexW = 0;
   }
 
   function uploadProb() {
-    const n = graph.n;
+    if (!graph || !probTex[0] || !prob) return;
+    const n = graph.n | 0;
+    if (n < 1 || (probTexW && n > probTexW)) return;
     const data = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) {
       data[i * 4] = prob[i];
@@ -631,6 +635,7 @@ ${PANEL_HTML}
       data[i * 4 + 3] = 1;
     }
     for (let k = 0; k < 2; k++) {
+      if (!probTex[k]) continue;
       gl.bindTexture(gl.TEXTURE_2D, probTex[k]);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, n, 1, gl.RGBA, gl.FLOAT, data);
     }
@@ -643,8 +648,8 @@ ${PANEL_HTML}
     prob = new Float64Array(graph.n);
     probTmp = new Float64Array(graph.n);
     impulseIndex = graph.j1728;
-    dropImpulse(impulseIndex, false);
     destroyGraphGpu();
+    dropImpulse(impulseIndex, false);
 
     const n = graph.n;
     const pos = new Float32Array(n * 4);
@@ -697,6 +702,7 @@ ${PANEL_HTML}
     const blank = new Float32Array(n * 4);
     probTex[0] = makeTex(n, 1, blank, gl.RGBA32F, gl.RGBA, gl.FLOAT);
     probTex[1] = makeTex(n, 1, blank, gl.RGBA32F, gl.RGBA, gl.FLOAT);
+    probTexW = n;
     useGpuDiff = hasFloatFbo;
     if (useGpuDiff) {
       for (let k = 0; k < 2; k++) {
@@ -1019,6 +1025,10 @@ ${PANEL_HTML}
     onS: () => { saveHiRes(); },
     onExtra: (e) => {
       const k = (e.key || "").toLowerCase();
+      if (k === "v") {
+        applyCam((state.cam + 1) % CAMERA_PRESETS.length);
+        toast("Camera: " + CAMERA_PRESETS[state.cam].name);
+      }
       if (k === "i") { dropImpulse(graph ? graph.j1728 : 0, false); toast("Dirac impulse on j = 1728"); }
     },
   });

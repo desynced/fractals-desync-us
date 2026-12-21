@@ -4,9 +4,10 @@
  * and a 5-second 30fps loop recorder. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { mountGuidedTour } from "./guided-tour.js?v=29";
+import { mountGuidedTour } from "./guided-tour.js?v=30";
+import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=30";
 
-export const ASSET_V = "29";
+export const ASSET_V = "30";
 export const MODE_ART = 0;
 export const MODE_MATH = 1;
 export const MODE_DEBUG = 2;
@@ -668,6 +669,7 @@ export function mountChrome(host, opts) {
     syncModeButtons();
     if (opts.onMode) opts.onMode(visMode);
     paintTelemetry();
+    scheduleActiveHash();
   }
 
   function cycleMode() { setMode(visMode + 1); }
@@ -697,6 +699,13 @@ export function mountChrome(host, opts) {
   }
 
   mountSharedLayer(host, opts);
+  bindVisModeHash({
+    get: () => visMode,
+    set: (m) => { setMode(m); },
+  });
+  if (signal) {
+    signal.addEventListener("abort", () => { bindVisModeHash(null); });
+  }
   syncModeButtons();
   return {
     setMode, cycleMode, setHeat, toggleHeat, setTelemetry, paintTelemetry,
@@ -723,9 +732,18 @@ export function injectModePanel(host) {
 export function updateHint(host) {
   const hint = host.querySelector(".hint");
   if (!hint) return;
+  const slug = slugFromHost(host);
+  let extra = "<kbd>V</kbd> presets / ";
+  if (slug === "supersingular-isogeny-expander" || slug === "genus2-richelot-humbert") {
+    extra += "<kbd>I</kbd> impulse / ";
+  }
+  if (slug === "hqc-syndrome-decoding" || slug === "fri-polynomial-folding") {
+    extra += "<kbd>N</kbd> new / ";
+  }
   hint.innerHTML =
     "<kbd>Space</kbd> play / pause / <kbd>R</kbd> reset / <kbd>H</kbd> hide / " +
     "<kbd>F</kbd> fullscreen / <kbd>M</kbd> ART MATH DEBUG / <kbd>D</kbd> heatmap / " +
+    extra +
     "<kbd>C</kbd> copy link / <kbd>S</kbd> save PNG / <kbd>P</kbd> projector / <kbd>Esc</kbd> index";
 }
 

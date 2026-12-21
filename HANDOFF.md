@@ -8,7 +8,7 @@
   ```bash
   CLOUDFLARE_API_TOKEN="$CF_DEPLOY_TOKEN" WRANGLER_CACHE_DIR=/workspace/.wr-cache npx wrangler pages deploy site --project-name fractals-desync-us --branch main --commit-dirty=true
   ```
-- Asset version in this tree: `?v=26` (14 indexed entries, shared `site/fractals/hash-state.js` and `site/fractals/engine.js`, 0 non-ASCII characters). Do not deploy live without Joe's explicit approval. Entry 14 Multivariate Quadratic Trapdoor (UOV / MAYO) landed in this bump: a real-valued R^3 / R^4 quadric slice of the isotropic Oil subspace trapdoor, distinct from production finite-field F_q signing.
+- Asset version in this tree: `?v=27` (14 indexed entries, shared `site/fractals/hash-state.js`, `site/fractals/engine.js`, and `site/fractals/guided-tour.js`, 0 non-ASCII characters). Do not deploy live without Joe's explicit approval. Phase 2 shared layer: P projector mode, 4-step guided tours, and a feature-detected 5-second 30fps loop recorder on all 14 viewers.
 
 ## Standing Rules for This Project
 - Use plain ASCII punctuation only (hyphens, colons, straight quotes, standard dots) in all copy, UI labels, comments, and HTML. No em-dashes or special unicode punctuation.
@@ -17,7 +17,7 @@
 - Keep verification lean and fast (avoid slow SwiftShader full-page Playwright screenshot retry loops that burn usage).
 - For heavy coding updates, offload work to the Jetson (`grok` CLI via GrokPlane jobs API using `/home/box/secrets/grokplane-jobs-access.env`) or Cursor Cloud Agents, as Joe requested on Dec 19, 2026.
 
-## Live Entries (as of ?v=26 in this tree)
+## Live Entries (as of ?v=27 in this tree)
 1. `01` Twin-Spiral Kleinian Column (`/twin-spiral-kleinian-column`)
 2. `02` Henon-Atanh Bifolium Totem (`/henon-atanh-bifolium-totem`)
 3. `03` 3D Mandelbox Cathedral (`/mandelbox-cathedral`)

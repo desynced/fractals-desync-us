@@ -3,17 +3,17 @@
  * Oil subspace. Analytic gradients, clamped Newton / bisection hits,
  * and Entry 10 silhouette lighting. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=26";
-import { createHashState } from "../hash-state.js?v=26";
+import { PANEL_HTML } from "./panel.js?v=27";
+import { createHashState } from "../hash-state.js?v=27";
 import {
   createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=26";
+} from "../engine.js?v=27";
 import {
   CENTRAL, twistMatrix, mat4Inverse, mat4Vec, telemetry, formatSci,
   linearOilSystem, solveOil2, publicFromSecret, embedSlice,
-} from "./math.js?v=26";
+} from "./math.js?v=27";
 
 export const VIEW_PRESETS = [
   { name: "Public Key (Twisted)", twist: 1.08, vinegar: 0.46, vAnchor: 0.18, whip: 0.00, reveal: false, q3: true, dist: 6.85, yaw: 0.74, pitch: 0.36, zoom: 1.00 },
@@ -1259,8 +1259,7 @@ void main() {
     onExtra: (e) => {
       if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); keysHeld.add(e.key); interacting = true; drs.markInteract(); return; }
       const k = e.key.toLowerCase();
-      if (k === "p") { state.pal = (state.pal + 1) % PALETTES.length; syncUI(); render(); toast("Palette: " + PALETTES[state.pal].name); }
-      else if (k === "v") { applyView((state.view + 1) % VIEW_PRESETS.length); toast("View: " + VIEW_PRESETS[state.view].name); }
+      if (k === "v") { applyView((state.view + 1) % VIEW_PRESETS.length); toast("View: " + VIEW_PRESETS[state.view].name); }
     },
   });
   on(window, "keyup", (e) => { keysHeld.delete(e.key); });

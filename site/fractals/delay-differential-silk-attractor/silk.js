@@ -6,13 +6,13 @@
  * and a DEBUG density heatmap complete the viewer.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=26";
-import { createHashState } from "../hash-state.js?v=26";
+import { PANEL_HTML } from "./panel.js?v=27";
+import { createHashState } from "../hash-state.js?v=27";
 import {
   createDrs, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=26";
+} from "../engine.js?v=27";
 
 export const ATTRACTOR_PRESETS = [
   { name: "Mackey-Glass Silk",       kind: 0, tau: 1.85, gain: 1.00, damp: 1.00, yaw: 0.42, pitch: 0.28, dist: 3.35 },
@@ -1046,8 +1046,7 @@ ${PANEL_HTML}
     onExtra: (e) => {
       if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); keysHeld.add(e.key); interacting = true; drs.markInteract(); return; }
       const k = e.key.toLowerCase();
-      if (k === "p") { state.pal = (state.pal + 1) % PALETTES.length; needClear = true; syncUI(); render(); toast("Palette: " + PALETTES[state.pal].name); }
-      else if (k === "v") { applyView((state.view + 1) % ATTRACTOR_PRESETS.length); toast("Attractor: " + ATTRACTOR_PRESETS[state.view].name); }
+      if (k === "v") { applyView((state.view + 1) % ATTRACTOR_PRESETS.length); toast("Attractor: " + ATTRACTOR_PRESETS[state.view].name); }
     },
   });
   on(window, "keyup", (e) => { keysHeld.delete(e.key); });

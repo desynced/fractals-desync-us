@@ -1,9 +1,12 @@
 /* Shared viewer engine for fractals.desync.us.
  * DRS, Halton settle accumulation helpers, ART/MATH/DEBUG chrome, standardized
- * hotkeys, tiled PNG export, and mobile [H] drawer. Plain ASCII. MIT, (c) 2026 Joseph Ball.
+ * hotkeys, tiled PNG export, mobile [H] drawer, projector mode, guided tours,
+ * and a 5-second 30fps loop recorder. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-export const ASSET_V = "26";
+import { mountGuidedTour } from "./guided-tour.js?v=27";
+
+export const ASSET_V = "27";
 export const MODE_ART = 0;
 export const MODE_MATH = 1;
 export const MODE_DEBUG = 2;
@@ -376,6 +379,207 @@ export function toggleFullscreen(el) {
   }
 }
 
+const REC_MIMES = [
+  "video/webm;codecs=vp9",
+  "video/webm;codecs=vp8",
+  "video/webm",
+  "video/mp4",
+];
+
+let projectorOn = false;
+let recState = null;
+
+function stageHost() {
+  return document.querySelector(".stage") || document.getElementById("stage");
+}
+
+function syncProjectorButtons() {
+  document.querySelectorAll("#projBtn").forEach((btn) => {
+    btn.setAttribute("aria-pressed", String(projectorOn));
+    btn.classList.toggle("active", projectorOn);
+  });
+}
+
+export function setProjectorMode(onFlag, host) {
+  projectorOn = !!onFlag;
+  const stage = host || stageHost();
+  document.documentElement.classList.toggle("projector-mode", projectorOn);
+  document.body.classList.toggle("projector-mode", projectorOn);
+  if (stage) stage.classList.toggle("projector-mode", projectorOn);
+  syncProjectorButtons();
+  if (projectorOn) {
+    const tog = (stage || document).querySelector("#teleToggle");
+    if (tog && !tog.checked) {
+      tog.checked = true;
+      tog.dispatchEvent(new Event("change"));
+    }
+    const bar = (stage || document).querySelector("#telemetryBar");
+    if (bar) bar.hidden = false;
+  }
+  return projectorOn;
+}
+
+export function toggleProjectorMode(host) {
+  return setProjectorMode(!projectorOn, host);
+}
+
+export function isProjectorMode() {
+  return projectorOn;
+}
+
+function pickRecorderMime() {
+  if (typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported) return "";
+  for (let i = 0; i < REC_MIMES.length; i++) {
+    try {
+      if (MediaRecorder.isTypeSupported(REC_MIMES[i])) return REC_MIMES[i];
+    } catch (_) {}
+  }
+  return "";
+}
+
+export function canRecordLoop() {
+  return !!(typeof HTMLCanvasElement !== "undefined" &&
+    HTMLCanvasElement.prototype &&
+    typeof HTMLCanvasElement.prototype.captureStream === "function" &&
+    typeof window.MediaRecorder === "function" &&
+    pickRecorderMime());
+}
+
+function recorderExt(mime) {
+  return (mime || "").indexOf("mp4") >= 0 ? "mp4" : "webm";
+}
+
+function slugFromHost(host) {
+  const el = host && host.querySelector(".route-slug");
+  if (el && el.textContent) return el.textContent.trim();
+  const leaf = (location.pathname || "").replace(/\/+$/, "").split("/").pop() || "fractal";
+  return leaf.replace(/\.html$/i, "") || "fractal";
+}
+
+function stopRecorderTracks(stream) {
+  if (!stream || !stream.getTracks) return;
+  stream.getTracks().forEach((t) => {
+    try { t.stop(); } catch (_) {}
+  });
+}
+
+function resetRecButton(btn) {
+  if (!btn) return;
+  btn.disabled = false;
+  btn.textContent = "Rec 5s";
+  btn.classList.remove("recording");
+}
+
+function finishRecorder(save) {
+  const st = recState;
+  if (!st) return;
+  recState = null;
+  if (st.timer) { clearInterval(st.timer); st.timer = 0; }
+  if (st.timeout) { clearTimeout(st.timeout); st.timeout = 0; }
+  const rec = st.recorder;
+  const done = () => {
+    stopRecorderTracks(st.stream);
+    if (save && st.chunks.length) {
+      const blob = new Blob(st.chunks, { type: st.mime || "video/webm" });
+      downloadBlob(blob, slugFromHost(st.host) + "-loop." + recorderExt(st.mime));
+    }
+    resetRecButton(st.btn);
+  };
+  if (rec && rec.state !== "inactive") {
+    rec.addEventListener("stop", done, { once: true });
+    try { rec.stop(); } catch (_) { done(); }
+  } else {
+    done();
+  }
+}
+
+export function startLoopRecord(host, btn) {
+  if (recState) return;
+  if (!canRecordLoop()) return;
+  const canvas = host && (host.querySelector("canvas.gl") || host.querySelector("canvas"));
+  if (!canvas) return;
+  const mime = pickRecorderMime();
+  let stream = null;
+  try {
+    stream = canvas.captureStream(30);
+  } catch (_) {
+    return;
+  }
+  let recorder = null;
+  try {
+    recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+  } catch (_) {
+    stopRecorderTracks(stream);
+    return;
+  }
+  const chunks = [];
+  recorder.addEventListener("dataavailable", (e) => {
+    if (e.data && e.data.size) chunks.push(e.data);
+  });
+  recState = {
+    host, btn, stream, recorder, chunks,
+    mime: recorder.mimeType || mime,
+    timer: 0, timeout: 0, left: 5,
+  };
+  if (btn) {
+    btn.disabled = true;
+    btn.classList.add("recording");
+    btn.textContent = "Rec 5s...";
+  }
+  try { recorder.start(200); } catch (_) {
+    stopRecorderTracks(stream);
+    recState = null;
+    resetRecButton(btn);
+    return;
+  }
+  recState.timer = setInterval(() => {
+    if (!recState) return;
+    recState.left -= 1;
+    if (recState.btn && recState.left > 0) recState.btn.textContent = recState.left + "s";
+    else if (recState.btn && recState.left <= 0) recState.btn.textContent = "Saving";
+  }, 1000);
+  recState.timeout = setTimeout(() => { finishRecorder(true); }, 5000);
+}
+
+function mountLoopRecorder(host, signal) {
+  const saveBtn = host.querySelector("#saveBtn");
+  if (!saveBtn) return;
+  let btn = host.querySelector("#recBtn");
+  if (!canRecordLoop()) {
+    if (btn) btn.hidden = true;
+    return;
+  }
+  if (!btn) {
+    btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "recBtn";
+    btn.className = saveBtn.className.replace(/\bprimary\b/, "").trim() || "btn";
+    btn.textContent = "Rec 5s";
+    btn.title = "Record a 5-second 30fps canvas loop";
+    btn.setAttribute("aria-label", "Record 5s loop");
+    saveBtn.insertAdjacentElement("afterend", btn);
+  }
+  btn.hidden = false;
+  btn.addEventListener("click", () => { startLoopRecord(host, btn); }, signal ? { signal } : undefined);
+}
+
+function mountSharedLayer(host, opts) {
+  const signal = opts && opts.signal;
+  const projBtn = host.querySelector("#projBtn");
+  if (projBtn) {
+    projBtn.addEventListener("click", () => { toggleProjectorMode(host); }, signal ? { signal } : undefined);
+  }
+  syncProjectorButtons();
+  mountLoopRecorder(host, signal);
+  mountGuidedTour(host, { signal: signal });
+  const clear = () => {
+    if (recState) finishRecorder(false);
+    setProjectorMode(false, host);
+  };
+  if (signal) signal.addEventListener("abort", clear);
+  window.addEventListener("pagehide", clear, signal ? { signal } : undefined);
+}
+
 export function bindStandardHotkeys(opts) {
   const signal = opts.signal;
   const on = (type, fn) => window.addEventListener(type, fn, signal ? { signal } : undefined);
@@ -397,13 +601,15 @@ export function bindStandardHotkeys(opts) {
     else if (k === "d") { e.preventDefault(); if (opts.onD) opts.onD(e); }
     else if (k === "c") { e.preventDefault(); if (opts.onC) opts.onC(e); }
     else if (k === "s") { e.preventDefault(); if (opts.onS) opts.onS(e); }
+    else if (k === "p") { e.preventDefault(); toggleProjectorMode(); }
     else if (opts.onExtra) opts.onExtra(e);
   });
 }
 
 export function chromeMarkup() {
   return `<div class="telemetry" id="telemetryBar" hidden></div>
-<button class="h-touch" id="hTouchBtn" type="button" title="Hide or show controls (H)" aria-label="Hide or show controls">[H]</button>`;
+<button class="h-touch" id="hTouchBtn" type="button" title="Hide or show controls (H)" aria-label="Hide or show controls">[H]</button>
+<button class="proj-btn" id="projBtn" type="button" title="Projector mode (P)" aria-label="Toggle projector mode" aria-pressed="false">[P]</button>`;
 }
 
 export function modePanelMarkup() {
@@ -423,6 +629,9 @@ export function mountChrome(host, opts) {
   const on = (target, type, fn) => target.addEventListener(type, fn, signal ? { signal } : undefined);
   if (!host.querySelector("#telemetryBar")) {
     host.insertAdjacentHTML("beforeend", chromeMarkup());
+  } else if (!host.querySelector("#projBtn")) {
+    host.insertAdjacentHTML("beforeend",
+      '<button class="proj-btn" id="projBtn" type="button" title="Projector mode (P)" aria-label="Toggle projector mode" aria-pressed="false">[P]</button>');
   }
   const bar = host.querySelector("#telemetryBar");
   const hBtn = host.querySelector("#hTouchBtn");
@@ -487,6 +696,7 @@ export function mountChrome(host, opts) {
     panel.classList.add("drawer");
   }
 
+  mountSharedLayer(host, opts);
   syncModeButtons();
   return {
     setMode, cycleMode, setHeat, toggleHeat, setTelemetry, paintTelemetry,
@@ -516,7 +726,7 @@ export function updateHint(host) {
   hint.innerHTML =
     "<kbd>Space</kbd> play / pause / <kbd>R</kbd> reset / <kbd>H</kbd> hide / " +
     "<kbd>F</kbd> fullscreen / <kbd>M</kbd> ART MATH DEBUG / <kbd>D</kbd> heatmap / " +
-    "<kbd>C</kbd> copy link / <kbd>S</kbd> save PNG / <kbd>Esc</kbd> index";
+    "<kbd>C</kbd> copy link / <kbd>S</kbd> save PNG / <kbd>P</kbd> projector / <kbd>Esc</kbd> index";
 }
 
 /* 3x3 helpers for LWE spectral norm (largest singular value). */

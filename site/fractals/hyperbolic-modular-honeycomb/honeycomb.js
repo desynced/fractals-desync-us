@@ -5,13 +5,13 @@
  * a slice. Ford spheres and a cusp horosphere sit on the ideal boundary.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=26";
-import { createHashState } from "../hash-state.js?v=26";
+import { PANEL_HTML } from "./panel.js?v=27";
+import { createHashState } from "../hash-state.js?v=27";
 import {
   createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=26";
+} from "../engine.js?v=27";
 
 export const VIEW_PRESETS = [
   { name: "Arch Nave",      dist: 3.55, yaw: 0.00, pitch: 0.22, target: [0.00, 0.55, 0.98], group: 0, cusp: 0.52 },
@@ -684,8 +684,7 @@ void main() {
     onExtra: (e) => {
       if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); keysHeld.add(e.key); interacting = true; drs.markInteract(); return; }
       const k = e.key.toLowerCase();
-      if (k === "p") { state.pal = (state.pal + 1) % PALETTES.length; syncUI(); render(); toast("Palette: " + PALETTES[state.pal].name); }
-      else if (k === "v") { applyView((state.view + 1) % VIEW_PRESETS.length); toast("View: " + VIEW_PRESETS[state.view].name); }
+      if (k === "v") { applyView((state.view + 1) % VIEW_PRESETS.length); toast("View: " + VIEW_PRESETS[state.view].name); }
     },
   });
   on(window, "keyup", (e) => { keysHeld.delete(e.key); });

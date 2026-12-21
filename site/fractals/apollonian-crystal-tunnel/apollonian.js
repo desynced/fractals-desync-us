@@ -4,12 +4,12 @@
  * HDR optical bloom, AgX tone mapping, and progressive temporal subpixel AA + DoF bokeh.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=26";
-import { createHashState } from "../hash-state.js?v=26";
+import { PANEL_HTML } from "./panel.js?v=27";
+import { createHashState } from "../hash-state.js?v=27";
 import {
   createDrs, nativeDpr, bindStandardHotkeys, exportHiResPNG, stampName,
   toggleFullscreen, injectModePanel, mountChrome, updateHint, GLSL_HEAT, GLSL_AGX,
-} from "../engine.js?v=26";
+} from "../engine.js?v=27";
 
 export const VIEW_PRESETS = [
   { name: "Infinite Nave",    zOff: 0.0,  xOff: 0.00, yOff: 0.00, yaw: 0.00,  pitch: 0.02, zoom: 1.00, focus: 2.65 },
@@ -1085,11 +1085,7 @@ void main() {
     onS: () => { saveHiRes(); },
     onExtra: (e) => {
       if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); keysHeld.add(e.key); return; }
-      if (e.key === "p" || e.key === "P") {
-        state.pal = (state.pal + 1) % PALETTE_META.length;
-        syncUI(); resetAccum(); render(false);
-        toast("Palette: " + PALETTE_META[state.pal].name);
-      } else if (e.key === "v" || e.key === "V") {
+      if (e.key === "v" || e.key === "V") {
         state.view = (state.view + 1) % VIEW_PRESETS.length;
         state.yawOff = 0; state.pitchOff = 0; state.zoom = 1.0; state.zFree = 0;
         state.focusDist = VIEW_PRESETS[state.view].focus;

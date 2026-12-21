@@ -3,17 +3,17 @@
  * elliptic-product nodes on H_1 and gold splitting bridges.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=25";
-import { createHashState } from "../hash-state.js?v=25";
+import { PANEL_HTML } from "./panel.js?v=26";
+import { createHashState } from "../hash-state.js?v=26";
 import {
   createDrs, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=25";
+} from "../engine.js?v=26";
 import {
   PRIMES, buildGraph, walkInit, walkStep, massSum, splitMass,
   firstJacobian, firstProduct, humbertHeight,
-} from "./richelot.js?v=25";
+} from "./richelot.js?v=26";
 
 export const VIEW_PRESETS = [
   { name: "Humbert Wall Overview", prime: 1, cam: 0, opacity: 0.52, wall: true, splitHi: true, impulse: "jac" },

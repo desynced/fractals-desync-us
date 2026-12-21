@@ -10,7 +10,7 @@ import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SITE = os.path.join(ROOT, "site")
-ASSET_V = "25"
+ASSET_V = "26"
 
 ENTRIES = [
     {
@@ -104,18 +104,26 @@ ENTRIES = [
         "desc": "13 // Genus-2 / Superspecial Richelot Isogenies & Humbert Slice by Joseph Ball: a live WebGL2 lattice of the exact superspecial genus-2 Richelot (2,2)-isogeny graph over F_p^2, with Jacobian arches above and below a translucent Humbert H_1 membrane that is a schematic 3D embedding of the Humbert locus, gold splitting bridges onto elliptic products E_1 x E_2, Dirac walk diffusion, MATH distance-to-H_1 coloring, and a DEBUG flux heatmap.",
         "alt": "Genus-2 Richelot Humbert slice 3D preview in a green terminal frame",
     },
+    {
+        "index": "14",
+        "slug": "multivariate-quadric-trapdoor",
+        "title": "Multivariate Quadratic Trapdoor (UOV / MAYO)",
+        "desc": "14 // Multivariate Quadratic Trapdoor (UOV / MAYO) by Joseph Ball: a live WebGL2 raymarch of a real-valued R^3 / R^4 quadric slice of a UOV / MAYO public key, with a vanishing Oil-Oil block, a secret twist T, a gold isotropic Oil plane and straight-line rulings, Vinegar slice linear fibers, MAYO whip, MATH Oil vs Vinegar coloring, and a DEBUG log residual heatmap. This is a geometric demonstration, not production finite-field F_q signing.",
+        "alt": "UOV MAYO multivariate quadric trapdoor 3D preview in a green terminal frame",
+    },
 ]
 
 INDEX_DESC = (
-    "An interactive directory of 13 fractals by Joseph Ball, rendered live in WebGL2. "
+    "An interactive directory of 14 fractals by Joseph Ball, rendered live in WebGL2. "
     "The index climbs from 2D complex-plane maps (01-02) through 3D Euclidean folding and 4D quaternion slices (03-04), "
     "conformal sphere inversions and hyperbolic H3 reflections (05-06), then modular crypto lattices, chaotic delay-differential phase-space flows, and supersingular isogeny expanders (07-09), "
     "the Fricke-Vogt cubic cavity of the KKT Fibonacci trace map (10), a real GF(2) quasi-cyclic HQC syndrome decoder (11), "
     "exact FRI polynomial folding of a complex roots-of-unity Reed-Solomon codeword (12), "
-    "and the superspecial genus-2 Richelot (2,2)-isogeny lattice on a schematic Humbert H_1 slice (13). "
-    "The directory groups Geometry & Dynamics (01-06, 08, 10) and Post-Quantum & ZK (07, 09, 11-13)."
+    "the superspecial genus-2 Richelot (2,2)-isogeny lattice on a schematic Humbert H_1 slice (13), "
+    "and a real-valued UOV / MAYO multivariate quadric trapdoor slice with a hidden isotropic Oil subspace (14). "
+    "The directory groups Geometry & Dynamics (01-06, 08, 10) and Post-Quantum & ZK (07, 09, 11-14)."
 )
-INDEX_ALT = "fractals.desync.us index showing 13 interactive fractals in a green terminal frame"
+INDEX_ALT = "fractals.desync.us index showing 14 interactive fractals in a green terminal frame"
 
 CSS_LINKS = [
     "/styles.css",
@@ -132,6 +140,7 @@ CSS_LINKS = [
     "/fractals/hqc-syndrome-decoding/viewer.css",
     "/fractals/fri-polynomial-folding/viewer.css",
     "/fractals/genus2-richelot-humbert/viewer.css",
+    "/fractals/multivariate-quadric-trapdoor/viewer.css",
     "/fractals/viewer-shared.css",
 ]
 
@@ -153,7 +162,7 @@ BODY = """<body>
       <div class="dir-intro">
         <p class="dir-line"><span class="prompt">&gt;</span> index of interactive fractals by Joseph Ball</p>
         <div class="dir-progress">
-          <p>The directory climbs cleanly in dimension and math from 01 through 13, then groups into two tracks: Geometry &amp; Dynamics, and Post-Quantum &amp; ZK.</p>
+          <p>The directory climbs cleanly in dimension and math from 01 through 14, then groups into two tracks: Geometry &amp; Dynamics, and Post-Quantum &amp; ZK.</p>
           <p>01-02 stay on the 2D complex plane: twin Julia spiral compositions, then iterated complex maps with branch cuts and domain warps.</p>
           <p>03-04 step into 3D Euclidean folding (Mandelbox), then 4D hypercomplex quaternion slices.</p>
           <p>05-06 move from conformal 3D sphere inversions (Apollonian) into non-Euclidean hyperbolic H3 reflections (Picard modular honeycomb).</p>
@@ -162,12 +171,13 @@ BODY = """<body>
           <p>11 opens a coding-theory instrument: a real GF(2) quasi-cyclic HQC-style syndrome decoder on a 3D Tanner ring, with min-sum belief propagation and bit-flipping across the clean-rhythm vs structured-noise phase boundary.</p>
           <p>12 climbs a ZK-STARK instrument: exact FRI polynomial folding of a complex roots-of-unity Reed-Solomon codeword, with antipodal butterflies collapsing an honest low-degree oracle to a constant apex and a 1-bit fraud splintering that deterministic apex check.</p>
           <p>13 opens a genus-2 isogeny instrument: the exact superspecial Richelot (2,2)-lattice over F_p^2, with Jacobian arches piercing a schematic translucent Humbert H_1 membrane and gold splitting bridges that drop walk mass onto elliptic products E_1 x E_2.</p>
+          <p>14 opens a multivariate quadratic trapdoor: a real-valued R^3 / R^4 slice of a UOV / MAYO public key, with tangled intersecting quadric sheets, a secret twist T, and a gold isotropic Oil plane whose Oil-Oil block vanishes, distinct from production finite-field F_q signing.</p>
         </div>
         <p class="dir-meta" id="dirMeta"></p>
         <div class="dir-filters" id="dirFilters" role="tablist" aria-label="Directory tracks">
-          <button type="button" class="dir-pill" role="tab" id="trackAll" data-track="all" aria-selected="true" aria-controls="dirGroups">All (13)</button>
+          <button type="button" class="dir-pill" role="tab" id="trackAll" data-track="all" aria-selected="true" aria-controls="dirGroups">All (14)</button>
           <button type="button" class="dir-pill" role="tab" id="trackGeometry" data-track="geometry" aria-selected="false" aria-controls="dirGroups" tabindex="-1">Geometry &amp; Dynamics (8)</button>
-          <button type="button" class="dir-pill" role="tab" id="trackPqzk" data-track="pqzk" aria-selected="false" aria-controls="dirGroups" tabindex="-1">Post-Quantum &amp; ZK (5)</button>
+          <button type="button" class="dir-pill" role="tab" id="trackPqzk" data-track="pqzk" aria-selected="false" aria-controls="dirGroups" tabindex="-1">Post-Quantum &amp; ZK (6)</button>
         </div>
       </div>
       <div class="dir-groups" id="dirGroups"></div>

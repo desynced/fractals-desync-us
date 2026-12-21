@@ -8,7 +8,7 @@
   ```bash
   CLOUDFLARE_API_TOKEN="$CF_DEPLOY_TOKEN" WRANGLER_CACHE_DIR=/workspace/.wr-cache npx wrangler pages deploy site --project-name fractals-desync-us --branch main --commit-dirty=true
   ```
-- Asset version in this tree: `?v=25` (13 indexed entries, shared `site/fractals/hash-state.js` and `site/fractals/engine.js`, 0 non-ASCII characters). Do not deploy live without Joe's explicit approval. Index track grouping and filter pills landed in this bump, together with Entry 12 / Entry 13 math-accuracy notes: complex roots-of-unity FRI vs production finite-field FRI, deterministic apex std vs Merkle / Fiat-Shamir verification, and the Humbert membrane as a schematic 3D embedding of the Humbert locus.
+- Asset version in this tree: `?v=26` (14 indexed entries, shared `site/fractals/hash-state.js` and `site/fractals/engine.js`, 0 non-ASCII characters). Do not deploy live without Joe's explicit approval. Entry 14 Multivariate Quadratic Trapdoor (UOV / MAYO) landed in this bump: a real-valued R^3 / R^4 quadric slice of the isotropic Oil subspace trapdoor, distinct from production finite-field F_q signing.
 
 ## Standing Rules for This Project
 - Use plain ASCII punctuation only (hyphens, colons, straight quotes, standard dots) in all copy, UI labels, comments, and HTML. No em-dashes or special unicode punctuation.
@@ -17,7 +17,7 @@
 - Keep verification lean and fast (avoid slow SwiftShader full-page Playwright screenshot retry loops that burn usage).
 - For heavy coding updates, offload work to the Jetson (`grok` CLI via GrokPlane jobs API using `/home/box/secrets/grokplane-jobs-access.env`) or Cursor Cloud Agents, as Joe requested on Dec 19, 2026.
 
-## Live Entries (as of ?v=25 in this tree)
+## Live Entries (as of ?v=26 in this tree)
 1. `01` Twin-Spiral Kleinian Column (`/twin-spiral-kleinian-column`)
 2. `02` Henon-Atanh Bifolium Totem (`/henon-atanh-bifolium-totem`)
 3. `03` 3D Mandelbox Cathedral (`/mandelbox-cathedral`)
@@ -31,8 +31,9 @@
 11. `11` HQC / Quasi-Cyclic Syndrome Decoding (`/hqc-syndrome-decoding`)
 12. `12` ZK-STARK / FRI Polynomial Folding (`/fri-polynomial-folding`)
 13. `13` Genus-2 / Superspecial Richelot Isogenies & Humbert Slice (`/genus2-richelot-humbert`)
+14. `14` Multivariate Quadratic Trapdoor (UOV / MAYO) (`/multivariate-quadric-trapdoor`)
 
-Index tracks: Geometry & Dynamics (`01`, `02`, `03`, `04`, `05`, `06`, `08`, `10`) and Post-Quantum & ZK (`07`, `09`, `11`, `12`, `13`). Filter pills and grouped section headers keep original entry numbers and URL slugs.
+Index tracks: Geometry & Dynamics (`01`, `02`, `03`, `04`, `05`, `06`, `08`, `10`) and Post-Quantum & ZK (`07`, `09`, `11`, `12`, `13`, `14`). Filter pills and grouped section headers keep original entry numbers and URL slugs.
 
 ## Convergent Gemini + ChatGPT Review Priorities (Dec 19, 2026)
 ### Existing 6 Shaders

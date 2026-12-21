@@ -1,5 +1,7 @@
 # fractals.desync.us
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25496500.svg)](https://doi.org/10.5281/zenodo.25496500)
+
 Interactive WebGL2 directory of 14 mathematical instruments by Joseph Ball.
 
 Live site: https://fractals.desync.us
@@ -70,3 +72,6 @@ python3 notebooks/verify_reference.py
 ## Citation
 
 See `CITATION.cff`.
+
+- Concept DOI (all versions): `10.5281/zenodo.25496500` (https://doi.org/10.5281/zenodo.25496500)
+- v1.0.0 Version DOI: `10.5281/zenodo.25496501` (https://zenodo.org/records/25496501)

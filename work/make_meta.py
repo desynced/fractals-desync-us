@@ -10,7 +10,7 @@ import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SITE = os.path.join(ROOT, "site")
-ASSET_V = "17"
+ASSET_V = "18"
 
 ENTRIES = [
     {
@@ -76,14 +76,22 @@ ENTRIES = [
         "desc": "09 // Supersingular Isogeny Expander by Joseph Ball: a live WebGL2 3D constellation of the real supersingular 2-isogeny graph G_2(F_p^2) for p = 11 (mod 12), with Phi_2 neighbors, F_p spine symmetry, Dirac random-walk diffusion, TV mixing telemetry, MATH log-deviation coloring, and a DEBUG flux heatmap.",
         "alt": "Supersingular Isogeny Expander 3D graph preview in a green terminal frame",
     },
+    {
+        "index": "10",
+        "slug": "fricke-vogt-quasicrystal-cavity",
+        "title": "Fricke-Vogt / KKT Quasicrystal Cavity",
+        "desc": "10 // Fricke-Vogt / KKT Quasicrystal Cavity by Joseph Ball: a live WebGL2 raymarch of the invariant cubic I = x^2 + y^2 + z^2 - 2xyz - 1 = C, with Fibonacci trace-map escape bands, local Lyapunov stretch, Cayley pinch topology, ART ceramic glass, MATH Lyapunov coloring, and a DEBUG step-count heatmap.",
+        "alt": "Fricke-Vogt Quasicrystal Cavity raymarched cubic preview in a green terminal frame",
+    },
 ]
 
 INDEX_DESC = (
-    "An interactive directory of 9 fractals by Joseph Ball, rendered live in WebGL2. "
+    "An interactive directory of 10 fractals by Joseph Ball, rendered live in WebGL2. "
     "The index climbs from 2D complex-plane maps (01-02) through 3D Euclidean folding and 4D quaternion slices (03-04), "
-    "conformal sphere inversions and hyperbolic H3 reflections (05-06), then modular crypto lattices, chaotic delay-differential phase-space flows, and supersingular isogeny expanders (07-09)."
+    "conformal sphere inversions and hyperbolic H3 reflections (05-06), then modular crypto lattices, chaotic delay-differential phase-space flows, and supersingular isogeny expanders (07-09), "
+    "and closes on the Fricke-Vogt cubic cavity of the KKT Fibonacci trace map (10)."
 )
-INDEX_ALT = "fractals.desync.us index showing 9 interactive fractals in a green terminal frame"
+INDEX_ALT = "fractals.desync.us index showing 10 interactive fractals in a green terminal frame"
 
 CSS_LINKS = [
     "/styles.css",
@@ -96,6 +104,7 @@ CSS_LINKS = [
     "/fractals/lwe-lattice-horizon/viewer.css",
     "/fractals/delay-differential-silk-attractor/viewer.css",
     "/fractals/supersingular-isogeny-expander/viewer.css",
+    "/fractals/fricke-vogt-quasicrystal-cavity/viewer.css",
     "/fractals/viewer-shared.css",
 ]
 
@@ -117,11 +126,12 @@ BODY = """<body>
       <div class="dir-intro">
         <p class="dir-line"><span class="prompt">&gt;</span> index of interactive fractals by Joseph Ball</p>
         <div class="dir-progress">
-          <p>The directory climbs cleanly in dimension and math from 01 through 09.</p>
+          <p>The directory climbs cleanly in dimension and math from 01 through 10.</p>
           <p>01-02 stay on the 2D complex plane: twin Julia spiral compositions, then iterated complex maps with branch cuts and domain warps.</p>
           <p>03-04 step into 3D Euclidean folding (Mandelbox), then 4D hypercomplex quaternion slices.</p>
           <p>05-06 move from conformal 3D sphere inversions (Apollonian) into non-Euclidean hyperbolic H3 reflections (Picard modular honeycomb).</p>
           <p>07-09 leave classic fractals for post-quantum and dynamical systems: LWE lattices with Fourier duality (07) paired with supersingular 2-isogeny Ramanujan expanders (09), plus continuous chaotic phase-space flows (Delay-Differential Silk Attractor, 08).</p>
+          <p>10 returns to an algebraic cubic: the Fricke-Vogt invariant surface of the KKT Fibonacci trace map, with Cayley pinch topology and quasicrystal Cantor-set bands.</p>
         </div>
         <p class="dir-meta" id="dirMeta"></p>
       </div>

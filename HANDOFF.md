@@ -8,7 +8,7 @@
   ```bash
   CLOUDFLARE_API_TOKEN="$CF_DEPLOY_TOKEN" WRANGLER_CACHE_DIR=/workspace/.wr-cache npx wrangler pages deploy site --project-name fractals-desync-us --branch main --commit-dirty=true
   ```
-- Asset version in this tree: `?v=17` (9 indexed entries, shared `site/fractals/hash-state.js` and `site/fractals/engine.js`, 0 non-ASCII characters). Do not deploy live without Joe's explicit approval.
+- Asset version in this tree: `?v=18` (10 indexed entries, shared `site/fractals/hash-state.js` and `site/fractals/engine.js`, 0 non-ASCII characters). Do not deploy live without Joe's explicit approval.
 
 ## Standing Rules for This Project
 - Use plain ASCII punctuation only (hyphens, colons, straight quotes, standard dots) in all copy, UI labels, comments, and HTML. No em-dashes or special unicode punctuation.
@@ -17,7 +17,7 @@
 - Keep verification lean and fast (avoid slow SwiftShader full-page Playwright screenshot retry loops that burn usage).
 - For heavy coding updates, offload work to the Jetson (`grok` CLI via GrokPlane jobs API using `/home/box/secrets/grokplane-jobs-access.env`) or Cursor Cloud Agents, as Joe requested on Dec 19, 2026.
 
-## Live Entries (as of ?v=17 in this tree)
+## Live Entries (as of ?v=18 in this tree)
 1. `01` Twin-Spiral Kleinian Column (`/twin-spiral-kleinian-column`)
 2. `02` Henon-Atanh Bifolium Totem (`/henon-atanh-bifolium-totem`)
 3. `03` 3D Mandelbox Cathedral (`/mandelbox-cathedral`)
@@ -27,6 +27,7 @@
 7. `07` LWE Lattice Horizon (`/lwe-lattice-horizon`)
 8. `08` Delay-Differential Silk Attractor (`/delay-differential-silk-attractor`)
 9. `09` Supersingular Isogeny Expander (`/supersingular-isogeny-expander`)
+10. `10` Fricke-Vogt / KKT Quasicrystal Cavity (`/fricke-vogt-quasicrystal-cavity`)
 
 ## Convergent Gemini + ChatGPT Review Priorities (Dec 19, 2026)
 ### Existing 6 Shaders
@@ -43,6 +44,5 @@
 - Standardized hotkeys across all 6 (`Space`, `R`, `H`, `F`, `M`, `D`, `C`, `S`), tiled high-res PNG export, and collapsible mobile bottom drawer with a `[H]` touch button.
 
 ### Entry 07+ Candidates
-- Fricke-Vogt / KKT Quasicrystal Cavity (`x^2 + y^2 + z^2 - 2xyz - 1 = V^2`)
 - Cut-and-Project Aperiodic Observatory (higher-dimensional quasicrystal bridging 04 and 07)
 - Hofstadter Spectral Monolith (Harper's equation / Hofstadter butterfly)

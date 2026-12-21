@@ -501,3 +501,65 @@ export function telemetry(inst, visMode, heatOn) {
     "  apex std " + inst.apexStd.toExponential(3) +
     "  " + inst.status;
 }
+
+export const LAB_BUILD = "v1.1.1 / ?v=37";
+
+export function friModeName(inst) {
+  if (!inst) return "unknown";
+  if (inst.highDegree) return "high-degree";
+  if (inst.frauds && inst.frauds.length) return "fraud";
+  return "honest";
+}
+
+export function friLayerDiscrepancy(inst, r) {
+  const row = (inst && inst.disc && inst.disc[r]) || [];
+  let worst = 0;
+  for (let j = 0; j < row.length; j++) if (row[j] > worst) worst = row[j];
+  return worst;
+}
+
+/* One deterministic row per folding round 0..R from the tower state.
+ * Independent of animation frames and render sampling. */
+export function friCsvRows(inst) {
+  const rows = [];
+  if (!inst) return rows;
+  for (let r = 0; r <= inst.R; r++) {
+    rows.push({
+      round: r,
+      discrepancy: friLayerDiscrepancy(inst, r),
+      residual: inst.residuals[r],
+      std: inst.stds[r],
+      apex_std: inst.apexStd,
+      status: inst.status,
+    });
+  }
+  return rows;
+}
+
+export function friCsv(inst, version) {
+  if (!inst) return "";
+  const ver = version || LAB_BUILD;
+  const rows = friCsvRows(inst);
+  const lines = [
+    "# Entry 12 FRI polynomial folding",
+    "# seed " + inst.seed,
+    "# mode " + friModeName(inst),
+    "# domain " + inst.N,
+    "# degree " + inst.D,
+    "# blowup " + inst.B,
+    "# version " + ver,
+    "round,discrepancy,residual,std,apex_std,status",
+  ];
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    lines.push([
+      row.round,
+      row.discrepancy,
+      row.residual,
+      row.std,
+      row.apex_std,
+      row.status,
+    ].join(","));
+  }
+  return lines.join("\n") + "\n";
+}

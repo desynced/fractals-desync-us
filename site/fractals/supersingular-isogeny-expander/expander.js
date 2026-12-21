@@ -3,16 +3,17 @@
  * diffusion, Dirac impulses, F_p spine highlighting, and ART / MATH / DEBUG modes.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=36";
-import { createHashState } from "../hash-state.js?v=36";
+import { PANEL_HTML } from "./panel.js?v=37";
+import { createHashState } from "../hash-state.js?v=37";
 import {
   createDrs, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=36";
+} from "../engine.js?v=37";
 import {
   PRIMES, buildGraph, incomingSlots, walkStep, totalVariation,
-} from "./graph.js?v=36";
+  isogenyCsvFromRows,
+} from "./graph.js?v=37";
 
 export const CAMERA_PRESETS = [
   { name: "Constellation", yaw: 0.58, pitch: 0.30, dist: 2.72 },
@@ -601,6 +602,8 @@ ${PANEL_HTML}
   let tvNow = 1;
   let impulseIndex = 0;
   let autoWait = 0;
+  let walkRows = [];
+  let builtPrime = -1;
   let posTex = null, metaTex = null, edgeTex = null, loopTex = null;
   let inTex0 = null, inTex1 = null;
   let probTex = [null, null];
@@ -641,8 +644,15 @@ ${PANEL_HTML}
     }
   }
 
+  function recordWalkSample() {
+    if (!walkRows.length || walkRows[walkRows.length - 1].t !== stepT) {
+      walkRows.push({ t: stepT, TV: tvNow });
+    }
+  }
+
   function rebuildGraph() {
     const p = PRIMES[clamp(state.prime | 0, 0, PRIMES.length - 1)];
+    builtPrime = state.prime | 0;
     graph = buildGraph(p);
     incoming = incomingSlots(graph);
     prob = new Float64Array(graph.n);
@@ -728,6 +738,8 @@ ${PANEL_HTML}
     stepT = 0;
     tvNow = totalVariation(prob, graph.pi);
     autoWait = 0;
+    walkRows = [];
+    recordWalkSample();
     if (probTex[0]) uploadProb();
     probRead = 0;
   }
@@ -761,6 +773,18 @@ ${PANEL_HTML}
     if (!useGpuDiff) uploadProb();
     stepT += 1;
     tvNow = totalVariation(prob, graph.pi);
+    recordWalkSample();
+  }
+
+  function exportWalkCsv() {
+    if (!graph) return "";
+    if (!walkRows.length) recordWalkSample();
+    return isogenyCsvFromRows(walkRows, {
+      p: graph.p,
+      n: graph.n,
+      lazy: state.lazy,
+      impulse: impulseIndex,
+    });
   }
 
   function readGpuProb() {
@@ -1007,7 +1031,7 @@ ${PANEL_HTML}
   function decodeHash() { hashState.decode(); }
   hashState.listen(() => {
     decodeHash();
-    rebuildGraph();
+    if ((state.prime | 0) !== builtPrime) rebuildGraph();
     syncUI();
     resize();
     render();
@@ -1194,6 +1218,7 @@ ${PANEL_HTML}
         "  spine " + graph.spine.length;
     },
   });
+  chrome.setTelemetry(true);
 
   window.supersingularExpander = {
     state,
@@ -1214,6 +1239,8 @@ ${PANEL_HTML}
     gpuProb: () => readGpuProb(),
     graph: () => graph,
     impulse: () => impulseIndex,
+    walkRows: () => walkRows.slice(),
+    csv: exportWalkCsv,
     pickNode,
   };
 

@@ -881,3 +881,62 @@ export function mixingReport(g, lazy, maxSteps) {
   }
   return { start, series, mono, hit, end: series[series.length - 1] };
 }
+
+export const LAB_BUILD = "v1.1.1 / ?v=37";
+
+/* Deterministic CPU walk samples: exactly one row per iteration t = 0..k. */
+export function walkSeries(g, lazy, impulse, steps) {
+  const incoming = incomingSlots(g);
+  const pi = g.pi || stationaryDist(g);
+  const v = new Float64Array(g.n);
+  const tmp = new Float64Array(g.n);
+  let id = impulse == null ? g.j1728 : (impulse | 0);
+  if (id < 0 || id >= g.n) id = g.j1728;
+  v[id] = 1;
+  const rows = [{ t: 0, TV: totalVariation(v, pi) }];
+  const k = Math.max(0, steps | 0);
+  const L = lazy == null ? 0.18 : lazy;
+  for (let t = 1; t <= k; t++) {
+    walkStep(v, incoming, L, tmp);
+    v.set(tmp);
+    rows.push({ t: t, TV: totalVariation(v, pi) });
+  }
+  return rows;
+}
+
+export function isogenyCsvFromRows(rows, meta) {
+  const m = meta || {};
+  const ver = m.version || LAB_BUILD;
+  const lines = [
+    "# Entry 09 supersingular isogeny expander",
+    "# TV(t) uses the automorphism-weighted stationary distribution pi",
+    "# pi(j) proportional to 1/|Aut(E_j)|; |Aut|=6 at j=0, 4 at j=1728, 2 otherwise",
+    "# TV(t) = 0.5 * sum_v |mu_t(v) - pi(v)|",
+    "# p " + (m.p == null ? "" : m.p),
+    "# vertices " + (m.n == null ? "" : m.n),
+    "# lazy " + (m.lazy == null ? "" : m.lazy),
+    "# impulse " + (m.impulse == null ? "" : m.impulse),
+    "# version " + ver,
+    "t,TV",
+  ];
+  const src = rows || [];
+  for (let i = 0; i < src.length; i++) {
+    lines.push(src[i].t + "," + src[i].TV);
+  }
+  return lines.join("\n") + "\n";
+}
+
+export function isogenyWalkCsv(opts) {
+  const o = opts || {};
+  const g = o.graph || buildGraph(o.p);
+  const lazy = o.lazy == null ? 0.18 : o.lazy;
+  const impulse = o.impulse == null ? g.j1728 : o.impulse;
+  const rows = o.rows || walkSeries(g, lazy, impulse, o.steps == null ? 0 : o.steps);
+  return isogenyCsvFromRows(rows, {
+    p: g.p,
+    n: g.n,
+    lazy: lazy,
+    impulse: impulse,
+    version: o.version,
+  });
+}

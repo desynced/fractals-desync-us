@@ -389,16 +389,60 @@ export function mayoOilDim(whip) {
   return 2 - w;
 }
 
+/* Hidden Oil subspace U = T^{-1}(Oil). Returns the Frobenius norm of the
+ * transformed public restriction U^T M_pub U, which stays 0 under secret twist. */
+export function hiddenOilBasis(theta) {
+  const Tinv = mat4Inverse(twistMatrix(theta));
+  if (!Tinv) return null;
+  return {
+    u1: mat4Vec(Tinv, [0, 0, 1, 0]),
+    u2: mat4Vec(Tinv, [0, 0, 0, 1]),
+  };
+}
+
+function quadPolarPublic(x, y, theta, whip) {
+  const xy = [x[0] + y[0], x[1] + y[1], x[2] + y[2], x[3] + y[3]];
+  const qxy = evalPublic(xy, theta, whip);
+  const qx = evalPublic(x, theta, whip);
+  const qy = evalPublic(y, theta, whip);
+  const q0 = evalPublic([0, 0, 0, 0], theta, whip);
+  return [
+    0.5 * (qxy[0] - qx[0] - qy[0] + q0[0]),
+    0.5 * (qxy[1] - qx[1] - qy[1] + q0[1]),
+    0.5 * (qxy[2] - qx[2] - qy[2] + q0[2]),
+  ];
+}
+
+export function hiddenOilRestrictionNorm(theta, whip) {
+  const basis = hiddenOilBasis(theta);
+  if (!basis) return Infinity;
+  const pairs = [
+    [basis.u1, basis.u1],
+    [basis.u1, basis.u2],
+    [basis.u2, basis.u1],
+    [basis.u2, basis.u2],
+  ];
+  let s = 0;
+  for (let i = 0; i < pairs.length; i++) {
+    const b = quadPolarPublic(pairs[i][0], pairs[i][1], theta, whip);
+    s += b[0] * b[0] + b[1] * b[1] + b[2] * b[2];
+  }
+  return Math.sqrt(s);
+}
+
 export function telemetry(theta, whip, vinegar) {
   const secretN = secretOilOilNorm();
   const publicN = publicOilOilNorm(theta, whip);
+  const hiddenN = hiddenOilRestrictionNorm(theta, whip);
   const resid = oilResidual(theta, whip);
   const rk = mqRank(theta, whip);
-  const sys = linearOilSystem(vinegar[0], vinegar[1], whip);
+  const vin = vinegar || [0, 0];
+  const sys = linearOilSystem(vin[0], vin[1], whip);
   const sol = solveOil2(sys);
   return {
     secretMOO: secretN,
     publicMOO: publicN,
+    hiddenMOO: hiddenN,
     oilResidual: resid,
     mqDegree: rk.degree,
     mqRank: rk.rank,
@@ -406,6 +450,30 @@ export function telemetry(theta, whip, vinegar) {
     linearResidual: sol.residual,
     oilSolve: sol.o,
   };
+}
+
+export const LAB_BUILD = "v1.1.1 / ?v=37";
+
+/* CPU-only CSV snapshot. Independent of WebGL frames and GPU readbacks. */
+export function uovCsv(opts) {
+  const o = opts || {};
+  const twist = Number(o.twist) || 0;
+  const whip = Number(o.whip) || 0;
+  const vinegar = o.vinegar || [o.vAnchor || 0, o.vinegarSlice || 0];
+  const tel = telemetry(twist, whip, vinegar);
+  const ver = o.version || LAB_BUILD;
+  const lines = [
+    "# Entry 14 UOV / MAYO quadric trapdoor",
+    "# public |M_OO| is the fixed-coordinate Oil-Oil block",
+    "# ||U^T M_pub U|| is the transformed hidden Oil subspace restriction",
+    "# U = S^{-1}(Oil); the hidden restriction stays 0 under secret twist",
+    "# twist " + twist,
+    "# whip " + whip,
+    "# version " + ver,
+    "twist,whip,M_OO_secret,M_OO_public,U_Mpub_U,P_oil",
+    [twist, whip, tel.secretMOO, tel.publicMOO, tel.hiddenMOO, tel.oilResidual].join(","),
+  ];
+  return lines.join("\n") + "\n";
 }
 
 export function formatSci(x) {

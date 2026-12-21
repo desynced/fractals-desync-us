@@ -2,7 +2,7 @@
  * Every fractal module exports: mount(host, opts) -> { unmount() }, plus presets / defaults / controls.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { mount as mountCavity, DEFAULTS, VIEW_PRESETS } from "./cavity.js?v=28";
+import { mount as mountCavity, DEFAULTS, VIEW_PRESETS } from "./cavity.js?v=29";
 
 export const defaults = DEFAULTS;
 export const presets = { views: VIEW_PRESETS };

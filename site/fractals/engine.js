@@ -4,9 +4,9 @@
  * and a 5-second 30fps loop recorder. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { mountGuidedTour } from "./guided-tour.js?v=28";
+import { mountGuidedTour } from "./guided-tour.js?v=29";
 
-export const ASSET_V = "28";
+export const ASSET_V = "29";
 export const MODE_ART = 0;
 export const MODE_MATH = 1;
 export const MODE_DEBUG = 2;

@@ -6,11 +6,12 @@ Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
 """
 from __future__ import annotations
 
+import json
 import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SITE = os.path.join(ROOT, "site")
-ASSET_V = "32"
+ASSET_V = "33"
 
 ENTRIES = [
     {
@@ -161,6 +162,8 @@ BODY = """<body>
     <div class="terminal-content">
       <div class="dir-intro">
         <p class="dir-line"><span class="prompt">&gt;</span> index of interactive fractals by Joseph Ball</p>
+        <details class="dir-progress-toggle">
+          <summary>[ directory notes ]</summary>
         <div class="dir-progress">
           <p>The directory climbs cleanly in dimension and math from 01 through 14, then groups into two tracks: Geometry &amp; Dynamics, and Post-Quantum &amp; ZK.</p>
           <p>01-02 stay on the 2D complex plane: twin Julia spiral compositions, then iterated complex maps with branch cuts and domain warps.</p>
@@ -173,6 +176,7 @@ BODY = """<body>
           <p>13 opens a genus-2 isogeny instrument: the exact superspecial Richelot (2,2)-lattice over F_p^2, with Jacobian arches piercing a schematic translucent Humbert H_1 membrane and gold splitting bridges that drop walk mass onto elliptic products E_1 x E_2.</p>
           <p>14 opens a multivariate quadratic trapdoor: a real-valued R^3 / R^4 slice of a UOV / MAYO public key, with tangled intersecting quadric sheets, a secret twist T, and a gold isotropic Oil plane whose Oil-Oil block vanishes, distinct from production finite-field F_q signing.</p>
         </div>
+        </details>
         <p class="dir-meta" id="dirMeta"></p>
         <div class="dir-toolbar">
           <div class="dir-filters" id="dirFilters" role="tablist" aria-label="Directory tracks">
@@ -190,6 +194,7 @@ BODY = """<body>
           <div class="dir-tools">
             <a href="/verify">/verify</a>
             <a href="/labs">/labs</a>
+            <a href="/teach">/teach</a>
             <button type="button" id="citeBtn">[ cite ]</button>
           </div>
         </div>
@@ -222,7 +227,62 @@ def css_block():
     )
 
 
-def page(title, desc, canonical, og_image, alt):
+LEVELS = {
+    "01": "Undergraduate",
+    "02": "Undergraduate",
+    "03": "Undergraduate",
+    "04": "Undergraduate",
+    "05": "Undergraduate",
+    "06": "Graduate",
+    "07": "Undergraduate",
+    "08": "Undergraduate",
+    "09": "Graduate",
+    "10": "Graduate",
+    "11": "Graduate",
+    "12": "Graduate",
+    "13": "Graduate",
+    "14": "Graduate",
+}
+
+TEACHES = {
+    "01": "Kleinian groups, Mobius maps, and Julia iteration",
+    "02": "Henon maps, complex iteration, and branch cuts",
+    "03": "Mandelbox folds and numerical raymarching",
+    "04": "Quaternion Julia sets and 4D slicing",
+    "05": "Sphere inversion and conformal maps",
+    "06": "Hyperbolic H3 geometry and modular groups",
+    "07": "Unimodular lattice bases and dual orthogonality",
+    "08": "Delay-differential equations and Takens embeddings",
+    "09": "Supersingular isogeny graphs and expander mixing",
+    "10": "Fricke-Vogt invariance of the Fibonacci trace map",
+    "11": "GF(2) syndrome decoding of quasi-cyclic codes",
+    "12": "FRI polynomial folding and degree halving",
+    "13": "Genus-2 Richelot isogenies and Humbert splitting",
+    "14": "UOV / MAYO Oil-subspace restriction",
+}
+
+
+def learning_resource(name, url, level, teaches, kind):
+    payload = {
+        "@context": "https://schema.org",
+        "@type": "LearningResource",
+        "name": name,
+        "url": url,
+        "author": {"@type": "Person", "name": "Joseph Ball"},
+        "educationalLevel": level,
+        "teaches": teaches,
+        "interactivityType": "active",
+        "isAccessibleForFree": True,
+        "license": [
+            "https://opensource.org/licenses/MIT",
+            "https://creativecommons.org/licenses/by/4.0/",
+        ],
+        "learningResourceType": kind,
+    }
+    return json.dumps(payload, indent=2, ensure_ascii=True)
+
+
+def page(title, desc, canonical, og_image, alt, ld):
     return """<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -253,11 +313,14 @@ def page(title, desc, canonical, og_image, alt):
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
 %s
+<script type="application/ld+json">
+%s
+</script>
 </head>
 %s
 """ % (
         desc, title, canonical, title, desc, canonical, og_image, og_image, alt,
-        title, desc, og_image, alt, css_block(), BODY,
+        title, desc, og_image, alt, css_block(), ld, BODY,
     )
 
 
@@ -276,6 +339,13 @@ def main():
             "https://fractals.desync.us/",
             "https://fractals.desync.us/og/index.png",
             INDEX_ALT,
+            learning_resource(
+                "fractals.desync.us",
+                "https://fractals.desync.us/",
+                "Undergraduate and graduate",
+                "Interactive mathematical instruments spanning geometry, dynamics, and post-quantum cryptography",
+                "Interactive directory",
+            ),
         ),
     )
     for e in ENTRIES:
@@ -287,6 +357,13 @@ def main():
                 "https://fractals.desync.us/" + e["slug"],
                 "https://fractals.desync.us/og/" + e["slug"] + ".png",
                 e["alt"],
+                learning_resource(
+                    e["title"],
+                    "https://fractals.desync.us/" + e["slug"],
+                    LEVELS[e["index"]],
+                    TEACHES[e["index"]],
+                    "Interactive simulation",
+                ),
             ),
         )
 

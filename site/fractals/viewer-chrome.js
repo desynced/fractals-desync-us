@@ -3,12 +3,12 @@
  * and embed=1 presentation mode. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { getActiveHashState } from "./hash-state.js?v=32";
-import { scopeFor } from "./math-scope.js?v=32";
+import { getActiveHashState } from "./hash-state.js?v=33";
+import { scopeFor } from "./math-scope.js?v=33";
 
 export const RECIPE_SCHEMA = "fractals.desync.us/recipe/v1";
 export const RECIPE_SCHEMA_VERSION = 1;
-export const RECIPE_VERSION = "v32";
+export const RECIPE_VERSION = "v33";
 
 const ZOOM_BOUNDS = {
   "twin-spiral-kleinian-column": [0.45, 24.0],
@@ -261,6 +261,8 @@ function mountMathScope(host, slug, signal) {
   }
   const badges = (data.badges || []).map((b) => '<span class="scope-badge">' + b + "</span>").join("");
   const eqs = (data.equations || []).map((e) => "<li>" + e + "</li>").join("");
+  const maths = (data.mathml || []).map((m) => '<div class="math-ml">' + m + "</div>").join("");
+  const deriv = (data.derivation || []).map((d) => "<li>" + d + "</li>").join("");
   const cites = (data.citations || []).map((c) => "<li>" + c + "</li>").join("");
   drawer.innerHTML =
     '<div class="math-scope-head">' +
@@ -270,7 +272,14 @@ function mountMathScope(host, slug, signal) {
     '<p class="math-scope-kicker">' + data.index + " / " + data.title + "</p>" +
     '<div class="scope-badges">' + badges + "</div>" +
     "<h3>Equations computed</h3>" +
+    '<div class="math-ml-block">' + maths + "</div>" +
+    '<p class="math-scope-copyrow"><button type="button" class="btn" id="copyLatexBtn">[ copy LaTeX ]</button></p>' +
     "<ul>" + eqs + "</ul>" +
+    "<h3>Algebraic derivation</h3>" +
+    "<ol class=\"math-deriv\">" + deriv + "</ol>" +
+    "<h3>Exact identity vs finite-precision evaluation</h3>" +
+    "<p>" + (data.exactNote || "") + "</p>" +
+    "<p>" + (data.numericNote || "") + "</p>" +
     "<h3>Exact vs schematic</h3>" +
     "<p>" + data.disclosure + "</p>" +
     "<h3>Primary references</h3>" +
@@ -288,6 +297,11 @@ function mountMathScope(host, slug, signal) {
   };
   on(btn, "click", () => setOpen(drawer.hidden));
   on(drawer.querySelector("#mathScopeClose"), "click", () => setOpen(false));
+  const latexBtn = drawer.querySelector("#copyLatexBtn");
+  on(latexBtn, "click", async () => {
+    const ok = await copyText(data.latex || (data.equations || []).join("\n"));
+    flashButton(latexBtn, ok, "[ copy LaTeX ]", "[ copied LaTeX ]");
+  });
 }
 
 function mountNumericEntry(host, slug, signal) {
@@ -419,6 +433,39 @@ function mountCopyRecipe(host, slug, signal) {
     const recipe = buildRecipe(slug);
     const ok = await copyText(JSON.stringify(recipe, null, 2));
     flashButton(btn, ok, "[ copy recipe ]", "[ copied recipe ]");
+  }, signal ? { signal } : undefined);
+}
+
+function embedSnippets(slug) {
+  const origin = (typeof location !== "undefined" && location.origin) ? location.origin : "https://fractals.desync.us";
+  const url = origin + "/" + (slug || currentSlug()) + "?embed=1";
+  const iframe = '<iframe src="' + url + '" width="960" height="540" title="fractals.desync.us embed" loading="lazy" referrerpolicy="no-referrer"></iframe>';
+  const python = "from IPython.display import IFrame\nIFrame(\"" + url + "\", width=960, height=540)";
+  return { iframe, python };
+}
+
+function mountCopyEmbed(host, slug, signal) {
+  const recipeBtn = host.querySelector("#recipeBtn");
+  const copyBtn = host.querySelector("#linkBtn") || host.querySelector("#shareBtn") || host.querySelector(".copy-link");
+  const anchor = recipeBtn || copyBtn;
+  if (!anchor) return;
+  let btn = host.querySelector("#embedCopyBtn");
+  if (!btn) {
+    btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "embedCopyBtn";
+    btn.className = (copyBtn && copyBtn.className.replace(/\bcopy-link\b/, "").trim()) || "btn";
+    btn.textContent = "[ copy embed ]";
+    btn.setAttribute("aria-label", "Copy iframe or Jupyter embed snippet");
+    anchor.insertAdjacentElement("afterend", btn);
+  }
+  let mode = 0;
+  btn.addEventListener("click", async () => {
+    const snip = embedSnippets(slug);
+    const text = mode === 0 ? snip.iframe : snip.python;
+    const ok = await copyText(text);
+    flashButton(btn, ok, "[ copy embed ]", mode === 0 ? "[ copied iframe ]" : "[ copied jupyter ]");
+    mode = mode === 0 ? 1 : 0;
   }, signal ? { signal } : undefined);
 }
 
@@ -558,6 +605,7 @@ export function mountAcademicChrome(host, opts) {
   mountMathScope(host, slug, signal);
   mountNumericEntry(host, slug, signal);
   mountCopyRecipe(host, slug, signal);
+  mountCopyEmbed(host, slug, signal);
   mountQuantExport(host, slug, signal);
   mountEmbedChrome(host, signal);
   return { slug, recipe: () => buildRecipe(slug) };

@@ -1,6 +1,7 @@
 /* Central math and scope notes for entries 01-14.
  * Plain ASCII. Code MIT, Copyright (c) 2026 Joseph Ball.
  * Educational prose in this module is CC BY 4.0. See LICENSE-CONTENT.
+ * MathML source uses ASCII HTML entities so this file stays 0 non-ASCII bytes.
  */
 
 export const SCOPE_BADGES = [
@@ -20,6 +21,19 @@ export const MATH_SCOPE = {
       "Julia iteration z <- z^2 + c with escape radius and maxIter.",
       "Limit-set stipple uses an analytic fwidth Nyquist weight.",
     ],
+    mathml: [
+      "<math display=\"block\"><mi>g</mi><mo>(</mo><mi>z</mi><mo>)</mo><mo>=</mo><mfrac><mrow><mi>a</mi><mi>z</mi><mo>+</mo><mi>b</mi></mrow><mrow><mi>c</mi><mi>z</mi><mo>+</mo><mi>d</mi></mrow></mfrac></math>",
+      "<math display=\"block\"><msub><mi>z</mi><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msubsup><mi>z</mi><mi>n</mi><mn>2</mn></msubsup><mo>+</mo><mi>c</mi></math>",
+    ],
+    latex: "g(z) = \\frac{a z + b}{c z + d},\\qquad z_{n+1} = z_n^2 + c",
+    derivation: [
+      "A Mobius map is determined by a 2x2 matrix with ad - bc != 0, acting on the Riemann sphere.",
+      "Composition of two such maps is matrix multiplication, so the Kleinian group is a subgroup of PSL(2, C).",
+      "The Julia recurrence is the quadratic polynomial map; escape means |z_n| exceeds a fixed radius.",
+      "The limit set is the closure of the attracting dynamics of the group action, sampled here by orbit stipple.",
+    ],
+    exactNote: "Exact algebraic identity: the Mobius action and the quadratic recurrence z <- z^2 + c.",
+    numericNote: "Finite-precision evaluation: IEEE-754 float64 on the CPU hash path and WebGL2 float32 escape counts, stipple density, and fwidth weights.",
     disclosure: "The Mobius generators and Julia recurrence are the exact maps being iterated. Pixel escape counts, stipple density, and the stacked-disc column are a numerical model. Twin-spiral framing, palette, and lighting are an artistic composition of that limit set.",
     citations: [
       "Maskit, B. (1988). Kleinian Groups. Springer.",
@@ -36,6 +50,19 @@ export const MATH_SCOPE = {
       "Complex step z <- gain * atanh(beta * z) - z^2 + c.",
       "Principal atanh branch cuts sit at +/- 1/beta.",
     ],
+    mathml: [
+      "<math display=\"block\"><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>)</mo><mo>&mapsto;</mo><mo>(</mo><mn>1</mn><mo>&minus;</mo><mi>a</mi><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mi>y</mi><mo>,</mo><mi>b</mi><mi>x</mi><mo>)</mo></math>",
+      "<math display=\"block\"><mi>z</mi><mo>&mapsto;</mo><mi>gain</mi><mo>&sdot;</mo><mi>atanh</mi><mo>(</mo><mi>&beta;</mi><mi>z</mi><mo>)</mo><mo>&minus;</mo><msup><mi>z</mi><mn>2</mn></msup><mo>+</mo><mi>c</mi></math>",
+    ],
+    latex: "(x,y) \\mapsto (1 - a x^2 + y,\\, b x),\\qquad z \\mapsto \\mathrm{gain}\\,\\mathrm{atanh}(\\beta z) - z^2 + c",
+    derivation: [
+      "The Henon map is area-contracting when |b| < 1, with Jacobian determinant equal to -b.",
+      "The inverse hyperbolic tangent atanh(w) has principal branch cuts on the real axis for |w| >= 1.",
+      "Substituting w = beta z places those cuts at z = +/- 1/beta.",
+      "The live step composes the Henon warp of the plane with this branched quadratic recurrence.",
+    ],
+    exactNote: "Exact algebraic identity: the Henon warp, the atanh branch-cut abscissae +/- 1/beta, and the quadratic recurrence.",
+    numericNote: "Finite-precision evaluation: IEEE-754 / WebGL2 float32 escape-time coloring, finite-time Lyapunov stretch, and trap intensity.",
     disclosure: "The Henon warp, atanh branch-cut abscissae, and quadratic recurrence are the exact maps. Escape-time coloring, finite-time Lyapunov stretch, and the bifolium trap are numerical. Totem layout and palette are an artistic composition.",
     citations: [
       "Henon, M. (1976). A two-dimensional mapping with a strange attractor. Communications in Mathematical Physics 50, 69-77.",
@@ -51,6 +78,19 @@ export const MATH_SCOPE = {
       "Sphere fold with min radius minR, then v <- scale * v + c.",
       "Distance estimator accumulates the running scale derivative.",
     ],
+    mathml: [
+      "<math display=\"block\"><mi>v</mi><mo>&mapsto;</mo><mn>2</mn><mi>clamp</mi><mo>(</mo><mi>v</mi><mo>,</mo><mo>&minus;</mo><mn>1</mn><mo>,</mo><mn>1</mn><mo>)</mo><mo>&minus;</mo><mi>v</mi></math>",
+      "<math display=\"block\"><mi>v</mi><mo>&mapsto;</mo><mi>scale</mi><mo>&sdot;</mo><mi>v</mi><mo>+</mo><mi>c</mi></math>",
+    ],
+    latex: "v \\mapsto 2\\,\\mathrm{clamp}(v,-1,1) - v,\\qquad v \\mapsto \\mathrm{scale}\\, v + c",
+    derivation: [
+      "The box fold reflects any coordinate outside [-1, 1] back across the nearer face.",
+      "The sphere fold inverts inside minR and scales the shell between minR and the unit radius.",
+      "Each fold multiplies a running derivative that becomes the Mandelbox distance estimator.",
+      "Raymarching uses that estimator as a conservative step; fold twist needs a tighter step clamp.",
+    ],
+    exactNote: "Exact algebraic identity: the box-fold and sphere-fold recurrences that define the Mandelbox map.",
+    numericNote: "Finite-precision evaluation: WebGL2 float32 raymarch of the distance estimator, ambient occlusion, and fold-twist step clamps.",
     disclosure: "The Mandelbox fold rules are the exact recurrence. The live image is a numerical raymarch of that distance estimator, with optional fold twist. Cathedral architecture, volumetric shafts, and materials are an artistic composition.",
     citations: [
       "Lowe, T. (2010). Mandelbox notes and Amazing Box fold, fractalforums.com.",
@@ -66,6 +106,18 @@ export const MATH_SCOPE = {
       "XW, YW, ZW Givens rotations act before the W-slice.",
       "A 3D hyperplane slice of the 4D orbit is raymarched.",
     ],
+    mathml: [
+      "<math display=\"block\"><msub><mi>q</mi><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msubsup><mi>q</mi><mi>n</mi><mn>2</mn></msubsup><mo>+</mo><mi>c</mi><mo>,</mo><mspace width=\"0.6em\"></mspace><mi>q</mi><mo>,</mo><mi>c</mi><mo>&isin;</mo><mi mathvariant=\"double-struck\">H</mi></math>",
+    ],
+    latex: "q_{n+1} = q_n^2 + c,\\qquad q,c \\in \\mathbb{H}",
+    derivation: [
+      "Quaternion multiplication is associative and noncommutative, with q^2 = (a^2 - |v|^2) + 2 a v.",
+      "The Julia recurrence therefore mixes the scalar and vector parts at every step.",
+      "A Givens rotation in an XW, YW, or ZW plane is an orthogonal 4D change of slice before projection.",
+      "The live sculpture is a numerical 3D slice of that 4D orbit, not a closed-form algebraic surface.",
+    ],
+    exactNote: "Exact algebraic identity: the quaternion square-plus-c map in H and the Givens hyperplane rotations.",
+    numericNote: "Finite-precision evaluation: WebGL2 float32 escape tests, 4D slicing, and Beer-Lambert absorption.",
     disclosure: "The quaternion square-plus-c map is the exact recurrence. Escape tests, 4D slicing, and Beer-Lambert absorption are numerical. Chrome materials and studio lighting are an artistic composition of that slice.",
     citations: [
       "Norton, A. (1982). Generation and display of geometric fractals in 3-D. SIGGRAPH Computer Graphics 16(3), 61-67.",
@@ -81,6 +133,18 @@ export const MATH_SCOPE = {
       "Accumulated inversion scale tracks the local Lipschitz factor.",
       "RGB dispersion offsets the sample along the view ray.",
     ],
+    mathml: [
+      "<math display=\"block\"><mi>x</mi><mo>&mapsto;</mo><mi>c</mi><mo>+</mo><msup><mi>r</mi><mn>2</mn></msup><mfrac><mrow><mi>x</mi><mo>&minus;</mo><mi>c</mi></mrow><msup><mrow><mo>|</mo><mi>x</mi><mo>&minus;</mo><mi>c</mi><mo>|</mo></mrow><mn>2</mn></msup></mfrac></math>",
+    ],
+    latex: "x \\mapsto c + r^2 \\frac{x-c}{|x-c|^2}",
+    derivation: [
+      "Inversion in the sphere of center c and radius r sends x to c + r^2 (x - c) / |x - c|^2.",
+      "The map is conformal and involutive: applying it twice returns the original point.",
+      "The local Lipschitz factor is r^2 / |x - c|^2, which the viewer accumulates as inversion scale.",
+      "Distance estimates and optical dispersion are numerical models of that exact conformal group action.",
+    ],
+    exactNote: "Exact algebraic identity: sphere inversion as a conformal involution of R^3 union {infinity}.",
+    numericNote: "Finite-precision evaluation: WebGL2 float32 distance estimates, RGB dispersion, bloom, and depth of field.",
     disclosure: "Sphere inversions are the exact conformal maps. Distance estimates, dispersion, bloom, and depth of field are a numerical optical model. Crystal materials and tunnel flight are an artistic composition.",
     citations: [
       "Mumford, D., Series, C., Wright, D. (2002). Indra's Pearls: The Vision of Felix Klein. Cambridge University Press.",
@@ -97,6 +161,18 @@ export const MATH_SCOPE = {
       "Picard-style generators from PSL(2, Z[i]) and PSL(2, Z) fold the cell.",
       "Cusp height and Ford-sphere proxies shade the modular walls.",
     ],
+    mathml: [
+      "<math display=\"block\"><mi>d</mi><msup><mi>s</mi><mn>2</mn></msup><mo>=</mo><mfrac><mrow><mi>d</mi><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mi>d</mi><msup><mi>y</mi><mn>2</mn></msup><mo>+</mo><mi>d</mi><msup><mi>z</mi><mn>2</mn></msup></mrow><msup><mi>z</mi><mn>2</mn></msup></mfrac></math>",
+    ],
+    latex: "ds^2 = \\frac{dx^2 + dy^2 + dz^2}{z^2}",
+    derivation: [
+      "Upper half-space H^3 = {(x, y, z) : z > 0} carries the metric ds^2 = (dx^2 + dy^2 + dz^2) / z^2.",
+      "The isometry group contains PSL(2, C); the Picard group is the arithmetic subgroup PSL(2, Z[i]).",
+      "Lattice translations, reflections, and unit-sphere inversions fold a fundamental cell of that action.",
+      "Cusp height 1/z and Ford-sphere proxies are numerical shades of that exact hyperbolic geometry.",
+    ],
+    exactNote: "Exact algebraic identity: the H^3 metric and the modular / Picard generator action.",
+    numericNote: "Finite-precision evaluation: WebGL2 float32 raymarching, cusp glow, and Ford-like sphere proxies.",
     disclosure: "The modular generators and H^3 metric are the exact group action. Raymarching, cusp glow, and Ford-like spheres are a numerical model of that honeycomb. Arch lighting and palettes are an artistic composition.",
     citations: [
       "Coxeter, H. S. M. (1973). Regular Polytopes. Dover.",
@@ -113,6 +189,20 @@ export const MATH_SCOPE = {
       "Lattice samples B * (z + e) with hashed error scale sigma.",
       "Babai rounding uses B^{-1}; dual view uses the Fourier reciprocal lattice.",
     ],
+    mathml: [
+      "<math display=\"block\"><mi>det</mi><mo>(</mo><mi>B</mi><mo>)</mo><mo>=</mo><mn>1</mn><mo>,</mo><mspace width=\"0.8em\"></mspace><msup><mi>B</mi><mo>*</mo></msup><mo>=</mo><msup><mi>B</mi><mrow><mo>&minus;</mo><mi>T</mi></mrow></msup></math>",
+      "<math display=\"block\"><msup><mi>B</mi><mi>T</mi></msup><msup><mi>B</mi><mo>*</mo></msup><mo>=</mo><mi>I</mi></math>",
+    ],
+    latex: "\\det(B) = 1,\\qquad B^* = B^{-T},\\qquad B^T B^* = I",
+    derivation: [
+      "Write B = U L with unimodular triangular factors, so det(U) = det(L) = 1 and therefore det(B) = 1.",
+      "The dual basis is defined by B* = B^{-T}, which is the unique matrix satisfying B^T B* = I.",
+      "Indeed B^T B* = B^T (B^{-1})^T = (B^{-1} B)^T = I.",
+      "Babai rounding maps a target t to B * round(B^{-1} t); dual Fourier modes live on the reciprocal lattice generated by B*.",
+      "Hashed error e of scale sigma perturbs lattice samples B (z + e); that noise is a numerical model, not part of the dual identity.",
+    ],
+    exactNote: "Exact algebraic identity: det(B) = 1, B* = B^{-T}, and dual orthogonality B^T B* = I.",
+    numericNote: "Finite-precision evaluation: IEEE-754 float64 CPU checks at 1e-12, and WebGL2 float32 Voronoi distances, modulus-q fold shading, and hashed Gaussian-like error.",
     disclosure: "The unimodular shear, det(B) = 1, dual basis, and Babai rounding are exact linear algebra. Gaussian-like hashed error, modulus-q fold shading, and Voronoi distances are a numerical model. Horizon flight, bloom, and palettes are an artistic composition. This is a 3D teaching slice, not a production LWE cryptosystem.",
     citations: [
       "Regev, O. (2005). On lattices, learning with errors, random linear codes, and cryptography. STOC 2005.",
@@ -129,6 +219,19 @@ export const MATH_SCOPE = {
       "Ikeda map uses a delayed phase in a 2D optical cavity model.",
       "Takens embedding plots (x(t), x(t - tau), x(t - 2 tau)).",
     ],
+    mathml: [
+      "<math display=\"block\"><msup><mi>x</mi><mo>&prime;</mo></msup><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mi>&beta;</mi><mfrac><mrow><mi>x</mi><mo>(</mo><mi>t</mi><mo>&minus;</mo><mi>&tau;</mi><mo>)</mo></mrow><mrow><mn>1</mn><mo>+</mo><mi>x</mi><mo>(</mo><mi>t</mi><mo>&minus;</mo><mi>&tau;</mi><mo>)</mo><msup><mrow></mrow><mi>n</mi></msup></mrow></mfrac><mo>&minus;</mo><mi>&gamma;</mi><mi>x</mi><mo>(</mo><mi>t</mi><mo>)</mo></math>",
+      "<math display=\"block\"><mo>(</mo><mi>x</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>,</mo><mi>x</mi><mo>(</mo><mi>t</mi><mo>&minus;</mo><mi>&tau;</mi><mo>)</mo><mo>,</mo><mi>x</mi><mo>(</mo><mi>t</mi><mo>&minus;</mo><mn>2</mn><mi>&tau;</mi><mo>)</mo><mo>)</mo></math>",
+    ],
+    latex: "x'(t) = \\beta \\frac{x(t-\\tau)}{1 + x(t-\\tau)^n} - \\gamma x(t)",
+    derivation: [
+      "Mackey-Glass is a scalar delay-differential equation: the production term depends on x(t - tau).",
+      "The linear damping -gamma x(t) competes with that delayed nonlinear production.",
+      "Takens' theorem says a generic delay embedding (x(t), x(t - tau), x(t - 2 tau)) reconstructs the attractor.",
+      "The live silk is a GPU numerical integration of that DDE, not a closed-form orbit.",
+    ],
+    exactNote: "Exact algebraic identity: the Mackey-Glass vector field and the Takens delay-coordinate map.",
+    numericNote: "Finite-precision evaluation: GPU float32 integration, density accumulation, and velocity coloring.",
     disclosure: "The delay-differential and Ikeda recurrences are integrated numerically on the GPU. Density accumulation, velocity coloring, and silk filaments are a numerical visualization. Ribbon layout and palettes are an artistic composition of that attractor.",
     citations: [
       "Mackey, M. C., Glass, L. (1977). Oscillation and chaos in physiological control systems. Science 197, 287-289.",
@@ -145,6 +248,19 @@ export const MATH_SCOPE = {
       "Neighbors are roots of the modular polynomial Phi_2(X, Y) = 0.",
       "Lazy walk mass mixes toward the Aut-weighted stationary law pi(j).",
     ],
+    mathml: [
+      "<math display=\"block\"><msub><mi>&Phi;</mi><mn>2</mn></msub><mo>(</mo><mi>X</mi><mo>,</mo><mi>Y</mi><mo>)</mo><mo>=</mo><mn>0</mn></math>",
+      "<math display=\"block\"><mo>|</mo><mi>V</mi><mo>|</mo><mo>=</mo><mo>&lfloor;</mo><mi>p</mi><mo>/</mo><mn>12</mn><mo>&rfloor;</mo><mo>+</mo><mn>2</mn></math>",
+    ],
+    latex: "\\Phi_2(X,Y) = 0,\\qquad |V| = \\lfloor p/12 \\rfloor + 2",
+    derivation: [
+      "For p = 11 (mod 12), every supersingular j-invariant of elliptic curves lives in F_p^2.",
+      "The classical count is |V| = floor(p/12) + 2, including the extra Aut-weighted classes at j = 0 and j = 1728.",
+      "A 2-isogeny neighbor is a root of Phi_2(j, Y) = 0; counting multiplicity, each vertex has 3 neighbor slots.",
+      "The lazy random walk therefore has degree multiplicity sum 3, and mixes toward pi(j) proportional to 1/|Aut(E_j)|.",
+    ],
+    exactNote: "Exact algebraic identity: the supersingular j-set, Phi_2 neighbor relation, |V| = floor(p/12) + 2, and degree multiplicity 3.",
+    numericNote: "Finite-precision evaluation: IEEE-754 float64 walk mass and TV(t); the 3D constellation layout is schematic, not a geometric j-line.",
     disclosure: "The supersingular j-set, Phi_2 neighbor relation, Aut weights, and random-walk probabilities are computed exactly over F_p^2. The 3D constellation layout, arc curvature, and glow are a schematic embedding of that graph, not a geometric realization of the j-line.",
     citations: [
       "Pizer, A. K. (1990). Ramanujan graphs and Hecke operators. Bulletin of the AMS 23, 127-137.",
@@ -160,6 +276,20 @@ export const MATH_SCOPE = {
       "Fibonacci trace map T(x,y,z) = (y, z, 2 y z - x) preserves I.",
       "The cavity is the clipped level set I(x,y,z) = C.",
     ],
+    mathml: [
+      "<math display=\"block\"><mi>I</mi><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>,</mo><mi>z</mi><mo>)</mo><mo>=</mo><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><msup><mi>y</mi><mn>2</mn></msup><mo>+</mo><msup><mi>z</mi><mn>2</mn></msup><mo>&minus;</mo><mn>2</mn><mi>x</mi><mi>y</mi><mi>z</mi><mo>&minus;</mo><mn>1</mn></math>",
+      "<math display=\"block\"><mi>T</mi><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>,</mo><mi>z</mi><mo>)</mo><mo>=</mo><mo>(</mo><mi>y</mi><mo>,</mo><mi>z</mi><mo>,</mo><mn>2</mn><mi>y</mi><mi>z</mi><mo>&minus;</mo><mi>x</mi><mo>)</mo><mo>,</mo><mspace width=\"0.6em\"></mspace><mi>I</mi><mo>(</mo><mi>T</mi><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>,</mo><mi>z</mi><mo>)</mo><mo>)</mo><mo>=</mo><mi>I</mi><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>,</mo><mi>z</mi><mo>)</mo></math>",
+    ],
+    latex: "I(x,y,z) = x^2 + y^2 + z^2 - 2 x y z - 1,\\qquad T(x,y,z) = (y, z, 2 y z - x),\\qquad I(T(x,y,z)) = I(x,y,z)",
+    derivation: [
+      "Let T(x, y, z) = (y, z, 2 y z - x) and I(x, y, z) = x^2 + y^2 + z^2 - 2 x y z - 1.",
+      "Substitute: I(T(x,y,z)) = y^2 + z^2 + (2 y z - x)^2 - 2 y z (2 y z - x) - 1.",
+      "Expand (2 y z - x)^2 = 4 y^2 z^2 - 4 x y z + x^2 and 2 y z (2 y z - x) = 4 y^2 z^2 - 2 x y z.",
+      "The 4 y^2 z^2 terms cancel, leaving x^2 + y^2 + z^2 - 2 x y z - 1, which is I(x, y, z).",
+      "Therefore I(T(x,y,z)) = I(x,y,z) as a polynomial identity, independent of floating-point evaluation.",
+    ],
+    exactNote: "Exact algebraic identity: I(T(x,y,z)) = I(x,y,z) as a polynomial identity over Z[x,y,z].",
+    numericNote: "Finite-precision evaluation: IEEE-754 float64 CPU residual |I(T)-I| at 1e-12, and WebGL2 float32 raymarch hits on the level set I = C.",
     disclosure: "The Fricke-Vogt cubic and Fibonacci trace map are exact. Raymarch hits, Lyapunov stretch, and escape bands are a numerical model of that surface. Ceramic glass, pinch markers, and lighting are an artistic composition. The live shader uses I = x^2 + y^2 + z^2 - 2 x y z - 1, the half-trace form of the classical Fricke identity.",
     citations: [
       "Kohmoto, M., Kadanoff, L. P., Tang, C. (1983). Localization problem in one dimension: mapping and escape. Physical Review Letters 50, 1870-1872.",
@@ -176,6 +306,19 @@ export const MATH_SCOPE = {
       "Syndrome s = H e^T (mod 2).",
       "Decoders: normalized min-sum belief propagation and Gallager bit-flipping.",
     ],
+    mathml: [
+      "<math display=\"block\"><mi>H</mi><mo>=</mo><mo>[</mo><mi>rot</mi><mo>(</mo><mi>h</mi><mo>)</mo><mo>|</mo><msub><mi>I</mi><mi>n</mi></msub><mo>]</mo><mo>,</mo><mspace width=\"0.6em\"></mspace><mi>s</mi><mo>=</mo><mi>H</mi><msup><mi>e</mi><mi>T</mi></msup><mspace width=\"0.4em\"></mspace><mo>(</mo><mi>mod</mi><mspace width=\"0.3em\"></mspace><mn>2</mn><mo>)</mo></math>",
+    ],
+    latex: "H = [\\mathrm{rot}(h) \\mid I_n],\\qquad s = H e^T \\pmod{2}",
+    derivation: [
+      "The ring is F_2[X] / (X^n - 1). The sparse polynomial h generates the circulant block rot(h).",
+      "The parity-check matrix is H = [rot(h) | I_n], so H has n rows and 2n columns.",
+      "For an error vector e in {0,1}^{2n}, the syndrome is the matrix-vector product s = H e^T over GF(2).",
+      "Linearity: s(e + e') = s(e) + s(e') (mod 2), because matrix multiplication distributes over XOR.",
+      "A decoder seeks a low-weight eHat with the same syndrome; residual s_res = H eHat^T + s vanishes on a successful lock.",
+    ],
+    exactNote: "Exact algebraic identity: GF(2) linearity of s = H e^T and the quasi-cyclic parity-check layout.",
+    numericNote: "Finite-precision evaluation: min-sum LLRs use IEEE-754 floats; hard decisions and syndrome bits remain exact mod 2. The 3D Tanner ring is schematic.",
     disclosure: "The quasi-cyclic code, syndrome, and iterative decoder states are exact GF(2) arithmetic. The 3D Tanner ring is a schematic layout of that bipartite graph. Lighting and pulse animation are presentation, not part of the decoder.",
     citations: [
       "Melchor, C. A. et al. (2018-2025). HQC: Hamming Quasi-Cyclic, NIST Round 4 / selected KEM submission.",
@@ -191,6 +334,20 @@ export const MATH_SCOPE = {
       "FRI butterfly: f_next(x^2) = f_even(x^2) + alpha * f_odd(x^2).",
       "Honest degree <= D = N/B - 1 folds to a constant B-point apex.",
     ],
+    mathml: [
+      "<math display=\"block\"><msub><mi>f</mi><mi>even</mi></msub><mo>(</mo><msup><mi>x</mi><mn>2</mn></msup><mo>)</mo><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mo>(</mo><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>+</mo><mi>f</mi><mo>(</mo><mo>&minus;</mo><mi>x</mi><mo>)</mo><mo>)</mo></math>",
+      "<math display=\"block\"><msub><mi>f</mi><mi>next</mi></msub><mo>(</mo><msup><mi>x</mi><mn>2</mn></msup><mo>)</mo><mo>=</mo><msub><mi>f</mi><mi>even</mi></msub><mo>(</mo><msup><mi>x</mi><mn>2</mn></msup><mo>)</mo><mo>+</mo><mi>&alpha;</mi><msub><mi>f</mi><mi>odd</mi></msub><mo>(</mo><msup><mi>x</mi><mn>2</mn></msup><mo>)</mo></math>",
+    ],
+    latex: "f_{\\mathrm{even}}(x^2) = \\tfrac12 (f(x)+f(-x)),\\qquad f_{\\mathrm{next}}(x^2) = f_{\\mathrm{even}}(x^2) + \\alpha f_{\\mathrm{odd}}(x^2)",
+    derivation: [
+      "Write f(x) = f_even(x^2) + x f_odd(x^2). Then f(-x) = f_even(x^2) - x f_odd(x^2).",
+      "Solving the 2x2 antipodal system recovers f_even(x^2) = (f(x) + f(-x))/2 and f_odd(x^2) = (f(x) - f(-x))/(2x).",
+      "The FRI fold is the random linear combination f_next = f_even + alpha f_odd, which halves the domain size.",
+      "If deg(f) <= D, then deg(f_even) and deg(f_odd) are at most floor(D/2), so each honest fold halves the degree bound.",
+      "After R = log2(N/B) honest folds the remaining B evaluations of a degree-0 polynomial are constant; a 1-bit fraud breaks that apex.",
+    ],
+    exactNote: "Exact algebraic identity: the even/odd decomposition and degree-halving FRI fold of a low-degree polynomial.",
+    numericNote: "Finite-precision evaluation: IEEE-754 float64 complex roots-of-unity arithmetic; honest apex std ~ 0 within 1e-11. This is a geometric demo, not a finite-field STARK.",
     disclosure: "The complex roots-of-unity evaluations and FRI butterflies are computed exactly in IEEE-754 complex arithmetic. The 3D spectral cascade is a schematic drawing of those layers. This is a geometric FRI demo, not a production finite-field STARK with Merkle openings or Fiat-Shamir queries.",
     citations: [
       "Ben-Sasson, E., Bentov, I., Horesh, Y., Riabzev, M. (2018). Fast Reed-Solomon Interactive Oracle Proofs of Proximity (FRI). ICALP 2018.",
@@ -206,6 +363,20 @@ export const MATH_SCOPE = {
       "Richelot (2,2)-neighbors from 15 quadratic partitions of the sextic.",
       "A vanishing Richelot determinant splits onto an elliptic product on H_1.",
     ],
+    mathml: [
+      "<math display=\"block\"><mi>&iota;</mi><mo>:</mo><mi>Jac</mi><mo>(</mo><mi>C</mi><mo>)</mo><mo>&mapsto;</mo><mi>Jac</mi><mo>(</mo><mi>C</mi><mo>&prime;</mo><mo>)</mo><mo>,</mo><mspace width=\"0.6em\"></mspace><mi>ker</mi><mo>(</mo><mi>&iota;</mi><mo>)</mo><mo>&sube;</mo><mi>Jac</mi><mo>(</mo><mi>C</mi><mo>)</mo><mo>[</mo><mn>2</mn><mo>]</mo></math>",
+      "<math display=\"block\"><mi>&delta;</mi><mo>=</mo><mn>0</mn><mo>&Implies;</mo><mi>Jac</mi><mo>(</mo><mi>C</mi><mo>&prime;</mo><mo>)</mo><mo>&cong;</mo><msub><mi>E</mi><mn>1</mn></msub><mo>&times;</mo><msub><mi>E</mi><mn>2</mn></msub></math>",
+    ],
+    latex: "\\ker(\\iota) \\subseteq \\mathrm{Jac}(C)[2],\\qquad \\delta = 0 \\implies \\mathrm{Jac}(C') \\cong E_1 \\times E_2",
+    derivation: [
+      "A genus-2 curve C has Jacobian Jac(C), a principally polarized abelian surface.",
+      "A Richelot isogeny is a (2,2)-isogeny whose kernel is a maximal isotropic subgroup of Jac(C)[2].",
+      "Those kernels correspond to quadratic partitions of the sextic defining C; there are 15 such partitions.",
+      "When the Richelot determinant delta vanishes, the codomain Jacobian is isomorphic to a product E_1 x E_2 on the Humbert wall H_1.",
+      "Walk mass on the finite graph is a probability vector, so each lazy step preserves sum_v mu(v) = 1.",
+    ],
+    exactNote: "Exact algebraic identity: Richelot (2,2)-neighbors over F_p^2, splitting when delta = 0, and probability conservation sum(mu) = 1.",
+    numericNote: "Finite-precision evaluation: IEEE-754 float64 walk mass at 1e-12. The Humbert membrane is a schematic 3D embedding, not a Euclidean moduli space.",
     disclosure: "Igusa-Clebsch classes, Richelot neighbors, splitting edges, and walk mass are computed exactly over F_p^2. The translucent Humbert H_1 membrane and Jacobian arches are a schematic 3D embedding of that locus, not a Euclidean model of the genus-2 moduli space.",
     citations: [
       "Richelot, F. J. (1836). De transformatione integralium Abelianorum primi ordinis commentatio. Journal fur die reine und angewandte Mathematik 16, 221-341. Bost, J.-B., Mestre, J.-F. (1988). Moyenne arithmetico-geometrique et periodes des courbes de genre 1 et 2.",
@@ -222,6 +393,20 @@ export const MATH_SCOPE = {
       "Public map P(x) = F(T x) for a secret twist T.",
       "Oil restriction: U^T P_i U = 0 and P(o) = 0 on Oil vectors.",
     ],
+    mathml: [
+      "<math display=\"block\"><msub><mi>M</mi><mrow><mi>O</mi><mi>O</mi></mrow></msub><mo>=</mo><mn>0</mn><mo>,</mo><mspace width=\"0.6em\"></mspace><mi>P</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><mi>F</mi><mo>(</mo><mi>T</mi><mi>x</mi><mo>)</mo></math>",
+      "<math display=\"block\"><msup><mi>U</mi><mi>T</mi></msup><msub><mi>P</mi><mi>i</mi></msub><mi>U</mi><mo>=</mo><mn>0</mn><mo>,</mo><mspace width=\"0.6em\"></mspace><mi>P</mi><mo>(</mo><mi>o</mi><mo>)</mo><mo>=</mo><mn>0</mn></math>",
+    ],
+    latex: "M_{OO} = 0,\\qquad P(x) = F(T x),\\qquad U^T P_i U = 0,\\qquad P(o) = 0",
+    derivation: [
+      "In the secret frame the central forms F_i have vanishing Oil-Oil block, so F_i(o) = 0 for every Oil vector o.",
+      "The polar identity then gives o^T M_i o' = 0 for Oil vectors o, o', which is the matrix statement U^T F_i U = 0.",
+      "The public map is P(x) = F(T x) for a secret invertible twist T.",
+      "If U spans the secret Oil subspace, the public restriction is U^T P_i U = (T U)^T F_i (T U) after transporting by T, and vanishes on the hidden Oil plane.",
+      "A nonzero twist mixes Oil into Vinegar, so the public |M_OO| is no longer numerically zero even though the secret restriction remains an exact identity.",
+    ],
+    exactNote: "Exact algebraic identity: secret M_OO = 0, F(o) = 0 on Oil, and U^T P_i U = 0 after transporting the Oil subspace by T.",
+    numericNote: "Finite-precision evaluation: IEEE-754 float64 residuals at 1e-12, and WebGL2 float32 raymarch of the R^3 quadric slice. This is not production F_q signing.",
     disclosure: "The vanishing Oil-Oil block, twist T, and Oil residuals are exact real linear algebra on an R^4 slice. Quadric sheets in R^3 are a schematic embedding of those level sets. Glass, whip animation, and palettes are an artistic composition. This is not production finite-field F_q UOV / MAYO signing.",
     citations: [
       "Kipnis, A., Patarin, J., Goubin, L. (1999). Unbalanced Oil and Vinegar signature schemes. EUROCRYPT 1999.",

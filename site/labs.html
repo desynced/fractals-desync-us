@@ -22,10 +22,25 @@
 <meta name="twitter:title" content="labs / fractals.desync.us">
 <meta name="twitter:description" content="Printable 1-page mini-labs for the quantitative instruments on fractals.desync.us.">
 <meta name="twitter:image" content="/og/index.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "LearningResource",
+  "name": "fractals.desync.us printable mini-labs",
+  "url": "https://fractals.desync.us/labs",
+  "author": {"@type": "Person", "name": "Joseph Ball"},
+  "educationalLevel": "Undergraduate and graduate",
+  "teaches": "Isogeny mixing, HQC syndrome decoding, FRI fraud propagation, and UOV / MAYO Oil subspace collapse",
+  "interactivityType": "active",
+  "isAccessibleForFree": true,
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "learningResourceType": "Laboratory worksheet"
+}
+</script>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=32">
+<link rel="stylesheet" href="/styles.css?v=33">
 <style>
   body.labs-page { overflow: auto; }
   .labs-wrap { max-width: 980px; margin: 0 auto; padding: calc(var(--topbar-h) + 24px) 20px 40px; }
@@ -37,6 +52,11 @@
   .labs-card a { text-decoration: underline; }
   .labs-nav { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 0; }
   .labs-license { margin-top: 18px; font-size: 13px; opacity: .85; }
+  .course-table { width: 100%; border-collapse: collapse; margin: 10px 0 0; font-size: 12.5px; }
+  .course-table th, .course-table td { border: 1px solid rgba(0, 255, 0, 0.45); padding: 5px 7px; text-align: left; vertical-align: top; }
+  .course-table th { background: #111; font-weight: normal; }
+  details.instructor-key { margin-top: 12px; border: 1px solid rgba(0, 255, 0, 0.45); padding: 8px 10px; }
+  details.instructor-key summary { cursor: pointer; }
   button, .labs-card a, .topbar a { }
   :focus-visible { outline: 2px solid #0f0; outline-offset: 3px; }
   @media print {
@@ -50,6 +70,9 @@
     }
     .labs-card a { color: #000; }
     .labs-license { color: #000; }
+    .course-table th, .course-table td { border-color: #000; color: #000; }
+    details.instructor-key { border-color: #000; color: #000; }
+    details.instructor-key:not([open]) { display: none; }
   }
 </style>
 </head>
@@ -60,13 +83,34 @@
   <nav class="topbar-route" aria-label="Breadcrumb">
     <a href="/">fractals.desync.us</a><span class="sep">/</span><span class="route-here">labs</span>
   </nav>
-  <span class="topbar-count">v32</span>
+  <span class="topbar-count">v33</span>
 </header>
 <main class="labs-wrap">
   <section class="labs-card">
     <h1>labs / printable mini-labs</h1>
     <p>Four ready-to-assign 1-page labs for the quantitative instruments. Each lab is: load a preset, export CSV, answer 3 short questions.</p>
-    <p class="labs-nav"><a href="/">index</a> <a href="/verify">/verify</a></p>
+    <p class="labs-nav"><a href="/">index</a> <a href="/teach">/teach</a> <a href="/verify">/verify</a> <a href="/notebooks/verify_reference.ipynb">verify_reference.ipynb</a></p>
+    <h2>Course-alignment table</h2>
+    <p>All 14 entries mapped to standard upper-division or graduate courses, with a 5-10 minute demo hook.</p>
+    <table class="course-table">
+      <thead><tr><th>Entry</th><th>Course</th><th>5-10 minute demo hook</th></tr></thead>
+      <tbody>
+        <tr><td>01 Twin-Spiral Kleinian Column</td><td>Abstract algebra / complex dynamics</td><td>Open the twin-spiral preset and name the Mobius generators.</td></tr>
+        <tr><td>02 Henon-Atanh Bifolium Totem</td><td>Dynamical systems</td><td>Toggle atanh branch cuts at +/- 1/beta.</td></tr>
+        <tr><td>03 3D Mandelbox Cathedral</td><td>Numerical methods / scientific visualization</td><td>Raise fold twist and watch the step clamp protect thin walls.</td></tr>
+        <tr><td>04 4D Quaternion Julia</td><td>Computational graphics</td><td>Scrub the W-slice, then apply one XW rotation.</td></tr>
+        <tr><td>05 Apollonian Crystal Tunnel</td><td>Computational graphics / conformal geometry</td><td>Pause flight and compare dispersion with depth of field.</td></tr>
+        <tr><td>06 Hyperbolic H3 Modular Honeycomb</td><td>Algebraic geometry / hyperbolic geometry</td><td>Switch Picard vs PSL(2, Z) slices and raise cusp height.</td></tr>
+        <tr><td>07 LWE Lattice Horizon</td><td>Linear algebra / lattice cryptography</td><td>Start at sigma=0, then shear from Good Basis to Bad Basis.</td></tr>
+        <tr><td>08 Delay-Differential Silk Attractor</td><td>Dynamical systems</td><td>Increase delay tau and read the Takens embedding.</td></tr>
+        <tr><td>09 Supersingular Isogeny Expander</td><td>Post-quantum cryptography</td><td>Drop a Dirac impulse and watch TV(t) mixing.</td></tr>
+        <tr><td>10 Fricke-Vogt / KKT Quasicrystal Cavity</td><td>Dynamical systems / algebraic surfaces</td><td>Scrub C through the Cayley pinch and open [ math &amp; scope ].</td></tr>
+        <tr><td>11 HQC Syndrome Decoding</td><td>Coding theory</td><td>Compare t=6 LOCKED with t=14 STALLED.</td></tr>
+        <tr><td>12 FRI Polynomial Folding</td><td>Cryptographic proof systems</td><td>Contrast honest ACCEPT with 1-bit fraud REJECT.</td></tr>
+        <tr><td>13 Genus-2 Richelot / Humbert Slice</td><td>Algebraic geometry</td><td>Watch walk mass fall onto H_1 along gold splitting bridges.</td></tr>
+        <tr><td>14 UOV / MAYO Quadric Trapdoor</td><td>Post-quantum cryptography</td><td>Reveal Oil at twist 0 and read |M_OO| = 0.</td></tr>
+      </tbody>
+    </table>
   </section>
 
   <section class="labs-card" id="lab1">
@@ -83,6 +127,10 @@
       <li>From the two CSV files, which walk reaches a small TV(t) first?</li>
       <li>Does the larger log2(p) graph mix slower, faster, or about the same in your traces? Give one sentence of evidence.</li>
     </ol>
+    <details class="instructor-key">
+      <summary>[ instructor key &amp; notes ]</summary>
+      <p>Expected trend: |V| = floor(p/12)+2, so p=1019 has more vertices than p=419. TV(t) for the larger graph typically stays higher for the same step count, so mixing is slower or comparable, not dramatically faster. Grade on a correct log2(p) comparison plus one CSV citation. Discussion: expander mixing vs cryptographic path-finding hardness.</p>
+    </details>
   </section>
 
   <section class="labs-card" id="lab2">
@@ -99,6 +147,10 @@
       <li>At t = 14, does the residual stall above 0, or still lock?</li>
       <li>Where is the decoding cliff in these two runs: between which t values does recovery stop being reliable?</li>
     </ol>
+    <details class="instructor-key">
+      <summary>[ instructor key &amp; notes ]</summary>
+      <p>Expected trend: t=6 should LOCK with syndrome weight 0. t=14 often STALLS with residual above 0. The cliff sits between those two weights on this teaching code. Grade on status plus one CSV residual. Discussion: exact GF(2) syndrome s = H e^T versus iterative decoder success.</p>
+    </details>
   </section>
 
   <section class="labs-card" id="lab3">
@@ -115,6 +167,10 @@
       <li>On the fraud run, in which early round does discrepancy first jump?</li>
       <li>Does the fraud residual survive to the apex check? Cite ACCEPT or REJECT and one CSV number.</li>
     </ol>
+    <details class="instructor-key">
+      <summary>[ instructor key &amp; notes ]</summary>
+      <p>Expected trend: honest discrepancy falls toward 0 and the apex lamp reads ACCEPT. Fraud discrepancy jumps in an early round and survives to REJECT, with apex std well above 1e-2. Grade on ACCEPT/REJECT plus one CSV number. Discussion: degree-halving fold versus a geometric demo that is not a finite-field STARK.</p>
+    </details>
   </section>
 
   <section class="labs-card" id="lab4">
@@ -131,10 +187,14 @@
       <li>After the secret twist is applied, what happens to public |M_OO|?</li>
       <li>Why does |M_OO| = 0 identify the Oil subspace in the secret frame, and why does the twist hide that collapse from the public quadrics?</li>
     </ol>
+    <details class="instructor-key">
+      <summary>[ instructor key &amp; notes ]</summary>
+      <p>Expected trend: at twist 0 with Oil revealed, public |M_OO| is numerically 0. After twist T=1.08, public |M_OO| leaves 0 while the secret restriction U^T P_i U = 0 remains the exact identity. Grade on both HUD readings and the hiding argument. Discussion: this is an R^4 slice, not production F_q signing.</p>
+    </details>
   </section>
 
   <p class="labs-license">These worksheets are licensed CC BY 4.0. Faculty may remix and distribute them with attribution to Joseph Ball. See LICENSE-CONTENT. Viewer code is MIT. See LICENSE.</p>
 </main>
-<script type="module" src="/labs.js?v=32"></script>
+<script type="module" src="/labs.js?v=33"></script>
 </body>
 </html>

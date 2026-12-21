@@ -7,9 +7,10 @@ Public architecture and development notes for the static WebGL2 directory.
 - Domain: https://fractals.desync.us
 - Static files live in `site/`.
 - Shared viewer modules: `site/fractals/engine.js`, `site/fractals/hash-state.js`, `site/fractals/guided-tour.js`, `site/fractals/viewer-chrome.js`, `site/fractals/math-scope.js`, `site/fractals/invariants.js`, and `site/fractals/a11y.js`.
-- Asset version in this tree: `?v=32`.
-- Classroom pages: `/verify` and `/labs`.
-- Offline cache: `site/sw.js` with cache name `desync-v32`.
+- Asset version in this tree: `?v=33`.
+- Classroom pages: `/teach`, `/verify`, and `/labs`.
+- Independent Python verifier: `notebooks/verify_reference.py` and `notebooks/verify_reference.ipynb`, also served at `/notebooks/verify_reference.ipynb`.
+- Offline cache: `site/sw.js` with cache name `desync-v33`.
 
 ## Standing rules
 
@@ -44,6 +45,7 @@ Index tracks: Geometry and Dynamics (`01`, `02`, `03`, `04`, `05`, `06`, `08`, `
 python3 -m http.server 8000 --directory site
 node work/test_invariants.mjs
 python3 work/build_offline_bundle.py --check
+python3 notebooks/verify_reference.py
 ```
 
 When adding a fractal, follow `ADDING-FRACTALS.md` and bump the `?v=` asset query strings together, including `site/sw.js`.

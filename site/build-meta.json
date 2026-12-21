@@ -1,0 +1,6 @@
+{
+  "verificationSchemaVersion": 1,
+  "assetVersion": "v33",
+  "gitCommit": "708896ea776d296bb7a3f5bf8c8d517260184f71",
+  "note": "Build provenance for /verify JSON reports. gitCommit is stamped from the working tree HEAD."
+}

@@ -1,9 +1,34 @@
 /* Public /verify page for fractals.desync.us. Plain ASCII. */
-import { INVARIANTS, runInvariant, runAllInvariants, gpuSanityCheck } from "/fractals/invariants.js?v=32";
-import { allScopeEntries } from "/fractals/math-scope.js?v=32";
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=32";
+import { INVARIANTS, runInvariant, runAllInvariants, gpuSanityCheck } from "/fractals/invariants.js?v=33";
+import { allScopeEntries } from "/fractals/math-scope.js?v=33";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=33";
 
 registerServiceWorker();
+
+const VERIFICATION_SCHEMA_VERSION = 1;
+const ASSET_VERSION = "v33";
+
+let buildMeta = {
+  verificationSchemaVersion: VERIFICATION_SCHEMA_VERSION,
+  assetVersion: ASSET_VERSION,
+  gitCommit: "unknown",
+};
+
+async function loadBuildMeta() {
+  try {
+    const res = await fetch("/build-meta.json", { cache: "no-store" });
+    if (res.ok) {
+      const data = await res.json();
+      buildMeta = Object.assign({}, buildMeta, data);
+    }
+  } catch (_) {}
+  const stamp = document.getElementById("buildStamp");
+  if (stamp) {
+    stamp.textContent = "asset " + (buildMeta.assetVersion || ASSET_VERSION)
+      + " / commit " + (buildMeta.gitCommit || "unknown")
+      + " / verificationSchemaVersion " + VERIFICATION_SCHEMA_VERSION;
+  }
+}
 
 const scopeBody = document.querySelector("#scopeTable tbody");
 allScopeEntries().forEach((row) => {
@@ -24,8 +49,9 @@ INVARIANTS.forEach((inv) => {
     "<td>" + (inv.layer || "") + "</td>" +
     "<td>" + inv.tolerance + "</td>" +
     "<td>" + inv.precision + "</td>" +
+    "<td>" + (inv.evaluation || "") + "</td>" +
     "<td>" + inv.paramRange + "</td>" +
-    "<td>?v=32</td>" +
+    "<td>?v=33</td>" +
     "<td class=\"status-idle\" data-status=\"" + inv.id + "\">idle</td>" +
     "<td><button type=\"button\" data-test=\"" + inv.id + "\">[ TEST ]</button></td>";
   tbody.appendChild(tr);
@@ -41,8 +67,9 @@ gpuRow.innerHTML =
   "<td>Shader / GPU Render</td>" +
   "<td>exact byte</td>" +
   "<td>GPU RGBA8</td>" +
+  "<td>finite-precision GPU render smoke check</td>" +
   "<td>8x8 canvas</td>" +
-  "<td>?v=32</td>" +
+  "<td>?v=33</td>" +
   "<td class=\"status-idle\" data-status=\"gpu-webgl2-readback\">idle</td>" +
   "<td><button type=\"button\" data-test=\"gpu-webgl2-readback\">[ TEST ]</button></td>";
 tbody.appendChild(gpuRow);
@@ -62,6 +89,22 @@ function setSummary(text, ok) {
   el.className = ok == null ? "status-idle" : (ok ? "status-pass" : "status-fail");
 }
 
+function collectResults() {
+  const results = runAllInvariants();
+  const gpu = gpuSanityCheck();
+  results.push(gpu);
+  return results;
+}
+
+function paintAll(results) {
+  let fail = 0;
+  results.forEach((r) => {
+    if (statusCells[r.id]) paint(r.id, r);
+    if (!r.ok) fail += 1;
+  });
+  return fail;
+}
+
 document.getElementById("invTable").addEventListener("click", (e) => {
   const btn = e.target.closest("[data-test]");
   if (!btn) return;
@@ -73,19 +116,63 @@ document.getElementById("invTable").addEventListener("click", (e) => {
 
 document.getElementById("runAllBtn").addEventListener("click", () => {
   setSummary("running", null);
-  const results = runAllInvariants();
-  const gpu = gpuSanityCheck();
-  results.push(gpu);
-  let fail = 0;
-  results.forEach((r) => {
-    if (statusCells[r.id]) paint(r.id, r);
-    if (!r.ok) fail += 1;
-  });
+  const results = collectResults();
+  const fail = paintAll(results);
   const cpuCount = INVARIANTS.length;
+  const gpu = results[results.length - 1];
   const label = fail ? ("FAIL " + fail + " / " + results.length) : ("PASS " + cpuCount + " / " + cpuCount + (gpu.skipped ? " + GPU skipped" : " + GPU PASS"));
   setSummary(label, fail === 0);
   announce(fail ? "Verify run failed" : "Verify run passed");
   window.verifyResults = results;
 });
 
-window.verifyPage = { runAll: () => document.getElementById("runAllBtn").click() };
+function downloadReport() {
+  const results = window.verifyResults && window.verifyResults.length ? window.verifyResults : collectResults();
+  if (!window.verifyResults) {
+    paintAll(results);
+    window.verifyResults = results;
+  }
+  const invById = {};
+  INVARIANTS.forEach((inv) => { invById[inv.id] = inv; });
+  const report = {
+    verificationSchemaVersion: VERIFICATION_SCHEMA_VERSION,
+    assetVersion: ASSET_VERSION,
+    gitCommit: buildMeta.gitCommit || "unknown",
+    timestamp: new Date().toISOString(),
+    userAgent: navigator.userAgent || "",
+    notes: {
+      exactAlgebraic: "Exact algebraic identities are mathematical theorems, such as det(B)=1, I(T(x))=I(x), s=H e^T over GF(2), FRI degree-halving, and U^T P_i U = 0.",
+      finitePrecision: "Finite-precision numerical evaluation uses IEEE-754 float64 on the CPU suite and WebGL2 float32 in the live shaders.",
+    },
+    results: results.map((r) => {
+      const inv = invById[r.id] || {};
+      return {
+        id: r.id,
+        entry: r.entry || inv.entry || "",
+        name: r.name || inv.name || "",
+        ok: !!r.ok,
+        detail: r.detail || "",
+        evaluation: inv.evaluation || (r.id === "gpu-webgl2-readback" ? "finite-precision GPU render smoke check" : ""),
+        precision: inv.precision || "",
+        layer: inv.layer || r.layer || "",
+      };
+    }),
+  };
+  const blob = new Blob([JSON.stringify(report, null, 2) + "\n"], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "fractals-verify-report.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  announce("Downloaded verification report");
+}
+
+document.getElementById("downloadReportBtn").addEventListener("click", downloadReport);
+
+window.verifyPage = {
+  runAll: () => document.getElementById("runAllBtn").click(),
+  downloadReport,
+};
+
+loadBuildMeta();

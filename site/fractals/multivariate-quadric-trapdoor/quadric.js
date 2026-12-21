@@ -3,17 +3,17 @@
  * Oil subspace. Analytic gradients, clamped Newton / bisection hits,
  * and Entry 10 silhouette lighting. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=32";
-import { createHashState } from "../hash-state.js?v=32";
+import { PANEL_HTML } from "./panel.js?v=33";
+import { createHashState } from "../hash-state.js?v=33";
 import {
   createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=32";
+} from "../engine.js?v=33";
 import {
   CENTRAL, twistMatrix, mat4Inverse, mat4Vec, telemetry, formatSci,
   linearOilSystem, solveOil2, publicFromSecret, embedSlice,
-} from "./math.js?v=32";
+} from "./math.js?v=33";
 
 export const VIEW_PRESETS = [
   { name: "Public Key (Twisted)", twist: 1.08, vinegar: 0.46, vAnchor: 0.18, whip: 0.00, reveal: false, q3: true, dist: 6.85, yaw: 0.74, pitch: 0.36, zoom: 1.00 },
@@ -705,12 +705,24 @@ void main() {
   function isMobileViewport() {
     return window.innerWidth < 820 || (window.matchMedia && matchMedia("(pointer: coarse)").matches && window.innerWidth < 1100);
   }
+  function isSoftwareGpu() {
+    try {
+      const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+      const renderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "") : "";
+      return /swiftshader|llvmpipe|softpipe|software|microsoft basic render/i.test(renderer);
+    } catch (_) {
+      return false;
+    }
+  }
   function effectiveQual() {
     if (state.qual === 1) return 0;
     if (state.qual === 2) return 2;
-    return isMobileViewport() ? 0 : 1;
+    return (isMobileViewport() || isSoftwareGpu()) ? 0 : 1;
   }
   function effectiveDpr() {
+    if (state.qual === 0 && (isMobileViewport() || isSoftwareGpu())) {
+      return Math.min(1.0, nativeDpr(0, { highCap: 2.0, autoCap: 1.0 }));
+    }
     return nativeDpr(state.qual, { highCap: 2.0, autoCap: 1.5 });
   }
 

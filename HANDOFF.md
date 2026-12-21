@@ -8,7 +8,7 @@
   ```bash
   CLOUDFLARE_API_TOKEN="$CF_DEPLOY_TOKEN" WRANGLER_CACHE_DIR=/workspace/.wr-cache npx wrangler pages deploy site --project-name fractals-desync-us --branch main --commit-dirty=true
   ```
-- Asset version in this tree: `?v=28` (14 indexed entries, shared `site/fractals/hash-state.js`, `site/fractals/engine.js`, and `site/fractals/guided-tour.js`, 0 non-ASCII characters). Do not deploy live without Joe's explicit approval. Phase 3 MATH / DEBUG contrast cleanup on entries 03-07: bloom, AgX/ACES, and vignette bypass so diagnostic colors stay razor-sharp. ART mode is unchanged.
+- Asset version in this tree: `?v=29` (14 indexed entries, shared `site/fractals/hash-state.js`, `site/fractals/engine.js`, and `site/fractals/guided-tour.js`, 0 non-ASCII characters). Do not deploy live without Joe's explicit approval. Phase 4 index Grid | Lineage toggle: `?view=lineage` shows a pure inline SVG math lineage map of entries 01-14, with track pills dimming the inactive track while keeping cross-track bridges visible.
 
 ## Standing Rules for This Project
 - Use plain ASCII punctuation only (hyphens, colons, straight quotes, standard dots) in all copy, UI labels, comments, and HTML. No em-dashes or special unicode punctuation.
@@ -17,7 +17,7 @@
 - Keep verification lean and fast (avoid slow SwiftShader full-page Playwright screenshot retry loops that burn usage).
 - For heavy coding updates, offload work to the Jetson (`grok` CLI via GrokPlane jobs API using `/home/box/secrets/grokplane-jobs-access.env`) or Cursor Cloud Agents, as Joe requested on Dec 19, 2026.
 
-## Live Entries (as of ?v=28 in this tree)
+## Live Entries (as of ?v=29 in this tree)
 1. `01` Twin-Spiral Kleinian Column (`/twin-spiral-kleinian-column`)
 2. `02` Henon-Atanh Bifolium Totem (`/henon-atanh-bifolium-totem`)
 3. `03` 3D Mandelbox Cathedral (`/mandelbox-cathedral`)
@@ -33,7 +33,7 @@
 13. `13` Genus-2 / Superspecial Richelot Isogenies & Humbert Slice (`/genus2-richelot-humbert`)
 14. `14` Multivariate Quadratic Trapdoor (UOV / MAYO) (`/multivariate-quadric-trapdoor`)
 
-Index tracks: Geometry & Dynamics (`01`, `02`, `03`, `04`, `05`, `06`, `08`, `10`) and Post-Quantum & ZK (`07`, `09`, `11`, `12`, `13`, `14`). Filter pills and grouped section headers keep original entry numbers and URL slugs.
+Index tracks: Geometry & Dynamics (`01`, `02`, `03`, `04`, `05`, `06`, `08`, `10`) and Post-Quantum & ZK (`07`, `09`, `11`, `12`, `13`, `14`). Filter pills and grouped section headers keep original entry numbers and URL slugs. The index also has a `[ Grid | Lineage ]` view toggle; Lineage (`?view=lineage`) draws the 01-14 math threads as inline SVG.
 
 ## Convergent Gemini + ChatGPT Review Priorities (Dec 19, 2026)
 ### Existing 6 Shaders

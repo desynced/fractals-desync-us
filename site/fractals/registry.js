@@ -8,6 +8,49 @@ export const TRACKS = [
   { id: "pqzk", label: "Post-Quantum & ZK" },
 ];
 
+/* Index lineage map: node layout and mathematical threads for 01-14.
+ * Coordinates are SVG user units. Node size is LINEAGE_NODE.
+ */
+export const LINEAGE_NODE = { w: 200, h: 50 };
+export const LINEAGE_VIEW = { w: 1000, h: 568 };
+export const LINEAGE_BANDS = [
+  { id: "spine", label: "Modular and Isogeny Spine", x: 28, y: 28 },
+  { id: "escape", label: "Escape-Time / Folding Geometry", x: 28, y: 214 },
+  { id: "dyn", label: "Dynamical Systems and Algebraic Surfaces", x: 28, y: 314 },
+  { id: "pq", label: "Coding, Lattices, Trapdoors and Proofs", x: 28, y: 454 },
+];
+export const LINEAGE_NODES = {
+  "01": { x: 28, y: 48, short: "Twin-Spiral Kleinian" },
+  "05": { x: 28, y: 118, short: "Apollonian Tunnel" },
+  "06": { x: 276, y: 48, short: "Picard H3 Modular" },
+  "09": { x: 524, y: 48, short: "Isogeny Expander" },
+  "13": { x: 772, y: 48, short: "Genus-2 Richelot" },
+  "03": { x: 28, y: 234, short: "Mandelbox Cathedral" },
+  "04": { x: 276, y: 234, short: "4D Quaternion Julia" },
+  "02": { x: 28, y: 334, short: "Henon-Atanh Bifolium" },
+  "08": { x: 276, y: 334, short: "Delay-Diff Silk" },
+  "10": { x: 524, y: 334, short: "Fricke-Vogt Cavity" },
+  "07": { x: 28, y: 474, short: "LWE Lattice Horizon" },
+  "11": { x: 276, y: 474, short: "HQC Syndrome Decode" },
+  "12": { x: 524, y: 474, short: "ZK STARK FRI Fold" },
+  "14": { x: 772, y: 474, short: "UOV / MAYO Quadric" },
+};
+export const LINEAGE_EDGES = [
+  { a: "01", b: "06", route: "h", why: "Kleinian Mobius limit sets continue into Picard modular H3 reflections." },
+  { a: "06", b: "09", route: "h", why: "Modular j-invariants and Phi_2 feed the supersingular isogeny graph." },
+  { a: "09", b: "13", route: "h", why: "Genus-1 supersingular isogenies lift to genus-2 Richelot (2,2)-isogenies." },
+  { a: "01", b: "05", route: "v", why: "Mobius maps and sphere inversions share Apollonian limit-set geometry." },
+  { a: "03", b: "04", route: "h", why: "Escape-time folding steps from 3D Mandelbox folds to 4D quaternion Julia slices." },
+  { a: "02", b: "08", route: "h", why: "Iterated complex maps continue into delay embeddings of chaotic flows." },
+  { a: "08", b: "10", route: "h", why: "Lyapunov stretch on chaotic filaments meets the KKT Fibonacci trace map." },
+  { a: "01", b: "10", route: "bridge-01-10", why: "Kleinian character varieties and traces land on the Fricke-Vogt cubic." },
+  { a: "07", b: "11", route: "h", why: "Lattice decoding and quasi-cyclic syndrome decoding are sister PQ families." },
+  { a: "11", b: "12", route: "h", why: "Coding-theory syndromes continue into Reed-Solomon FRI polynomial folding." },
+  { a: "12", b: "14", route: "h", why: "Algebraic proof folding sits beside multivariate quadric trapdoors." },
+  { a: "09", b: "07", route: "bridge-09-07", why: "Isogeny expanders and LWE lattices are the two core PQ hardness families." },
+  { a: "13", b: "14", route: "v", why: "Genus-2 isogeny walks and UOV / MAYO quadrics are algebraic PQ trapdoors." },
+];
+
 export const fractals = [
   {
     id: "twin-spiral-kleinian-column",
@@ -28,7 +71,7 @@ export const fractals = [
       "DEBUG / D shows the iteration heatmap.",
     thumbnail: "/fractals/twin-spiral-kleinian-column/thumb.webp",
     thumbnailFallback: "/fractals/twin-spiral-kleinian-column/thumb.png",
-    load: () => import("./twin-spiral-kleinian-column/index.js?v=28"),
+    load: () => import("./twin-spiral-kleinian-column/index.js?v=29"),
   },
   {
     id: "henon-atanh-bifolium-totem",
@@ -49,7 +92,7 @@ export const fractals = [
       "switch Mirror / None / Quad symmetry, and recolor it live with 5 palettes.",
     thumbnail: "/fractals/henon-atanh-bifolium-totem/thumb.webp",
     thumbnailFallback: "/fractals/henon-atanh-bifolium-totem/thumb.png",
-    load: () => import("./henon-atanh-bifolium-totem/index.js?v=28"),
+    load: () => import("./henon-atanh-bifolium-totem/index.js?v=29"),
   },
   {
     id: "mandelbox-cathedral",
@@ -70,7 +113,7 @@ export const fractals = [
       "and raymarch steps clamp when Fold Twist is non-zero.",
     thumbnail: "/fractals/mandelbox-cathedral/thumb.webp",
     thumbnailFallback: "/fractals/mandelbox-cathedral/thumb.png",
-    load: () => import("./mandelbox-cathedral/index.js?v=28"),
+    load: () => import("./mandelbox-cathedral/index.js?v=29"),
   },
   {
     id: "quaternion-julia-4d",
@@ -90,7 +133,7 @@ export const fractals = [
       "to melt and reform the floating sculpture, across 5 palettes.",
     thumbnail: "/fractals/quaternion-julia-4d/thumb.webp",
     thumbnailFallback: "/fractals/quaternion-julia-4d/thumb.png",
-    load: () => import("./quaternion-julia-4d/index.js?v=28"),
+    load: () => import("./quaternion-julia-4d/index.js?v=29"),
   },
   {
     id: "apollonian-crystal-tunnel",
@@ -110,7 +153,7 @@ export const fractals = [
       "Switch autopilot or free look, pick view presets, and tune inversion scale, tunnel twist, dispersion, bloom, aperture, focus distance and 5 palettes.",
     thumbnail: "/fractals/apollonian-crystal-tunnel/thumb.webp",
     thumbnailFallback: "/fractals/apollonian-crystal-tunnel/thumb.png",
-    load: () => import("./apollonian-crystal-tunnel/index.js?v=28"),
+    load: () => import("./apollonian-crystal-tunnel/index.js?v=29"),
   },
   {
     id: "hyperbolic-modular-honeycomb",
@@ -132,7 +175,7 @@ export const fractals = [
       "MATH mode shades fold depth, cusp height, and 1/z metric; DEBUG shows the raymarch step-count heatmap.",
     thumbnail: "/fractals/hyperbolic-modular-honeycomb/thumb.webp",
     thumbnailFallback: "/fractals/hyperbolic-modular-honeycomb/thumb.png",
-    load: () => import("./hyperbolic-modular-honeycomb/index.js?v=28"),
+    load: () => import("./hyperbolic-modular-honeycomb/index.js?v=29"),
   },
   {
     id: "lwe-lattice-horizon",
@@ -154,7 +197,7 @@ export const fractals = [
       "with an optional Babai vs nearest-site overlay and a clean spectral reciprocal mode.",
     thumbnail: "/fractals/lwe-lattice-horizon/thumb.webp",
     thumbnailFallback: "/fractals/lwe-lattice-horizon/thumb.png",
-    load: () => import("./lwe-lattice-horizon/index.js?v=28"),
+    load: () => import("./lwe-lattice-horizon/index.js?v=29"),
   },
   {
     id: "delay-differential-silk-attractor",
@@ -176,7 +219,7 @@ export const fractals = [
       "after accumulation; DEBUG / D shows the splat density heatmap.",
     thumbnail: "/fractals/delay-differential-silk-attractor/thumb.webp",
     thumbnailFallback: "/fractals/delay-differential-silk-attractor/thumb.png",
-    load: () => import("./delay-differential-silk-attractor/index.js?v=28"),
+    load: () => import("./delay-differential-silk-attractor/index.js?v=29"),
   },
   {
     id: "supersingular-isogeny-expander",
@@ -198,7 +241,7 @@ export const fractals = [
       "MATH mode colors signed log-deviation from that stationary law; DEBUG / D shows wavefront flux and multiplicity.",
     thumbnail: "/fractals/supersingular-isogeny-expander/thumb.webp",
     thumbnailFallback: "/fractals/supersingular-isogeny-expander/thumb.png",
-    load: () => import("./supersingular-isogeny-expander/index.js?v=28"),
+    load: () => import("./supersingular-isogeny-expander/index.js?v=29"),
   },
   {
     id: "fricke-vogt-quasicrystal-cavity",
@@ -218,7 +261,7 @@ export const fractals = [
       "Toggle Cayley cone markers to draw gold ray-space reticles at the four tetrahedral pinch points, breathe C, orbit the cavity, and switch ART ceramic glass, MATH Lyapunov coloring, and a DEBUG step-count heatmap.",
     thumbnail: "/fractals/fricke-vogt-quasicrystal-cavity/thumb.webp",
     thumbnailFallback: "/fractals/fricke-vogt-quasicrystal-cavity/thumb.png",
-    load: () => import("./fricke-vogt-quasicrystal-cavity/index.js?v=28"),
+    load: () => import("./fricke-vogt-quasicrystal-cavity/index.js?v=29"),
   },
   {
     id: "hqc-syndrome-decoding",
@@ -238,7 +281,7 @@ export const fractals = [
       "MATH mode paints signed LLRs; DEBUG / D shows the unsatisfied-check heatmap.",
     thumbnail: "/fractals/hqc-syndrome-decoding/thumb.webp",
     thumbnailFallback: "/fractals/hqc-syndrome-decoding/thumb.png",
-    load: () => import("./hqc-syndrome-decoding/index.js?v=28"),
+    load: () => import("./hqc-syndrome-decoding/index.js?v=29"),
   },
   {
     id: "fri-polynomial-folding",
@@ -260,7 +303,7 @@ export const fractals = [
       "Scrub the folding challenge alpha, trace query-pair collinearity beams, and switch ART holographic ribbons, MATH phase-wheel spectra, and a DEBUG discrepancy heatmap.",
     thumbnail: "/fractals/fri-polynomial-folding/thumb.webp",
     thumbnailFallback: "/fractals/fri-polynomial-folding/thumb.png",
-    load: () => import("./fri-polynomial-folding/index.js?v=28"),
+    load: () => import("./fri-polynomial-folding/index.js?v=29"),
   },
   {
     id: "genus2-richelot-humbert",
@@ -281,7 +324,7 @@ export const fractals = [
       "MATH mode colors distance to H_1 and Igusa class; DEBUG / D shows degree and wave-flux.",
     thumbnail: "/fractals/genus2-richelot-humbert/thumb.webp",
     thumbnailFallback: "/fractals/genus2-richelot-humbert/thumb.png",
-    load: () => import("./genus2-richelot-humbert/index.js?v=28"),
+    load: () => import("./genus2-richelot-humbert/index.js?v=29"),
   },
   {
     id: "multivariate-quadric-trapdoor",
@@ -302,7 +345,7 @@ export const fractals = [
       "MATH mode bypasses AgX and paints Oil vs Vinegar; DEBUG shows the log residual heatmap. This is a geometric slice, not production F_q signing.",
     thumbnail: "/fractals/multivariate-quadric-trapdoor/thumb.webp",
     thumbnailFallback: "/fractals/multivariate-quadric-trapdoor/thumb.png",
-    load: () => import("./multivariate-quadric-trapdoor/index.js?v=28"),
+    load: () => import("./multivariate-quadric-trapdoor/index.js?v=29"),
   },
 ];
 

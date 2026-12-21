@@ -1,11 +1,16 @@
 /* fractals.desync.us - directory index + SPA router with FLIP transitions. */
-import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=28";
-import { clearHash } from "./fractals/hash-state.js?v=28";
+import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=29";
+import { clearHash } from "./fractals/hash-state.js?v=29";
+import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor } from "./fractals/lineage.js?v=29";
 
 const $ = (id) => document.getElementById(id);
 const indexEl = $("index"), stage = $("stage"), flip = $("flip"), flipImg = flip.querySelector("img");
 const dirGroups = $("dirGroups");
 const dirFilters = $("dirFilters");
+const dirViews = $("dirViews");
+const dirLineage = $("dirLineage");
+const lineageScroll = $("lineageScroll");
+const lineageLegend = $("lineageLegend");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 const TRACK_IDS = TRACKS.map((t) => t.id);
@@ -14,6 +19,8 @@ let current = null;      // { entry, instance, module }
 let busy = false;
 let lastOpenedSlug = null;
 let activeTrack = "all";
+let activeView = "grid";
+let lineageSvg = null;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const nextFrame = () => Promise.race([new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), sleep(250)]);
@@ -24,12 +31,22 @@ function trackFromURL() {
   return TRACK_IDS.indexOf(q) >= 0 ? q : "all";
 }
 
-function indexURL(track) {
-  return track && track !== "all" ? "/?track=" + encodeURIComponent(track) : "/";
+function viewFromURL() {
+  return new URLSearchParams(location.search).get("view") === "lineage" ? "lineage" : "grid";
 }
 
-function writeTrackURL(track, push) {
-  const next = indexURL(track);
+function indexURL(track, view) {
+  const params = new URLSearchParams();
+  const t = track == null ? activeTrack : track;
+  const v = view == null ? activeView : view;
+  if (t && t !== "all") params.set("track", t);
+  if (v === "lineage") params.set("view", "lineage");
+  const q = params.toString();
+  return q ? "/?" + q : "/";
+}
+
+function writeIndexURL(push) {
+  const next = indexURL(activeTrack, activeView);
   const cur = location.pathname + location.search;
   if (cur === next || (next === "/" && (cur === "/" || cur === "/index.html"))) return;
   try {
@@ -54,6 +71,14 @@ function syncPills() {
     const on = btn.dataset.track === activeTrack;
     btn.setAttribute("aria-selected", on ? "true" : "false");
     btn.tabIndex = on ? 0 : -1;
+  });
+}
+
+function syncViews() {
+  if (!dirViews) return;
+  dirViews.querySelectorAll(".dir-view").forEach((btn) => {
+    const on = btn.dataset.view === activeView;
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
   });
 }
 
@@ -104,6 +129,22 @@ function makeCard(f, i) {
   return li;
 }
 
+function ensureLineage() {
+  if (!lineageScroll) return;
+  if (!lineageSvg || !lineageScroll.contains(lineageSvg)) {
+    lineageSvg = renderLineageMap(lineageScroll, lineageLegend);
+  }
+  setLineageTrack(lineageSvg, activeTrack);
+}
+
+function applyViewChrome() {
+  const lineage = activeView === "lineage";
+  if (dirGroups) dirGroups.hidden = lineage;
+  if (dirLineage) dirLineage.hidden = !lineage;
+  if (lineage) ensureLineage();
+  syncViews();
+}
+
 function renderIndex() {
   if (!dirGroups) return;
   dirGroups.innerHTML = "";
@@ -133,32 +174,49 @@ function renderIndex() {
   $("dirMeta").textContent = `${n} indexed`;
   $("topbarCount").textContent = `${n} indexed`;
   syncPills();
+  applyViewChrome();
 }
 
 function setTrack(track, { syncURL = true, push = false } = {}) {
   const next = track === "all" || TRACK_IDS.indexOf(track) >= 0 ? track : "all";
   if (next === activeTrack && dirGroups && dirGroups.childElementCount) {
     syncPills();
-    if (syncURL) writeTrackURL(next, push);
+    setLineageTrack(lineageSvg, next);
+    if (syncURL) writeIndexURL(push);
     return;
   }
   activeTrack = next;
   renderIndex();
-  if (syncURL) writeTrackURL(next, push);
+  if (syncURL) writeIndexURL(push);
+}
+
+function setView(view, { syncURL = true, push = false } = {}) {
+  const next = view === "lineage" ? "lineage" : "grid";
+  activeView = next;
+  applyViewChrome();
+  if (syncURL) writeIndexURL(push);
 }
 
 function ensureSlugVisible(slug) {
   if (!slug) return;
   const entry = bySlug(slug);
   if (!entry) return;
+  if (activeView === "lineage") return;
   if (activeTrack !== "all" && entry.track !== activeTrack) setTrack("all", { syncURL: true });
 }
 
 const cards = () => Array.from(dirGroups ? dirGroups.querySelectorAll(".card") : []);
 function cardFor(slug) { return dirGroups ? dirGroups.querySelector(`.card[data-slug="${CSS.escape(slug)}"]`) : null; }
 
+function indexItems() {
+  return activeView === "lineage" ? lineageNodes(dirLineage) : cards();
+}
+function indexItemFor(slug) {
+  return activeView === "lineage" ? lineageNodeFor(slug, dirLineage) : cardFor(slug);
+}
+
 function focusCard(i) {
-  const c = cards();
+  const c = indexItems();
   if (!c.length) return;
   const k = (i + c.length) % c.length;
   c[k].focus({ preventScroll: false });
@@ -189,6 +247,31 @@ function bindFilters() {
     e.stopPropagation();
     setTrack(pills[next].dataset.track, { syncURL: true });
     pills[next].focus({ preventScroll: true });
+  });
+}
+
+function bindViews() {
+  if (!dirViews) return;
+  dirViews.addEventListener("click", (e) => {
+    const btn = e.target.closest(".dir-view");
+    if (!btn || busy) return;
+    setView(btn.dataset.view, { syncURL: true, push: false });
+    btn.focus({ preventScroll: true });
+  });
+  dirViews.addEventListener("keydown", (e) => {
+    const btns = Array.from(dirViews.querySelectorAll(".dir-view"));
+    const i = btns.indexOf(document.activeElement);
+    if (i < 0) return;
+    let next = -1;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (i + 1) % btns.length;
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (i - 1 + btns.length) % btns.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = btns.length - 1;
+    if (next < 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setView(btns[next].dataset.view, { syncURL: true });
+    btns[next].focus({ preventScroll: true });
   });
 }
 
@@ -266,7 +349,7 @@ function showIndex(focusSlug) {
   indexEl.hidden = false;
   indexEl.classList.remove("is-leaving", "is-returning");
   setRouteLabel(null);
-  const target = (focusSlug && cardFor(focusSlug)) || cards()[0];
+  const target = (focusSlug && indexItemFor(focusSlug)) || indexItems()[0];
   if (target && matchMedia("(hover: hover)").matches) target.focus({ preventScroll: true });
 }
 
@@ -394,10 +477,12 @@ async function applyRoute(animateIt) {
     await openFractal(r.entry, { animateIt: animateIt && !indexEl.hidden });
   } else {
     if (r.kind === "missing" && location.pathname !== "/") {
-      history.replaceState(history.state, "", indexURL(activeTrack));
+      history.replaceState(history.state, "", indexURL(activeTrack, activeView));
     }
     const urlTrack = trackFromURL();
+    const urlView = viewFromURL();
     if (urlTrack !== activeTrack) setTrack(urlTrack, { syncURL: false });
+    if (urlView !== activeView) setView(urlView, { syncURL: false });
     if (current) await closeToIndex({ animateIt });
     else showIndex(lastOpenedSlug);
     // The directory never carries fractal settings in its URL.
@@ -410,7 +495,7 @@ function goIndex(fromUI) {
   if (history.state && history.state.spa && history.state.from === "index") {
     history.back();
   } else {
-    history.pushState({ spa: true }, "", indexURL(activeTrack));
+    history.pushState({ spa: true }, "", indexURL(activeTrack, activeView));
     applyRoute(true);
   }
 }
@@ -420,8 +505,9 @@ document.addEventListener("click", (e) => {
   if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
   if (busy) return;
-  const url = new URL(a.href, location.href);
-  if (a.classList.contains("card")) {
+  const href = a.getAttribute("href") || "";
+  const url = new URL(href, location.href);
+  if (a.classList.contains("card") || a.classList.contains("lineage-node")) {
     history.pushState({ spa: true, from: "index" }, "", url.pathname);
     applyRoute(true);
   } else if (url.pathname === "/") {
@@ -439,20 +525,25 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (indexEl.hidden || busy) return;
-  if (document.activeElement && document.activeElement.classList.contains("dir-pill")) return;
-  const c = cards();
+  if (document.activeElement && (
+    document.activeElement.classList.contains("dir-pill") ||
+    document.activeElement.classList.contains("dir-view")
+  )) return;
+  const c = indexItems();
   const i = c.indexOf(document.activeElement);
   const k = e.key;
   if (k === "ArrowDown" || k === "ArrowRight" || k === "j") { e.preventDefault(); focusCard(i < 0 ? 0 : i + 1); }
   else if (k === "ArrowUp" || k === "ArrowLeft" || k === "k") { e.preventDefault(); focusCard(i < 0 ? c.length - 1 : i - 1); }
   else if (k === "Home") { e.preventDefault(); focusCard(0); }
   else if (k === "End") { e.preventDefault(); focusCard(c.length - 1); }
-  else if (k === "Enter" && i < 0 && document.activeElement === document.body) { e.preventDefault(); c[0] && c[0].click(); }
+  else if (k === "Enter" && i < 0 && document.activeElement === document.body) { e.preventDefault(); c[0] && c[0].dispatchEvent(new MouseEvent("click", { bubbles: true })); }
 });
 
 /* ------------------------------------------------------------- Boot ---- */
 activeTrack = trackFromURL();
+activeView = viewFromURL();
 bindFilters();
+bindViews();
 renderIndex();
 history.replaceState(Object.assign({}, history.state || {}, { spa: false }), "", location.href);
 applyRoute(false);
@@ -463,7 +554,9 @@ window.fractalsApp = {
   get current() { return current; },
   get busy() { return busy; },
   get track() { return activeTrack; },
+  get view() { return activeView; },
   registry: fractals,
   tracks: TRACKS,
   setTrack: (id) => setTrack(id, { syncURL: true }),
+  setView: (id) => setView(id, { syncURL: true }),
 };

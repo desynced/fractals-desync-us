@@ -10,7 +10,7 @@ import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SITE = os.path.join(ROOT, "site")
-ASSET_V = "28"
+ASSET_V = "29"
 
 ENTRIES = [
     {
@@ -174,13 +174,26 @@ BODY = """<body>
           <p>14 opens a multivariate quadratic trapdoor: a real-valued R^3 / R^4 slice of a UOV / MAYO public key, with tangled intersecting quadric sheets, a secret twist T, and a gold isotropic Oil plane whose Oil-Oil block vanishes, distinct from production finite-field F_q signing.</p>
         </div>
         <p class="dir-meta" id="dirMeta"></p>
-        <div class="dir-filters" id="dirFilters" role="tablist" aria-label="Directory tracks">
-          <button type="button" class="dir-pill" role="tab" id="trackAll" data-track="all" aria-selected="true" aria-controls="dirGroups">All (14)</button>
-          <button type="button" class="dir-pill" role="tab" id="trackGeometry" data-track="geometry" aria-selected="false" aria-controls="dirGroups" tabindex="-1">Geometry &amp; Dynamics (8)</button>
-          <button type="button" class="dir-pill" role="tab" id="trackPqzk" data-track="pqzk" aria-selected="false" aria-controls="dirGroups" tabindex="-1">Post-Quantum &amp; ZK (6)</button>
+        <div class="dir-toolbar">
+          <div class="dir-filters" id="dirFilters" role="tablist" aria-label="Directory tracks">
+            <button type="button" class="dir-pill" role="tab" id="trackAll" data-track="all" aria-selected="true" aria-controls="dirGroups">All (14)</button>
+            <button type="button" class="dir-pill" role="tab" id="trackGeometry" data-track="geometry" aria-selected="false" aria-controls="dirGroups" tabindex="-1">Geometry &amp; Dynamics (8)</button>
+            <button type="button" class="dir-pill" role="tab" id="trackPqzk" data-track="pqzk" aria-selected="false" aria-controls="dirGroups" tabindex="-1">Post-Quantum &amp; ZK (6)</button>
+          </div>
+          <div class="dir-views" id="dirViews" role="group" aria-label="Directory view">
+            <span class="dir-view-bracket" aria-hidden="true">[</span>
+            <button type="button" class="dir-view" id="viewGrid" data-view="grid" aria-pressed="true">Grid</button>
+            <span class="dir-view-sep" aria-hidden="true">|</span>
+            <button type="button" class="dir-view" id="viewLineage" data-view="lineage" aria-pressed="false">Lineage</button>
+            <span class="dir-view-bracket" aria-hidden="true">]</span>
+          </div>
         </div>
       </div>
       <div class="dir-groups" id="dirGroups"></div>
+      <div class="dir-lineage" id="dirLineage" hidden>
+        <div class="lineage-scroll" id="lineageScroll"></div>
+        <p class="lineage-legend" id="lineageLegend">Hover or focus a node to read why connected entries relate.</p>
+      </div>
       <p class="dir-foot" id="dirFoot"><span class="keys">up / down</span> or <span class="keys">j k</span> to move / <span class="keys">Enter</span> to open / drag to pan / scroll to zoom</p>
       <p class="dir-foot" id="dirPrivacy">Privacy: zero cookies, zero analytics, zero third-party requests - runs 100%% locally in your browser.</p>
     </div>

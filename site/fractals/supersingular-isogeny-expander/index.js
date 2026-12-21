@@ -2,7 +2,7 @@
  * Every fractal module exports: mount(host, opts) -> { unmount() }, plus presets / defaults / controls.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { mount as mountExpander, DEFAULTS, CAMERA_PRESETS } from "./expander.js?v=19";
+import { mount as mountExpander, DEFAULTS, CAMERA_PRESETS } from "./expander.js?v=20";
 
 export const defaults = DEFAULTS;
 export const presets = { views: CAMERA_PRESETS };

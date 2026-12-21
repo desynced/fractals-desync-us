@@ -1,6 +1,6 @@
 /* fractals.desync.us - directory index + SPA router with FLIP transitions. */
-import { fractals, bySlug } from "./fractals/registry.js?v=19";
-import { clearHash } from "./fractals/hash-state.js?v=19";
+import { fractals, bySlug } from "./fractals/registry.js?v=20";
+import { clearHash } from "./fractals/hash-state.js?v=20";
 
 const $ = (id) => document.getElementById(id);
 const indexEl = $("index"), stage = $("stage"), flip = $("flip"), flipImg = flip.querySelector("img");

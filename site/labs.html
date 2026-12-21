@@ -40,7 +40,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=33">
+<link rel="stylesheet" href="/styles.css?v=34">
 <style>
   body.labs-page { overflow: auto; }
   .labs-wrap { max-width: 980px; margin: 0 auto; padding: calc(var(--topbar-h) + 24px) 20px 40px; }
@@ -52,6 +52,9 @@
   .labs-card a { text-decoration: underline; }
   .labs-nav { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 0; }
   .labs-license { margin-top: 18px; font-size: 13px; opacity: .85; }
+  .lab-meta { font-size: 13px; line-height: 1.45; margin: 0 0 10px; }
+  .lab-meta p { margin: 0 0 4px; }
+  .lab-extend { margin-top: 12px; }
   .course-table { width: 100%; border-collapse: collapse; margin: 10px 0 0; font-size: 12.5px; }
   .course-table th, .course-table td { border: 1px solid rgba(0, 255, 0, 0.45); padding: 5px 7px; text-align: left; vertical-align: top; }
   .course-table th { background: #111; font-weight: normal; }
@@ -70,6 +73,7 @@
     }
     .labs-card a { color: #000; }
     .labs-license { color: #000; }
+    .lab-meta, .lab-extend { color: #000; }
     .course-table th, .course-table td { border-color: #000; color: #000; }
     details.instructor-key { border-color: #000; color: #000; }
     details.instructor-key:not([open]) { display: none; }
@@ -83,7 +87,7 @@
   <nav class="topbar-route" aria-label="Breadcrumb">
     <a href="/">fractals.desync.us</a><span class="sep">/</span><span class="route-here">labs</span>
   </nav>
-  <span class="topbar-count">v33</span>
+  <span class="topbar-count">v34</span>
 </header>
 <main class="labs-wrap">
   <section class="labs-card">
@@ -97,15 +101,15 @@
       <tbody>
         <tr><td>01 Twin-Spiral Kleinian Column</td><td>Abstract algebra / complex dynamics</td><td>Open the twin-spiral preset and name the Mobius generators.</td></tr>
         <tr><td>02 Henon-Atanh Bifolium Totem</td><td>Dynamical systems</td><td>Toggle atanh branch cuts at +/- 1/beta.</td></tr>
-        <tr><td>03 3D Mandelbox Cathedral</td><td>Numerical methods / scientific visualization</td><td>Raise fold twist and watch the step clamp protect thin walls.</td></tr>
-        <tr><td>04 4D Quaternion Julia</td><td>Computational graphics</td><td>Scrub the W-slice, then apply one XW rotation.</td></tr>
+        <tr><td>03 3D Mandelbox Cathedral</td><td>Numerical methods / scientific visualization</td><td>Raise fold twist and watch the step clamp mitigate numerical overshoot.</td></tr>
+        <tr><td>04 4D Quaternion Julia</td><td>Computational graphics</td><td>Scrub the W-slice, then apply one XW rotation. A 3D hyperplane slice is one visualization of the 4D set.</td></tr>
         <tr><td>05 Apollonian Crystal Tunnel</td><td>Computational graphics / conformal geometry</td><td>Pause flight and compare dispersion with depth of field.</td></tr>
-        <tr><td>06 Hyperbolic H3 Modular Honeycomb</td><td>Algebraic geometry / hyperbolic geometry</td><td>Switch Picard vs PSL(2, Z) slices and raise cusp height.</td></tr>
-        <tr><td>07 LWE Lattice Horizon</td><td>Linear algebra / lattice cryptography</td><td>Start at sigma=0, then shear from Good Basis to Bad Basis.</td></tr>
-        <tr><td>08 Delay-Differential Silk Attractor</td><td>Dynamical systems</td><td>Increase delay tau and read the Takens embedding.</td></tr>
+        <tr><td>06 Hyperbolic H3 Modular Honeycomb</td><td>Algebraic geometry / hyperbolic geometry / geometric group theory / arithmetic groups</td><td>Switch Picard vs PSL(2, Z) slices and raise cusp height.</td></tr>
+        <tr><td>07 LWE Lattice Horizon</td><td>Linear algebra / post-quantum lattice cryptography</td><td>Start at sigma=0, then shear from Good Basis to Bad Basis.</td></tr>
+        <tr><td>08 Delay-Differential Silk Attractor</td><td>Dynamical systems</td><td>Increase delay tau and read the delay-coordinate plot; Takens hypotheses are a separate check.</td></tr>
         <tr><td>09 Supersingular Isogeny Expander</td><td>Post-quantum cryptography</td><td>Drop a Dirac impulse and watch TV(t) mixing.</td></tr>
         <tr><td>10 Fricke-Vogt / KKT Quasicrystal Cavity</td><td>Dynamical systems / algebraic surfaces</td><td>Scrub C through the Cayley pinch and open [ math &amp; scope ].</td></tr>
-        <tr><td>11 HQC Syndrome Decoding</td><td>Coding theory</td><td>Compare t=6 LOCKED with t=14 STALLED.</td></tr>
+        <tr><td>11 HQC Syndrome Decoding</td><td>Coding theory</td><td>Hold seed fixed and sweep error weight t across the decoding cliff.</td></tr>
         <tr><td>12 FRI Polynomial Folding</td><td>Cryptographic proof systems</td><td>Contrast honest ACCEPT with 1-bit fraud REJECT.</td></tr>
         <tr><td>13 Genus-2 Richelot / Humbert Slice</td><td>Algebraic geometry</td><td>Watch walk mass fall onto H_1 along gold splitting bridges.</td></tr>
         <tr><td>14 UOV / MAYO Quadric Trapdoor</td><td>Post-quantum cryptography</td><td>Reveal Oil at twist 0 and read |M_OO| = 0.</td></tr>
@@ -115,86 +119,120 @@
 
   <section class="labs-card" id="lab1">
     <h2>Lab 1 (Entry 09): Supersingular Isogeny Mixing vs log2(p)</h2>
+    <div class="lab-meta">
+      <p>Estimated completion time: 15-25 minutes</p>
+      <p>Prerequisites: Finite fields, elliptic curves over F_p^2, random walks, and total variation distance.</p>
+      <p>Learning objective: After this lab you should be able to read TV(t) against the mixing threshold TV(t) = 0.01, compare two supersingular graphs, and distinguish a computational observation from a general mathematical law.</p>
+      <p>Version: v1.0.0 (?v=34)</p>
+    </div>
     <p>Load preset: <a href="/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=1">/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=1</a></p>
+    <p>Mixing threshold used in this lab: TV(t) = 0.01. Record the first step t at which TV(t) falls to 0.01 or below.</p>
     <ol>
-      <li>Open the preset link. Confirm the prime index is p = 1019 and laziness is 0.18.</li>
-      <li>Let the walk run for several seconds, then click <code>[ csv ]</code> to export TV(t).</li>
-      <li>Repeat with prime index p = 0 (p = 419) using <a href="/supersingular-isogeny-expander#p=0&amp;lz=0.18&amp;ai=1">#p=0&amp;lz=0.18&amp;ai=1</a> and export a second CSV.</li>
+      <li>Open the preset link. Confirm the prime index is p = 1019 and laziness is 0.18. These live primes satisfy p == 11 (mod 12), so |V| = floor(p/12)+2. The general supersingular count is floor(p/12)+e_2+e_3.</li>
+      <li>Let the walk run until TV(t) reaches the threshold TV(t) = 0.01, then click <code>[ csv ]</code> to export TV(t).</li>
+      <li>Repeat with prime index p = 0 (p = 419) using <a href="/supersingular-isogeny-expander#p=0&amp;lz=0.18&amp;ai=1">#p=0&amp;lz=0.18&amp;ai=1</a> and export a second CSV. Use the same threshold TV(t) = 0.01.</li>
     </ol>
     <p>Questions:</p>
     <ol>
       <li>Compute log2(p) for p = 419 and p = 1019. Which graph is larger?</li>
-      <li>From the two CSV files, which walk reaches a small TV(t) first?</li>
-      <li>Does the larger log2(p) graph mix slower, faster, or about the same in your traces? Give one sentence of evidence.</li>
+      <li>From the two CSV files, which walk first reaches TV(t) = 0.01?</li>
+      <li>Does the larger log2(p) graph mix slower, faster, or about the same in your traces? Give one sentence of empirical evidence from the CSV files.</li>
+      <li>Is comparing these two supersingular graphs sufficient to establish a general law relating graph size to mixing time? Separate the computational evidence you collected from what a mathematical proof would still need.</li>
     </ol>
+    <p class="lab-extend">Extension question: For a family of expander graphs, the mixing time is controlled by the spectral gap. Using the Ramanujan bound for a 3-regular graph, estimate how TV(t) should decay, and explain why two primes cannot by themselves prove that estimate.</p>
     <details class="instructor-key">
       <summary>[ instructor key &amp; notes ]</summary>
-      <p>Expected trend: |V| = floor(p/12)+2, so p=1019 has more vertices than p=419. TV(t) for the larger graph typically stays higher for the same step count, so mixing is slower or comparable, not dramatically faster. Grade on a correct log2(p) comparison plus one CSV citation. Discussion: expander mixing vs cryptographic path-finding hardness.</p>
+      <p>Expected trend: both live primes satisfy p == 11 (mod 12), so |V| = floor(p/12)+2. Then p=1019 has more vertices than p=419. Using TV(t) = 0.01 as the mixing threshold, the larger graph typically needs at least as many steps. Grade on a correct log2(p) comparison, one CSV citation at the threshold, and an explicit statement that two graphs give computational evidence rather than a general law. Discussion: expander mixing vs cryptographic path-finding hardness.</p>
     </details>
   </section>
 
   <section class="labs-card" id="lab2">
     <h2>Lab 2 (Entry 11): HQC Syndrome Decoding Cliff</h2>
-    <p>Load preset: <a href="/hqc-syndrome-decoding#v=1&amp;t=14&amp;sd=1&amp;dec=0">/hqc-syndrome-decoding#v=1&amp;t=14&amp;sd=1&amp;dec=0</a></p>
+    <div class="lab-meta">
+      <p>Estimated completion time: 15-25 minutes</p>
+      <p>Prerequisites: Linear codes over GF(2), parity-check matrices, Hamming weight, and iterative decoding.</p>
+      <p>Learning objective: After this lab you should be able to hold code parameters and seed constant while sweeping error weight w across the decoding cliff, then repeat across multiple seeds and compute an empirical decoding success rate.</p>
+      <p>Version: v1.0.0 (?v=34)</p>
+    </div>
+    <p>Controlled experimental design: hold the teaching code parameters and seed constant, and sweep error weight w (the viewer control t) across the cliff. Then repeat the same sweep for additional seeds.</p>
+    <p>Fixed-seed sweep, seed sd=3: <a href="/hqc-syndrome-decoding#t=6&amp;sd=3&amp;dec=0">#t=6&amp;sd=3&amp;dec=0</a>, <a href="/hqc-syndrome-decoding#t=10&amp;sd=3&amp;dec=0">#t=10&amp;sd=3&amp;dec=0</a>, <a href="/hqc-syndrome-decoding#t=14&amp;sd=3&amp;dec=0">#t=14&amp;sd=3&amp;dec=0</a>, <a href="/hqc-syndrome-decoding#t=18&amp;sd=3&amp;dec=0">#t=18&amp;sd=3&amp;dec=0</a>.</p>
     <ol>
-      <li>Open the Threshold Edge preset (t = 14, min-sum).</li>
-      <li>Watch the decoder until status is LOCKED or STALLED. Export CSV with <code>[ csv ]</code>.</li>
-      <li>Open the clean preset <a href="/hqc-syndrome-decoding#v=0&amp;t=6&amp;sd=3&amp;dec=0">#v=0&amp;t=6&amp;sd=3&amp;dec=0</a> and export a second CSV.</li>
+      <li>Keep n, decoder min-sum, and seed sd=3 fixed. For each error weight w in {6, 10, 14, 18}, open the matching hash, wait until status is LOCKED or STALLED, and export CSV with <code>[ csv ]</code>.</li>
+      <li>Record LOCKED as success and STALLED as failure for that (seed, w) pair.</li>
+      <li>Repeat the same w sweep for seeds sd=1 and sd=4, still holding the code parameters fixed. Compute the empirical decoding success rate at each w as successes divided by the number of seeds.</li>
     </ol>
     <p>Questions:</p>
     <ol>
-      <li>At t = 6, does syndrome weight fall to 0? What status do you observe?</li>
-      <li>At t = 14, does the residual stall above 0, or still lock?</li>
-      <li>Where is the decoding cliff in these two runs: between which t values does recovery stop being reliable?</li>
+      <li>At w = 6 with seed sd=3, does syndrome weight fall to 0? What status do you observe?</li>
+      <li>As w increases with the seed held fixed, where does recovery stop being reliable?</li>
+      <li>After repeating across seeds sd=1, sd=3, and sd=4, what empirical decoding success rate do you compute at each w?</li>
     </ol>
+    <p class="lab-extend">Extension question: The teaching decoder is iterative min-sum, not a maximum-likelihood decoder. Explain why a sharp empirical cliff on three seeds still does not determine the Shannon limit or the exact decoding radius of this quasi-cyclic code.</p>
     <details class="instructor-key">
       <summary>[ instructor key &amp; notes ]</summary>
-      <p>Expected trend: t=6 should LOCK with syndrome weight 0. t=14 often STALLS with residual above 0. The cliff sits between those two weights on this teaching code. Grade on status plus one CSV residual. Discussion: exact GF(2) syndrome s = H e^T versus iterative decoder success.</p>
+      <p>Expected trend: with seed and code parameters held fixed, w=6 should LOCK with syndrome weight 0, while larger w more often STALLS. Success rates should fall as w crosses the cliff. Grade on the controlled fixed-seed HQC sweep, the multi-seed success-rate table, and one CSV residual. Discussion: exact GF(2) syndrome s = H e^T versus iterative decoder success. Do not treat a two-preset comparison that also changes the seed as a controlled experiment.</p>
     </details>
   </section>
 
   <section class="labs-card" id="lab3">
     <h2>Lab 3 (Entry 12): FRI Fraud Propagation Across Folding Rounds</h2>
+    <div class="lab-meta">
+      <p>Estimated completion time: 15-25 minutes</p>
+      <p>Prerequisites: Polynomials, even/odd decomposition, roots of unity, and a first look at interactive oracle proofs.</p>
+      <p>Learning objective: After this lab you should be able to trace FRI discrepancy across folding rounds, explain degree halving on an honest fold, and state why detecting one fraudulent proof does not by itself establish protocol soundness.</p>
+      <p>Version: v1.0.0 (?v=34)</p>
+    </div>
     <p>Load preset: <a href="/fri-polynomial-folding#v=1&amp;fr=1&amp;hd=0">/fri-polynomial-folding#v=1&amp;fr=1&amp;hd=0</a></p>
+    <p>Discrepancy need not decrease monotonically across folding rounds. Record the CSV values round by round rather than assuming a strictly decreasing sequence.</p>
     <ol>
       <li>Open the 1-bit fraud preset. Confirm the apex lamp reads REJECT.</li>
-      <li>Export CSV with <code>[ csv ]</code> after the folding tower is built.</li>
+      <li>Export CSV with <code>[ csv ]</code> after the folding tower is built. Note any round where discrepancy rises.</li>
       <li>Open the honest preset <a href="/fri-polynomial-folding#v=0&amp;fr=0&amp;hd=0">#v=0&amp;fr=0&amp;hd=0</a> and export a second CSV.</li>
     </ol>
     <p>Questions:</p>
     <ol>
-      <li>On the honest run, what happens to discrepancy as the rounds approach the apex?</li>
+      <li>On the honest run, what happens to discrepancy as the rounds approach the apex? Does every consecutive pair decrease?</li>
       <li>On the fraud run, in which early round does discrepancy first jump?</li>
       <li>Does the fraud residual survive to the apex check? Cite ACCEPT or REJECT and one CSV number.</li>
+      <li>Detecting one fraudulent proof on this geometric demo does not by itself establish protocol soundness. What extra ingredients would a soundness argument still need?</li>
     </ol>
+    <p class="lab-extend">Extension question: Production FRI soundness uses proximity gaps, Merkle openings, and a query complexity analysis over a finite field. Explain why an ACCEPT / REJECT lamp on complex roots of unity is a geometric check, not that soundness theorem.</p>
     <details class="instructor-key">
       <summary>[ instructor key &amp; notes ]</summary>
-      <p>Expected trend: honest discrepancy falls toward 0 and the apex lamp reads ACCEPT. Fraud discrepancy jumps in an early round and survives to REJECT, with apex std well above 1e-2. Grade on ACCEPT/REJECT plus one CSV number. Discussion: degree-halving fold versus a geometric demo that is not a finite-field STARK.</p>
+      <p>Expected trend: honest discrepancy typically falls toward 0 and the apex lamp reads ACCEPT, but discrepancy need not decrease monotonically across folding rounds. Fraud discrepancy jumps in an early round and survives to REJECT, with apex std well above 1e-2. Grade on ACCEPT/REJECT, one CSV number, and the soundness caveat. Discussion: degree-halving fold versus a geometric demo that is not a finite-field STARK. Detecting one fraudulent proof does not by itself establish protocol soundness.</p>
     </details>
   </section>
 
   <section class="labs-card" id="lab4">
     <h2>Lab 4 (Entry 14): UOV / MAYO Oil Subspace Collapse (|M_OO| = 0)</h2>
+    <div class="lab-meta">
+      <p>Estimated completion time: 15-25 minutes</p>
+      <p>Prerequisites: Quadratic forms, symmetric matrices, linear changes of coordinates, and the Oil / Vinegar split.</p>
+      <p>Learning objective: After this lab you should be able to distinguish the fixed coordinate block M_OO in standard coordinates from the transformed hidden isotropic subspace U under the secret linear map S, and explain why a public twist hides the Oil-Oil collapse.</p>
+      <p>Version: v1.0.0 (?v=34)</p>
+    </div>
     <p>Load preset: <a href="/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0">/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0</a></p>
+    <p>Keep two objects distinct: the fixed coordinate block M_OO in standard coordinates, and the transformed hidden isotropic subspace U under the secret linear map S.</p>
     <ol>
-      <li>Open the revealed Oil preset with twist T = 0. Read public |M_OO| on the MATH HUD.</li>
+      <li>Open the revealed Oil preset with twist T = 0. Read public |M_OO| on the MATH HUD. At twist 0, the fixed coordinate block M_OO coincides with the secret Oil restriction.</li>
       <li>Export CSV with <code>[ csv ]</code>.</li>
-      <li>Raise Secret Twist T using <a href="/multivariate-quadric-trapdoor#v=0&amp;tw=1.08&amp;rv=0&amp;wh=0">#v=0&amp;tw=1.08&amp;rv=0&amp;wh=0</a> and export a second CSV.</li>
+      <li>Raise Secret Twist T using <a href="/multivariate-quadric-trapdoor#v=0&amp;tw=1.08&amp;rv=0&amp;wh=0">#v=0&amp;tw=1.08&amp;rv=0&amp;wh=0</a> and export a second CSV. After the secret linear map S is applied, public |M_OO| is the fixed-coordinate block, while the hidden isotropic subspace is U = S^{-1}(Oil).</li>
     </ol>
     <p>Questions:</p>
     <ol>
       <li>At twist 0 with Oil revealed, is public |M_OO| numerically 0 within the displayed precision?</li>
-      <li>After the secret twist is applied, what happens to public |M_OO|?</li>
-      <li>Why does |M_OO| = 0 identify the Oil subspace in the secret frame, and why does the twist hide that collapse from the public quadrics?</li>
+      <li>After the secret twist is applied, what happens to the fixed-coordinate block public |M_OO|?</li>
+      <li>Why does |M_OO| = 0 identify the Oil subspace in the secret frame, and why does the transformed hidden isotropic subspace U remain isotropic even after the public |M_OO| leaves 0?</li>
     </ol>
+    <p class="lab-extend">Extension question: In production UOV / MAYO the secret map S is an invertible linear change over F_q, and Oil dimension is unbalanced. Derive U^T P_i U = 0 from P(x) = F(S x) and explain why recovering U from the public quadrics is the MQ trapdoor problem.</p>
     <details class="instructor-key">
       <summary>[ instructor key &amp; notes ]</summary>
-      <p>Expected trend: at twist 0 with Oil revealed, public |M_OO| is numerically 0. After twist T=1.08, public |M_OO| leaves 0 while the secret restriction U^T P_i U = 0 remains the exact identity. Grade on both HUD readings and the hiding argument. Discussion: this is an R^4 slice, not production F_q signing.</p>
+      <p>Expected trend: at twist 0 with Oil revealed, the fixed coordinate block public |M_OO| is numerically 0. After twist T=1.08, public |M_OO| leaves 0 because it is no longer the hidden subspace. The transformed hidden isotropic subspace U under the secret linear map S still satisfies U^T P_i U = 0. Grade on both HUD readings and the distinction between M_OO and U. Discussion: this is an R^4 slice, not production F_q signing.</p>
     </details>
   </section>
 
   <p class="labs-license">These worksheets are licensed CC BY 4.0. Faculty may remix and distribute them with attribution to Joseph Ball. See LICENSE-CONTENT. Viewer code is MIT. See LICENSE.</p>
 </main>
-<script type="module" src="/labs.js?v=33"></script>
+<script type="module" src="/labs.js?v=34"></script>
 </body>
 </html>

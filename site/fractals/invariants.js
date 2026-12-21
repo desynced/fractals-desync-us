@@ -104,10 +104,10 @@ export const INVARIANTS = [
     name: "Phi_2 supersingular vertex counts and degree multiplicity sum = 3",
     category: "analytic property",
     layer: "Shared CPU Generator",
-    formula: "|V| = floor(p/12) + 2, each vertex has 3 Phi_2 neighbor slots",
+    formula: "|V| = floor(p/12)+e_2+e_3; live primes p == 11 (mod 12) give floor(p/12)+2; each vertex has 3 Phi_2 neighbor slots",
     tolerance: "exact integer",
     precision: "exact integer mod p",
-    evaluation: "exact integer identity |V|=floor(p/12)+2 and degree multiplicity 3",
+    evaluation: "exact integer identity |V|=floor(p/12)+2 for p == 11 (mod 12), and degree multiplicity 3",
     paramRange: "p in {419, 1019, 1787, 2531}",
     run() {
       const notes = [];

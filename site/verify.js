@@ -1,12 +1,12 @@
 /* Public /verify page for fractals.desync.us. Plain ASCII. */
-import { INVARIANTS, runInvariant, runAllInvariants, gpuSanityCheck } from "/fractals/invariants.js?v=33";
-import { allScopeEntries } from "/fractals/math-scope.js?v=33";
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=33";
+import { INVARIANTS, runInvariant, runAllInvariants, gpuSanityCheck } from "/fractals/invariants.js?v=34";
+import { allScopeEntries } from "/fractals/math-scope.js?v=34";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=34";
 
 registerServiceWorker();
 
 const VERIFICATION_SCHEMA_VERSION = 1;
-const ASSET_VERSION = "v33";
+const ASSET_VERSION = "v34";
 
 let buildMeta = {
   verificationSchemaVersion: VERIFICATION_SCHEMA_VERSION,
@@ -51,7 +51,7 @@ INVARIANTS.forEach((inv) => {
     "<td>" + inv.precision + "</td>" +
     "<td>" + (inv.evaluation || "") + "</td>" +
     "<td>" + inv.paramRange + "</td>" +
-    "<td>?v=33</td>" +
+    "<td>?v=34</td>" +
     "<td class=\"status-idle\" data-status=\"" + inv.id + "\">idle</td>" +
     "<td><button type=\"button\" data-test=\"" + inv.id + "\">[ TEST ]</button></td>";
   tbody.appendChild(tr);
@@ -69,7 +69,7 @@ gpuRow.innerHTML =
   "<td>GPU RGBA8</td>" +
   "<td>finite-precision GPU render smoke check</td>" +
   "<td>8x8 canvas</td>" +
-  "<td>?v=33</td>" +
+  "<td>?v=34</td>" +
   "<td class=\"status-idle\" data-status=\"gpu-webgl2-readback\">idle</td>" +
   "<td><button type=\"button\" data-test=\"gpu-webgl2-readback\">[ TEST ]</button></td>";
 tbody.appendChild(gpuRow);
@@ -143,6 +143,7 @@ function downloadReport() {
     notes: {
       exactAlgebraic: "Exact algebraic identities are mathematical theorems, such as det(B)=1, I(T(x))=I(x), s=H e^T over GF(2), FRI degree-halving, and U^T P_i U = 0.",
       finitePrecision: "Finite-precision numerical evaluation uses IEEE-754 float64 on the CPU suite and WebGL2 float32 in the live shaders.",
+      sageMathScope: "Entries 09 (Supersingular Isogeny Expander) and 13 (Genus-2 Richelot Humbert) currently pass internal consistency and reference checks and are awaiting independent SageMath cross-validation in a post-v1.0.0 pass.",
     },
     results: results.map((r) => {
       const inv = invById[r.id] || {};

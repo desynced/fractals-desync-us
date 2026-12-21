@@ -87,11 +87,11 @@ export const MATH_SCOPE = {
       "The box fold reflects any coordinate outside [-1, 1] back across the nearer face.",
       "The sphere fold inverts inside minR and scales the shell between minR and the unit radius.",
       "Each fold multiplies a running derivative that becomes the Mandelbox distance estimator.",
-      "Raymarching uses that estimator as a conservative step; fold twist needs a tighter step clamp.",
+      "Step clamping mitigates numerical overshoot when fold twist is nonzero. That clamp does not automatically establish a globally conservative distance estimator.",
     ],
     exactNote: "Exact algebraic identity: the box-fold and sphere-fold recurrences that define the Mandelbox map.",
-    numericNote: "Finite-precision evaluation: WebGL2 float32 raymarch of the distance estimator, ambient occlusion, and fold-twist step clamps.",
-    disclosure: "The Mandelbox fold rules are the exact recurrence. The live image is a numerical raymarch of that distance estimator, with optional fold twist. Cathedral architecture, volumetric shafts, and materials are an artistic composition.",
+    numericNote: "Finite-precision evaluation: WebGL2 float32 raymarch of the distance estimator, ambient occlusion, and fold-twist step clamps that mitigate overshoot.",
+    disclosure: "The Mandelbox fold rules are the exact recurrence. The live image is a numerical raymarch of that distance estimator, with optional fold twist. Step clamping mitigates numerical overshoot and does not automatically establish a globally conservative distance estimator. Cathedral architecture, volumetric shafts, and materials are an artistic composition.",
     citations: [
       "Lowe, T. (2010). Mandelbox notes and Amazing Box fold, fractalforums.com.",
       "Hart, J. C., Sandin, D. J., Kauffman, L. H. (1989). Ray tracing deterministic 3-D fractals. SIGGRAPH Computer Graphics 23(3), 289-296.",
@@ -104,7 +104,7 @@ export const MATH_SCOPE = {
     equations: [
       "Quaternion recurrence q <- q^2 + c in H.",
       "XW, YW, ZW Givens rotations act before the W-slice.",
-      "A 3D hyperplane slice of the 4D orbit is raymarched.",
+      "A 3D hyperplane slice is one way to visualize the 4D orbit; other representations are possible.",
     ],
     mathml: [
       "<math display=\"block\"><msub><mi>q</mi><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msubsup><mi>q</mi><mi>n</mi><mn>2</mn></msubsup><mo>+</mo><mi>c</mi><mo>,</mo><mspace width=\"0.6em\"></mspace><mi>q</mi><mo>,</mo><mi>c</mi><mo>&isin;</mo><mi mathvariant=\"double-struck\">H</mi></math>",
@@ -114,11 +114,11 @@ export const MATH_SCOPE = {
       "Quaternion multiplication is associative and noncommutative, with q^2 = (a^2 - |v|^2) + 2 a v.",
       "The Julia recurrence therefore mixes the scalar and vector parts at every step.",
       "A Givens rotation in an XW, YW, or ZW plane is an orthogonal 4D change of slice before projection.",
-      "The live sculpture is a numerical 3D slice of that 4D orbit, not a closed-form algebraic surface.",
+      "The live sculpture is one numerical 3D hyperplane slice of that 4D orbit, not a closed-form algebraic surface. A 3D slice is one visualization of a 4D set, among other possible representations.",
     ],
     exactNote: "Exact algebraic identity: the quaternion square-plus-c map in H and the Givens hyperplane rotations.",
     numericNote: "Finite-precision evaluation: WebGL2 float32 escape tests, 4D slicing, and Beer-Lambert absorption.",
-    disclosure: "The quaternion square-plus-c map is the exact recurrence. Escape tests, 4D slicing, and Beer-Lambert absorption are numerical. Chrome materials and studio lighting are an artistic composition of that slice.",
+    disclosure: "The quaternion square-plus-c map is the exact recurrence. Escape tests, 4D slicing, and Beer-Lambert absorption are numerical. A 3D hyperplane slice is one way to visualize the 4D set. Chrome materials and studio lighting are an artistic composition of that slice.",
     citations: [
       "Norton, A. (1982). Generation and display of geometric fractals in 3-D. SIGGRAPH Computer Graphics 16(3), 61-67.",
       "Hart, J. C., Sandin, D. J., Kauffman, L. H. (1989). Ray tracing deterministic 3-D fractals. SIGGRAPH Computer Graphics 23(3), 289-296.",
@@ -170,10 +170,11 @@ export const MATH_SCOPE = {
       "The isometry group contains PSL(2, C); the Picard group is the arithmetic subgroup PSL(2, Z[i]).",
       "Lattice translations, reflections, and unit-sphere inversions fold a fundamental cell of that action.",
       "Cusp height 1/z and Ford-sphere proxies are numerical shades of that exact hyperbolic geometry.",
+      "The same fold is a hyperbolic-geometry, geometric-group-theory, and arithmetic-groups example: PSL(2, Z) and PSL(2, Z[i]) act on H^3.",
     ],
     exactNote: "Exact algebraic identity: the H^3 metric and the modular / Picard generator action.",
     numericNote: "Finite-precision evaluation: WebGL2 float32 raymarching, cusp glow, and Ford-like sphere proxies.",
-    disclosure: "The modular generators and H^3 metric are the exact group action. Raymarching, cusp glow, and Ford-like spheres are a numerical model of that honeycomb. Arch lighting and palettes are an artistic composition.",
+    disclosure: "The modular generators and H^3 metric are the exact group action. This instrument is cross-listed under hyperbolic geometry, geometric group theory, and arithmetic groups. Raymarching, cusp glow, and Ford-like spheres are a numerical model of that honeycomb. Arch lighting and palettes are an artistic composition.",
     citations: [
       "Coxeter, H. S. M. (1973). Regular Polytopes. Dover.",
       "Thurston, W. P. (1997). Three-Dimensional Geometry and Topology. Princeton University Press.",
@@ -217,7 +218,7 @@ export const MATH_SCOPE = {
     equations: [
       "Mackey-Glass: x'(t) = beta x(t - tau) / (1 + x(t - tau)^n) - gamma x(t).",
       "Ikeda map uses a delayed phase in a 2D optical cavity model.",
-      "Takens embedding plots (x(t), x(t - tau), x(t - 2 tau)).",
+      "Delay-coordinate visualization plots (x(t), x(t - tau), x(t - 2 tau)).",
     ],
     mathml: [
       "<math display=\"block\"><msup><mi>x</mi><mo>&prime;</mo></msup><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mi>&beta;</mi><mfrac><mrow><mi>x</mi><mo>(</mo><mi>t</mi><mo>&minus;</mo><mi>&tau;</mi><mo>)</mo></mrow><mrow><mn>1</mn><mo>+</mo><mi>x</mi><mo>(</mo><mi>t</mi><mo>&minus;</mo><mi>&tau;</mi><mo>)</mo><msup><mrow></mrow><mi>n</mi></msup></mrow></mfrac><mo>&minus;</mo><mi>&gamma;</mi><mi>x</mi><mo>(</mo><mi>t</mi><mo>)</mo></math>",
@@ -227,12 +228,12 @@ export const MATH_SCOPE = {
     derivation: [
       "Mackey-Glass is a scalar delay-differential equation: the production term depends on x(t - tau).",
       "The linear damping -gamma x(t) competes with that delayed nonlinear production.",
-      "Takens' theorem says a generic delay embedding (x(t), x(t - tau), x(t - 2 tau)) reconstructs the attractor.",
+      "The live plot uses delay coordinates (x(t), x(t - tau), x(t - 2 tau)). That visualization is distinct from the formal hypotheses of Takens' embedding theorem, which needs a smooth compact manifold, a generic observation, and sufficient embedding dimension.",
       "The live silk is a GPU numerical integration of that DDE, not a closed-form orbit.",
     ],
-    exactNote: "Exact algebraic identity: the Mackey-Glass vector field and the Takens delay-coordinate map.",
+    exactNote: "Exact algebraic identity: the Mackey-Glass vector field. The delay-coordinate map is a visualization, not by itself a verification of Takens' embedding hypotheses.",
     numericNote: "Finite-precision evaluation: GPU float32 integration, density accumulation, and velocity coloring.",
-    disclosure: "The delay-differential and Ikeda recurrences are integrated numerically on the GPU. Density accumulation, velocity coloring, and silk filaments are a numerical visualization. Ribbon layout and palettes are an artistic composition of that attractor.",
+    disclosure: "The delay-differential and Ikeda recurrences are integrated numerically on the GPU. The delay-coordinate plot is a visualization and does not by itself check the formal hypotheses of Takens' embedding theorem. Density accumulation, velocity coloring, and silk filaments are a numerical visualization. Ribbon layout and palettes are an artistic composition of that attractor.",
     citations: [
       "Mackey, M. C., Glass, L. (1977). Oscillation and chaos in physiological control systems. Science 197, 287-289.",
       "Ikeda, K. (1979). Multiple-valued stationary state and its instability of the transmitted light by a ring cavity system. Optics Communications 30, 257-261.",
@@ -250,16 +251,17 @@ export const MATH_SCOPE = {
     ],
     mathml: [
       "<math display=\"block\"><msub><mi>&Phi;</mi><mn>2</mn></msub><mo>(</mo><mi>X</mi><mo>,</mo><mi>Y</mi><mo>)</mo><mo>=</mo><mn>0</mn></math>",
-      "<math display=\"block\"><mo>|</mo><mi>V</mi><mo>|</mo><mo>=</mo><mo>&lfloor;</mo><mi>p</mi><mo>/</mo><mn>12</mn><mo>&rfloor;</mo><mo>+</mo><mn>2</mn></math>",
+      "<math display=\"block\"><mo>|</mo><mi>V</mi><mo>|</mo><mo>=</mo><mo>&lfloor;</mo><mi>p</mi><mo>/</mo><mn>12</mn><mo>&rfloor;</mo><mo>+</mo><msub><mi>e</mi><mn>2</mn></msub><mo>+</mo><msub><mi>e</mi><mn>3</mn></msub></math>",
     ],
-    latex: "\\Phi_2(X,Y) = 0,\\qquad |V| = \\lfloor p/12 \\rfloor + 2",
+    latex: "\\Phi_2(X,Y) = 0,\\qquad |V| = \\lfloor p/12 \\rfloor + e_2 + e_3",
     derivation: [
       "For p = 11 (mod 12), every supersingular j-invariant of elliptic curves lives in F_p^2.",
-      "The classical count is |V| = floor(p/12) + 2, including the extra Aut-weighted classes at j = 0 and j = 1728.",
+      "The classical count is |V| = floor(p/12) + e_2 + e_3. It simplifies to floor(p/12) only when p == 1 (mod 12), and adds 1 or 2 extra vertices for p == 5, 7, 11 (mod 12).",
+      "The live primes satisfy p == 11 (mod 12), so e_2 = e_3 = 1 and |V| = floor(p/12) + 2, including the extra Aut-weighted classes at j = 0 and j = 1728.",
       "A 2-isogeny neighbor is a root of Phi_2(j, Y) = 0; counting multiplicity, each vertex has 3 neighbor slots.",
       "The lazy random walk therefore has degree multiplicity sum 3, and mixes toward pi(j) proportional to 1/|Aut(E_j)|.",
     ],
-    exactNote: "Exact algebraic identity: the supersingular j-set, Phi_2 neighbor relation, |V| = floor(p/12) + 2, and degree multiplicity 3.",
+    exactNote: "Exact algebraic identity: the supersingular j-set, Phi_2 neighbor relation, |V| = floor(p/12)+e_2+e_3 (equal to floor(p/12)+2 for the live primes p == 11 (mod 12)), and degree multiplicity 3.",
     numericNote: "Finite-precision evaluation: IEEE-754 float64 walk mass and TV(t); the 3D constellation layout is schematic, not a geometric j-line.",
     disclosure: "The supersingular j-set, Phi_2 neighbor relation, Aut weights, and random-walk probabilities are computed exactly over F_p^2. The 3D constellation layout, arc curvature, and glow are a schematic embedding of that graph, not a geometric realization of the j-line.",
     citations: [

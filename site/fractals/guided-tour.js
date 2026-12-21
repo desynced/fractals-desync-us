@@ -49,7 +49,7 @@ export const TOURS = {
     { hash: "pr=2&sig=0.18&sk=1.65&bb=1", mode: 1, caption: "On a bad basis, where does Babai rounding disagree with the true nearest lattice site?" },
   ],
   "delay-differential-silk-attractor": [
-    { hash: "v=0", caption: "What filament structure appears in the Takens delay embedding of the Mackey-Glass DDE?" },
+    { hash: "v=0", caption: "What filament structure appears in the delay-coordinate plot of the Mackey-Glass DDE?" },
     { hash: "v=1&tau=1.15&g=1&dmp=0.88", caption: "How does the Ikeda ribbon differ from the Mackey-Glass silk when delay coordinates are (x, y, x(t-tau))?" },
     { hash: "v=2&tau=2.2&g=1.18&dmp=0.74", caption: "Which loops open or close when the sine-delay embedding uses a longer tau?" },
     { hash: "v=3&tau=1.55&g=1.1&dmp=0.92", mode: 1, caption: "In MATH mode, where do velocity and curvature peak along the double-scroll filaments?" },

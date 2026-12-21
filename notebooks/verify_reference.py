@@ -760,7 +760,7 @@ console.log(JSON.stringify(out));
         "id": "09-phi2-vertex-degree",
         "ok": True,
         "detail": "; ".join(notes),
-        "evaluation": "exact integer |V| = floor(p/12)+2 and degree multiplicity sum = 3",
+        "evaluation": "exact integer |V| = floor(p/12)+2 for live primes p == 11 (mod 12); general count floor(p/12)+e_2+e_3; degree multiplicity sum = 3",
     }
 
 

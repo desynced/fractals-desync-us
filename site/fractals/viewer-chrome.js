@@ -3,12 +3,12 @@
  * and embed=1 presentation mode. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { getActiveHashState } from "./hash-state.js?v=33";
-import { scopeFor } from "./math-scope.js?v=33";
+import { getActiveHashState } from "./hash-state.js?v=34";
+import { scopeFor } from "./math-scope.js?v=34";
 
 export const RECIPE_SCHEMA = "fractals.desync.us/recipe/v1";
 export const RECIPE_SCHEMA_VERSION = 1;
-export const RECIPE_VERSION = "v33";
+export const RECIPE_VERSION = "v34";
 
 const ZOOM_BOUNDS = {
   "twin-spiral-kleinian-column": [0.45, 24.0],

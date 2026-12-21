@@ -11,7 +11,7 @@ import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SITE = os.path.join(ROOT, "site")
-ASSET_V = "33"
+ASSET_V = "34"
 
 ENTRIES = [
     {
@@ -32,14 +32,14 @@ ENTRIES = [
         "index": "03",
         "slug": "mandelbox-cathedral",
         "title": "3D Mandelbox Cathedral",
-        "desc": "03 // 3D Mandelbox Cathedral by Joseph Ball: real-time raymarched 3D Mandelbox architecture with ambient occlusion, soft shadows, Fresnel reflections, volumetric light shafts, auto-orbit, live fold twist, a matte-obsidian material preset, an interior nave camera, and 5 palettes in WebGL2.",
+        "desc": "03 // 3D Mandelbox Cathedral by Joseph Ball: real-time raymarched 3D Mandelbox architecture with ambient occlusion, soft shadows, Fresnel reflections, volumetric light shafts, auto-orbit, live fold twist, a matte-obsidian material preset, an interior nave camera, and 5 palettes in WebGL2. Fold-twist step clamping mitigates numerical overshoot and does not automatically establish a globally conservative distance estimator.",
         "alt": "3D Mandelbox Cathedral raymarched fractal preview in a green terminal frame",
     },
     {
         "index": "04",
         "slug": "quaternion-julia-4d",
         "title": "4D Quaternion Julia Sculpture",
-        "desc": "04 // 4D Quaternion Julia Sculpture by Joseph Ball: a real-time 3D slice of a 4D quaternion Julia set with studio chrome reflections and subsurface glow, plus 4D seed phase, W-slice, XW/YW/ZW hyperplane rotations, optional Beer-Lambert absorption, twist, and 5 palettes in WebGL2.",
+        "desc": "04 // 4D Quaternion Julia Sculpture by Joseph Ball: a real-time 3D hyperplane slice, one way to visualize a 4D quaternion Julia set, with studio chrome reflections and subsurface glow, plus 4D seed phase, W-slice, XW/YW/ZW hyperplane rotations, optional Beer-Lambert absorption, twist, and 5 palettes in WebGL2.",
         "alt": "4D Quaternion Julia Sculpture raymarched fractal preview in a green terminal frame",
     },
     {
@@ -53,7 +53,7 @@ ENTRIES = [
         "index": "06",
         "slug": "hyperbolic-modular-honeycomb",
         "title": "Hyperbolic H3 Modular Honeycomb",
-        "desc": "06 // Hyperbolic H3 Modular Honeycomb by Joseph Ball: a real-time raymarched labyrinth in upper half-space H^3, folded by Picard-style PSL(2, Z[i]) and PSL(2, Z) lattice inversions, with arch tubes, Ford-like spheres, cusp-height glow, ART / MATH / DEBUG modes, and 5 palettes in WebGL2.",
+        "desc": "06 // Hyperbolic H3 Modular Honeycomb by Joseph Ball: a real-time raymarched labyrinth in upper half-space H^3, folded by Picard-style PSL(2, Z[i]) and PSL(2, Z) lattice inversions, with arch tubes, Ford-like spheres, cusp-height glow, ART / MATH / DEBUG modes, and 5 palettes in WebGL2. Cross-listed under hyperbolic geometry, geometric group theory, and arithmetic groups.",
         "alt": "Hyperbolic H3 Modular Honeycomb raymarched fractal preview in a green terminal frame",
     },
     {
@@ -67,7 +67,7 @@ ENTRIES = [
         "index": "08",
         "slug": "delay-differential-silk-attractor",
         "title": "Delay-Differential Silk Attractor",
-        "desc": "08 // Delay-Differential Silk Attractor by Joseph Ball: a live WebGL2 GPU point-splat of Mackey-Glass and sine-delay Takens embeddings, Ikeda ribbons, and Chua double-scroll filaments, with progressive additive HDR accumulation, log-density AgX tone mapping, velocity and curvature spectral coloring, MATH false-color, and a DEBUG density heatmap.",
+        "desc": "08 // Delay-Differential Silk Attractor by Joseph Ball: a live WebGL2 GPU point-splat of Mackey-Glass and sine-delay delay-coordinate plots, Ikeda ribbons, and Chua double-scroll filaments, with progressive additive HDR accumulation, log-density AgX tone mapping, velocity and curvature spectral coloring, MATH false-color, and a DEBUG density heatmap. The delay-coordinate visualization is distinct from the formal hypotheses of Takens' embedding theorem.",
         "alt": "Delay-Differential Silk Attractor GPU point-splat preview in a green terminal frame",
     },
     {
@@ -248,11 +248,11 @@ TEACHES = {
     "01": "Kleinian groups, Mobius maps, and Julia iteration",
     "02": "Henon maps, complex iteration, and branch cuts",
     "03": "Mandelbox folds and numerical raymarching",
-    "04": "Quaternion Julia sets and 4D slicing",
+    "04": "Quaternion Julia sets and 4D hyperplane slicing",
     "05": "Sphere inversion and conformal maps",
     "06": "Hyperbolic H3 geometry and modular groups",
     "07": "Unimodular lattice bases and dual orthogonality",
-    "08": "Delay-differential equations and Takens embeddings",
+    "08": "Delay-differential equations and delay-coordinate visualization",
     "09": "Supersingular isogeny graphs and expander mixing",
     "10": "Fricke-Vogt invariance of the Fibonacci trace map",
     "11": "GF(2) syndrome decoding of quasi-cyclic codes",

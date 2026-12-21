@@ -4,13 +4,13 @@
  * accumulated volumetric light shafts.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=33";
-import { createHashState } from "../hash-state.js?v=33";
+import { PANEL_HTML } from "./panel.js?v=34";
+import { createHashState } from "../hash-state.js?v=34";
 import {
   createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=33";
+} from "../engine.js?v=34";
 
 export const VIEW_PRESETS = [
   { name: "Cathedral Nave", dist: 5.35, yaw: 0.56, pitch: 0.30, target: [0.0, 0.0, 0.0] },
@@ -274,7 +274,7 @@ void main() {
   float glowAcc = 0.0;
   float shaftAcc = 0.0;
   int maxSteps = (uQual == 0) ? 76 : ((uQual == 2) ? 120 : 96);
-  // Conservative step clamp when Fold Twist is non-zero so thin walls do not overstep.
+  // Step clamp when Fold Twist is non-zero: mitigates numerical overshoot; not a proof of a globally conservative estimator.
   float stepSafe = 0.88 / (1.0 + abs(uTwist) * 1.35);
   gSteps = 0;
 

@@ -38,7 +38,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=33">
+<link rel="stylesheet" href="/styles.css?v=34">
 <style>
   body.verify-page { overflow: auto; }
   .verify-wrap {
@@ -80,18 +80,19 @@
   <nav class="topbar-route" aria-label="Breadcrumb">
     <a href="/">fractals.desync.us</a><span class="sep">/</span><span class="route-here">verify</span>
   </nav>
-  <span class="topbar-count">v33</span>
+  <span class="topbar-count">v34</span>
 </header>
 <main class="verify-wrap">
   <section class="verify-card">
     <h1>verify / mathematical invariants</h1>
-    <p>This page runs the same <code>site/fractals/invariants.js</code> suite used by the Node CI runner. Source revision <code>?v=33</code>.</p>
-    <p id="buildStamp">asset v33 / commit pending / verificationSchemaVersion 1</p>
+    <p>This page runs the same <code>site/fractals/invariants.js</code> suite used by the Node CI runner. Source revision <code>?v=34</code>.</p>
+    <p id="buildStamp">asset v34 / commit pending / verificationSchemaVersion 1</p>
     <p>Passing invariant tests provide reproducible verification of these specific mathematical properties, not formal proof of complete algorithmic correctness.</p>
     <p>Exact algebraic identity means a mathematical theorem, such as det(B) = 1, I(T(x)) = I(x), s = H e^T over GF(2), FRI degree-halving, and U^T P_i U = 0. Finite-precision numerical evaluation means IEEE-754 float64 on this CPU suite and WebGL2 float32 in the live shaders.</p>
     <p class="verify-note">100% client-side execution with zero tracking or accounts reduces privacy friction for classroom and lecture use. That local execution does not automatically waive every university's institutional review.</p>
     <p class="verify-nav"><a href="/">index</a> <a href="/teach">/teach</a> <a href="/labs">/labs</a> <a href="/notebooks/verify_reference.ipynb">verify_reference.ipynb</a></p>
     <p>Verification Layer labels: Shared CPU Generator, Analytic CPU Check, and Shader / GPU Render. Independent Python cross-check: <a href="/notebooks/verify_reference.ipynb">notebooks/verify_reference.ipynb</a>.</p>
+    <p class="verify-note" id="sageScopeNote">Entries 09 (Supersingular Isogeny Expander) and 13 (Genus-2 Richelot Humbert) currently pass internal consistency and reference checks and are awaiting independent SageMath cross-validation in a post-v1.0.0 pass.</p>
 
     <h2>Scope classification</h2>
     <p>Each live entry is classified as one or more of: Analytic / exact algebra, Numerical regression or numerical model, and Artistic / schematic representation.</p>
@@ -126,6 +127,6 @@
     </table>
   </section>
 </main>
-<script type="module" src="/verify.js?v=33"></script>
+<script type="module" src="/verify.js?v=34"></script>
 </body>
 </html>

@@ -21,6 +21,7 @@ import {
 import {
   secretOilOilNorm, publicOilOilNorm, oilResidual, evalCentral, evalPublic, twistMatrix, mat4Inverse, mat4Vec,
 } from "./multivariate-quadric-trapdoor/math.js";
+import { buildLweBasis } from "./engine.js";
 
 function mat3Mul(a, b) {
   const o = new Array(9);
@@ -40,30 +41,6 @@ function det3(m) {
   return m[0] * (m[4] * m[8] - m[7] * m[5])
     - m[3] * (m[1] * m[8] - m[7] * m[2])
     + m[6] * (m[1] * m[5] - m[4] * m[2]);
-}
-
-function buildLweBasis(s) {
-  const U = [
-    1.0, 0.0, 0.0,
-    0.62 * s, 1.0, 0.0,
-    0.34 * s, 0.52 * s, 1.0,
-  ];
-  const L = [
-    1.0, 0.28 * s, -0.18 * s,
-    0.0, 1.0, 0.32 * s,
-    0.0, 0.0, 1.0,
-  ];
-  const Uinv = [
-    1.0, 0.0, 0.0,
-    -0.62 * s, 1.0, 0.0,
-    -0.34 * s + 0.3224 * s * s, -0.52 * s, 1.0,
-  ];
-  const Linv = [
-    1.0, -0.28 * s, 0.18 * s + 0.0896 * s * s,
-    0.0, 1.0, -0.32 * s,
-    0.0, 0.0, 1.0,
-  ];
-  return { B: mat3Mul(U, L), Binv: mat3Mul(Linv, Uinv) };
 }
 
 function maxAbsDiff(a, b) {
@@ -96,6 +73,7 @@ export const INVARIANTS = [
     slug: "lwe-lattice-horizon",
     name: "det(B) = 1 and dual orthogonality B^T B* = I",
     category: "analytic property",
+    layer: "Shared CPU Generator",
     formula: "det(B) = 1, B* = B^{-T}, B^T B* = I",
     tolerance: "1e-12",
     precision: "IEEE-754 float64",
@@ -124,6 +102,7 @@ export const INVARIANTS = [
     slug: "supersingular-isogeny-expander",
     name: "Phi_2 supersingular vertex counts and degree multiplicity sum = 3",
     category: "analytic property",
+    layer: "Shared CPU Generator",
     formula: "|V| = floor(p/12) + 2, each vertex has 3 Phi_2 neighbor slots",
     tolerance: "exact integer",
     precision: "exact integer mod p",
@@ -162,6 +141,7 @@ export const INVARIANTS = [
     slug: "fricke-vogt-quasicrystal-cavity",
     name: "trace-map invariant I(T(x,y,z)) = I(x,y,z)",
     category: "analytic property",
+    layer: "Analytic CPU Check",
     formula: "I(x,y,z) = x^2 + y^2 + z^2 - 2 x y z - 1, T(x,y,z) = (y, z, 2 y z - x)",
     tolerance: "1e-12",
     precision: "IEEE-754 float64",
@@ -194,6 +174,7 @@ export const INVARIANTS = [
     slug: "hqc-syndrome-decoding",
     name: "linear syndrome s = H e^T (mod 2) and clean low-weight decode",
     category: "analytic property",
+    layer: "Shared CPU Generator",
     formula: "s = H e^T (mod 2); min-sum / bit-flip recover wt(e) = 6",
     tolerance: "exact GF(2)",
     precision: "exact integer mod 2",
@@ -227,6 +208,7 @@ export const INVARIANTS = [
     slug: "fri-polynomial-folding",
     name: "honest FRI fold to constant apex; corrupted codeword has nonzero discrepancy",
     category: "numerical regression",
+    layer: "Shared CPU Generator",
     formula: "honest apex std ~ 0; 1-bit fraud apex std > 1e-2",
     tolerance: "honest < 1e-11, fraud > 1e-2",
     precision: "IEEE-754 float64",
@@ -258,6 +240,7 @@ export const INVARIANTS = [
     slug: "genus2-richelot-humbert",
     name: "probability mass conservation sum(mu) = 1 across Richelot walk steps",
     category: "analytic property",
+    layer: "Shared CPU Generator",
     formula: "sum_v mu_t(v) = 1 for t = 0..24",
     tolerance: "1e-12",
     precision: "IEEE-754 float64",
@@ -283,6 +266,7 @@ export const INVARIANTS = [
     slug: "multivariate-quadric-trapdoor",
     name: "Oil subspace restriction U^T P_i U = 0",
     category: "analytic property",
+    layer: "Shared CPU Generator",
     formula: "|M_OO| = 0 and P(o) = 0 on Oil vectors in the secret frame",
     tolerance: "1e-12",
     precision: "IEEE-754 float64",
@@ -333,7 +317,32 @@ export function listInvariants() {
     tolerance: inv.tolerance,
     precision: inv.precision,
     paramRange: inv.paramRange,
+    layer: inv.layer,
   }));
+}
+
+export function gpuSanityCheck() {
+  if (typeof document === "undefined") {
+    return { ok: true, skipped: true, id: "gpu-webgl2-readback", entry: "GPU", name: "WebGL2 readback", layer: "Shader / GPU Render", detail: "Node runner skips GPU" };
+  }
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 8;
+    canvas.height = 8;
+    const gl = canvas.getContext("webgl2", { preserveDrawingBuffer: true });
+    if (!gl) {
+      return { ok: true, skipped: true, id: "gpu-webgl2-readback", entry: "GPU", name: "WebGL2 readback", layer: "Shader / GPU Render", detail: "WebGL2 unavailable; skipped" };
+    }
+    gl.viewport(0, 0, 8, 8);
+    gl.clearColor(0, 1, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    const px = new Uint8Array(4);
+    gl.readPixels(4, 4, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const ok = px[0] === 0 && px[1] === 255 && px[2] === 0 && px[3] === 255;
+    return { ok, skipped: false, id: "gpu-webgl2-readback", entry: "GPU", name: "WebGL2 readback", layer: "Shader / GPU Render", detail: "rgba " + Array.from(px).join(",") };
+  } catch (err) {
+    return { ok: false, skipped: false, id: "gpu-webgl2-readback", entry: "GPU", name: "WebGL2 readback", layer: "Shader / GPU Render", detail: String(err && err.message ? err.message : err) };
+  }
 }
 
 export function runInvariant(id) {

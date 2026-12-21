@@ -3,17 +3,17 @@
  * elliptic-product nodes on H_1 and gold splitting bridges.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=31";
-import { createHashState } from "../hash-state.js?v=31";
+import { PANEL_HTML } from "./panel.js?v=32";
+import { createHashState } from "../hash-state.js?v=32";
 import {
   createDrs, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=31";
+} from "../engine.js?v=32";
 import {
   PRIMES, buildGraph, walkInit, walkStep, massSum, splitMass,
   firstJacobian, firstProduct, humbertHeight,
-} from "./richelot.js?v=31";
+} from "./richelot.js?v=32";
 
 export const VIEW_PRESETS = [
   { name: "Humbert Wall Overview", prime: 1, cam: 0, opacity: 0.52, wall: true, splitHi: true, impulse: "jac" },
@@ -511,10 +511,20 @@ in float vProb;
 in vec3 vNrm;
 uniform float uGlow;
 uniform float uMode;
+uniform float uCbPal;
 out vec4 fragColor;
+vec3 cividisRamp(float t) {
+  t = clamp(t, 0.0, 1.0);
+  vec3 c0 = vec3(0.000, 0.135, 0.305);
+  vec3 c1 = vec3(0.478, 0.490, 0.431);
+  vec3 c2 = vec3(0.996, 0.909, 0.145);
+  if (t < 0.5) return mix(c0, c1, t / 0.5);
+  return mix(c1, c2, (t - 0.5) / 0.5);
+}
 void main() {
   vec3 col = (uMode > 0.5) ? vec3(0.95, 0.78, 0.22) : vec3(1.0, 0.82, 0.28);
   col += vec3(0.3, 0.9, 0.5) * 0.25;
+  if (uCbPal > 0.5) col = cividisRamp(clamp(vProb * 8.0, 0.0, 1.0));
   col *= 0.7 + 0.3 * uGlow;
   fragColor = vec4(col, 1.0);
 }`;

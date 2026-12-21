@@ -8,10 +8,22 @@
 <meta name="description" content="Public invariant verification for fractals.desync.us. Runs the same pure-JS math checks as the Node suite, and classifies all 14 entries as analytic, numerical, or schematic.">
 <title>verify / fractals.desync.us</title>
 <link rel="canonical" href="https://fractals.desync.us/verify">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="fractals.desync.us">
+<meta property="og:title" content="verify / fractals.desync.us">
+<meta property="og:description" content="Public invariant verification for fractals.desync.us. Runs the same pure-JS math checks as the Node suite, and classifies all 14 entries as analytic, numerical, or schematic.">
+<meta property="og:url" content="https://fractals.desync.us/verify">
+<meta property="og:image" content="/og/index.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="verify / fractals.desync.us">
+<meta name="twitter:image" content="/og/index.png">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=31">
+<link rel="stylesheet" href="/styles.css?v=32">
 <style>
   body.verify-page { overflow: auto; }
   .verify-wrap {
@@ -29,6 +41,10 @@
     padding: 6px 10px; cursor: pointer;
   }
   .verify-actions button:hover, .verify-table button:hover { background: #0f0; color: #000; }
+  .verify-actions button:focus-visible, .verify-table button:focus-visible, a:focus-visible {
+    outline: 2px solid #0f0; outline-offset: 3px;
+  }
+  .verify-nav { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 0; }
   .verify-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12.5px; }
   .verify-table th, .verify-table td {
     border: 1px solid rgba(0, 255, 0, 0.45); padding: 6px 7px; text-align: left; vertical-align: top;
@@ -49,14 +65,16 @@
   <nav class="topbar-route" aria-label="Breadcrumb">
     <a href="/">fractals.desync.us</a><span class="sep">/</span><span class="route-here">verify</span>
   </nav>
-  <span class="topbar-count">v31</span>
+  <span class="topbar-count">v32</span>
 </header>
 <main class="verify-wrap">
   <section class="verify-card">
     <h1>verify / mathematical invariants</h1>
-    <p>This page runs the same <code>site/fractals/invariants.js</code> suite used by the Node CI runner. Source revision <code>?v=31</code>.</p>
+    <p>This page runs the same <code>site/fractals/invariants.js</code> suite used by the Node CI runner. Source revision <code>?v=32</code>.</p>
     <p>Passing invariant tests provide reproducible verification of these specific mathematical properties, not formal proof of complete algorithmic correctness.</p>
     <p class="verify-note">100% client-side execution with zero tracking or accounts reduces privacy friction for classroom and lecture use. That local execution does not automatically waive every university's institutional review.</p>
+    <p class="verify-nav"><a href="/">index</a> <a href="/labs">/labs</a></p>
+    <p>Verification Layer labels: Shared CPU Generator, Analytic CPU Check, and Shader / GPU Render.</p>
 
     <h2>Scope classification</h2>
     <p>Each live entry is classified as one or more of: Analytic / exact algebra, Numerical regression or numerical model, and Artistic / schematic representation.</p>
@@ -76,6 +94,7 @@
           <th>Entry</th>
           <th>Invariant</th>
           <th>Type</th>
+          <th>Verification Layer</th>
           <th>Tolerance</th>
           <th>Precision</th>
           <th>Tested Parameter Ranges</th>
@@ -88,6 +107,6 @@
     </table>
   </section>
 </main>
-<script type="module" src="/verify.js?v=31"></script>
+<script type="module" src="/verify.js?v=32"></script>
 </body>
 </html>

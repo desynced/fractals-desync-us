@@ -3,19 +3,19 @@
  * message-passing chords, and a central Hamming error ball.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=31";
-import { createHashState } from "../hash-state.js?v=31";
+import { PANEL_HTML } from "./panel.js?v=32";
+import { createHashState } from "../hash-state.js?v=32";
 import {
   createDrs, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=31";
+} from "../engine.js?v=32";
 import {
   BLOCK_LENGTHS, TAP_WEIGHT, DEFAULT_N, DEFAULT_T, DEFAULT_SEED, CHAOS_SEED, EDGE_SEED,
   nFromIndex, blockIndex, buildCode, randomError, createDecoder, stepDecoder,
   flipErrorBit, setAlpha, setDecoderKind, resetDecoderMessages, telemetry,
   hammingWeight, xorWeight,
-} from "./code.js?v=31";
+} from "./code.js?v=32";
 
 export const VIEW_PRESETS = [
   { name: "Clean Decode (t=6)", t: 6, decoder: 0, seed: DEFAULT_SEED, cam: 0 },
@@ -277,7 +277,8 @@ void main() {
     col = heatRamp(clamp(upc / 7.0, 0.0, 1.0));
   } else if (uMode > 0.5) {
     if (uKind > 0.5 && uKind < 1.5) {
-      col = llr > 0.5 ? vec3(0.98, 0.42, 0.10) : vec3(0.18, 0.86, 0.62);
+      if (uCbPal > 0.5) col = llr > 0.5 ? vec3(0.902, 0.624, 0.000) : vec3(0.000, 0.447, 0.698);
+      else col = llr > 0.5 ? vec3(0.98, 0.42, 0.10) : vec3(0.18, 0.86, 0.62);
     } else {
       col = llrRamp(llr);
     }
@@ -370,8 +371,8 @@ void main() {
   if (uHeat > 0.5 || uMode > 1.5) {
     col = heatRamp(flux);
   } else if (uMode > 0.5) {
-    vec3 lo = vec3(0.20, 0.38, 0.88);
-    vec3 hi = vec3(0.96, 0.52, 0.14);
+    vec3 lo = uCbPal > 0.5 ? vec3(0.000, 0.620, 0.451) : vec3(0.20, 0.38, 0.88);
+    vec3 hi = uCbPal > 0.5 ? vec3(0.902, 0.624, 0.000) : vec3(0.96, 0.52, 0.14);
     col = mix(lo, hi, flux);
   } else {
     col = mix(uPal1, uPal2, flux);

@@ -4,11 +4,13 @@
  * and a 5-second 30fps loop recorder. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { mountGuidedTour } from "./guided-tour.js?v=31";
-import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=31";
-import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=31";
+import { mountGuidedTour } from "./guided-tour.js?v=32";
+import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=32";
+import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=32";
+import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=32";
 
-export const ASSET_V = "31";
+export const ASSET_V = "32";
+export { prefersReducedMotion };
 export const MODE_ART = 0;
 export const MODE_MATH = 1;
 export const MODE_DEBUG = 2;
@@ -668,6 +670,7 @@ export function mountChrome(host, opts) {
   function setMode(m) {
     visMode = ((m % 3) + 3) % 3;
     syncModeButtons();
+    announce("View mode " + MODE_NAMES[visMode]);
     if (opts.onMode) opts.onMode(visMode);
     paintTelemetry();
     scheduleActiveHash();
@@ -702,6 +705,7 @@ export function mountChrome(host, opts) {
   mountSharedLayer(host, opts);
   applyEmbedMode();
   mountAcademicChrome(host, opts);
+  mountA11yChrome(host, opts);
   bindVisModeHash({
     get: () => visMode,
     set: (m) => { setMode(m); },
@@ -819,8 +823,22 @@ export function buildLweBasis(s) {
 }
 
 export const GLSL_HEAT = `
+uniform float uCbPal;
+vec3 cividisRamp(float t) {
+  t = clamp(t, 0.0, 1.0);
+  vec3 c0 = vec3(0.000, 0.135, 0.305);
+  vec3 c1 = vec3(0.255, 0.314, 0.424);
+  vec3 c2 = vec3(0.478, 0.490, 0.431);
+  vec3 c3 = vec3(0.737, 0.682, 0.424);
+  vec3 c4 = vec3(0.996, 0.909, 0.145);
+  if (t < 0.25) return mix(c0, c1, t / 0.25);
+  if (t < 0.50) return mix(c1, c2, (t - 0.25) / 0.25);
+  if (t < 0.75) return mix(c2, c3, (t - 0.50) / 0.25);
+  return mix(c3, c4, (t - 0.75) / 0.25);
+}
 vec3 heatRamp(float t) {
   t = clamp(t, 0.0, 1.0);
+  if (uCbPal > 0.5) return cividisRamp(t);
   vec3 c0 = vec3(0.02, 0.02, 0.08);
   vec3 c1 = vec3(0.05, 0.35, 0.85);
   vec3 c2 = vec3(0.10, 0.90, 0.35);

@@ -57,7 +57,7 @@ Then open `http://127.0.0.1:8000/`. Do not open `index.html` as a `file://` URL.
 python3 -m http.server 8000 --directory site
 ```
 
-Open `http://127.0.0.1:8000/`. Asset URLs use `?v=36`.
+Open `http://127.0.0.1:8000/`. Asset URLs use `?v=37`.
 
 Invariant CI:
 
@@ -78,3 +78,4 @@ See `CITATION.cff`.
 
 - Concept DOI (all versions): `10.5281/zenodo.25496500` (https://doi.org/10.5281/zenodo.25496500)
 - v1.0.0 Version DOI: `10.5281/zenodo.25496501` (https://zenodo.org/records/25496501)
+- v1.1.0 Version DOI: `10.5281/zenodo.25500353` (https://doi.org/10.5281/zenodo.25500353)

@@ -2,8 +2,8 @@
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-export const ASSET_V = "36";
-export const SW_URL = "/sw.js?v=36";
+export const ASSET_V = "37";
+export const SW_URL = "/sw.js?v=37";
 
 let cbPaletteOn = false;
 let paperModeOn = false;

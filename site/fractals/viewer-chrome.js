@@ -3,14 +3,14 @@
  * and embed=1 presentation mode. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { getActiveHashState } from "./hash-state.js?v=36";
-import { scopeFor } from "./math-scope.js?v=36";
-import { mountGuidedTour } from "./guided-tour.js?v=36";
-import { tourPresentationKeys } from "./tour-engine.js?v=36";
+import { getActiveHashState } from "./hash-state.js?v=37";
+import { scopeFor } from "./math-scope.js?v=37";
+import { mountGuidedTour } from "./guided-tour.js?v=37";
+import { tourPresentationKeys } from "./tour-engine.js?v=37";
 
 export const RECIPE_SCHEMA = "fractals.desync.us/recipe/v1";
 export const RECIPE_SCHEMA_VERSION = 1;
-export const RECIPE_VERSION = "v36";
+export const RECIPE_VERSION = "v37";
 
 const ZOOM_BOUNDS = {
   "twin-spiral-kleinian-column": [0.45, 24.0],
@@ -37,6 +37,11 @@ const QUANT_SLUGS = {
       const api = window.supersingularExpander;
       if (!api) return null;
       return { t: api.step(), TV: api.tv() };
+    },
+    exportCsv: () => {
+      const api = window.supersingularExpander;
+      if (!api || !api.csv) return "";
+      return api.csv();
     },
     value: (row) => row.TV,
   },
@@ -74,6 +79,11 @@ const QUANT_SLUGS = {
         series: residuals.length ? residuals : [last],
       };
     },
+    exportCsv: () => {
+      const api = window.friPolynomialFolding;
+      if (!api || !api.csv) return "";
+      return api.csv();
+    },
     value: (row) => row.discrepancy,
   },
   "genus2-richelot-humbert": {
@@ -88,7 +98,7 @@ const QUANT_SLUGS = {
   },
   "multivariate-quadric-trapdoor": {
     title: "Oil residual metrics",
-    columns: ["twist", "whip", "M_OO_secret", "M_OO_public", "P_oil"],
+    columns: ["twist", "whip", "M_OO_secret", "M_OO_public", "U_Mpub_U", "P_oil"],
     sample: () => {
       const api = window.uovMayoQuadric;
       if (!api || !api.telemetry) return null;
@@ -99,8 +109,14 @@ const QUANT_SLUGS = {
         whip: st.whip,
         M_OO_secret: tel.secretMOO,
         M_OO_public: tel.publicMOO,
+        U_Mpub_U: tel.hiddenMOO,
         P_oil: tel.oilResidual,
       };
+    },
+    exportCsv: () => {
+      const api = window.uovMayoQuadric;
+      if (api && api.csv) return api.csv();
+      return "";
     },
     value: (row) => row.P_oil,
   },
@@ -571,6 +587,11 @@ function mountQuantExport(host, slug, signal) {
   timer = setInterval(tick, 180);
   if (csvBtn) {
     csvBtn.addEventListener("click", () => {
+      if (typeof spec.exportCsv === "function") {
+        const text = spec.exportCsv();
+        if (text) downloadText(text, slug + "-series.csv", "text/csv");
+        return;
+      }
       tick();
       const cols = spec.columns;
       const lines = [cols.join(",")];

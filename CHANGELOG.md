@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.1.1 - 2026-12-21
+
+Classroom CSV and readout bugfix on top of v1.1.0.
+
+- Entry 12 FRI CSV export emits exactly one row per folding round from the tower state, with seed / mode / domain / degree / blowup / version metadata.
+- Entry 09 isogeny CSV export emits exactly one row per walk iteration t = 0..k and notes the automorphism-weighted stationary distribution pi. Lab 1 presets keep Auto-Impulse Loop off and show step / TV telemetry.
+- Entry 14 HUD and CSV report ||U^T M_pub U|| beside fixed-coordinate public |M_OO|. CSV export is a CPU snapshot and does not depend on GPU frames.
+- `/labs` intro and Lab 2 LOCKED wording match the worksheets. `/verify` links the SageMath GitHub Actions workflow.
+- Asset query strings bumped to `?v=37`. Service worker cache key `desync-v37`.
+
 ## v1.1.0 - 2026-12-21
 
 Interactive classroom and verification polish on top of the v1.0.0 archival release.

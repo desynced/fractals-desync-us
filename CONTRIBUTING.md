@@ -8,7 +8,7 @@ Public contribution notes for the static WebGL2 directory.
 python3 -m http.server 8000 --directory site
 ```
 
-Open `http://127.0.0.1:8000/`. Asset URLs use `?v=36`.
+Open `http://127.0.0.1:8000/`. Asset URLs use `?v=37`.
 
 ## Verifiers
 
@@ -17,6 +17,7 @@ node work/test_invariants.mjs
 python3 notebooks/verify_reference.py
 python3 notebooks/fp2_isogeny_crosscheck.py
 node work/test_recipe_tour.mjs
+node work/test_lab_csv.mjs
 python3 work/build_offline_bundle.py --check
 ```
 

@@ -4,17 +4,17 @@
  * and accumulate a local Lyapunov stretch of the surface-tangent Jacobian.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=18";
-import { createHashState } from "../hash-state.js?v=18";
+import { PANEL_HTML } from "./panel.js?v=19";
+import { createHashState } from "../hash-state.js?v=19";
 import {
   createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=18";
+} from "../engine.js?v=19";
 
 export const VIEW_PRESETS = [
   { name: "Cayley Pinch (V = 0)", invC: 0.00, clipR: 2.45, dist: 4.55, yaw: 0.72, pitch: 0.38, target: [0.00, 0.00, 0.00], zoom: 1.00 },
-  { name: "Quasicrystal Cavity (V = 0.45)", invC: 0.45, clipR: 2.55, dist: 4.70, yaw: 0.68, pitch: 0.34, target: [0.00, 0.00, 0.00], zoom: 1.00 },
+  { name: "Quasicrystal Cavity (V = 0.45)", invC: 0.2025, clipR: 2.55, dist: 4.70, yaw: 0.68, pitch: 0.34, target: [0.00, 0.00, 0.00], zoom: 1.00 },
   { name: "Closed Pillow (C = -0.22)", invC: -0.22, clipR: 2.35, dist: 4.20, yaw: 0.80, pitch: 0.30, target: [0.00, 0.00, 0.00], zoom: 1.00 },
   { name: "Deep Throat Zoom", invC: 0.45, clipR: 2.70, dist: 2.20, yaw: 0.78, pitch: 0.52, target: [1.12, 1.12, 1.12], zoom: 1.28 },
 ];
@@ -114,16 +114,36 @@ vec3 cayleyPoint(int i) {
   return vec3(-1.0, -1.0, 1.0);
 }
 
-float cayleyMask(vec3 p) {
+float cayleyCollar(vec3 p) {
   float m = 0.0;
   for (int i = 0; i < 4; i++) {
-    vec3 c = cayleyPoint(i);
-    float d = length(p - c);
-    float ring = abs(d - 0.085);
-    m = max(m, 1.0 - smoothstep(0.0, 0.012, ring));
-    m = max(m, 1.0 - smoothstep(0.0, 0.018, d));
+    float d = length(p - cayleyPoint(i));
+    m = max(m, 1.0 - smoothstep(0.0, 0.028, abs(d - 0.22)));
   }
   return clamp(m, 0.0, 1.0);
+}
+
+vec3 applyCayleyMarkers(vec3 col, vec3 ro, vec3 rd, bool hit, float tHit, vec3 pHit) {
+  vec3 gold = vec3(1.00, 0.78, 0.28);
+  vec3 amber = vec3(1.00, 0.58, 0.10);
+  float tSurf = hit ? tHit : 1.0e5;
+  if (hit) {
+    col = mix(col, gold, cayleyCollar(pHit) * 0.62);
+  }
+  for (int i = 0; i < 4; i++) {
+    vec3 c = cayleyPoint(i);
+    float tPt = dot(c - ro, rd);
+    if (tPt <= 0.0) continue;
+    float dRay = length(cross(c - ro, rd));
+    float vis = (tPt < tSurf) ? 1.0 : 0.25;
+    float core = 1.0 - smoothstep(0.028, 0.045, dRay);
+    float ring = 1.0 - smoothstep(0.0, 0.016, abs(dRay - 0.14));
+    float glow = exp(-dRay * dRay / 0.018);
+    col = mix(col, gold, clamp(core * vis, 0.0, 1.0));
+    col += amber * ring * 0.95 * vis;
+    col += gold * glow * 0.28 * vis;
+  }
+  return col;
 }
 
 void traceMap(vec3 p, vec3 n, out float escapeNu, out float lyap) {
@@ -160,7 +180,9 @@ void traceMap(vec3 p, vec3 n, out float escapeNu, out float lyap) {
     trap = min(trap, abs(mx - 1.0));
     if (mx > escR) {
       float lg = log2(max(mx, 2.0));
-      escapeNu = float(i) + 1.0 - log2(max(lg, 1e-4));
+      float lgR = log2(escR);
+      escapeNu = float(i) + 1.0 - log2(max(lg / max(lgR, 1e-4), 1e-4));
+      escapeNu = max(escapeNu, 0.0);
       escaped = true;
       break;
     }
@@ -383,11 +405,6 @@ void main() {
     float clipEdge = 1.0 - smoothstep(0.0, 0.035, abs(length(p) - uClipR));
     col = mix(col, pal.glaze * 0.85 + pal.iridA * 0.25, clipEdge * 0.55);
 
-    if (uSingul == 1) {
-      float mk = cayleyMask(p);
-      col = mix(col, vec3(0.96, 0.90, 0.62), mk * 0.72);
-    }
-
     if (uMode == 1) {
       vec3 mathLo = vec3(0.05, 0.07, 0.34);
       vec3 mathMid = vec3(0.08, 0.58, 0.54);
@@ -396,7 +413,6 @@ void main() {
       mathCol = mix(mathCol, mathHi, smoothstep(0.38, 1.0, lyapT));
       float shade = 0.35 + 0.65 * max(dot(n, keyDir), 0.0);
       col = mathCol * shade;
-      if (uSingul == 1) col = mix(col, vec3(0.95, 0.92, 0.55), cayleyMask(p) * 0.55);
     }
   } else if (uMode == 1) {
     col = vec3(0.015, 0.018, 0.030);
@@ -411,6 +427,10 @@ void main() {
     col = debugRamp(heatT);
     fragColor = vec4(col, 1.0);
     return;
+  }
+
+  if (uSingul == 1) {
+    col = applyCayleyMarkers(col, ro, rd, hit, tHit, pHit);
   }
 
   if (uMode == 1) {

@@ -10,6 +10,29 @@ export function expectedVertexCount(p) {
   return Math.floor(p / 12) + 2;
 }
 
+/* |Aut(E)| = 6, 4, 2 for j = 0, j = 1728, and generic j. The Phi_2 walk is
+ * 3-out-regular, and its stationary law on j-invariants is pi(j) ~ 1/|Aut|. */
+export function autOrder(j, p) {
+  if (!j || j.b !== 0) return 2;
+  if (j.a === 0) return 6;
+  const j1728 = ((1728 % p) + p) % p;
+  if (j.a === j1728) return 4;
+  return 2;
+}
+
+export function stationaryDist(g) {
+  const pi = new Float64Array(g.n);
+  let sum = 0;
+  for (let i = 0; i < g.n; i++) {
+    const w = 1 / autOrder(g.verts[i].j, g.p);
+    pi[i] = w;
+    sum += w;
+  }
+  const inv = 1 / sum;
+  for (let i = 0; i < g.n; i++) pi[i] *= inv;
+  return pi;
+}
+
 function modp(x, p) {
   let r = x % p;
   if (r < 0) r += p;
@@ -602,7 +625,7 @@ export function buildGraph(p) {
   for (let u = 0; u < verts.length; u++) if (verts[u].spine) spine.push(u);
 
   const layout = layoutGraph(verts, edges, spine);
-  return {
+  const graph = {
     p, F, verts, edges, spine,
     n: verts.length,
     j1728: index.get(F.key(j1728)),
@@ -610,6 +633,8 @@ export function buildGraph(p) {
     layout,
     buildMs: nowMs() - t0,
   };
+  graph.pi = stationaryDist(graph);
+  return graph;
 }
 
 function layoutGraph(verts, edges, spine) {
@@ -805,11 +830,15 @@ export function walkStep(v, incoming, lazy, tmp) {
   return out;
 }
 
-export function totalVariation(v) {
+export function totalVariation(v, pi) {
   const n = v.length;
   let s = 0;
-  const u = 1 / n;
-  for (let i = 0; i < n; i++) s += Math.abs(v[i] - u);
+  if (pi && pi.length === n) {
+    for (let i = 0; i < n; i++) s += Math.abs(v[i] - pi[i]);
+  } else {
+    const u = 1 / n;
+    for (let i = 0; i < n; i++) s += Math.abs(v[i] - u);
+  }
   return 0.5 * s;
 }
 
@@ -818,8 +847,9 @@ export function makeWalk(g, lazy) {
   const v = new Float64Array(n);
   const tmp = new Float64Array(n);
   const incoming = incomingSlots(g);
+  const pi = g.pi || stationaryDist(g);
   let t = 0;
-  function tv() { return totalVariation(v); }
+  function tv() { return totalVariation(v, pi); }
   function drop(idx) {
     v.fill(0);
     v[idx | 0] = 1;

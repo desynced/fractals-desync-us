@@ -4,13 +4,13 @@
  * and accumulate a local Lyapunov stretch of the surface-tangent Jacobian.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=23";
-import { createHashState } from "../hash-state.js?v=23";
+import { PANEL_HTML } from "./panel.js?v=24";
+import { createHashState } from "../hash-state.js?v=24";
 import {
   createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=23";
+} from "../engine.js?v=24";
 
 export const VIEW_PRESETS = [
   { name: "Cayley Pinch (V = 0)", invC: 0.00, clipR: 2.45, dist: 4.55, yaw: 0.72, pitch: 0.38, target: [0.00, 0.00, 0.00], zoom: 1.00 },

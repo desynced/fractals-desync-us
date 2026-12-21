@@ -2,19 +2,19 @@
  * cascade. Exact roots-of-unity evaluations and FRI butterfly folds from fri.js.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=23";
-import { createHashState } from "../hash-state.js?v=23";
+import { PANEL_HTML } from "./panel.js?v=24";
+import { createHashState } from "../hash-state.js?v=24";
 import {
   createDrs, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=23";
+} from "../engine.js?v=24";
 import {
   DOMAIN_SIZES, BLOWUPS, DEFAULT_N, DEFAULT_B, DEFAULT_SEED, DEFAULT_QUERY_SEED,
   DEFAULT_FRAUD_INDEX, DEFAULT_ALPHA_PHASE, DEFAULT_FRAUD_AMP, QUERY_COUNT,
   nFromIndex, bFromIndex, foldRounds, buildInstance, queryPath,
   telemetry, cAbs, complexMean,
-} from "./fri.js?v=23";
+} from "./fri.js?v=24";
 
 export const VIEW_PRESETS = [
   { name: "Honest Codeword", nIdx: 1, bIdx: 1, highDegree: false, fraudOn: false, cam: 0, foldFocus: 0 },
@@ -34,7 +34,7 @@ export const DEFAULTS = Object.freeze({
   foldFocus: 0, seed: DEFAULT_SEED, querySeed: DEFAULT_QUERY_SEED,
   zoom: 1.0, yawOff: 0.0, pitchOff: 0.0, cam: 0,
   anim: true, butterflies: true, queriesOn: true, pal: 0, qual: 0,
-  fraudOn: false, fraudIdx: DEFAULT_FRAUD_INDEX, highDegree: false,
+  fraudOn: false, fraudIdx: DEFAULT_FRAUD_INDEX, fraudList: "", highDegree: false,
 });
 
 const PALETTES = [
@@ -696,9 +696,46 @@ ${PANEL_HTML}
     evalTex = discTex = arcTex = queryTex = null;
   }
 
+  function fraudAmpLive() {
+    return (Number(state.fraudAmp) || 0) > 0;
+  }
+
+  function serializeFraudMask() {
+    if (!fraudMask) return "";
+    const ids = [];
+    for (let i = 0; i < fraudMask.length; i++) if (fraudMask[i]) ids.push(i);
+    return ids.join(",");
+  }
+
+  function applyFraudList(list, N) {
+    fraudMask = new Uint8Array(N);
+    const raw = String(list || "");
+    if (!raw) return;
+    raw.split(",").forEach((part) => {
+      const i = Number(part);
+      if (Number.isInteger(i) && i >= 0 && i < N) fraudMask[i] = 1;
+    });
+  }
+
+  function syncFraudState() {
+    state.fraudList = serializeFraudMask();
+    state.fraudOn = !!(fraudMask && currentFraudsRaw().length);
+    if (state.fraudOn) {
+      const ids = currentFraudsRaw();
+      if (ids.indexOf(state.fraudIdx) < 0) state.fraudIdx = ids[0];
+    }
+  }
+
+  function currentFraudsRaw() {
+    const ids = [];
+    if (!fraudMask) return ids;
+    for (let i = 0; i < fraudMask.length; i++) if (fraudMask[i]) ids.push(i);
+    return ids;
+  }
+
   function currentFrauds() {
     const frauds = [];
-    if (!fraudMask) return frauds;
+    if (!fraudMask || !fraudAmpLive()) return frauds;
     for (let i = 0; i < fraudMask.length; i++) {
       if (fraudMask[i]) frauds.push({ index: i, amp: state.fraudAmp });
     }
@@ -733,7 +770,7 @@ ${PANEL_HTML}
         evals[o] = z.re; evals[o + 1] = z.im; evals[o + 2] = mag; evals[o + 3] = ph;
         discs[o] = inst.disc[r][j];
         discs[o + 1] = inst.residuals[r];
-        discs[o + 2] = (r === 0 && fraudMask && fraudMask[j]) ? 1 : 0;
+        discs[o + 2] = (r === 0 && fraudAmpLive() && fraudMask && fraudMask[j]) ? 1 : 0;
         discs[o + 3] = queryHit[r][j];
       }
     }
@@ -814,11 +851,15 @@ ${PANEL_HTML}
     const B = bFromIndex(state.bIdx);
     const R = foldRounds(N, B);
     state.foldFocus = clamp(state.foldFocus | 0, 0, R);
-    if (!fraudMask || fraudMask.length !== N) fraudMask = new Uint8Array(N);
-    if (state.fraudOn && currentFrauds().length === 0) {
+    if (!fraudMask || fraudMask.length !== N) {
+      if (state.fraudList) applyFraudList(state.fraudList, N);
+      else fraudMask = new Uint8Array(N);
+    }
+    if (state.fraudOn && currentFraudsRaw().length === 0) {
       const idx = ((state.fraudIdx % N) + N) % N;
       fraudMask[idx] = 1;
     }
+    syncFraudState();
     inst = buildInstance({
       N: N, B: B, seed: state.seed >>> 0, querySeed: state.querySeed >>> 0,
       alphaPhase: state.alphaPhase, highDegree: !!state.highDegree,
@@ -841,6 +882,7 @@ ${PANEL_HTML}
     const N = nFromIndex(state.nIdx);
     fraudMask = new Uint8Array(N);
     if (state.fraudOn) fraudMask[state.fraudIdx % N] = 1;
+    syncFraudState();
     rebuildScene();
     syncUI();
   }
@@ -1030,15 +1072,9 @@ ${PANEL_HTML}
     const i = ((j % N) + N) % N;
     if (!fraudMask || fraudMask.length !== N) fraudMask = new Uint8Array(N);
     fraudMask[i] = onFlag ? 1 : 0;
-    state.fraudOn = currentFrauds().length > 0;
-    if (onFlag) {
-      state.fraudIdx = i;
-    } else if (state.fraudOn) {
-      const remain = currentFrauds();
-      state.fraudIdx = remain.length ? remain[0].index : i;
-    } else {
-      state.fraudIdx = i;
-    }
+    if (onFlag) state.fraudIdx = i;
+    syncFraudState();
+    if (!state.fraudOn) state.fraudIdx = i;
     if (state.fraudOn) state.highDegree = false;
     rebuildScene();
     syncUI();
@@ -1049,7 +1085,7 @@ ${PANEL_HTML}
     if (!fraudMask || fraudMask.length !== N) fraudMask = new Uint8Array(N);
     const i = ((state.fraudIdx % N) + N) % N;
     fraudMask[i] = fraudMask[i] ? 0 : 1;
-    state.fraudOn = currentFrauds().length > 0;
+    syncFraudState();
     state.highDegree = false;
     rebuildScene();
     syncUI();
@@ -1059,6 +1095,7 @@ ${PANEL_HTML}
     const N = nFromIndex(state.nIdx);
     fraudMask = new Uint8Array(N);
     state.fraudOn = false;
+    state.fraudList = "";
     state.highDegree = false;
     rebuildScene();
     syncUI();
@@ -1154,6 +1191,7 @@ ${PANEL_HTML}
       { key: "anim", hash: "anim", type: "bool" },
       { key: "fraudOn", hash: "fr", type: "bool" },
       { key: "fraudIdx", hash: "fi", type: "int", min: 0, max: 255 },
+      { key: "fraudList", hash: "fm", type: "str" },
       { key: "highDegree", hash: "hd", type: "bool" },
     ],
   });
@@ -1162,8 +1200,12 @@ ${PANEL_HTML}
   hashState.listen(() => {
     decodeHash();
     const N = nFromIndex(state.nIdx);
-    fraudMask = new Uint8Array(N);
-    if (state.fraudOn) fraudMask[state.fraudIdx % N] = 1;
+    if (state.fraudList) applyFraudList(state.fraudList, N);
+    else {
+      fraudMask = new Uint8Array(N);
+      if (state.fraudOn) fraudMask[state.fraudIdx % N] = 1;
+    }
+    syncFraudState();
     rebuildScene();
     syncUI();
     resize();
@@ -1208,6 +1250,7 @@ ${PANEL_HTML}
   function resetAll() {
     Object.assign(state, DEFAULTS);
     fraudMask = new Uint8Array(nFromIndex(state.nIdx));
+    syncFraudState();
     rebuildScene();
     syncUI();
   }
@@ -1274,8 +1317,13 @@ ${PANEL_HTML}
     host.querySelectorAll("#viewSeg button").forEach((b) => on(b, "click", () => applyPreset(Number(b.dataset.view))));
     host.querySelectorAll("#nSeg button").forEach((b) => on(b, "click", () => {
       state.nIdx = Number(b.dataset.n);
-      fraudMask = new Uint8Array(nFromIndex(state.nIdx));
-      if (state.fraudOn) fraudMask[state.fraudIdx % fraudMask.length] = 1;
+      const N = nFromIndex(state.nIdx);
+      if (state.fraudList) applyFraudList(state.fraudList, N);
+      else {
+        fraudMask = new Uint8Array(N);
+        if (state.fraudOn) fraudMask[state.fraudIdx % N] = 1;
+      }
+      syncFraudState();
       rebuildScene();
       syncUI();
     }));
@@ -1372,8 +1420,15 @@ ${PANEL_HTML}
   };
 
   decodeHash();
-  fraudMask = new Uint8Array(nFromIndex(state.nIdx));
-  if (state.fraudOn) fraudMask[state.fraudIdx % fraudMask.length] = 1;
+  {
+    const N0 = nFromIndex(state.nIdx);
+    if (state.fraudList) applyFraudList(state.fraudList, N0);
+    else {
+      fraudMask = new Uint8Array(N0);
+      if (state.fraudOn) fraudMask[state.fraudIdx % N0] = 1;
+    }
+    syncFraudState();
+  }
   bindUI();
   rebuildScene();
   syncUI();

@@ -2,19 +2,19 @@
  * cascade. Exact roots-of-unity evaluations and FRI butterfly folds from fri.js.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=22";
-import { createHashState } from "../hash-state.js?v=22";
+import { PANEL_HTML } from "./panel.js?v=23";
+import { createHashState } from "../hash-state.js?v=23";
 import {
   createDrs, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=22";
+} from "../engine.js?v=23";
 import {
   DOMAIN_SIZES, BLOWUPS, DEFAULT_N, DEFAULT_B, DEFAULT_SEED, DEFAULT_QUERY_SEED,
   DEFAULT_FRAUD_INDEX, DEFAULT_ALPHA_PHASE, DEFAULT_FRAUD_AMP, QUERY_COUNT,
   nFromIndex, bFromIndex, foldRounds, buildInstance, queryPath,
   telemetry, cAbs, complexMean,
-} from "./fri.js?v=22";
+} from "./fri.js?v=23";
 
 export const VIEW_PRESETS = [
   { name: "Honest Codeword", nIdx: 1, bIdx: 1, highDegree: false, fraudOn: false, cam: 0, foldFocus: 0 },
@@ -815,7 +815,7 @@ ${PANEL_HTML}
     const R = foldRounds(N, B);
     state.foldFocus = clamp(state.foldFocus | 0, 0, R);
     if (!fraudMask || fraudMask.length !== N) fraudMask = new Uint8Array(N);
-    if (state.fraudOn) {
+    if (state.fraudOn && currentFrauds().length === 0) {
       const idx = ((state.fraudIdx % N) + N) % N;
       fraudMask[idx] = 1;
     }
@@ -1030,8 +1030,15 @@ ${PANEL_HTML}
     const i = ((j % N) + N) % N;
     if (!fraudMask || fraudMask.length !== N) fraudMask = new Uint8Array(N);
     fraudMask[i] = onFlag ? 1 : 0;
-    state.fraudIdx = i;
     state.fraudOn = currentFrauds().length > 0;
+    if (onFlag) {
+      state.fraudIdx = i;
+    } else if (state.fraudOn) {
+      const remain = currentFrauds();
+      state.fraudIdx = remain.length ? remain[0].index : i;
+    } else {
+      state.fraudIdx = i;
+    }
     if (state.fraudOn) state.highDegree = false;
     rebuildScene();
     syncUI();

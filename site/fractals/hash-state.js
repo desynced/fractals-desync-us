@@ -256,9 +256,21 @@ export function createHashState(opts) {
     if (activeHashState === api) activeHashState = null;
   }
 
-  const api = { encode, decode, flush, schedule, watch, shareURL, copyLink, bindCopy, listen, dispose };
+  function snapshot() {
+    const state = opts.getState();
+    const out = {};
+    for (const f of fields) out[f.key] = state[f.key];
+    out.vm = currentVisMode();
+    return out;
+  }
+
+  const api = { encode, decode, flush, schedule, watch, shareURL, copyLink, bindCopy, listen, dispose, snapshot };
   activeHashState = api;
   return api;
+}
+
+export function getActiveHashState() {
+  return activeHashState;
 }
 
 // Remove a leftover fractal hash from the address bar (used by the index route).

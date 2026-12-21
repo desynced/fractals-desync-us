@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "fractals.desync.us"
+authors:
+  - family-names: "Ball"
+    given-names: "Joseph"
+url: "https://fractals.desync.us"
+date-released: "2026-12-21"
+version: "31"
+license: MIT
+abstract: "Interactive WebGL2 directory of 14 mathematical instruments spanning geometry, dynamics, post-quantum lattices, coding, isogenies, and multivariate trapdoors."
+keywords:
+  - fractals
+  - WebGL2
+  - post-quantum
+  - visualization

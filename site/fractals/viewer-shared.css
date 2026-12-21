@@ -1,5 +1,6 @@
 /* Shared viewer chrome for Pass 1-2: telemetry, modes, mobile [H], drawer,
- * projector mode, guided tour, and 5s loop recorder. Plain ASCII. */
+ * projector mode, guided tour, 5s loop recorder, math/scope, recipe, embed.
+ * Plain ASCII. */
 .stage #modeViewSeg button[aria-pressed=true],
 .stage #modeViewSeg button.active {
   background: #0f0; color: #000; border-color: #0f0; font-weight: bold;
@@ -60,7 +61,7 @@
 }
 .stage.ui-hidden .proj-btn { top: 10px; }
 .stage .guided-tour {
-  position: absolute; left: 64px; right: 372px; top: calc(var(--topbar-h) + 10px); z-index: 13;
+  position: absolute; left: 214px; right: 372px; top: calc(var(--topbar-h) + 10px); z-index: 13;
   max-width: min(560px, calc(100% - 448px));
   pointer-events: none;
   font-family: var(--mono);
@@ -147,7 +148,7 @@ body.projector-mode .stage .math-hud,
   .stage .math-note { font-size: 15px; }
   .stage .guided-tour {
     left: 10px; right: 10px; max-width: none;
-    top: calc(var(--topbar-h) + 52px);
+    top: calc(var(--topbar-h) + 92px);
   }
   .stage .proj-btn { top: calc(var(--topbar-h) + 8px); }
   html.projector-mode .stage .telemetry,
@@ -163,5 +164,86 @@ body.projector-mode .stage .math-hud,
   .stage.projector-mode .math-hud {
     max-width: calc(100% - 20px);
     font-size: 15px;
+  }
+}
+.stage .math-scope-btn {
+  position: absolute; left: 64px; top: calc(var(--topbar-h) + 10px); z-index: 15;
+  border: 1px solid #0f0; background: #111; color: #0f0;
+  font: inherit; font-size: 13px; cursor: pointer; padding: 4px 8px;
+}
+.stage .math-scope-btn.active { background: #0f0; color: #000; font-weight: bold; }
+.stage .math-scope-drawer {
+  position: absolute; left: 12px; top: calc(var(--topbar-h) + 52px); z-index: 16;
+  width: min(420px, calc(100% - 400px));
+  max-height: min(62vh, 520px); overflow: auto;
+  padding: 10px 12px 12px;
+  background: rgba(0, 0, 0, 0.92);
+  border: 1px solid #0f0; color: #0f0;
+  font-family: var(--mono); font-size: 12.5px; line-height: 1.4;
+}
+.stage .math-scope-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.stage .math-scope-x {
+  border: 1px solid #0f0; background: transparent; color: #0f0;
+  font: inherit; cursor: pointer; min-width: 26px;
+}
+.stage .math-scope-kicker { margin: 6px 0; opacity: .8; }
+.stage .scope-badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.stage .scope-badge {
+  border: 1px solid #0f0; padding: 1px 6px; font-size: 11px; letter-spacing: .03em;
+}
+.stage .math-scope-drawer h3 { margin: 8px 0 4px; font-size: 12px; font-weight: normal; opacity: .85; }
+.stage .math-scope-drawer ul { margin: 0 0 6px 18px; padding: 0; }
+.stage .math-scope-drawer p { margin: 0 0 6px; }
+.stage .val-edit { cursor: text; border-bottom: 1px dotted rgba(0, 255, 0, 0.55); }
+.stage .val-input {
+  width: 72px; font: inherit; color: #0f0; background: #000;
+  border: 1px solid #0f0; padding: 0 4px;
+}
+.stage .quant-hud {
+  margin: 0 0 10px; padding: 6px 8px;
+  border: 1px solid rgba(0, 255, 0, 0.55); background: #050505;
+}
+.stage .quant-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
+.stage .spark-canvas { display: block; width: 100%; height: 36px; margin-top: 6px; background: #000; }
+.stage .embed-toggle {
+  display: none;
+  position: absolute; right: 12px; top: 12px; z-index: 18;
+  border: 1px solid #0f0; background: #111; color: #0f0;
+  font: inherit; font-size: 13px; cursor: pointer; padding: 4px 8px;
+}
+html.embed-mode .topbar,
+body.embed-mode .topbar,
+html.embed-mode .vignette,
+body.embed-mode .vignette { display: none !important; }
+html.embed-mode .stage .viewer-bar,
+body.embed-mode .stage .viewer-bar { display: none !important; }
+html.embed-mode .stage .panel,
+body.embed-mode .stage .panel,
+html.embed-mode .stage .guided-tour,
+body.embed-mode .stage .guided-tour,
+html.embed-mode .stage .math-scope-btn,
+body.embed-mode .stage .math-scope-btn,
+html.embed-mode .stage .proj-btn,
+body.embed-mode .stage .proj-btn,
+html.embed-mode .stage .h-touch,
+body.embed-mode .stage .h-touch { display: none !important; }
+html.embed-mode.embed-controls .stage .panel,
+body.embed-controls .stage .panel,
+html.embed-mode.embed-controls .stage .guided-tour,
+body.embed-controls .stage .guided-tour,
+html.embed-mode.embed-controls .stage .math-scope-btn,
+body.embed-controls .stage .math-scope-btn { display: revert !important; }
+html.embed-mode .stage .embed-toggle,
+body.embed-mode .stage .embed-toggle { display: block; }
+html.embed-mode .stage .math-hud,
+body.embed-mode .stage .math-hud { top: 10px; }
+.stage.ui-hidden .math-scope-btn,
+.stage.ui-hidden .math-scope-drawer { display: none; }
+@media (max-width: 1023px) {
+  .stage .math-scope-btn { left: 12px; top: calc(var(--topbar-h) + 52px); }
+  .stage .math-scope-drawer {
+    left: 10px; right: 10px; width: auto;
+    top: calc(var(--topbar-h) + 92px);
+    max-height: 48vh;
   }
 }

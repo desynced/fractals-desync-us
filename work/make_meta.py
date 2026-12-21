@@ -10,7 +10,7 @@ import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SITE = os.path.join(ROOT, "site")
-ASSET_V = "30"
+ASSET_V = "31"
 
 ENTRIES = [
     {
@@ -187,6 +187,10 @@ BODY = """<body>
             <button type="button" class="dir-view" id="viewLineage" data-view="lineage" aria-pressed="false">Lineage</button>
             <span class="dir-view-bracket" aria-hidden="true">]</span>
           </div>
+          <div class="dir-tools">
+            <a href="/verify">/verify</a>
+            <button type="button" id="citeBtn">[ cite ]</button>
+          </div>
         </div>
       </div>
       <div class="dir-groups" id="dirGroups"></div>
@@ -196,7 +200,7 @@ BODY = """<body>
         <div class="lineage-legend" id="lineageLegend">Hover or focus a node to read why connected entries relate.</div>
       </div>
       <p class="dir-foot" id="dirFoot"><span class="keys">up / down</span> or <span class="keys">j k</span> to move / <span class="keys">Enter</span> to open / 14 live WebGL2 pieces | ART / MATH / DEBUG modes | zero tracking</p>
-      <p class="dir-foot" id="dirPrivacy">Privacy: zero cookies, zero analytics, zero third-party requests - runs 100%% locally in your browser.</p>
+      <p class="dir-foot" id="dirPrivacy">Privacy: 100%% client-side execution with zero tracking or accounts reduces privacy friction for classroom and lecture use. This local execution does not automatically waive every university's institutional review.</p>
     </div>
   </section>
 </main>

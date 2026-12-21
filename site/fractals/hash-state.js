@@ -6,6 +6,8 @@
  *   orbiting never adds history entries. Default values are omitted.
  * - bindCopy(): wires the [ copy link ] button (flush, copy, show [ copied ]).
  * - vm=1 / vm=2 serialize MATH / DEBUG view mode; ART omits vm (or vm=0).
+ * - applyLive() / captureHash() support tour morphs without writing presentation
+ *   state into the mathematical URL hash.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
@@ -37,9 +39,9 @@ function currentHash() {
   return (location.hash || "").replace(/^#/, "");
 }
 
-function parseHash() {
+function parseHash(src) {
   const map = {};
-  const h = currentHash();
+  const h = src == null ? currentHash() : String(src).replace(/^#/, "");
   if (!h) return map;
   h.split("&").forEach((kv) => {
     if (!kv) return;
@@ -78,6 +80,10 @@ export function createHashState(opts) {
   let pending = false;
   let disposed = false;
   let onHashChange = null;
+  let liveApply = null;
+  let liveApplying = false;
+  let writesPaused = false;
+  let lastMap = {};
 
   function fieldRaw(map, f) {
     if (f.hash in map) return map[f.hash];
@@ -117,11 +123,13 @@ export function createHashState(opts) {
     return parts.join("&");
   }
 
-  // Apply the current hash to state. Every field starts from its default so a
+  // Apply a hash map to state. Every field starts from its default so a
   // hash that drops a key restores that key's default.
-  function decode() {
+  function decode(hashSrc) {
+    if (liveApplying) return lastMap;
     const state = opts.getState();
-    const map = parseHash();
+    const map = parseHash(hashSrc);
+    lastMap = map;
     for (const f of fields) state[f.key] = defaults[f.key];
     for (const f of fields) {
       const raw = fieldRaw(map, f);
@@ -149,6 +157,95 @@ export function createHashState(opts) {
     return map;
   }
 
+  function snapshot() {
+    const state = opts.getState();
+    const out = {};
+    for (const f of fields) out[f.key] = state[f.key];
+    out.vm = currentVisMode();
+    return out;
+  }
+
+  function restoreSnapshot(snap) {
+    if (!snap) return;
+    const state = opts.getState();
+    for (const f of fields) {
+      if (f.key in snap) state[f.key] = snap[f.key];
+    }
+    if (visModeHook && typeof visModeHook.set === "function" && snap.vm != null) {
+      visModeHook.set(snap.vm | 0);
+    }
+  }
+
+  function decodeSilent(hashSrc) {
+    const state = opts.getState();
+    const map = parseHash(hashSrc);
+    for (const f of fields) state[f.key] = defaults[f.key];
+    for (const f of fields) {
+      const raw = fieldRaw(map, f);
+      if (raw === undefined) continue;
+      const t = f.type || "num";
+      if (t === "bool") {
+        state[f.key] = raw === "1" || raw === "true";
+      } else if (t === "invbool") {
+        state[f.key] = !(raw === "1" || raw === "true");
+      } else if (t === "color") {
+        const c = raw.replace(/^#/, "");
+        if (/^[0-9a-fA-F]{6}$/.test(c)) state[f.key] = "#" + c.toUpperCase();
+      } else if (t === "str") {
+        state[f.key] = String(raw);
+      } else {
+        const n = parseFloat(raw);
+        if (!Number.isFinite(n)) continue;
+        let v = clamp(n, f.min, f.max);
+        if (t === "int") v = Math.round(v);
+        state[f.key] = v;
+      }
+    }
+    if (opts.afterDecode) opts.afterDecode(map);
+    return map;
+  }
+
+  function captureHash(hashSrc) {
+    const backup = snapshot();
+    const prevPaused = writesPaused;
+    writesPaused = true;
+    const map = decodeSilent(hashSrc == null ? "" : hashSrc);
+    const dest = {};
+    const state = opts.getState();
+    for (const f of fields) dest[f.key] = state[f.key];
+    dest.vm = (map && (map.vm === "1" || map.vm === "2")) ? Number(map.vm) : 0;
+    restoreSnapshot(backup);
+    writesPaused = prevPaused;
+    return dest;
+  }
+
+  function applyLive(values) {
+    if (!values) return;
+    const state = opts.getState();
+    liveApplying = true;
+    writesPaused = true;
+    try {
+      for (const f of fields) {
+        if (f.key in values) state[f.key] = values[f.key];
+      }
+      if (values.vm != null && visModeHook && typeof visModeHook.set === "function") {
+        visModeHook.set(values.vm | 0);
+      }
+      if (liveApply) liveApply();
+    } finally {
+      liveApplying = false;
+    }
+  }
+
+  function pauseWrites(on) {
+    writesPaused = !!on;
+    if (writesPaused && timer) {
+      clearTimeout(timer);
+      timer = 0;
+      pending = false;
+    }
+  }
+
   function targetURL(q) {
     return location.pathname + location.search + (q ? "#" + q : "");
   }
@@ -157,6 +254,7 @@ export function createHashState(opts) {
     if (timer) { clearTimeout(timer); timer = 0; }
     pending = false;
     if (disposed) return "";
+    if (writesPaused) return encode();
     const q = encode();
     const want = q ? "#" + q : "";
     const have = location.hash === "#" ? "" : location.hash;
@@ -167,7 +265,7 @@ export function createHashState(opts) {
   }
 
   function schedule() {
-    if (disposed) return;
+    if (disposed || writesPaused) return;
     pending = true;
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => { timer = 0; flush(); }, delay);
@@ -238,6 +336,7 @@ export function createHashState(opts) {
   }
 
   function listen(apply, signal) {
+    liveApply = apply;
     onHashChange = () => {
       if (disposed) return;
       // A hash typed or pasted by the user wins over a pending debounced write.
@@ -252,19 +351,18 @@ export function createHashState(opts) {
     disposed = true;
     if (timer) { clearTimeout(timer); timer = 0; }
     pending = false;
+    liveApply = null;
     if (onHashChange) window.removeEventListener("hashchange", onHashChange);
     if (activeHashState === api) activeHashState = null;
   }
 
-  function snapshot() {
-    const state = opts.getState();
-    const out = {};
-    for (const f of fields) out[f.key] = state[f.key];
-    out.vm = currentVisMode();
-    return out;
-  }
-
-  const api = { encode, decode, flush, schedule, watch, shareURL, copyLink, bindCopy, listen, dispose, snapshot };
+  const api = {
+    encode, decode, flush, schedule, watch, shareURL, copyLink, bindCopy, listen, dispose, snapshot,
+    captureHash, applyLive, pauseWrites, restoreSnapshot,
+    fields, defaults, getState: opts.getState,
+    isLiveApply: () => liveApplying,
+    writesPaused: () => writesPaused,
+  };
   activeHashState = api;
   return api;
 }

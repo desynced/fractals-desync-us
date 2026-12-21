@@ -4,12 +4,11 @@
  * and a 5-second 30fps loop recorder. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { mountGuidedTour } from "./guided-tour.js?v=34";
-import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=34";
-import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=34";
-import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=34";
+import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=35";
+import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=35";
+import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=35";
 
-export const ASSET_V = "34";
+export const ASSET_V = "35";
 export { prefersReducedMotion };
 export const MODE_ART = 0;
 export const MODE_MATH = 1;
@@ -575,7 +574,6 @@ function mountSharedLayer(host, opts) {
   }
   syncProjectorButtons();
   mountLoopRecorder(host, signal);
-  mountGuidedTour(host, { signal: signal });
   const clear = () => {
     if (recState) finishRecorder(false);
     setProjectorMode(false, host);
@@ -605,7 +603,11 @@ export function bindStandardHotkeys(opts) {
     else if (k === "d") { e.preventDefault(); if (opts.onD) opts.onD(e); }
     else if (k === "c") { e.preventDefault(); if (opts.onC) opts.onC(e); }
     else if (k === "s") { e.preventDefault(); if (opts.onS) opts.onS(e); }
-    else if (k === "p") { e.preventDefault(); toggleProjectorMode(); }
+    else if (k === "p") {
+      if (window.fractalsTour) return;
+      e.preventDefault();
+      toggleProjectorMode();
+    }
     else if (opts.onExtra) opts.onExtra(e);
   });
 }

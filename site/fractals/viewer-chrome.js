@@ -3,12 +3,14 @@
  * and embed=1 presentation mode. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { getActiveHashState } from "./hash-state.js?v=34";
-import { scopeFor } from "./math-scope.js?v=34";
+import { getActiveHashState } from "./hash-state.js?v=35";
+import { scopeFor } from "./math-scope.js?v=35";
+import { mountGuidedTour } from "./guided-tour.js?v=35";
+import { tourPresentationKeys } from "./tour-engine.js?v=35";
 
 export const RECIPE_SCHEMA = "fractals.desync.us/recipe/v1";
 export const RECIPE_SCHEMA_VERSION = 1;
-export const RECIPE_VERSION = "v34";
+export const RECIPE_VERSION = "v35";
 
 const ZOOM_BOUNDS = {
   "twin-spiral-kleinian-column": [0.45, 24.0],
@@ -222,7 +224,14 @@ export function buildRecipe(slug) {
   const hs = getActiveHashState();
   if (hs && hs.flush) hs.flush();
   const hash = location.hash === "#" ? "" : (location.hash || "");
-  const state = hs && hs.snapshot ? hs.snapshot() : {};
+  const raw = hs && hs.snapshot ? hs.snapshot() : {};
+  const state = {};
+  const blocked = {};
+  const keys = tourPresentationKeys();
+  for (let i = 0; i < keys.length; i++) blocked[keys[i]] = 1;
+  Object.keys(raw).forEach((k) => {
+    if (!blocked[k]) state[k] = raw[k];
+  });
   return {
     schema: RECIPE_SCHEMA,
     recipeSchemaVersion: RECIPE_SCHEMA_VERSION,
@@ -608,6 +617,7 @@ export function mountAcademicChrome(host, opts) {
   mountCopyEmbed(host, slug, signal);
   mountQuantExport(host, slug, signal);
   mountEmbedChrome(host, signal);
+  mountGuidedTour(host, { signal: signal, slug: slug });
   return { slug, recipe: () => buildRecipe(slug) };
 }
 

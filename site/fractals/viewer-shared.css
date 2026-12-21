@@ -78,6 +78,8 @@
 }
 .stage .guided-tour .tour-bar,
 .stage .guided-tour .tour-caption,
+.stage .guided-tour .tour-caveat,
+.stage .guided-tour .tour-check,
 .stage .guided-tour .tour-reopen {
   pointer-events: auto;
 }
@@ -100,7 +102,9 @@
   background: #0f0; color: #000; font-weight: bold;
 }
 .stage .guided-tour .tour-x { margin-left: auto; min-width: 26px; }
-.stage .guided-tour .tour-caption {
+.stage .guided-tour .tour-caption,
+.stage .guided-tour .tour-caveat,
+.stage .guided-tour .tour-check {
   margin: 6px 0 0;
   padding: 6px 8px;
   background: rgba(0, 0, 0, 0.82);
@@ -108,11 +112,88 @@
   font-size: 12px;
   line-height: 1.35;
 }
+.stage .guided-tour .tour-caveat {
+  color: #ff0;
+  border-color: #ff0;
+}
+.stage .guided-tour .tour-check-prompt { margin: 0 0 6px; }
+.stage .guided-tour .tour-check-choices {
+  display: flex; flex-direction: column; gap: 4px;
+}
+.stage .guided-tour .tour-check-choices button {
+  text-align: left; min-height: 28px;
+}
+.stage .guided-tour .tour-check-why { margin: 6px 0 0; color: #cfc; }
+.stage .guided-tour .tour-phase { opacity: 0.8; margin-left: 4px; }
 .stage .guided-tour .tour-reopen {
   font: inherit; color: #0f0; background: #111;
   border: 1px solid #0f0; padding: 4px 8px; cursor: pointer;
 }
 .stage.ui-hidden .guided-tour { display: none; }
+.stage .tour-presenter-overlay {
+  position: absolute; left: 8%; right: 8%; bottom: 8%; z-index: 22;
+  pointer-events: none;
+  padding: 18px 22px;
+  background: #000;
+  border: 3px solid #fff;
+  color: #fff;
+  font-family: var(--mono);
+  text-align: center;
+}
+.stage .tour-presenter-caption {
+  margin: 0;
+  font-size: clamp(22px, 3.2vw, 40px);
+  line-height: 1.3;
+  font-weight: bold;
+  color: #fff;
+}
+.stage .tour-presenter-caveat,
+.stage .tour-presenter-prompt,
+.stage .tour-presenter-why {
+  margin: 12px 0 0;
+  font-size: clamp(16px, 2.2vw, 28px);
+  line-height: 1.35;
+  color: #ffe566;
+}
+html.presenter-mode .stage .panel,
+body.presenter-mode .stage .panel,
+.stage.presenter-mode .panel,
+html.presenter-mode .stage .math-scope-btn,
+body.presenter-mode .stage .math-scope-btn,
+.stage.presenter-mode .math-scope-btn,
+html.presenter-mode .stage .math-scope-drawer,
+body.presenter-mode .stage .math-scope-drawer,
+.stage.presenter-mode .math-scope-drawer,
+html.presenter-mode .stage .proj-btn,
+body.presenter-mode .stage .proj-btn,
+.stage.presenter-mode .proj-btn,
+html.presenter-mode .stage .h-touch,
+body.presenter-mode .stage .h-touch,
+.stage.presenter-mode .h-touch,
+html.presenter-mode .stage .hud,
+body.presenter-mode .stage .hud,
+.stage.presenter-mode .hud,
+html.presenter-mode .stage .math-hud,
+body.presenter-mode .stage .math-hud,
+.stage.presenter-mode .math-hud,
+html.presenter-mode .stage .telemetry,
+body.presenter-mode .stage .telemetry,
+.stage.presenter-mode .telemetry {
+  display: none !important;
+}
+html.presenter-mode .stage .guided-tour,
+body.presenter-mode .stage .guided-tour,
+.stage.presenter-mode .guided-tour {
+  left: 12px; right: 12px; max-width: none;
+}
+html.presenter-mode .stage .guided-tour .tour-caption,
+html.presenter-mode .stage .guided-tour .tour-caveat,
+html.presenter-mode .stage .guided-tour .tour-check,
+body.presenter-mode .stage .guided-tour .tour-caption,
+body.presenter-mode .stage .guided-tour .tour-caveat,
+body.presenter-mode .stage .guided-tour .tour-check {
+  display: none;
+}
 .stage #recBtn.recording { border-color: #f44; color: #f88; }
 html.projector-mode .stage .telemetry,
 body.projector-mode .stage .telemetry,

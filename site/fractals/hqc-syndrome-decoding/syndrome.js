@@ -3,19 +3,19 @@
  * message-passing chords, and a central Hamming error ball.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=26";
-import { createHashState } from "../hash-state.js?v=26";
+import { PANEL_HTML } from "./panel.js?v=27";
+import { createHashState } from "../hash-state.js?v=27";
 import {
   createDrs, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=26";
+} from "../engine.js?v=27";
 import {
   BLOCK_LENGTHS, TAP_WEIGHT, DEFAULT_N, DEFAULT_T, DEFAULT_SEED, CHAOS_SEED, EDGE_SEED,
   nFromIndex, blockIndex, buildCode, randomError, createDecoder, stepDecoder,
   flipErrorBit, setAlpha, setDecoderKind, resetDecoderMessages, telemetry,
   hammingWeight, xorWeight,
-} from "./code.js?v=26";
+} from "./code.js?v=27";
 
 export const VIEW_PRESETS = [
   { name: "Clean Decode (t=6)", t: 6, decoder: 0, seed: DEFAULT_SEED, cam: 0 },
@@ -1055,7 +1055,6 @@ ${PANEL_HTML}
     onExtra: (e) => {
       const k = (e.key || "").toLowerCase();
       if (k === "n") { newError(); toast("New error"); syncUI(); }
-      else if (k === "p") { state.pal = (state.pal + 1) % PALETTES.length; syncUI(); toast("Palette: " + PALETTES[state.pal].name); }
     },
   });
 

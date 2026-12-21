@@ -1,4 +1,5 @@
-/* Shared viewer chrome for Pass 1: telemetry, modes, mobile [H], drawer. */
+/* Shared viewer chrome for Pass 1-2: telemetry, modes, mobile [H], drawer,
+ * projector mode, guided tour, and 5s loop recorder. Plain ASCII. */
 .stage #modeViewSeg button[aria-pressed=true],
 .stage #modeViewSeg button.active {
   background: #0f0; color: #000; border-color: #0f0; font-weight: bold;
@@ -46,6 +47,90 @@
   font: inherit; font-size: 16px; cursor: pointer;
 }
 .stage.ui-hidden .h-touch { display: grid; place-items: center; }
+.stage .proj-btn {
+  position: absolute; left: 12px; top: calc(var(--topbar-h) + 10px); z-index: 14;
+  min-width: 44px; min-height: 36px;
+  border: 1px solid #0f0; background: #111; color: #0f0;
+  font: inherit; font-size: 13px; cursor: pointer;
+  padding: 4px 8px;
+}
+.stage .proj-btn[aria-pressed=true],
+.stage .proj-btn.active {
+  background: #0f0; color: #000; font-weight: bold;
+}
+.stage.ui-hidden .proj-btn { top: 10px; }
+.stage .guided-tour {
+  position: absolute; left: 64px; right: 372px; top: calc(var(--topbar-h) + 10px); z-index: 13;
+  max-width: min(560px, calc(100% - 448px));
+  pointer-events: none;
+  font-family: var(--mono);
+  color: #0f0;
+}
+.stage .guided-tour .tour-bar,
+.stage .guided-tour .tour-caption,
+.stage .guided-tour .tour-reopen {
+  pointer-events: auto;
+}
+.stage .guided-tour .tour-bar {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 4px 8px;
+  background: rgba(0, 0, 0, 0.82);
+  border: 1px solid #0f0;
+  font-size: 12px;
+}
+.stage .guided-tour .tour-kicker { opacity: 0.85; }
+.stage .guided-tour .tour-sep { opacity: 0.55; }
+.stage .guided-tour button {
+  font: inherit; color: #0f0; background: transparent;
+  border: 1px solid rgba(0, 255, 0, 0.7);
+  min-width: 28px; min-height: 26px; padding: 0 6px; cursor: pointer;
+}
+.stage .guided-tour button[aria-pressed=true],
+.stage .guided-tour button.active {
+  background: #0f0; color: #000; font-weight: bold;
+}
+.stage .guided-tour .tour-x { margin-left: auto; min-width: 26px; }
+.stage .guided-tour .tour-caption {
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  background: rgba(0, 0, 0, 0.82);
+  border: 1px solid #0f0;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.stage .guided-tour .tour-reopen {
+  font: inherit; color: #0f0; background: #111;
+  border: 1px solid #0f0; padding: 4px 8px; cursor: pointer;
+}
+.stage.ui-hidden .guided-tour { display: none; }
+.stage #recBtn.recording { border-color: #f44; color: #f88; }
+html.projector-mode .stage .telemetry,
+body.projector-mode .stage .telemetry,
+.stage.projector-mode .telemetry {
+  left: 12px;
+  right: 372px;
+  bottom: 12px;
+  padding: 14px 16px;
+  background: #000;
+  border: 2px solid #9f9;
+  color: #f4fff4;
+  font-size: 22px;
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+  text-shadow: 0 0 2px #000;
+}
+html.projector-mode .stage .math-hud,
+body.projector-mode .stage .math-hud,
+.stage.projector-mode .math-hud {
+  font-size: 16px;
+  line-height: 1.45;
+  background: #000;
+  color: #f4fff4;
+  max-width: min(720px, calc(100% - 392px));
+}
 @media (max-width: 1023px) {
   .stage .h-touch { display: grid; place-items: center; }
   .stage .panel.drawer {
@@ -60,4 +145,23 @@
     font-size: 13px;
   }
   .stage .math-note { font-size: 15px; }
+  .stage .guided-tour {
+    left: 10px; right: 10px; max-width: none;
+    top: calc(var(--topbar-h) + 52px);
+  }
+  .stage .proj-btn { top: calc(var(--topbar-h) + 8px); }
+  html.projector-mode .stage .telemetry,
+  body.projector-mode .stage .telemetry,
+  .stage.projector-mode .telemetry {
+    right: 12px;
+    bottom: 72px;
+    font-size: 18px;
+    padding: 12px 12px;
+  }
+  html.projector-mode .stage .math-hud,
+  body.projector-mode .stage .math-hud,
+  .stage.projector-mode .math-hud {
+    max-width: calc(100% - 20px);
+    font-size: 15px;
+  }
 }

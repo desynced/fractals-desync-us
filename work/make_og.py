@@ -115,6 +115,15 @@ ENTRIES = [
         "family": "Algebraic Surface / KKT Trace Map",
         "tags": "webgl2 / 3d / fricke-vogt / kkt / quasicrystal",
     },
+    {
+        "index": "11",
+        "slug": "hqc-syndrome-decoding",
+        "title": "HQC / Quasi-Cyclic Syndrome Decoding",
+        "short": "HQC Syndrome",
+        "blurb": "Quasi-cyclic Tanner ring with live min-sum BP and bit-flip decoding",
+        "family": "Post-Quantum / QC Syndrome Decoding",
+        "tags": "webgl2 / 3d / post-quantum / hqc / ldpc",
+    },
 ]
 
 
@@ -235,20 +244,21 @@ def make_index_card(entries):
     draw.text((36, 68), sub, font=sub_font, fill=GREEN_DIM)
     draw.line([(36, 96), (1164, 96)], fill=GREEN, width=1)
 
-    # 10 entries: 2 rows of 5.
-    cols = 5
-    rows = 2
+    # 11 entries: rows of 4, 4, and 3.
     gap = 12
     left, right = 36, 1164
     top, bot = 112, 608
     label_h = 20
-    row_gap = 14
+    row_gap = 12
+    row_counts = [4, 4, 3]
+    rows = len(row_counts)
 
     def row_boxes(count, y0, y1):
         usable = right - left
         cw = (usable - gap * (count - 1)) // count
+        total = cw * count + gap * (count - 1)
+        x = left + max(0, (usable - total) // 2)
         boxes = []
-        x = left
         for _ in range(count):
             boxes.append((x, y0, x + cw, y1))
             x += cw + gap
@@ -256,9 +266,9 @@ def make_index_card(entries):
 
     row_h = (bot - top - row_gap * (rows - 1)) // rows
     boxes = []
-    for r in range(rows):
+    for r, count in enumerate(row_counts):
         y0 = top + r * (row_h + row_gap)
-        boxes.extend(row_boxes(cols, y0, y0 + row_h))
+        boxes.extend(row_boxes(count, y0, y0 + row_h))
 
     lab_font = font(12, bold=True)
     for entry, box in zip(entries, boxes):

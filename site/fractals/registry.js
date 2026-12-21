@@ -21,7 +21,7 @@ export const fractals = [
       "DEBUG / D shows the iteration heatmap.",
     thumbnail: "/fractals/twin-spiral-kleinian-column/thumb.webp",
     thumbnailFallback: "/fractals/twin-spiral-kleinian-column/thumb.png",
-    load: () => import("./twin-spiral-kleinian-column/index.js?v=20"),
+    load: () => import("./twin-spiral-kleinian-column/index.js?v=21"),
   },
   {
     id: "henon-atanh-bifolium-totem",
@@ -41,7 +41,7 @@ export const fractals = [
       "switch Mirror / None / Quad symmetry, and recolor it live with 5 palettes.",
     thumbnail: "/fractals/henon-atanh-bifolium-totem/thumb.webp",
     thumbnailFallback: "/fractals/henon-atanh-bifolium-totem/thumb.png",
-    load: () => import("./henon-atanh-bifolium-totem/index.js?v=20"),
+    load: () => import("./henon-atanh-bifolium-totem/index.js?v=21"),
   },
   {
     id: "mandelbox-cathedral",
@@ -61,7 +61,7 @@ export const fractals = [
       "and raymarch steps clamp when Fold Twist is non-zero.",
     thumbnail: "/fractals/mandelbox-cathedral/thumb.webp",
     thumbnailFallback: "/fractals/mandelbox-cathedral/thumb.png",
-    load: () => import("./mandelbox-cathedral/index.js?v=20"),
+    load: () => import("./mandelbox-cathedral/index.js?v=21"),
   },
   {
     id: "quaternion-julia-4d",
@@ -80,7 +80,7 @@ export const fractals = [
       "to melt and reform the floating sculpture, across 5 palettes.",
     thumbnail: "/fractals/quaternion-julia-4d/thumb.webp",
     thumbnailFallback: "/fractals/quaternion-julia-4d/thumb.png",
-    load: () => import("./quaternion-julia-4d/index.js?v=20"),
+    load: () => import("./quaternion-julia-4d/index.js?v=21"),
   },
   {
     id: "apollonian-crystal-tunnel",
@@ -99,7 +99,7 @@ export const fractals = [
       "Switch autopilot or free look, pick view presets, and tune inversion scale, tunnel twist, dispersion, bloom, aperture, focus distance and 5 palettes.",
     thumbnail: "/fractals/apollonian-crystal-tunnel/thumb.webp",
     thumbnailFallback: "/fractals/apollonian-crystal-tunnel/thumb.png",
-    load: () => import("./apollonian-crystal-tunnel/index.js?v=20"),
+    load: () => import("./apollonian-crystal-tunnel/index.js?v=21"),
   },
   {
     id: "hyperbolic-modular-honeycomb",
@@ -120,7 +120,7 @@ export const fractals = [
       "MATH mode shades fold depth, cusp height, and 1/z metric; DEBUG shows the raymarch step-count heatmap.",
     thumbnail: "/fractals/hyperbolic-modular-honeycomb/thumb.webp",
     thumbnailFallback: "/fractals/hyperbolic-modular-honeycomb/thumb.png",
-    load: () => import("./hyperbolic-modular-honeycomb/index.js?v=20"),
+    load: () => import("./hyperbolic-modular-honeycomb/index.js?v=21"),
   },
   {
     id: "lwe-lattice-horizon",
@@ -141,7 +141,7 @@ export const fractals = [
       "with an optional Babai vs nearest-site overlay and a clean spectral reciprocal mode.",
     thumbnail: "/fractals/lwe-lattice-horizon/thumb.webp",
     thumbnailFallback: "/fractals/lwe-lattice-horizon/thumb.png",
-    load: () => import("./lwe-lattice-horizon/index.js?v=20"),
+    load: () => import("./lwe-lattice-horizon/index.js?v=21"),
   },
   {
     id: "delay-differential-silk-attractor",
@@ -162,7 +162,7 @@ export const fractals = [
       "after accumulation; DEBUG / D shows the splat density heatmap.",
     thumbnail: "/fractals/delay-differential-silk-attractor/thumb.webp",
     thumbnailFallback: "/fractals/delay-differential-silk-attractor/thumb.png",
-    load: () => import("./delay-differential-silk-attractor/index.js?v=20"),
+    load: () => import("./delay-differential-silk-attractor/index.js?v=21"),
   },
   {
     id: "supersingular-isogeny-expander",
@@ -183,7 +183,7 @@ export const fractals = [
       "MATH mode colors signed log-deviation from that stationary law; DEBUG / D shows wavefront flux and multiplicity.",
     thumbnail: "/fractals/supersingular-isogeny-expander/thumb.webp",
     thumbnailFallback: "/fractals/supersingular-isogeny-expander/thumb.png",
-    load: () => import("./supersingular-isogeny-expander/index.js?v=20"),
+    load: () => import("./supersingular-isogeny-expander/index.js?v=21"),
   },
   {
     id: "fricke-vogt-quasicrystal-cavity",
@@ -202,7 +202,26 @@ export const fractals = [
       "Toggle Cayley cone markers to draw gold ray-space reticles at the four tetrahedral pinch points, breathe C, orbit the cavity, and switch ART ceramic glass, MATH Lyapunov coloring, and a DEBUG step-count heatmap.",
     thumbnail: "/fractals/fricke-vogt-quasicrystal-cavity/thumb.webp",
     thumbnailFallback: "/fractals/fricke-vogt-quasicrystal-cavity/thumb.png",
-    load: () => import("./fricke-vogt-quasicrystal-cavity/index.js?v=20"),
+    load: () => import("./fricke-vogt-quasicrystal-cavity/index.js?v=21"),
+  },
+  {
+    id: "hqc-syndrome-decoding",
+    index: "11",
+    slug: "hqc-syndrome-decoding",
+    title: "HQC / Quasi-Cyclic Syndrome Decoding",
+    subtitle: "Real GF(2) quasi-cyclic Tanner ring with min-sum BP and bit-flip syndrome decoding",
+    year: 2026,
+    author: "Joseph Ball",
+    family: "Post-Quantum / QC Syndrome Decoding",
+    tags: ["webgl2", "3d", "post-quantum", "hqc", "ldpc", "interactive"],
+    summary:
+      "A live WebGL2 instrument for a real rate-1/2 quasi-cyclic code over F_2[X]/(X^n - 1) with H = [rot(h) | I_n]. " +
+      "Systematic, check, and parity nodes sit on three rings; Tanner chords carry min-sum messages while a central error ball tracks |s_res| / n. " +
+      "Switch Min-Sum BP and Gallager bit-flipping, scrub error weight t, click a variable node to flip it, and watch clean decode lock or stall into syndrome chaos. " +
+      "MATH mode paints signed LLRs; DEBUG / D shows the unsatisfied-check heatmap.",
+    thumbnail: "/fractals/hqc-syndrome-decoding/thumb.webp",
+    thumbnailFallback: "/fractals/hqc-syndrome-decoding/thumb.png",
+    load: () => import("./hqc-syndrome-decoding/index.js?v=21"),
   },
 ];
 

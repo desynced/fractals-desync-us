@@ -3,14 +3,14 @@
  * and embed=1 presentation mode. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { getActiveHashState } from "./hash-state.js?v=35";
-import { scopeFor } from "./math-scope.js?v=35";
-import { mountGuidedTour } from "./guided-tour.js?v=35";
-import { tourPresentationKeys } from "./tour-engine.js?v=35";
+import { getActiveHashState } from "./hash-state.js?v=36";
+import { scopeFor } from "./math-scope.js?v=36";
+import { mountGuidedTour } from "./guided-tour.js?v=36";
+import { tourPresentationKeys } from "./tour-engine.js?v=36";
 
 export const RECIPE_SCHEMA = "fractals.desync.us/recipe/v1";
 export const RECIPE_SCHEMA_VERSION = 1;
-export const RECIPE_VERSION = "v35";
+export const RECIPE_VERSION = "v36";
 
 const ZOOM_BOUNDS = {
   "twin-spiral-kleinian-column": [0.45, 24.0],
@@ -293,7 +293,11 @@ function mountMathScope(host, slug, signal) {
     "<p>" + data.disclosure + "</p>" +
     "<h3>Primary references</h3>" +
     "<ul>" + cites + "</ul>" +
-    "<p class=\"math-scope-license\">Educational prose in this drawer is licensed CC BY 4.0. See LICENSE-CONTENT. Viewer code is MIT. See LICENSE.</p>";
+    "<p class=\"math-scope-license\">Educational prose in this drawer is licensed CC BY 4.0. See LICENSE-CONTENT. Viewer code is MIT. See LICENSE.</p>" +
+    "<p class=\"math-scope-report\"><a href=\"https://github.com/desynced/fractals-desync-us/issues/new?template=mathematical-issue.yml&amp;title=" +
+    encodeURIComponent("Mathematical issue: " + data.index + " " + data.title) +
+    "&amp;entry=" + encodeURIComponent(data.index + " " + data.title) +
+    "\">[ report mathematical issue ]</a></p>";
 
   const setOpen = (open) => {
     drawer.hidden = !open;

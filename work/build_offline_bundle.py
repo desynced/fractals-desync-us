@@ -74,6 +74,11 @@ def check_zip(dest):
             "app.js",
             "fractals/engine.js",
             "fractals/a11y.js",
+            "fractals/tour-engine.js",
+            "fractals/tours-data.js",
+            "doc-theme.css",
+            "doc-theme.js",
+            "notebooks/verify_isogenies.sage",
         ]
         missing = [n for n in needed if n not in names]
         if missing:

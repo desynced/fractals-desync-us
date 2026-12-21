@@ -9,7 +9,7 @@ authors:
 url: "https://fractals.desync.us"
 repository-code: "https://github.com/desynced/fractals-desync-us"
 date-released: "2026-12-21"
-version: "1.0.0"
+version: "1.1.0"
 doi: "10.5281/zenodo.25496500"
 license: MIT
 abstract: "Interactive WebGL2 directory of 14 mathematical instruments spanning geometry, dynamics, post-quantum lattices, coding, isogenies, and multivariate trapdoors."
@@ -18,3 +18,7 @@ keywords:
   - WebGL2
   - post-quantum
   - visualization
+  - zero-knowledge
+  - isogenies
+  - dynamical-systems
+  - computational-mathematics

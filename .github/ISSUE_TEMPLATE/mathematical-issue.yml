@@ -1,0 +1,52 @@
+name: Mathematical issue
+description: Report a mathematical discrepancy in an instrument, invariant, lab, or classroom claim.
+title: "Mathematical issue: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for mathematical corrections. Include a reproducible recipe when you can.
+        Plain ASCII is preferred in the report text.
+  - type: input
+    id: entry
+    attributes:
+      label: Entry number / instrument name
+      description: Example: 09 Supersingular Isogeny Expander
+      placeholder: "09 Supersingular Isogeny Expander"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Software version / commit SHA
+      description: Example: v1.1.0 or a 7-40 character git SHA
+      placeholder: "v1.1.0 / d7428f2"
+    validations:
+      required: true
+  - type: textarea
+    id: recipe
+    attributes:
+      label: Reproducible parameter recipe
+      description: Paste the [ copy recipe ] JSON or the URL hash.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed mathematical behavior
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected mathematical behavior
+    validations:
+      required: true
+  - type: textarea
+    id: literature
+    attributes:
+      label: Literature reference / proof sketch
+      description: Paper, theorem number, or a short proof sketch.
+    validations:
+      required: false

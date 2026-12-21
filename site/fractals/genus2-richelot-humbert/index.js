@@ -2,7 +2,7 @@
  * Every fractal module exports: mount(host, opts) -> { unmount() }, plus presets / defaults / controls.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { mount as mountHumbert, DEFAULTS, VIEW_PRESETS } from "./humbert.js?v=35";
+import { mount as mountHumbert, DEFAULTS, VIEW_PRESETS } from "./humbert.js?v=36";
 
 export const defaults = DEFAULTS;
 export const presets = { views: VIEW_PRESETS };

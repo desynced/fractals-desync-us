@@ -1,0 +1,14 @@
+name: verify-sagemath
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  sage:
+    runs-on: ubuntu-latest
+    container: sagemath/sagemath:10.10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run independent SageMath isogeny cross-check
+        run: sage notebooks/verify_isogenies.sage

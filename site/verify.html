@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="slate">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -38,7 +38,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=35">
+<link rel="stylesheet" href="/styles.css?v=36">
+<link rel="stylesheet" href="/doc-theme.css?v=36">
 <style>
   body.verify-page { overflow: auto; }
   .verify-wrap {
@@ -80,19 +81,26 @@
   <nav class="topbar-route" aria-label="Breadcrumb">
     <a href="/">fractals.desync.us</a><span class="sep">/</span><span class="route-here">verify</span>
   </nav>
-  <span class="topbar-count">v34</span>
+  <div class="topbar-count">
+    <div class="theme-toggle" role="group" aria-label="Document theme">
+      <button type="button" data-theme-set="slate" aria-pressed="true">Slate</button>
+      <button type="button" data-theme-set="paper" aria-pressed="false">Paper</button>
+      <button type="button" data-theme-set="terminal" aria-pressed="false">Terminal</button>
+    </div>
+  </div>
 </header>
 <main class="verify-wrap">
   <section class="verify-card">
     <h1>verify / mathematical invariants</h1>
-    <p>This page runs the same <code>site/fractals/invariants.js</code> suite used by the Node CI runner. Source revision <code>?v=35</code>.</p>
-    <p id="buildStamp">asset v34 / commit pending / verificationSchemaVersion 1</p>
+    <p>This page runs the same <code>site/fractals/invariants.js</code> suite used by the Node CI runner. Source revision <code>?v=36</code>.</p>
+    <p id="buildStamp">asset v36 / commit pending / verificationSchemaVersion 1</p>
     <p>Passing invariant tests provide reproducible verification of these specific mathematical properties, not formal proof of complete algorithmic correctness.</p>
     <p>Exact algebraic identity means a mathematical theorem, such as det(B) = 1, I(T(x)) = I(x), s = H e^T over GF(2), FRI degree-halving, and U^T P_i U = 0. Finite-precision numerical evaluation means IEEE-754 float64 on this CPU suite and WebGL2 float32 in the live shaders.</p>
     <p class="verify-note">100% client-side execution with zero tracking or accounts reduces privacy friction for classroom and lecture use. That local execution does not automatically waive every university's institutional review.</p>
-    <p class="verify-nav"><a href="/">index</a> <a href="/teach">/teach</a> <a href="/labs">/labs</a> <a href="/notebooks/verify_reference.ipynb">verify_reference.ipynb</a></p>
-    <p>Verification Layer labels: Shared CPU Generator, Analytic CPU Check, and Shader / GPU Render. Independent Python cross-check: <a href="/notebooks/verify_reference.ipynb">notebooks/verify_reference.ipynb</a>.</p>
-    <p class="verify-note" id="sageScopeNote">Entries 09 (Supersingular Isogeny Expander) and 13 (Genus-2 Richelot Humbert) currently pass internal consistency and reference checks and are awaiting independent SageMath cross-validation in a post-v1.0.0 pass.</p>
+    <p class="verify-nav"><a href="/">index</a> <a href="/teach">/teach</a> <a href="/labs">/labs</a> <a href="/notebooks/verify_reference.ipynb">verify_reference.ipynb</a> <a href="/notebooks/verify_isogenies.sage">verify_isogenies.sage</a> <a href="https://github.com/desynced/fractals-desync-us/issues/new?template=mathematical-issue.yml">[ report mathematical issue ]</a></p>
+    <p>Verification Layer labels: Shared CPU Generator, Analytic CPU Check, and Shader / GPU Render. Independent Python cross-check: <a href="/notebooks/verify_reference.ipynb">notebooks/verify_reference.ipynb</a>. SageMath script: <a href="/notebooks/verify_isogenies.sage">notebooks/verify_isogenies.sage</a>.</p>
+    <p class="verify-note" id="sageScopeNote">REFERENCE MATCH 09: local independent Python F_p^2 rebuild of the directed Phi_2 multigraph for p in {419, 1019, 1787, 2531}; tested fields are vertex counts 36, 86, 150, 212, out-degree 3 with multiplicity, self-loops and parallel edges, connectivity, Hasse vanishing, weighted reciprocity A_uv / |Aut(E_u)| == A_vu / |Aut(E_v)| without requiring A == A^T, and Aut-weighted stationary pi with generic 1, j=1728 1/2, j=0 1/3. The JS suite checks |V| and 3 neighbor slots. Viewer TV(t) = 0.5 * sum_v |mu_t(v) - pi(v)| uses that Aut-weighted pi, not the uniform law. JS stores directed neighbor slots with multiplicity; the rendered edge list is a symmetrized undirected multigraph built from those slots. SageMath script notebooks/verify_isogenies.sage is pinned to sagemath/sagemath:10.10; this workspace verified the Python F_p^2 rebuild locally.</p>
+    <p class="verify-note" id="richelotScopeNote">REFERENCE MATCH 13: selected discrete Richelot (2,2)-isogeny kernel fixtures, 15 pair-partitions, Cartier-Manin seed checks, codomain classifications, and delta = 0 splitting detection. Local verification used the independent Python F_p^2 fixture check; notebooks/verify_isogenies.sage is the pinned SageMath implementation of the same fixture scope and does not regenerate the full live Richelot graph. Discrete algebraic Richelot (2,2)-isogeny transitions and delta = 0 splitting detection cross-checked in SageMath; 3D geometric rendering remains schematic. Reference: Florit and Smith, An Atlas of the Richelot Isogeny Graph, IACR ePrint 2021/013.</p>
 
     <h2>Scope classification</h2>
     <p>Each live entry is classified as one or more of: Analytic / exact algebra, Numerical regression or numerical model, and Artistic / schematic representation.</p>
@@ -127,6 +135,7 @@
     </table>
   </section>
 </main>
-<script type="module" src="/verify.js?v=35"></script>
+<script type="module" src="/doc-theme.js?v=36"></script>
+<script type="module" src="/verify.js?v=36"></script>
 </body>
 </html>

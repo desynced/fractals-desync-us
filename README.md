@@ -36,6 +36,8 @@ URL slugs stay stable. Index cards keep the original entry numbers.
 - `/verify` runs the shared invariant suite in the browser and can download a JSON report.
 - `/labs` has four printable 1-page mini-labs for entries 09, 11, 12, and 14, plus a course-alignment table.
 - `/notebooks/verify_reference.ipynb` is the downloadable independent Python reference verifier.
+- `/notebooks/verify_isogenies.sage` is the downloadable SageMath isogeny cross-check for entries 09 and 13.
+- `/teach`, `/labs`, and `/verify` default to the Slate document theme. Switch with the header toggle or `?theme=slate`, `?theme=paper`, or `?theme=terminal`. Theme state is in-memory plus the query string only.
 
 ## Offline classroom mode
 
@@ -55,13 +57,14 @@ Then open `http://127.0.0.1:8000/`. Do not open `index.html` as a `file://` URL.
 python3 -m http.server 8000 --directory site
 ```
 
-Open `http://127.0.0.1:8000/`. Asset URLs use `?v=35`.
+Open `http://127.0.0.1:8000/`. Asset URLs use `?v=36`.
 
 Invariant CI:
 
 ```bash
 node work/test_invariants.mjs
 python3 notebooks/verify_reference.py
+python3 notebooks/fp2_isogeny_crosscheck.py
 ```
 
 ## License

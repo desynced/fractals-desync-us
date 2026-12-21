@@ -4,12 +4,12 @@
  * HDR optical bloom, AgX tone mapping, and progressive temporal subpixel AA + DoF bokeh.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=27";
-import { createHashState } from "../hash-state.js?v=27";
+import { PANEL_HTML } from "./panel.js?v=28";
+import { createHashState } from "../hash-state.js?v=28";
 import {
   createDrs, nativeDpr, bindStandardHotkeys, exportHiResPNG, stampName,
   toggleFullscreen, injectModePanel, mountChrome, updateHint, GLSL_HEAT, GLSL_AGX,
-} from "../engine.js?v=27";
+} from "../engine.js?v=28";
 
 export const VIEW_PRESETS = [
   { name: "Infinite Nave",    zOff: 0.0,  xOff: 0.00, yOff: 0.00, yaw: 0.00,  pitch: 0.02, zoom: 1.00, focus: 2.65 },
@@ -319,9 +319,9 @@ void main() {
   float fovScale = 1.15 * uZoom;
   vec3 rd = normalize(lookDir * fovScale + right * uv.x + up * uv.y);
 
-  // Thin-lens Depth of Field bokeh during progressive refinement
+  // Thin-lens Depth of Field bokeh during progressive refinement. ART only.
   float focusD = (uFocusDist > 0.05) ? uFocusDist : uFocus;
-  if (uSample > 0 && uAperture > 0.005) {
+  if (uMode == 0 && uHeat == 0 && uSample > 0 && uAperture > 0.005) {
     float h = hash21(frag * 0.73 + float(uSample) * 31.7);
     float a = 6.28318 * fract(halton(uSample + 1, 5) + h);
     float r = sqrt(fract(halton(uSample + 1, 7) + h * 1.414));
@@ -584,6 +584,7 @@ uniform int uIsFloat;
 uniform int uBypassTone;
 uniform int uSample;
 uniform int uMode;
+uniform int uHeat;
 
 vec3 decodeHdr(vec3 c) {
   if (uIsFloat == 1) return c;
@@ -596,6 +597,18 @@ ${GLSL_HEAT}
 void main() {
   vec2 d = vUv - 0.5;
   float r2 = dot(d, d);
+
+  if (uBypassTone == 1) {
+    // MATH / DEBUG: diagnostic ramps straight to the canvas, no bloom, CA, DoF, vignette, or AgX.
+    vec3 col = decodeHdr(texture(uSceneTex, vUv).rgb);
+    col = clamp(col, 0.0, 1.0);
+    if (uMode == 1 && uHeat == 0) {
+      col = pow(col, vec3(1.0 / 2.2));
+    }
+    fragColor = vec4(col, 1.0);
+    return;
+  }
+
   // Subtle optical radial chromatic aberration near lens periphery
   vec2 caOff = d * (0.0042 * uBloom * r2);
   vec3 scene;
@@ -624,14 +637,6 @@ void main() {
 
   vec3 bloom = decodeHdr(texture(uBloomTex, vUv).rgb);
   vec3 col = scene + bloom * (0.38 * uBloom * uBloom + 0.18 * uBloom);
-
-  if (uBypassTone == 1) {
-    // MATH / DEBUG: diagnostic ramps straight to sRGB, no bloom, CA, vignette, or AgX.
-    col = clamp(col, 0.0, 1.0);
-    col = pow(col, vec3(1.0 / 2.2));
-    fragColor = vec4(col, 1.0);
-    return;
-  }
 
   // Cinematic optical vignette
   float vig = 1.0 - 0.42 * r2;
@@ -744,7 +749,7 @@ void main() {
   ]);
   const UBH = getUniforms(progBloomH, ["uTex","uTexelSize","uIsFloat","uBloom"]);
   const UBV = getUniforms(progBloomV, ["uTex","uTexelSize","uIsFloat"]);
-  const UC  = getUniforms(progComp,   ["uSceneTex","uBloomTex","uBloom","uAperture","uFocusDist","uResolution","uIsFloat","uBypassTone","uSample","uMode"]);
+  const UC  = getUniforms(progComp,   ["uSceneTex","uBloomTex","uBloom","uAperture","uFocusDist","uResolution","uIsFloat","uBypassTone","uSample","uMode","uHeat"]);
 
   // Detect float render target support cleanly with RGBA8 fallback
   const hasFloatExt = !!(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"));
@@ -923,28 +928,31 @@ void main() {
       sampleCount = 1;
     }
 
-    // Pass 2A: Half-res Bright-Pass + Horizontal Gaussian Bloom
-    gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFbo[0]);
-    gl.viewport(0, 0, bloomW, bloomH);
-    gl.useProgram(progBloomH);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, accumTex[accumRead]);
-    gl.uniform1i(UBH.uTex, 0);
-    gl.uniform2f(UBH.uTexelSize, 1.0 / bloomW, 1.0 / bloomH);
-    gl.uniform1i(UBH.uIsFloat, useFloatFbo ? 1 : 0);
-    gl.uniform1f(UBH.uBloom, (visMode == 1 || visMode == 2 || heatOn) ? 0.0 : state.bloom);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const opticsOn = visMode === 0 && !heatOn;
 
-    // Pass 2B: Half-res Vertical Gaussian Bloom
-    gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFbo[1]);
-    gl.viewport(0, 0, bloomW, bloomH);
-    gl.useProgram(progBloomV);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, bloomTex[0]);
-    gl.uniform1i(UBV.uTex, 0);
-    gl.uniform2f(UBV.uTexelSize, 1.0 / bloomW, 1.0 / bloomH);
-    gl.uniform1i(UBV.uIsFloat, useFloatFbo ? 1 : 0);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // Pass 2: separable bloom. MATH / DEBUG skip both bloom draws.
+    if (opticsOn) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFbo[0]);
+      gl.viewport(0, 0, bloomW, bloomH);
+      gl.useProgram(progBloomH);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, accumTex[accumRead]);
+      gl.uniform1i(UBH.uTex, 0);
+      gl.uniform2f(UBH.uTexelSize, 1.0 / bloomW, 1.0 / bloomH);
+      gl.uniform1i(UBH.uIsFloat, useFloatFbo ? 1 : 0);
+      gl.uniform1f(UBH.uBloom, state.bloom);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFbo[1]);
+      gl.viewport(0, 0, bloomW, bloomH);
+      gl.useProgram(progBloomV);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, bloomTex[0]);
+      gl.uniform1i(UBV.uTex, 0);
+      gl.uniform2f(UBV.uTexelSize, 1.0 / bloomW, 1.0 / bloomH);
+      gl.uniform1i(UBV.uIsFloat, useFloatFbo ? 1 : 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
 
     // Pass 3: Optical Composite to Screen
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -956,7 +964,6 @@ void main() {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, bloomTex[1]);
     gl.uniform1i(UC.uBloomTex, 1);
-    const opticsOn = visMode === 0 && !heatOn;
     gl.uniform1f(UC.uBloom, opticsOn ? state.bloom : 0.0);
     gl.uniform1f(UC.uAperture, state.aperture);
     gl.uniform1f(UC.uFocusDist, state.focusDist);
@@ -965,6 +972,7 @@ void main() {
     gl.uniform1i(UC.uBypassTone, opticsOn ? 0 : 1);
     gl.uniform1i(UC.uSample, sIdx);
     gl.uniform1i(UC.uMode, visMode | 0);
+    gl.uniform1i(UC.uHeat, heatOn ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     updateRefineUI();

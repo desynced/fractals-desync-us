@@ -4,13 +4,13 @@
  * accumulated volumetric light shafts.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=27";
-import { createHashState } from "../hash-state.js?v=27";
+import { PANEL_HTML } from "./panel.js?v=28";
+import { createHashState } from "../hash-state.js?v=28";
 import {
   createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=27";
+} from "../engine.js?v=28";
 
 export const VIEW_PRESETS = [
   { name: "Cathedral Nave", dist: 5.35, yaw: 0.56, pitch: 0.30, target: [0.0, 0.0, 0.0] },
@@ -384,8 +384,8 @@ void main() {
     col = pal.fogCol * 0.35;
   }
 
-  // Add volumetric light shafts & arch glow. MATH skips glow washout.
-  if (uMode != 1) {
+  // Add volumetric light shafts & arch glow. MATH / DEBUG skip glow washout.
+  if (uMode == 0 && uHeat == 0) {
     col += pal.glowCol * glowAcc * 0.52 * uGlow;
     col += mix(pal.glowCol, pal.rim, 0.35) * shaftAcc * 1.05 * uGlow;
   }
@@ -397,6 +397,7 @@ void main() {
   }
 
   if (uMode == 1) {
+    // MATH: diagnostic ramps straight to sRGB, no ACES or vignette.
     col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
     fragColor = vec4(col, 1.0);
     return;

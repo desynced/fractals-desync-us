@@ -5,13 +5,13 @@
  * a slice. Ford spheres and a cusp horosphere sit on the ideal boundary.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=27";
-import { createHashState } from "../hash-state.js?v=27";
+import { PANEL_HTML } from "./panel.js?v=28";
+import { createHashState } from "../hash-state.js?v=28";
 import {
   createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=27";
+} from "../engine.js?v=28";
 
 export const VIEW_PRESETS = [
   { name: "Arch Nave",      dist: 3.55, yaw: 0.00, pitch: 0.22, target: [0.00, 0.55, 0.98], group: 0, cusp: 0.52 },
@@ -385,8 +385,11 @@ void main() {
     col = mix(lit, bg, clamp(fog, 0.0, 0.88));
   }
 
-  col += pal.glowCol * glowAcc * 0.28 * uGlow;
-  col += mix(pal.glowCol, pal.rim, 0.40) * cuspAcc * 0.55 * uGlow;
+  // ART keeps volumetric glow; MATH / DEBUG skip it so false-color and heat stay readable.
+  if (uMode == 0 && uHeat == 0) {
+    col += pal.glowCol * glowAcc * 0.28 * uGlow;
+    col += mix(pal.glowCol, pal.rim, 0.40) * cuspAcc * 0.55 * uGlow;
+  }
 
   if (uMode == 1) {
     // MATH is applied after base lighting / fog / glow so later writes cannot hide it.
@@ -432,6 +435,8 @@ void main() {
       float contour = 1.0 - smoothstep(0.0, aa * 1.35, dOct);
       mathCol += vec3(0.42, 0.78, 0.95) * contour * 0.20;
     }
+    // MATH: diagnostic ramps straight to sRGB, no ACES or vignette.
+    mathCol = pow(clamp(mathCol, 0.0, 1.0), vec3(1.0 / 2.2));
     fragColor = vec4(mathCol, 1.0);
     return;
   }

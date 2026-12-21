@@ -4,13 +4,13 @@
  * and continuous 4D seed/W-slice morphing.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=27";
-import { createHashState } from "../hash-state.js?v=27";
+import { PANEL_HTML } from "./panel.js?v=28";
+import { createHashState } from "../hash-state.js?v=28";
 import {
   createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=27";
+} from "../engine.js?v=28";
 
 export const VIEW_PRESETS = [
   { name: "Hero Sculpture", dist: 3.10, yaw: 0.62, pitch: 0.26, target: [0.52, 0.0, 0.0] },
@@ -396,10 +396,10 @@ void main() {
 
       col = mix(chromeCol, glassCol, clamp(uGlass, 0.0, 1.0));
 
-      if (uAbsorb > 0.001) {
-        // mapFast is an unsigned DE, so hd > 0 everywhere and a hard interior
-        // test never accumulates thickness. March the refracted ray and score
-        // occupancy with a smooth density against the unsigned DE.
+      if (uMode == 0 && uAbsorb > 0.001) {
+        // ART only: mapFast is an unsigned DE, so hd > 0 everywhere and a hard
+        // interior test never accumulates thickness. March the refracted ray
+        // and score occupancy with a smooth density against the unsigned DE.
         vec3 absorbDir = refr;
         if (dot(absorbDir, absorbDir) < 1e-6) absorbDir = rd;
         float thickness = 0.0;
@@ -434,8 +434,8 @@ void main() {
     }
   }
 
-  // Subtle luminous atmospheric aura around thin 4D edges. MATH skips glow wash.
-  if (uMode != 1) col += pal.sssGlow * haloAcc * (0.18 * uGlass);
+  // Subtle luminous atmospheric aura around thin 4D edges. MATH / DEBUG skip glow wash.
+  if (uMode == 0 && uHeat == 0) col += pal.sssGlow * haloAcc * (0.18 * uGlass);
 
   if (uHeat == 1 || uMode == 2) {
     col = heatRamp(float(gSteps) / float(max(maxSteps, 1)));
@@ -444,6 +444,7 @@ void main() {
   }
 
   if (uMode == 1) {
+    // MATH: diagnostic ramps straight to sRGB, no ACES or vignette.
     col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
     fragColor = vec4(col, 1.0);
     return;

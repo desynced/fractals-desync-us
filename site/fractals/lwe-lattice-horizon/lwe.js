@@ -7,12 +7,12 @@
  *   - Multi-pass RGBA16F HDR optical pipeline: reflections, chromatic dispersion, separable bloom, ACES, 32x progressive DoF.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=27";
-import { createHashState } from "../hash-state.js?v=27";
+import { PANEL_HTML } from "./panel.js?v=28";
+import { createHashState } from "../hash-state.js?v=28";
 import {
   createDrs, nativeDpr, bindStandardHotkeys, exportHiResPNG, stampName,
   toggleFullscreen, injectModePanel, mountChrome, updateHint, GLSL_HEAT, buildLweBasis,
-} from "../engine.js?v=27";
+} from "../engine.js?v=28";
 
 export const PRESETS = [
   { name: "Quantum Horizon",    dualMix: 0.0, sigma: 0.28, skew: 0.45, modQ: 0.65, bloom: 1.05, zoom: 1.00, yaw: 0.14,  pitch: -0.06, focus: 3.4 },
@@ -534,7 +534,7 @@ void main() {
   vec3 rd = normalize(lookDir * fovScale + right * uv.x + up * uv.y);
 
   float dofAmt = clamp(uBloom * 0.55, 0.0, 1.1);
-  if (uSample > 0 && dofAmt > 0.01) {
+  if (uMode == 0 && uHeat == 0 && uSample > 0 && dofAmt > 0.01) {
     float h = hash21(frag * 0.73 + float(uSample) * 31.7);
     float a = 6.28318 * fract(halton(uSample + 1, 5) + h);
     float r = sqrt(fract(halton(uSample + 1, 7) + h * 1.414));
@@ -677,9 +677,6 @@ void main() {
       float shade = ao * (0.24 + 0.58 * diff1 + 0.18 * diff2);
       mathCol *= shade;
       col = mathCol;
-      // Depth fog AFTER MATH shading so mid-ground and distant facets recede.
-      vec3 mathFog = vec3(0.010, 0.016, 0.038);
-      col = mix(col, mathFog, clamp(fogAmt, 0.0, 0.97));
     } else {
       vec3 horizon = envHorizon(rd, fogCol, latticeCol, noiseCol);
       col = mix(col, horizon, clamp(fogAmt, 0.0, 0.97));
@@ -777,6 +774,9 @@ uniform sampler2D uSceneTex;
 uniform sampler2D uBloomTex;
 uniform float uBloom;
 uniform int uIsFloat;
+uniform int uBypassTone;
+uniform int uMode;
+uniform int uHeat;
 
 vec3 decodeHdr(vec3 c) { return (uIsFloat == 1) ? c : (c / max(1.0 - c, 0.002)); }
 
@@ -788,6 +788,18 @@ vec3 acesFilm(vec3 x) {
 void main() {
   vec2 d = vUv - 0.5;
   float r2 = dot(d, d);
+
+  if (uBypassTone == 1) {
+    // MATH / DEBUG: diagnostic ramps straight to the canvas, no bloom, CA, vignette, or ACES.
+    vec3 col = decodeHdr(texture(uSceneTex, vUv).rgb);
+    col = clamp(col, 0.0, 1.0);
+    if (uMode == 1 && uHeat == 0) {
+      col = pow(col, vec3(1.0 / 2.2));
+    }
+    fragColor = vec4(col, 1.0);
+    return;
+  }
+
   vec2 caOff = d * (0.0044 * uBloom * r2);
   vec3 scene;
   scene.r = decodeHdr(texture(uSceneTex, clamp(vUv + caOff, 0.001, 0.999)).rgb).r;
@@ -901,7 +913,7 @@ void main() {
   ]);
   const UBH = getUniforms(progBloomH, ["uTex","uTexelSize","uIsFloat","uBloom"]);
   const UBV = getUniforms(progBloomV, ["uTex","uTexelSize","uIsFloat"]);
-  const UC  = getUniforms(progComp,   ["uSceneTex","uBloomTex","uBloom","uIsFloat"]);
+  const UC  = getUniforms(progComp,   ["uSceneTex","uBloomTex","uBloom","uIsFloat","uBypassTone","uMode","uHeat"]);
 
   const hasFloatExt = !!(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"));
   let useFloatFbo = hasFloatExt;
@@ -1075,29 +1087,31 @@ void main() {
     accumRead = writeIdx;
     sampleCount = stepSample ? Math.min(sampleCount + 1, MAX_SAMPLES) : 1;
 
-    // Pass 2A: Half-res Bright-Pass + Horizontal Gaussian Bloom
-    gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFbo[0]);
-    gl.viewport(0, 0, bloomW, bloomH);
-    gl.useProgram(progBloomH);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, accumTex[accumRead]);
-    gl.uniform1i(UBH.uTex, 0);
-    gl.uniform2f(UBH.uTexelSize, 1.0 / bloomW, 1.0 / bloomH);
-    gl.uniform1i(UBH.uIsFloat, useFloatFbo ? 1 : 0);
     const opticsOn = visMode === 0 && !heatOn;
-    gl.uniform1f(UBH.uBloom, opticsOn ? state.bloom : 0.0);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    // Pass 2B: Half-res Vertical Gaussian Bloom
-    gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFbo[1]);
-    gl.viewport(0, 0, bloomW, bloomH);
-    gl.useProgram(progBloomV);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, bloomTex[0]);
-    gl.uniform1i(UBV.uTex, 0);
-    gl.uniform2f(UBV.uTexelSize, 1.0 / bloomW, 1.0 / bloomH);
-    gl.uniform1i(UBV.uIsFloat, useFloatFbo ? 1 : 0);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // Pass 2: separable bloom. MATH / DEBUG skip both bloom draws.
+    if (opticsOn) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFbo[0]);
+      gl.viewport(0, 0, bloomW, bloomH);
+      gl.useProgram(progBloomH);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, accumTex[accumRead]);
+      gl.uniform1i(UBH.uTex, 0);
+      gl.uniform2f(UBH.uTexelSize, 1.0 / bloomW, 1.0 / bloomH);
+      gl.uniform1i(UBH.uIsFloat, useFloatFbo ? 1 : 0);
+      gl.uniform1f(UBH.uBloom, state.bloom);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFbo[1]);
+      gl.viewport(0, 0, bloomW, bloomH);
+      gl.useProgram(progBloomV);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, bloomTex[0]);
+      gl.uniform1i(UBV.uTex, 0);
+      gl.uniform2f(UBV.uTexelSize, 1.0 / bloomW, 1.0 / bloomH);
+      gl.uniform1i(UBV.uIsFloat, useFloatFbo ? 1 : 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
 
     // Pass 3: Optical Composite to Screen
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1111,6 +1125,9 @@ void main() {
     gl.uniform1i(UC.uBloomTex, 1);
     gl.uniform1f(UC.uBloom, opticsOn ? state.bloom : 0.0);
     gl.uniform1i(UC.uIsFloat, useFloatFbo ? 1 : 0);
+    gl.uniform1i(UC.uBypassTone, opticsOn ? 0 : 1);
+    gl.uniform1i(UC.uMode, visMode | 0);
+    gl.uniform1i(UC.uHeat, heatOn ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     updateRefineUI();

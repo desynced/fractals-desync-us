@@ -10,7 +10,7 @@ import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SITE = os.path.join(ROOT, "site")
-ASSET_V = "29"
+ASSET_V = "30"
 
 ENTRIES = [
     {
@@ -191,10 +191,11 @@ BODY = """<body>
       </div>
       <div class="dir-groups" id="dirGroups"></div>
       <div class="dir-lineage" id="dirLineage" hidden>
+        <p class="lineage-swipe" id="lineageSwipe">Swipe sideways to pan map</p>
         <div class="lineage-scroll" id="lineageScroll"></div>
-        <p class="lineage-legend" id="lineageLegend">Hover or focus a node to read why connected entries relate.</p>
+        <div class="lineage-legend" id="lineageLegend">Hover or focus a node to read why connected entries relate.</div>
       </div>
-      <p class="dir-foot" id="dirFoot"><span class="keys">up / down</span> or <span class="keys">j k</span> to move / <span class="keys">Enter</span> to open / drag to pan / scroll to zoom</p>
+      <p class="dir-foot" id="dirFoot"><span class="keys">up / down</span> or <span class="keys">j k</span> to move / <span class="keys">Enter</span> to open / 14 live WebGL2 pieces | ART / MATH / DEBUG modes | zero tracking</p>
       <p class="dir-foot" id="dirPrivacy">Privacy: zero cookies, zero analytics, zero third-party requests - runs 100%% locally in your browser.</p>
     </div>
   </section>

@@ -1,7 +1,7 @@
 /* fractals.desync.us - directory index + SPA router with FLIP transitions. */
-import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=29";
-import { clearHash } from "./fractals/hash-state.js?v=29";
-import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor } from "./fractals/lineage.js?v=29";
+import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=30";
+import { clearHash } from "./fractals/hash-state.js?v=30";
+import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=30";
 
 const $ = (id) => document.getElementById(id);
 const indexEl = $("index"), stage = $("stage"), flip = $("flip"), flipImg = flip.querySelector("img");
@@ -53,6 +53,42 @@ function writeIndexURL(push) {
     if (push) history.pushState(history.state, "", next);
     else history.replaceState(history.state, "", next);
   } catch (_) {}
+}
+
+function indexQueryNeedsClean() {
+  const params = new URLSearchParams(location.search);
+  const rawTrack = params.get("track");
+  const rawView = params.get("view");
+  if (rawTrack != null && TRACK_IDS.indexOf(rawTrack) < 0) return true;
+  if (rawView != null && rawView !== "lineage") return true;
+  return false;
+}
+
+function normalizeIndexURL() {
+  if (!indexQueryNeedsClean()) return;
+  const next = indexURL(activeTrack, activeView);
+  try { history.replaceState(history.state, "", next); } catch (_) {}
+}
+
+function scrollLineageIntoView() {
+  if (!dirLineage || dirLineage.hidden) return;
+  const behavior = reduceMotion.matches ? "auto" : "smooth";
+  const run = () => {
+    try { dirLineage.scrollIntoView({ behavior, block: "nearest" }); } catch (_) {
+      try { dirLineage.scrollIntoView(true); } catch (__) {}
+    }
+    const scroller = dirLineage.closest(".terminal-content");
+    if (!scroller) return;
+    const box = dirLineage.getBoundingClientRect();
+    const view = scroller.getBoundingClientRect();
+    if (box.top > view.top + 12 || box.bottom < view.top + 48) {
+      const nextTop = scroller.scrollTop + (box.top - view.top) - 8;
+      try { scroller.scrollTo({ top: Math.max(0, nextTop), behavior }); } catch (_) {
+        scroller.scrollTop = Math.max(0, nextTop);
+      }
+    }
+  };
+  requestAnimationFrame(() => requestAnimationFrame(run));
 }
 
 function countFor(trackId) {
@@ -190,11 +226,12 @@ function setTrack(track, { syncURL = true, push = false } = {}) {
   if (syncURL) writeIndexURL(push);
 }
 
-function setView(view, { syncURL = true, push = false } = {}) {
+function setView(view, { syncURL = true, push = false, scroll = false } = {}) {
   const next = view === "lineage" ? "lineage" : "grid";
   activeView = next;
   applyViewChrome();
   if (syncURL) writeIndexURL(push);
+  if (scroll && next === "lineage") scrollLineageIntoView();
 }
 
 function ensureSlugVisible(slug) {
@@ -230,7 +267,7 @@ function bindFilters() {
   dirFilters.addEventListener("click", (e) => {
     const btn = e.target.closest(".dir-pill");
     if (!btn || busy) return;
-    setTrack(btn.dataset.track, { syncURL: true, push: false });
+    setTrack(btn.dataset.track, { syncURL: true, push: true });
     btn.focus({ preventScroll: true });
   });
   dirFilters.addEventListener("keydown", (e) => {
@@ -245,7 +282,7 @@ function bindFilters() {
     if (next < 0) return;
     e.preventDefault();
     e.stopPropagation();
-    setTrack(pills[next].dataset.track, { syncURL: true });
+    setTrack(pills[next].dataset.track, { syncURL: true, push: true });
     pills[next].focus({ preventScroll: true });
   });
 }
@@ -255,7 +292,7 @@ function bindViews() {
   dirViews.addEventListener("click", (e) => {
     const btn = e.target.closest(".dir-view");
     if (!btn || busy) return;
-    setView(btn.dataset.view, { syncURL: true, push: false });
+    setView(btn.dataset.view, { syncURL: true, push: true, scroll: true });
     btn.focus({ preventScroll: true });
   });
   dirViews.addEventListener("keydown", (e) => {
@@ -270,7 +307,7 @@ function bindViews() {
     if (next < 0) return;
     e.preventDefault();
     e.stopPropagation();
-    setView(btns[next].dataset.view, { syncURL: true });
+    setView(btns[next].dataset.view, { syncURL: true, push: true, scroll: true });
     btns[next].focus({ preventScroll: true });
   });
 }
@@ -482,7 +519,8 @@ async function applyRoute(animateIt) {
     const urlTrack = trackFromURL();
     const urlView = viewFromURL();
     if (urlTrack !== activeTrack) setTrack(urlTrack, { syncURL: false });
-    if (urlView !== activeView) setView(urlView, { syncURL: false });
+    if (urlView !== activeView) setView(urlView, { syncURL: false, scroll: urlView === "lineage" });
+    normalizeIndexURL();
     if (current) await closeToIndex({ animateIt });
     else showIndex(lastOpenedSlug);
     // The directory never carries fractal settings in its URL.
@@ -507,7 +545,8 @@ document.addEventListener("click", (e) => {
   if (busy) return;
   const href = a.getAttribute("href") || "";
   const url = new URL(href, location.href);
-  if (a.classList.contains("card") || a.classList.contains("lineage-node")) {
+  if (a.classList.contains("card") || a.classList.contains("lineage-node") || a.classList.contains("lineage-open")) {
+    if (a.classList.contains("lineage-node") && !previewLineageNode(a)) return;
     history.pushState({ spa: true, from: "index" }, "", url.pathname);
     applyRoute(true);
   } else if (url.pathname === "/") {
@@ -546,7 +585,9 @@ bindFilters();
 bindViews();
 renderIndex();
 history.replaceState(Object.assign({}, history.state || {}, { spa: false }), "", location.href);
+normalizeIndexURL();
 applyRoute(false);
+if (activeView === "lineage") scrollLineageIntoView();
 requestAnimationFrame(() => document.body.classList.add("ready"));
 
 // Debug / test hook
@@ -558,5 +599,5 @@ window.fractalsApp = {
   registry: fractals,
   tracks: TRACKS,
   setTrack: (id) => setTrack(id, { syncURL: true }),
-  setView: (id) => setView(id, { syncURL: true }),
+  setView: (id) => setView(id, { syncURL: true, push: true, scroll: true }),
 };

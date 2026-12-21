@@ -5,8 +5,33 @@
  *   history.replaceState whenever a field changes, so dragging sliders or
  *   orbiting never adds history entries. Default values are omitted.
  * - bindCopy(): wires the [ copy link ] button (flush, copy, show [ copied ]).
+ * - vm=1 / vm=2 serialize MATH / DEBUG view mode; ART omits vm (or vm=0).
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
+
+let visModeHook = null;
+let activeHashState = null;
+
+export function bindVisModeHash(hook) {
+  visModeHook = hook || null;
+}
+
+export function scheduleActiveHash() {
+  if (activeHashState) activeHashState.schedule();
+}
+
+function currentVisMode() {
+  if (!visModeHook || typeof visModeHook.get !== "function") return 0;
+  const m = visModeHook.get() | 0;
+  return m === 1 || m === 2 ? m : 0;
+}
+
+function applyVisModeFromHash(map) {
+  if (!visModeHook || typeof visModeHook.set !== "function") return;
+  let m = 0;
+  if (map && (map.vm === "1" || map.vm === "2")) m = Number(map.vm);
+  visModeHook.set(m);
+}
 
 function currentHash() {
   return (location.hash || "").replace(/^#/, "");
@@ -87,6 +112,8 @@ export function createHashState(opts) {
         if (roundTo(v, dg) !== roundTo(d, dg)) parts.push(f.hash + "=" + fmtNum(v, dg));
       }
     }
+    const vm = currentVisMode();
+    if (vm) parts.push("vm=" + vm);
     return parts.join("&");
   }
 
@@ -118,6 +145,7 @@ export function createHashState(opts) {
       }
     }
     if (opts.afterDecode) opts.afterDecode(map);
+    applyVisModeFromHash(map);
     return map;
   }
 
@@ -225,9 +253,12 @@ export function createHashState(opts) {
     if (timer) { clearTimeout(timer); timer = 0; }
     pending = false;
     if (onHashChange) window.removeEventListener("hashchange", onHashChange);
+    if (activeHashState === api) activeHashState = null;
   }
 
-  return { encode, decode, flush, schedule, watch, shareURL, copyLink, bindCopy, listen, dispose };
+  const api = { encode, decode, flush, schedule, watch, shareURL, copyLink, bindCopy, listen, dispose };
+  activeHashState = api;
+  return api;
 }
 
 // Remove a leftover fractal hash from the address bar (used by the index route).

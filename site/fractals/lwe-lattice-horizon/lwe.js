@@ -7,12 +7,12 @@
  *   - Multi-pass RGBA16F HDR optical pipeline: reflections, chromatic dispersion, separable bloom, ACES, 32x progressive DoF.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=29";
-import { createHashState } from "../hash-state.js?v=29";
+import { PANEL_HTML } from "./panel.js?v=30";
+import { createHashState } from "../hash-state.js?v=30";
 import {
   createDrs, nativeDpr, bindStandardHotkeys, exportHiResPNG, stampName,
   toggleFullscreen, injectModePanel, mountChrome, updateHint, GLSL_HEAT, buildLweBasis,
-} from "../engine.js?v=29";
+} from "../engine.js?v=30";
 
 export const PRESETS = [
   { name: "Quantum Horizon",    dualMix: 0.0, sigma: 0.28, skew: 0.45, modQ: 0.65, bloom: 1.05, zoom: 1.00, yaw: 0.14,  pitch: -0.06, focus: 3.4 },
@@ -1131,6 +1131,7 @@ void main() {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     updateRefineUI();
+    if (chrome) chrome.paintTelemetry();
   }
 
   let lastT = performance.now();
@@ -1251,7 +1252,12 @@ void main() {
     onC: () => { hashState.copyLink($("shareBtn")); },
     onS: () => { saveHiRes(); },
     onExtra: (e) => {
-      if (e.key === "ArrowUp" || e.key === "ArrowDown") { keysHeld.add(e.key); e.preventDefault(); }
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") { keysHeld.add(e.key); e.preventDefault(); return; }
+      const k = (e.key || "").toLowerCase();
+      if (k === "v") {
+        applyPreset((state.preset + 1) % PRESETS.length);
+        toast("Preset: " + PRESETS[state.preset].name);
+      }
     },
   });
   on(window, "keyup", (e) => { keysHeld.delete(e.key); });
@@ -1298,11 +1304,7 @@ void main() {
       { key: "anim", hash: "a", type: "bool" },
     ],
     afterDecode: (map) => {
-      // Backward compatibility: older links used vm=0 / vm=1 for the view mode.
-      if (!("dm" in map) && "vm" in map) {
-        const v = parseFloat(map.vm);
-        if (Number.isFinite(v)) state.dualMix = clamp(Math.round(v), 0, 1);
-      }
+      // vm now stores ART / MATH / DEBUG. Dual mix lives on dm.
       // Older links stored user zoom as a multiplier on the preset zoom.
       if (!("z" in map)) {
         const p = PRESETS[state.preset] || PRESETS[0];

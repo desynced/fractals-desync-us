@@ -9,10 +9,77 @@ import {
   LINEAGE_NODE,
   LINEAGE_NODES,
   LINEAGE_VIEW,
-} from "./registry.js?v=29";
+} from "./registry.js?v=30";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const DEFAULT_LEGEND = "Hover or focus a node to read why connected entries relate.";
+let previewIndex = null;
+let legendHost = null;
+let mapSvg = null;
+
+export function lineageNeedsPreview() {
+  try {
+    if (window.matchMedia("(pointer: coarse)").matches) return true;
+    if (window.innerWidth <= 900 && window.matchMedia("(hover: none)").matches) return true;
+    return false;
+  } catch (_) {
+    return false;
+  }
+}
+
+function slugForIndex(index) {
+  const f = byIndex(index);
+  return f ? f.slug : "";
+}
+
+function paintLegend(index, withOpen) {
+  if (!legendHost) return;
+  if (!index) {
+    previewIndex = null;
+    legendHost.textContent = DEFAULT_LEGEND;
+    return;
+  }
+  const lines = connectedWhy(index);
+  const body = lines.length ? lines.join(" | ") : DEFAULT_LEGEND;
+  if (withOpen) {
+    const slug = slugForIndex(index);
+    legendHost.replaceChildren();
+    const text = document.createElement("span");
+    text.textContent = body + (slug ? " " : "");
+    legendHost.appendChild(text);
+    if (slug) {
+      const a = document.createElement("a");
+      a.className = "lineage-open";
+      a.href = "/" + slug;
+      a.dataset.link = "";
+      a.dataset.slug = slug;
+      a.textContent = "[ Open " + index + " ]";
+      legendHost.appendChild(a);
+    }
+  } else {
+    legendHost.textContent = body;
+  }
+}
+
+export function previewLineageNode(node) {
+  if (!node) return false;
+  const index = node.dataset.index;
+  if (!lineageNeedsPreview()) return true;
+  if (previewIndex === index) return true;
+  previewIndex = index;
+  if (mapSvg) {
+    mapSvg.classList.add("is-focusing");
+    mapSvg.querySelectorAll(".lineage-edge").forEach((edge) => {
+      const on = edge.dataset.a === index || edge.dataset.b === index;
+      edge.classList.toggle("is-hot", on);
+    });
+    mapSvg.querySelectorAll(".lineage-node").forEach((n) => {
+      n.classList.toggle("is-hot", n.dataset.index === index);
+    });
+  }
+  paintLegend(index, true);
+  return false;
+}
 
 const byIndex = (index) => fractals.find((f) => f.index === index) || null;
 
@@ -158,14 +225,18 @@ export function renderLineageMap(host, legendEl) {
   });
   svg.appendChild(nodes);
   host.appendChild(svg);
+  mapSvg = svg;
+  legendHost = legendEl || null;
+  previewIndex = null;
 
-  const setLegend = (text) => {
-    if (legendEl) legendEl.textContent = text || DEFAULT_LEGEND;
-  };
   const clearHot = () => {
+    if (previewIndex && lineageNeedsPreview()) {
+      paintLegend(previewIndex, true);
+      return;
+    }
     svg.classList.remove("is-focusing");
     svg.querySelectorAll(".is-hot").forEach((el) => el.classList.remove("is-hot"));
-    setLegend(DEFAULT_LEGEND);
+    paintLegend(null, false);
   };
   const hotNode = (index) => {
     svg.classList.add("is-focusing");
@@ -173,10 +244,10 @@ export function renderLineageMap(host, legendEl) {
       const on = edge.dataset.a === index || edge.dataset.b === index;
       edge.classList.toggle("is-hot", on);
     });
-    const node = svg.querySelector('.lineage-node[data-index="' + index + '"]');
-    if (node) node.classList.add("is-hot");
-    const lines = connectedWhy(index);
-    setLegend(lines.length ? lines[0] : DEFAULT_LEGEND);
+    svg.querySelectorAll(".lineage-node").forEach((n) => {
+      n.classList.toggle("is-hot", n.dataset.index === index);
+    });
+    paintLegend(index, lineageNeedsPreview());
   };
 
   svg.addEventListener("pointerover", (e) => {
@@ -196,7 +267,7 @@ export function renderLineageMap(host, legendEl) {
     if (!next) clearHot();
   });
 
-  setLegend(DEFAULT_LEGEND);
+  paintLegend(null, false);
   return svg;
 }
 

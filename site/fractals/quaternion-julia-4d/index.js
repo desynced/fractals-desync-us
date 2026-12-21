@@ -2,7 +2,7 @@
  * Every fractal module exports: mount(host, opts) -> { unmount() }, plus presets / defaults / controls.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { mount as mountQuaternion, DEFAULTS, VIEW_PRESETS } from "./quaternion.js?v=24";
+import { mount as mountQuaternion, DEFAULTS, VIEW_PRESETS } from "./quaternion.js?v=25";
 
 export const defaults = DEFAULTS;
 export const presets = { views: VIEW_PRESETS };

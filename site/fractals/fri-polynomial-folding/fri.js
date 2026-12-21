@@ -1,4 +1,8 @@
 /* Exact FRI polynomial folding on a multiplicative roots-of-unity domain.
+ * This viewer evaluates Reed-Solomon codewords on the complex N-th roots of
+ * unity. It is a geometric FRI butterfly demo, not a production finite-field
+ * FRI protocol. The apex ACCEPT / REJECT lamp uses the standard deviation of
+ * the folded evaluations, not Merkle commitments or Fiat-Shamir queries.
  * Reed-Solomon evaluations of P(x) = sum_{k=0}^{deg} c_k x^k on the N-th roots
  * of unity, then the FRI butterfly
  *   f_even(x^2) = 0.5 * (f(x) + f(-x))

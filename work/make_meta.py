@@ -10,7 +10,7 @@ import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SITE = os.path.join(ROOT, "site")
-ASSET_V = "24"
+ASSET_V = "25"
 
 ENTRIES = [
     {
@@ -94,14 +94,14 @@ ENTRIES = [
         "index": "12",
         "slug": "fri-polynomial-folding",
         "title": "ZK-STARK / FRI Polynomial Folding",
-        "desc": "12 // ZK-STARK / FRI Polynomial Folding by Joseph Ball: a live WebGL2 3D spectral cascade of exact FRI folding on the N-th roots of unity, with antipodal butterflies, a scrubbable Fiat-Shamir challenge alpha, query-pair collinearity beams, an apex constant-check halo, MATH phase-wheel spectra, and a DEBUG discrepancy heatmap.",
+        "desc": "12 // ZK-STARK / FRI Polynomial Folding by Joseph Ball: a live WebGL2 3D spectral cascade of exact FRI folding on the complex N-th roots of unity, as a geometric demo rather than a production finite-field FRI protocol, with antipodal butterflies, a scrubbable folding challenge alpha, query-pair collinearity beams, a deterministic apex standard-deviation check, MATH phase-wheel spectra, and a DEBUG discrepancy heatmap.",
         "alt": "FRI Polynomial Folding 3D spectral cascade preview in a green terminal frame",
     },
     {
         "index": "13",
         "slug": "genus2-richelot-humbert",
         "title": "Genus-2 / Superspecial Richelot Isogenies & Humbert Slice",
-        "desc": "13 // Genus-2 / Superspecial Richelot Isogenies & Humbert Slice by Joseph Ball: a live WebGL2 lattice of the exact superspecial genus-2 Richelot (2,2)-isogeny graph over F_p^2, with Jacobian arches above and below a translucent Humbert H_1 membrane, gold splitting bridges onto elliptic products E_1 x E_2, Dirac walk diffusion, MATH distance-to-H_1 coloring, and a DEBUG flux heatmap.",
+        "desc": "13 // Genus-2 / Superspecial Richelot Isogenies & Humbert Slice by Joseph Ball: a live WebGL2 lattice of the exact superspecial genus-2 Richelot (2,2)-isogeny graph over F_p^2, with Jacobian arches above and below a translucent Humbert H_1 membrane that is a schematic 3D embedding of the Humbert locus, gold splitting bridges onto elliptic products E_1 x E_2, Dirac walk diffusion, MATH distance-to-H_1 coloring, and a DEBUG flux heatmap.",
         "alt": "Genus-2 Richelot Humbert slice 3D preview in a green terminal frame",
     },
 ]
@@ -111,8 +111,9 @@ INDEX_DESC = (
     "The index climbs from 2D complex-plane maps (01-02) through 3D Euclidean folding and 4D quaternion slices (03-04), "
     "conformal sphere inversions and hyperbolic H3 reflections (05-06), then modular crypto lattices, chaotic delay-differential phase-space flows, and supersingular isogeny expanders (07-09), "
     "the Fricke-Vogt cubic cavity of the KKT Fibonacci trace map (10), a real GF(2) quasi-cyclic HQC syndrome decoder (11), "
-    "exact FRI polynomial folding of a roots-of-unity Reed-Solomon codeword (12), "
-    "and the superspecial genus-2 Richelot (2,2)-isogeny lattice on a Humbert H_1 slice (13)."
+    "exact FRI polynomial folding of a complex roots-of-unity Reed-Solomon codeword (12), "
+    "and the superspecial genus-2 Richelot (2,2)-isogeny lattice on a schematic Humbert H_1 slice (13). "
+    "The directory groups Geometry & Dynamics (01-06, 08, 10) and Post-Quantum & ZK (07, 09, 11-13)."
 )
 INDEX_ALT = "fractals.desync.us index showing 13 interactive fractals in a green terminal frame"
 
@@ -152,19 +153,24 @@ BODY = """<body>
       <div class="dir-intro">
         <p class="dir-line"><span class="prompt">&gt;</span> index of interactive fractals by Joseph Ball</p>
         <div class="dir-progress">
-          <p>The directory climbs cleanly in dimension and math from 01 through 13.</p>
+          <p>The directory climbs cleanly in dimension and math from 01 through 13, then groups into two tracks: Geometry &amp; Dynamics, and Post-Quantum &amp; ZK.</p>
           <p>01-02 stay on the 2D complex plane: twin Julia spiral compositions, then iterated complex maps with branch cuts and domain warps.</p>
           <p>03-04 step into 3D Euclidean folding (Mandelbox), then 4D hypercomplex quaternion slices.</p>
           <p>05-06 move from conformal 3D sphere inversions (Apollonian) into non-Euclidean hyperbolic H3 reflections (Picard modular honeycomb).</p>
           <p>07-09 leave classic fractals for post-quantum and dynamical systems: LWE lattices with Fourier duality (07) paired with supersingular 2-isogeny Ramanujan expanders (09), plus continuous chaotic phase-space flows (Delay-Differential Silk Attractor, 08).</p>
           <p>10 returns to an algebraic cubic: the Fricke-Vogt invariant surface of the KKT Fibonacci trace map, with Cayley pinch topology and quasicrystal Cantor-set bands.</p>
           <p>11 opens a coding-theory instrument: a real GF(2) quasi-cyclic HQC-style syndrome decoder on a 3D Tanner ring, with min-sum belief propagation and bit-flipping across the clean-rhythm vs structured-noise phase boundary.</p>
-          <p>12 climbs a ZK-STARK instrument: exact FRI polynomial folding of a roots-of-unity Reed-Solomon codeword, with antipodal butterflies collapsing an honest low-degree oracle to a constant apex and a 1-bit fraud splintering that constant check.</p>
-          <p>13 opens a genus-2 isogeny instrument: the exact superspecial Richelot (2,2)-lattice over F_p^2, with Jacobian arches piercing a translucent Humbert H_1 membrane and gold splitting bridges that drop walk mass onto elliptic products E_1 x E_2.</p>
+          <p>12 climbs a ZK-STARK instrument: exact FRI polynomial folding of a complex roots-of-unity Reed-Solomon codeword, with antipodal butterflies collapsing an honest low-degree oracle to a constant apex and a 1-bit fraud splintering that deterministic apex check.</p>
+          <p>13 opens a genus-2 isogeny instrument: the exact superspecial Richelot (2,2)-lattice over F_p^2, with Jacobian arches piercing a schematic translucent Humbert H_1 membrane and gold splitting bridges that drop walk mass onto elliptic products E_1 x E_2.</p>
         </div>
         <p class="dir-meta" id="dirMeta"></p>
+        <div class="dir-filters" id="dirFilters" role="tablist" aria-label="Directory tracks">
+          <button type="button" class="dir-pill" role="tab" id="trackAll" data-track="all" aria-selected="true" aria-controls="dirGroups">All (13)</button>
+          <button type="button" class="dir-pill" role="tab" id="trackGeometry" data-track="geometry" aria-selected="false" aria-controls="dirGroups" tabindex="-1">Geometry &amp; Dynamics (8)</button>
+          <button type="button" class="dir-pill" role="tab" id="trackPqzk" data-track="pqzk" aria-selected="false" aria-controls="dirGroups" tabindex="-1">Post-Quantum &amp; ZK (5)</button>
+        </div>
       </div>
-      <ol class="dir-list" id="dirList" role="list"></ol>
+      <div class="dir-groups" id="dirGroups"></div>
       <p class="dir-foot" id="dirFoot"><span class="keys">up / down</span> or <span class="keys">j k</span> to move / <span class="keys">Enter</span> to open / drag to pan / scroll to zoom</p>
       <p class="dir-foot" id="dirPrivacy">Privacy: zero cookies, zero analytics, zero third-party requests - runs 100%% locally in your browser.</p>
     </div>

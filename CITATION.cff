@@ -5,9 +5,11 @@ title: "fractals.desync.us"
 authors:
   - family-names: "Ball"
     given-names: "Joseph"
+    orcid: "https://orcid.org/0009-0007-3980-6895"
 url: "https://fractals.desync.us"
+repository-code: "https://github.com/desynced/fractals-desync-us"
 date-released: "2026-12-21"
-version: "34"
+version: "1.0.0"
 license: MIT
 abstract: "Interactive WebGL2 directory of 14 mathematical instruments spanning geometry, dynamics, post-quantum lattices, coding, isogenies, and multivariate trapdoors."
 keywords:

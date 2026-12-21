@@ -133,6 +133,15 @@ ENTRIES = [
         "family": "ZK-STARK / FRI Folding",
         "tags": "webgl2 / 3d / fri / stark / reed-solomon",
     },
+    {
+        "index": "13",
+        "slug": "genus2-richelot-humbert",
+        "title": "Genus-2 / Superspecial Richelot Isogenies & Humbert Slice",
+        "short": "Richelot Humbert",
+        "blurb": "Superspecial Richelot lattice piercing a translucent Humbert H_1 membrane",
+        "family": "Post-Quantum / Genus-2 Richelot",
+        "tags": "webgl2 / 3d / richelot / humbert / post-quantum",
+    },
 ]
 
 
@@ -253,13 +262,13 @@ def make_index_card(entries):
     draw.text((36, 68), sub, font=sub_font, fill=GREEN_DIM)
     draw.line([(36, 96), (1164, 96)], fill=GREEN, width=1)
 
-    # 12 entries: rows of 4, 4, and 4.
+    # 13 entries: rows of 4, 4, and 5.
     gap = 12
     left, right = 36, 1164
     top, bot = 112, 608
     label_h = 20
     row_gap = 12
-    row_counts = [4, 4, 4]
+    row_counts = [4, 4, 5]
     rows = len(row_counts)
 
     def row_boxes(count, y0, y1):

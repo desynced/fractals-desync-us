@@ -10,7 +10,7 @@ import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SITE = os.path.join(ROOT, "site")
-ASSET_V = "21"
+ASSET_V = "22"
 
 ENTRIES = [
     {
@@ -90,15 +90,23 @@ ENTRIES = [
         "desc": "11 // HQC / Quasi-Cyclic Syndrome Decoding by Joseph Ball: a live WebGL2 3D Tanner ring of a real GF(2) quasi-cyclic code H = [rot(h) | I_n], with exact syndrome decoding by normalized min-sum belief propagation and Gallager bit-flipping, click-to-flip variable nodes, MATH LLR coloring, and a DEBUG upc heatmap.",
         "alt": "HQC Quasi-Cyclic Syndrome Decoding 3D Tanner ring preview in a green terminal frame",
     },
+    {
+        "index": "12",
+        "slug": "fri-polynomial-folding",
+        "title": "ZK-STARK / FRI Polynomial Folding",
+        "desc": "12 // ZK-STARK / FRI Polynomial Folding by Joseph Ball: a live WebGL2 3D spectral cascade of exact FRI folding on the N-th roots of unity, with antipodal butterflies, a scrubbable Fiat-Shamir challenge alpha, query-pair collinearity beams, an apex constant-check halo, MATH phase-wheel spectra, and a DEBUG discrepancy heatmap.",
+        "alt": "FRI Polynomial Folding 3D spectral cascade preview in a green terminal frame",
+    },
 ]
 
 INDEX_DESC = (
-    "An interactive directory of 11 fractals by Joseph Ball, rendered live in WebGL2. "
+    "An interactive directory of 12 fractals by Joseph Ball, rendered live in WebGL2. "
     "The index climbs from 2D complex-plane maps (01-02) through 3D Euclidean folding and 4D quaternion slices (03-04), "
     "conformal sphere inversions and hyperbolic H3 reflections (05-06), then modular crypto lattices, chaotic delay-differential phase-space flows, and supersingular isogeny expanders (07-09), "
-    "the Fricke-Vogt cubic cavity of the KKT Fibonacci trace map (10), and a real GF(2) quasi-cyclic HQC syndrome decoder (11)."
+    "the Fricke-Vogt cubic cavity of the KKT Fibonacci trace map (10), a real GF(2) quasi-cyclic HQC syndrome decoder (11), "
+    "and exact FRI polynomial folding of a roots-of-unity Reed-Solomon codeword (12)."
 )
-INDEX_ALT = "fractals.desync.us index showing 11 interactive fractals in a green terminal frame"
+INDEX_ALT = "fractals.desync.us index showing 12 interactive fractals in a green terminal frame"
 
 CSS_LINKS = [
     "/styles.css",
@@ -113,6 +121,7 @@ CSS_LINKS = [
     "/fractals/supersingular-isogeny-expander/viewer.css",
     "/fractals/fricke-vogt-quasicrystal-cavity/viewer.css",
     "/fractals/hqc-syndrome-decoding/viewer.css",
+    "/fractals/fri-polynomial-folding/viewer.css",
     "/fractals/viewer-shared.css",
 ]
 
@@ -134,13 +143,14 @@ BODY = """<body>
       <div class="dir-intro">
         <p class="dir-line"><span class="prompt">&gt;</span> index of interactive fractals by Joseph Ball</p>
         <div class="dir-progress">
-          <p>The directory climbs cleanly in dimension and math from 01 through 11.</p>
+          <p>The directory climbs cleanly in dimension and math from 01 through 12.</p>
           <p>01-02 stay on the 2D complex plane: twin Julia spiral compositions, then iterated complex maps with branch cuts and domain warps.</p>
           <p>03-04 step into 3D Euclidean folding (Mandelbox), then 4D hypercomplex quaternion slices.</p>
           <p>05-06 move from conformal 3D sphere inversions (Apollonian) into non-Euclidean hyperbolic H3 reflections (Picard modular honeycomb).</p>
           <p>07-09 leave classic fractals for post-quantum and dynamical systems: LWE lattices with Fourier duality (07) paired with supersingular 2-isogeny Ramanujan expanders (09), plus continuous chaotic phase-space flows (Delay-Differential Silk Attractor, 08).</p>
           <p>10 returns to an algebraic cubic: the Fricke-Vogt invariant surface of the KKT Fibonacci trace map, with Cayley pinch topology and quasicrystal Cantor-set bands.</p>
           <p>11 opens a coding-theory instrument: a real GF(2) quasi-cyclic HQC-style syndrome decoder on a 3D Tanner ring, with min-sum belief propagation and bit-flipping across the clean-rhythm vs structured-noise phase boundary.</p>
+          <p>12 climbs a ZK-STARK instrument: exact FRI polynomial folding of a roots-of-unity Reed-Solomon codeword, with antipodal butterflies collapsing an honest low-degree oracle to a constant apex and a 1-bit fraud splintering that constant check.</p>
         </div>
         <p class="dir-meta" id="dirMeta"></p>
       </div>

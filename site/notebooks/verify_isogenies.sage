@@ -239,11 +239,6 @@ def seed_curve(F):
             continue
         if cartier_manin_zero(f, p):
             return C, f
-        # Sage 10.10 exposes Cartier_matrix on genus-2 curves over finite fields.
-        if hasattr(C, "Cartier_matrix"):
-            M = C.Cartier_matrix()
-            if M == 0:
-                return C, f
     return None, None
 
 

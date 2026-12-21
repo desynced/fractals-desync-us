@@ -1,8 +1,9 @@
 /* fractals.desync.us - directory index + SPA router with FLIP transitions. */
-import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=31";
-import { clearHash } from "./fractals/hash-state.js?v=31";
-import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=31";
-import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=31";
+import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=32";
+import { clearHash } from "./fractals/hash-state.js?v=32";
+import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=32";
+import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=32";
+import { registerServiceWorker } from "./fractals/a11y.js?v=32";
 
 const BIBTEX = [
   "@misc{ball2026fractals,",
@@ -10,7 +11,7 @@ const BIBTEX = [
   "  title = {fractals.desync.us},",
   "  year = {2026},",
   "  url = {https://fractals.desync.us},",
-  "  note = {Interactive WebGL2 mathematical directory, version v31}",
+  "  note = {Interactive WebGL2 mathematical directory, version v32}",
   "}",
   "",
 ].join("\n");
@@ -421,6 +422,13 @@ async function mountFractal(entry) {
   setRouteLabel(entry);
   return instance;
 }
+async function remountCurrent() {
+  if (!current) return null;
+  const entry = current.entry;
+  unmountFractal();
+  return mountFractal(entry);
+}
+
 function unmountFractal() {
   if (!current) return;
   try { current.module.unmount ? current.module.unmount(current.instance) : current.instance.unmount(); } catch (_) {}
@@ -632,6 +640,7 @@ window.addEventListener("keydown", (e) => {
 
 /* ------------------------------------------------------------- Boot ---- */
 applyEmbedMode();
+registerServiceWorker();
 activeTrack = trackFromURL();
 activeView = viewFromURL();
 bindFilters();
@@ -654,4 +663,5 @@ window.fractalsApp = {
   tracks: TRACKS,
   setTrack: (id) => setTrack(id, { syncURL: true }),
   setView: (id) => setView(id, { syncURL: true, push: true, scroll: true }),
+  remount: () => remountCurrent(),
 };

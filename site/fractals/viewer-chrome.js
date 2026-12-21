@@ -3,11 +3,12 @@
  * and embed=1 presentation mode. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { getActiveHashState } from "./hash-state.js?v=31";
-import { scopeFor } from "./math-scope.js?v=31";
+import { getActiveHashState } from "./hash-state.js?v=32";
+import { scopeFor } from "./math-scope.js?v=32";
 
 export const RECIPE_SCHEMA = "fractals.desync.us/recipe/v1";
-export const RECIPE_VERSION = "v31";
+export const RECIPE_SCHEMA_VERSION = 1;
+export const RECIPE_VERSION = "v32";
 
 const ZOOM_BOUNDS = {
   "twin-spiral-kleinian-column": [0.45, 24.0],
@@ -224,7 +225,9 @@ export function buildRecipe(slug) {
   const state = hs && hs.snapshot ? hs.snapshot() : {};
   return {
     schema: RECIPE_SCHEMA,
+    recipeSchemaVersion: RECIPE_SCHEMA_VERSION,
     version: RECIPE_VERSION,
+    assetVersion: RECIPE_VERSION,
     slug: slug || currentSlug(),
     timestamp: new Date().toISOString(),
     hash: hash,
@@ -271,7 +274,8 @@ function mountMathScope(host, slug, signal) {
     "<h3>Exact vs schematic</h3>" +
     "<p>" + data.disclosure + "</p>" +
     "<h3>Primary references</h3>" +
-    "<ul>" + cites + "</ul>";
+    "<ul>" + cites + "</ul>" +
+    "<p class=\"math-scope-license\">Educational prose in this drawer is licensed CC BY 4.0. See LICENSE-CONTENT. Viewer code is MIT. See LICENSE.</p>";
 
   const setOpen = (open) => {
     drawer.hidden = !open;

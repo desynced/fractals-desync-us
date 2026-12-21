@@ -1,5 +1,5 @@
 /* Twin-Spiral Kleinian Column - WebGL2 viewer module for fractals.desync.us.
- * Adapted from the verified local preview (/workspace/kleinian-fractal-preview/app.js):
+ * Adapted from the verified local preview ("local preview"):
  * shader code and interaction logic are unchanged; DOM lookups, listeners and the
  * animation loop are scoped so the viewer can be mounted and unmounted by the router.
  * Original header follows.
@@ -7,13 +7,13 @@
  * Port of Joseph Ball's Shadertoy (Common + Buffer A + Image). MIT, (c) 2026 Joseph Ball.
  * Shadertoy's Buffer A texel state and bitmap HUD are replaced by JS state + HTML controls.
  */
-import { PANEL_HTML } from "./panel.js?v=31";
-import { createHashState } from "../hash-state.js?v=31";
+import { PANEL_HTML } from "./panel.js?v=32";
+import { createHashState } from "../hash-state.js?v=32";
 import {
   createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=31";
+} from "../engine.js?v=32";
 
 export const VIEW_PRESETS = [
   { name: "Full Composition", center: [0.0, 0.0], zoom: 1.0 },

@@ -10,7 +10,7 @@ import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SITE = os.path.join(ROOT, "site")
-ASSET_V = "31"
+ASSET_V = "32"
 
 ENTRIES = [
     {
@@ -189,6 +189,7 @@ BODY = """<body>
           </div>
           <div class="dir-tools">
             <a href="/verify">/verify</a>
+            <a href="/labs">/labs</a>
             <button type="button" id="citeBtn">[ cite ]</button>
           </div>
         </div>

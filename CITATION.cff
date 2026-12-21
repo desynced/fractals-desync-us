@@ -7,7 +7,7 @@ authors:
     given-names: "Joseph"
 url: "https://fractals.desync.us"
 date-released: "2026-12-21"
-version: "31"
+version: "32"
 license: MIT
 abstract: "Interactive WebGL2 directory of 14 mathematical instruments spanning geometry, dynamics, post-quantum lattices, coding, isogenies, and multivariate trapdoors."
 keywords:

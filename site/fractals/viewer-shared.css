@@ -20,8 +20,11 @@
   pointer-events: none;
 }
 .stage.ui-hidden .telemetry { opacity: 0.85; }
+.stage .hud,
 .stage .math-hud {
-  position: absolute; left: 10px; right: 10px; top: calc(var(--topbar-h) + 10px); z-index: 11;
+  position: absolute; left: 10px; right: 10px;
+  top: var(--hud-top, calc(var(--topbar-h) + 58px));
+  z-index: 11;
   max-width: min(640px, calc(100% - 380px));
   padding: 8px 10px;
   background: rgba(0, 0, 0, 0.84);
@@ -32,6 +35,12 @@
   line-height: 1.4;
   pointer-events: none;
 }
+.stage .hud + .math-hud,
+.stage .math-hud.hud { margin-top: 0; }
+.stage #viewerHud { max-width: min(420px, calc(100% - 380px)); }
+.stage #viewerHud .hud-title { font-size: 13px; }
+.stage #viewerHud .hud-sub { opacity: .78; margin-top: 2px; }
+.stage.ui-hidden .hud,
 .stage.ui-hidden .math-hud { max-width: min(720px, calc(100% - 20px)); }
 .stage .math-note {
   margin: 0 0 8px;
@@ -140,11 +149,13 @@ body.projector-mode .stage .math-hud,
     border-left: 0; border-right: 0; border-bottom: 0;
   }
   .stage .telemetry { bottom: 68px; font-size: 13px; }
+  .stage .hud,
   .stage .math-hud {
-    top: calc(var(--topbar-h) + 8px);
+    top: var(--hud-top, calc(var(--topbar-h) + 148px));
     max-width: calc(100% - 20px);
     font-size: 13px;
   }
+  .stage #viewerHud { max-width: calc(100% - 20px); }
   .stage .math-note { font-size: 15px; }
   .stage .guided-tour {
     left: 10px; right: 10px; max-width: none;
@@ -235,10 +246,42 @@ html.embed-mode.embed-controls .stage .math-scope-btn,
 body.embed-controls .stage .math-scope-btn { display: revert !important; }
 html.embed-mode .stage .embed-toggle,
 body.embed-mode .stage .embed-toggle { display: block; }
+html.embed-mode .stage .hud,
+body.embed-mode .stage .hud,
 html.embed-mode .stage .math-hud,
 body.embed-mode .stage .math-hud { top: 10px; }
 .stage.ui-hidden .math-scope-btn,
 .stage.ui-hidden .math-scope-drawer { display: none; }
+.stage .a11y-status {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.stage .a11y-tools {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;
+}
+.stage .a11y-tools .btn.active,
+.stage .a11y-tools .btn[aria-pressed=true] {
+  background: #0f0; color: #000; font-weight: bold;
+}
+.stage .gl-status-note {
+  position: absolute; left: 12px; bottom: 48px; z-index: 19;
+  padding: 6px 10px; background: rgba(0, 0, 0, 0.88);
+  border: 1px solid #0f0; color: #0f0;
+  font-family: var(--mono); font-size: 12px;
+}
+.stage button:focus-visible,
+.stage a:focus-visible,
+.stage input:focus-visible,
+.stage select:focus-visible,
+.stage textarea:focus-visible,
+.stage [tabindex]:focus-visible {
+  outline: 2px solid #0f0; outline-offset: 2px;
+}
+html.paper-mode .stage .gl,
+body.paper-mode .stage .gl {
+  filter: invert(1) hue-rotate(180deg) contrast(1.05);
+  background: #fff;
+}
 @media (max-width: 1023px) {
   .stage .math-scope-btn { left: 12px; top: calc(var(--topbar-h) + 52px); }
   .stage .math-scope-drawer {

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="Printable 1-page mini-labs for the quantitative instruments on fractals.desync.us: isogeny mixing, HQC syndrome decoding, FRI fraud propagation, and UOV / MAYO Oil subspace collapse.">
+<title>labs / fractals.desync.us</title>
+<link rel="canonical" href="https://fractals.desync.us/labs">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="fractals.desync.us">
+<meta property="og:title" content="labs / fractals.desync.us">
+<meta property="og:description" content="Printable 1-page mini-labs for the quantitative instruments on fractals.desync.us: isogeny mixing, HQC syndrome decoding, FRI fraud propagation, and UOV / MAYO Oil subspace collapse.">
+<meta property="og:url" content="https://fractals.desync.us/labs">
+<meta property="og:image" content="/og/index.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="fractals.desync.us index showing 14 interactive fractals in a green terminal frame">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="labs / fractals.desync.us">
+<meta name="twitter:description" content="Printable 1-page mini-labs for the quantitative instruments on fractals.desync.us.">
+<meta name="twitter:image" content="/og/index.png">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+<link rel="stylesheet" href="/styles.css?v=32">
+<style>
+  body.labs-page { overflow: auto; }
+  .labs-wrap { max-width: 980px; margin: 0 auto; padding: calc(var(--topbar-h) + 24px) 20px 40px; }
+  .labs-card { border: var(--frame); box-shadow: var(--glow); background: #000; padding: 18px 20px 22px; margin: 0 0 18px; }
+  .labs-card h1, .labs-card h2 { margin: 0 0 10px; font-weight: normal; }
+  .labs-card h1 { font-size: 20px; }
+  .labs-card h2 { font-size: 17px; }
+  .labs-card p, .labs-card li { font-size: 14px; line-height: 1.45; }
+  .labs-card a { text-decoration: underline; }
+  .labs-nav { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 0; }
+  .labs-license { margin-top: 18px; font-size: 13px; opacity: .85; }
+  button, .labs-card a, .topbar a { }
+  :focus-visible { outline: 2px solid #0f0; outline-offset: 3px; }
+  @media print {
+    body.labs-page { background: #fff; color: #000; overflow: visible; }
+    .vignette, .topbar { display: none !important; }
+    .labs-wrap { max-width: none; padding: 0; }
+    .labs-card {
+      break-after: page; page-break-after: always;
+      border: 1px solid #000; box-shadow: none; background: #fff; color: #000;
+      min-height: 9.2in; margin: 0; padding: 0.45in;
+    }
+    .labs-card a { color: #000; }
+    .labs-license { color: #000; }
+  }
+</style>
+</head>
+<body class="labs-page">
+<div class="vignette" aria-hidden="true"></div>
+<header class="topbar" id="topbar">
+  <a class="topbar-home" href="https://desync.us" title="Back to desync.us">desync.us</a>
+  <nav class="topbar-route" aria-label="Breadcrumb">
+    <a href="/">fractals.desync.us</a><span class="sep">/</span><span class="route-here">labs</span>
+  </nav>
+  <span class="topbar-count">v32</span>
+</header>
+<main class="labs-wrap">
+  <section class="labs-card">
+    <h1>labs / printable mini-labs</h1>
+    <p>Four ready-to-assign 1-page labs for the quantitative instruments. Each lab is: load a preset, export CSV, answer 3 short questions.</p>
+    <p class="labs-nav"><a href="/">index</a> <a href="/verify">/verify</a></p>
+  </section>
+
+  <section class="labs-card" id="lab1">
+    <h2>Lab 1 (Entry 09): Supersingular Isogeny Mixing vs log2(p)</h2>
+    <p>Load preset: <a href="/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=1">/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=1</a></p>
+    <ol>
+      <li>Open the preset link. Confirm the prime index is p = 1019 and laziness is 0.18.</li>
+      <li>Let the walk run for several seconds, then click <code>[ csv ]</code> to export TV(t).</li>
+      <li>Repeat with prime index p = 0 (p = 419) using <a href="/supersingular-isogeny-expander#p=0&amp;lz=0.18&amp;ai=1">#p=0&amp;lz=0.18&amp;ai=1</a> and export a second CSV.</li>
+    </ol>
+    <p>Questions:</p>
+    <ol>
+      <li>Compute log2(p) for p = 419 and p = 1019. Which graph is larger?</li>
+      <li>From the two CSV files, which walk reaches a small TV(t) first?</li>
+      <li>Does the larger log2(p) graph mix slower, faster, or about the same in your traces? Give one sentence of evidence.</li>
+    </ol>
+  </section>
+
+  <section class="labs-card" id="lab2">
+    <h2>Lab 2 (Entry 11): HQC Syndrome Decoding Cliff</h2>
+    <p>Load preset: <a href="/hqc-syndrome-decoding#v=1&amp;t=14&amp;sd=1&amp;dec=0">/hqc-syndrome-decoding#v=1&amp;t=14&amp;sd=1&amp;dec=0</a></p>
+    <ol>
+      <li>Open the Threshold Edge preset (t = 14, min-sum).</li>
+      <li>Watch the decoder until status is LOCKED or STALLED. Export CSV with <code>[ csv ]</code>.</li>
+      <li>Open the clean preset <a href="/hqc-syndrome-decoding#v=0&amp;t=6&amp;sd=3&amp;dec=0">#v=0&amp;t=6&amp;sd=3&amp;dec=0</a> and export a second CSV.</li>
+    </ol>
+    <p>Questions:</p>
+    <ol>
+      <li>At t = 6, does syndrome weight fall to 0? What status do you observe?</li>
+      <li>At t = 14, does the residual stall above 0, or still lock?</li>
+      <li>Where is the decoding cliff in these two runs: between which t values does recovery stop being reliable?</li>
+    </ol>
+  </section>
+
+  <section class="labs-card" id="lab3">
+    <h2>Lab 3 (Entry 12): FRI Fraud Propagation Across Folding Rounds</h2>
+    <p>Load preset: <a href="/fri-polynomial-folding#v=1&amp;fr=1&amp;hd=0">/fri-polynomial-folding#v=1&amp;fr=1&amp;hd=0</a></p>
+    <ol>
+      <li>Open the 1-bit fraud preset. Confirm the apex lamp reads REJECT.</li>
+      <li>Export CSV with <code>[ csv ]</code> after the folding tower is built.</li>
+      <li>Open the honest preset <a href="/fri-polynomial-folding#v=0&amp;fr=0&amp;hd=0">#v=0&amp;fr=0&amp;hd=0</a> and export a second CSV.</li>
+    </ol>
+    <p>Questions:</p>
+    <ol>
+      <li>On the honest run, what happens to discrepancy as the rounds approach the apex?</li>
+      <li>On the fraud run, in which early round does discrepancy first jump?</li>
+      <li>Does the fraud residual survive to the apex check? Cite ACCEPT or REJECT and one CSV number.</li>
+    </ol>
+  </section>
+
+  <section class="labs-card" id="lab4">
+    <h2>Lab 4 (Entry 14): UOV / MAYO Oil Subspace Collapse (|M_OO| = 0)</h2>
+    <p>Load preset: <a href="/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0">/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0</a></p>
+    <ol>
+      <li>Open the revealed Oil preset with twist T = 0. Read public |M_OO| on the MATH HUD.</li>
+      <li>Export CSV with <code>[ csv ]</code>.</li>
+      <li>Raise Secret Twist T using <a href="/multivariate-quadric-trapdoor#v=0&amp;tw=1.08&amp;rv=0&amp;wh=0">#v=0&amp;tw=1.08&amp;rv=0&amp;wh=0</a> and export a second CSV.</li>
+    </ol>
+    <p>Questions:</p>
+    <ol>
+      <li>At twist 0 with Oil revealed, is public |M_OO| numerically 0 within the displayed precision?</li>
+      <li>After the secret twist is applied, what happens to public |M_OO|?</li>
+      <li>Why does |M_OO| = 0 identify the Oil subspace in the secret frame, and why does the twist hide that collapse from the public quadrics?</li>
+    </ol>
+  </section>
+
+  <p class="labs-license">These worksheets are licensed CC BY 4.0. Faculty may remix and distribute them with attribution to Joseph Ball. See LICENSE-CONTENT. Viewer code is MIT. See LICENSE.</p>
+</main>
+<script type="module" src="/labs.js?v=32"></script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 /* Central math and scope notes for entries 01-14.
- * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
+ * Plain ASCII. Code MIT, Copyright (c) 2026 Joseph Ball.
+ * Educational prose in this module is CC BY 4.0. See LICENSE-CONTENT.
  */
 
 export const SCOPE_BADGES = [

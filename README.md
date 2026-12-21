@@ -1,0 +1,69 @@
+# fractals.desync.us
+
+Interactive WebGL2 directory of 14 mathematical instruments by Joseph Ball.
+
+Live site: https://fractals.desync.us
+
+## Entries
+
+Geometry and Dynamics:
+
+1. `01` Twin-Spiral Kleinian Column (`/twin-spiral-kleinian-column`)
+2. `02` Henon-Atanh Bifolium Totem (`/henon-atanh-bifolium-totem`)
+3. `03` 3D Mandelbox Cathedral (`/mandelbox-cathedral`)
+4. `04` 4D Quaternion Julia (`/quaternion-julia-4d`)
+5. `05` Apollonian Crystal Tunnel (`/apollonian-crystal-tunnel`)
+6. `06` Hyperbolic H3 Modular Honeycomb (`/hyperbolic-modular-honeycomb`)
+7. `08` Delay-Differential Silk Attractor (`/delay-differential-silk-attractor`)
+8. `10` Fricke-Vogt / KKT Quasicrystal Cavity (`/fricke-vogt-quasicrystal-cavity`)
+
+Post-Quantum and ZK:
+
+1. `07` LWE Lattice Horizon (`/lwe-lattice-horizon`)
+2. `09` Supersingular Isogeny Expander (`/supersingular-isogeny-expander`)
+3. `11` HQC / Quasi-Cyclic Syndrome Decoding (`/hqc-syndrome-decoding`)
+4. `12` ZK-STARK / FRI Polynomial Folding (`/fri-polynomial-folding`)
+5. `13` Genus-2 / Superspecial Richelot Isogenies and Humbert Slice (`/genus2-richelot-humbert`)
+6. `14` Multivariate Quadratic Trapdoor (UOV / MAYO) (`/multivariate-quadric-trapdoor`)
+
+URL slugs stay stable. Index cards keep the original entry numbers.
+
+## Classroom pages
+
+- `/verify` runs the shared invariant suite in the browser.
+- `/labs` has four printable 1-page mini-labs for entries 09, 11, 12, and 14.
+
+## Offline classroom mode
+
+The site registers a zero-telemetry service worker (`site/sw.js`) that caches local assets only. For an air-gapped lab:
+
+```bash
+python3 work/build_offline_bundle.py
+unzip offline-bundle.zip
+python3 -m http.server 8000
+```
+
+Then open `http://127.0.0.1:8000/`. Do not open `index.html` as a `file://` URL.
+
+## Local development
+
+```bash
+python3 -m http.server 8000 --directory site
+```
+
+Open `http://127.0.0.1:8000/`. Asset URLs use `?v=32`.
+
+Invariant CI:
+
+```bash
+node work/test_invariants.mjs
+```
+
+## License
+
+- Code: MIT. See `LICENSE`.
+- Labs worksheets, `[ math & scope ]` educational prose, and exported Paper Mode figures: CC BY 4.0. See `LICENSE-CONTENT`.
+
+## Citation
+
+See `CITATION.cff`.

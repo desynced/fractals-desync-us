@@ -1,6 +1,6 @@
 {
   "verificationSchemaVersion": 1,
   "assetVersion": "v34",
-  "gitCommit": "3c4ac2c278cec100843f9d0643892ebf6306b2f9",
-  "note": "Build provenance for /verify JSON reports. gitCommit is the educator-pass source revision."
+  "gitCommit": "2dfd4ca1db2423c27506cf99c01059754125abe5",
+  "note": "Build provenance for /verify JSON reports. gitCommit is the v34 pre-freeze polish source revision."
 }

@@ -35,7 +35,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
       </div>
       <div class="slider-row">
         <label for="errT">Error Weight t</label><span class="val" data-val="errT"></span>
-        <input type="range" id="errT" data-range="errT" min="1" max="36" step="1">
+        <input type="range" id="errT" data-range="errT" min="0" max="48" step="1">
       </div>
       <div class="slider-row">
         <label for="alpha">Damping alpha</label><span class="val" data-val="alpha"></span>

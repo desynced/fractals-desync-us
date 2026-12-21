@@ -2,7 +2,7 @@
  * Every fractal module exports: mount(host, opts) -> { unmount() }, plus presets / defaults / controls.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { mount as mountHoneycomb, DEFAULTS, VIEW_PRESETS } from "./honeycomb.js?v=23";
+import { mount as mountHoneycomb, DEFAULTS, VIEW_PRESETS } from "./honeycomb.js?v=24";
 
 export const defaults = DEFAULTS;
 export const presets = { views: VIEW_PRESETS };

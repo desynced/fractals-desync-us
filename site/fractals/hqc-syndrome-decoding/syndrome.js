@@ -3,19 +3,19 @@
  * message-passing chords, and a central Hamming error ball.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=23";
-import { createHashState } from "../hash-state.js?v=23";
+import { PANEL_HTML } from "./panel.js?v=24";
+import { createHashState } from "../hash-state.js?v=24";
 import {
   createDrs, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=23";
+} from "../engine.js?v=24";
 import {
   BLOCK_LENGTHS, TAP_WEIGHT, DEFAULT_N, DEFAULT_T, DEFAULT_SEED, CHAOS_SEED, EDGE_SEED,
   nFromIndex, blockIndex, buildCode, randomError, createDecoder, stepDecoder,
   flipErrorBit, setAlpha, setDecoderKind, resetDecoderMessages, telemetry,
   hammingWeight, xorWeight,
-} from "./code.js?v=23";
+} from "./code.js?v=24";
 
 export const VIEW_PRESETS = [
   { name: "Clean Decode (t=6)", t: 6, decoder: 0, seed: DEFAULT_SEED, cam: 0 },
@@ -686,7 +686,7 @@ ${PANEL_HTML}
   function rebuildScene(keepError) {
     const n = nFromIndex(state.nIdx);
     code = buildCode(n, TAP_WEIGHT);
-    const t = clamp(state.errT | 0, 1, 36);
+    const t = clamp(state.errT | 0, 0, 48);
     state.errT = t;
     let err;
     if (keepError && dec && dec.e && dec.code.n === n && hammingWeight(dec.e) === t) err = dec.e;
@@ -939,7 +939,7 @@ ${PANEL_HTML}
     const i = (v == null ? selectedVar : v) | 0;
     selectedVar = i;
     flipErrorBit(dec, i);
-    state.errT = dec.t;
+    state.errT = clamp(dec.t | 0, 0, 48);
     uploadAttr();
     syncUI();
   }
@@ -1016,7 +1016,7 @@ ${PANEL_HTML}
     fields: [
       { key: "view", hash: "v", type: "int", min: 0, max: VIEW_PRESETS.length - 1 },
       { key: "nIdx", hash: "n", type: "int", min: 0, max: BLOCK_LENGTHS.length - 1 },
-      { key: "errT", hash: "t", type: "int", min: 1, max: 36 },
+      { key: "errT", hash: "t", type: "int", min: 0, max: 48 },
       { key: "decoder", hash: "dec", type: "int", min: 0, max: 1 },
       { key: "alpha", hash: "a", digits: 2, min: 0.40, max: 1.00 },
       { key: "stepRate", hash: "sr", digits: 2, min: 0.10, max: 4.00 },
@@ -1154,7 +1154,7 @@ ${PANEL_HTML}
       if (el) on(el, "input", () => { fn(parseFloat(el.value)); syncUI(); });
     };
     bindRange("zoom", (v) => { state.zoom = sliderToZoom(v); });
-    bindRange("errT", (v) => { state.errT = clamp(Math.round(v), 1, 36); rebuildScene(false); });
+    bindRange("errT", (v) => { state.errT = clamp(Math.round(v), 0, 48); rebuildScene(false); });
     bindRange("alpha", (v) => { state.alpha = v; if (dec) setAlpha(dec, v); });
     bindRange("stepRate", (v) => { state.stepRate = v; });
     on($("chordToggle"), "change", () => { state.chords = $("chordToggle").checked; syncUI(); });

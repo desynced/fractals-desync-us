@@ -76,6 +76,10 @@ export function createHashState(opts) {
         const a = String(v || "").replace("#", "").toUpperCase();
         const b = String(d || "").replace("#", "").toUpperCase();
         if (a !== b) parts.push(f.hash + "=" + a);
+      } else if (t === "str") {
+        const a = String(v == null ? "" : v);
+        const b = String(d == null ? "" : d);
+        if (a !== b) parts.push(f.hash + "=" + encodeURIComponent(a));
       } else if (t === "int") {
         if (Math.round(v) !== Math.round(d)) parts.push(f.hash + "=" + String(Math.round(v)));
       } else {
@@ -103,6 +107,8 @@ export function createHashState(opts) {
       } else if (t === "color") {
         const c = raw.replace(/^#/, "");
         if (/^[0-9a-fA-F]{6}$/.test(c)) state[f.key] = "#" + c.toUpperCase();
+      } else if (t === "str") {
+        state[f.key] = String(raw);
       } else {
         const n = parseFloat(raw);
         if (!Number.isFinite(n)) continue;

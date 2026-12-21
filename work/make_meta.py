@@ -10,7 +10,7 @@ import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SITE = os.path.join(ROOT, "site")
-ASSET_V = "18"
+ASSET_V = "19"
 
 ENTRIES = [
     {
@@ -73,14 +73,14 @@ ENTRIES = [
         "index": "09",
         "slug": "supersingular-isogeny-expander",
         "title": "Supersingular Isogeny Expander",
-        "desc": "09 // Supersingular Isogeny Expander by Joseph Ball: a live WebGL2 3D constellation of the real supersingular 2-isogeny graph G_2(F_p^2) for p = 11 (mod 12), with Phi_2 neighbors, F_p spine symmetry, Dirac random-walk diffusion, TV mixing telemetry, MATH log-deviation coloring, and a DEBUG flux heatmap.",
+        "desc": "09 // Supersingular Isogeny Expander by Joseph Ball: a live WebGL2 3D constellation of the real supersingular 2-isogeny graph G_2(F_p^2) for p = 11 (mod 12), with Phi_2 neighbors, F_p spine symmetry, Dirac random-walk diffusion, Aut-weighted TV mixing telemetry, MATH log-deviation coloring, and a DEBUG flux heatmap.",
         "alt": "Supersingular Isogeny Expander 3D graph preview in a green terminal frame",
     },
     {
         "index": "10",
         "slug": "fricke-vogt-quasicrystal-cavity",
         "title": "Fricke-Vogt / KKT Quasicrystal Cavity",
-        "desc": "10 // Fricke-Vogt / KKT Quasicrystal Cavity by Joseph Ball: a live WebGL2 raymarch of the invariant cubic I = x^2 + y^2 + z^2 - 2xyz - 1 = C, with Fibonacci trace-map escape bands, local Lyapunov stretch, Cayley pinch topology, ART ceramic glass, MATH Lyapunov coloring, and a DEBUG step-count heatmap.",
+        "desc": "10 // Fricke-Vogt / KKT Quasicrystal Cavity by Joseph Ball: a live WebGL2 raymarch of the invariant cubic I = x^2 + y^2 + z^2 - 2xyz - 1 = C, with Fibonacci trace-map escape bands, local Lyapunov stretch, gold Cayley pinch markers, ART ceramic glass, MATH Lyapunov coloring, and a DEBUG step-count heatmap.",
         "alt": "Fricke-Vogt Quasicrystal Cavity raymarched cubic preview in a green terminal frame",
     },
 ]

@@ -3,16 +3,16 @@
  * diffusion, Dirac impulses, F_p spine highlighting, and ART / MATH / DEBUG modes.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=18";
-import { createHashState } from "../hash-state.js?v=18";
+import { PANEL_HTML } from "./panel.js?v=19";
+import { createHashState } from "../hash-state.js?v=19";
 import {
   createDrs, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=18";
+} from "../engine.js?v=19";
 import {
   PRIMES, buildGraph, incomingSlots, walkStep, totalVariation,
-} from "./graph.js?v=18";
+} from "./graph.js?v=19";
 
 export const CAMERA_PRESETS = [
   { name: "Constellation", yaw: 0.58, pitch: 0.30, dist: 2.72 },
@@ -211,7 +211,8 @@ void main() {
   vec4 P = texture(uPos, vec2(u, 0.5));
   float pr = texture(uProb, vec2(u, 0.5)).r;
   vec4 meta = texture(uMeta, vec2(u, 0.5));
-  float mass = clamp(pr * uN, 0.0, 8.0);
+  float pi = max(meta.a, 1e-8);
+  float mass = clamp(pr / pi, 0.0, 8.0);
   float scale = 0.028 + 0.034 * pow(mass, 0.45) * (0.55 + 0.45 * uGlow);
   if (uMode > 0.5) scale = 0.030 + 0.018 * pow(mass, 0.35);
   vec3 world = P.xyz + aPos * scale;
@@ -221,7 +222,7 @@ void main() {
   vProb = pr;
   vMeta = meta.r;
   vSpine = meta.g;
-  vLog = log2(max(uN * pr, 1e-8));
+  vLog = log2(max(pr / pi, 1e-8));
 }`;
 
 const FRAG_NODE = `#version 300 es
@@ -256,7 +257,7 @@ void main() {
   vec3 L = normalize(vec3(0.35, 0.72, 0.55));
   float ndl = clamp(dot(N, L), 0.0, 1.0);
   float rim = pow(1.0 - clamp(N.z, 0.0, 1.0), 2.0);
-  float mass = clamp(vProb * uN, 0.0, 10.0);
+  float mass = clamp(exp2(vLog), 0.0, 10.0);
   vec3 col;
   if (uHeat > 0.5 || uMode > 1.5) {
     float flux = clamp(0.18 * mass + 0.22 * vMeta, 0.0, 1.0);
@@ -295,6 +296,7 @@ uniform float uGlow;
 uniform float uMode;
 out float vT;
 out float vProb;
+out float vPi;
 out float vSpine;
 out float vMeta;
 out vec3 vNrm;
@@ -325,6 +327,7 @@ void main() {
   gl_Position = uMVP * vec4(world, 1.0);
   vT = t;
   vProb = mix(pr0, pr1, t);
+  vPi = max(0.5 * (m0.a + m1.a), 1e-8);
   vSpine = min(m0.g, m1.g);
   vMeta = 0.5 * (m0.r + m1.r);
   vNrm = n1 * aTube.y + n2 * aTube.z;
@@ -343,6 +346,7 @@ uniform float uGlow;
 uniform float uMode;
 out float vT;
 out float vProb;
+out float vPi;
 out float vSpine;
 out float vMeta;
 out vec3 vNrm;
@@ -367,6 +371,7 @@ void main() {
   gl_Position = uMVP * vec4(world, 1.0);
   vT = uu / 6.2831853;
   vProb = pr;
+  vPi = max(meta.a, 1e-8);
   vSpine = meta.g;
   vMeta = meta.r;
   vNrm = nrm;
@@ -376,6 +381,7 @@ const FRAG_EDGE = `#version 300 es
 precision highp float;
 in float vT;
 in float vProb;
+in float vPi;
 in float vSpine;
 in float vMeta;
 in vec3 vNrm;
@@ -400,8 +406,8 @@ vec3 mathRamp(float t) {
 }
 void main() {
   float ndl = 0.45 + 0.55 * clamp(dot(normalize(vNrm), normalize(vec3(0.3, 0.7, 0.5))), 0.0, 1.0);
-  float mass = clamp(vProb * uN, 0.0, 10.0);
-  float logv = log2(max(uN * vProb, 1e-8));
+  float mass = clamp(vProb / max(vPi, 1e-8), 0.0, 10.0);
+  float logv = log2(max(vProb / max(vPi, 1e-8), 1e-8));
   vec3 col;
   if (uHeat > 0.5 || uMode > 1.5) {
     col = heatRamp(clamp(0.16 * mass + 0.20 * vMeta, 0.0, 1.0));
@@ -651,7 +657,7 @@ ${PANEL_HTML}
       meta[i * 4] = graph.verts[i].multi + graph.verts[i].loopCount;
       meta[i * 4 + 1] = graph.verts[i].spine ? 1 : 0;
       meta[i * 4 + 2] = graph.verts[i].conj;
-      meta[i * 4 + 3] = 1;
+      meta[i * 4 + 3] = graph.pi[i];
     }
     posTex = makeTex(n, 1, pos, gl.RGBA32F, gl.RGBA, gl.FLOAT);
     metaTex = makeTex(n, 1, meta, gl.RGBA32F, gl.RGBA, gl.FLOAT);
@@ -714,7 +720,7 @@ ${PANEL_HTML}
     prob.fill(0);
     prob[id] = 1;
     stepT = 0;
-    tvNow = totalVariation(prob);
+    tvNow = totalVariation(prob, graph.pi);
     autoWait = 0;
     if (probTex[0]) uploadProb();
     probRead = 0;
@@ -748,7 +754,19 @@ ${PANEL_HTML}
     prob.set(probTmp);
     if (!useGpuDiff) uploadProb();
     stepT += 1;
-    tvNow = totalVariation(prob);
+    tvNow = totalVariation(prob, graph.pi);
+  }
+
+  function readGpuProb() {
+    if (!graph || !useGpuDiff || !probFbo[probRead]) return null;
+    const n = graph.n;
+    const buf = new Float32Array(n * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, probFbo[probRead]);
+    gl.readPixels(0, 0, n, 1, gl.RGBA, gl.FLOAT, buf);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const out = new Float32Array(n);
+    for (let i = 0; i < n; i++) out[i] = buf[i * 4];
+    return out;
   }
 
   const drs = createDrs({ isAuto: () => state.qual === 0, dragScale: 0.62 });
@@ -853,16 +871,6 @@ ${PANEL_HTML}
     gl.bindVertexArray(null);
     if (chrome) chrome.paintTelemetry();
   }
-
-  /* The edge/loop shaders currently reuse uN for both graph size and instance
-   * texture width. Patch by rewriting lookups: node textures always use graph.n.
-   * We fix this by uploading edge/loop textures with width graph.n padded, and
-   * keeping uN = graph.n. Rebuild those textures padded. */
-
-  function padTextureRows() {
-    /* no-op placeholder kept for readability */
-  }
-  void padTextureRows;
 
   let lastT = 0;
   let stepAccum = 0;
@@ -1173,7 +1181,7 @@ ${PANEL_HTML}
         "  step " + stepT +
         "  TV " + tvNow.toFixed(4) +
         "  lazy " + state.lazy.toFixed(2) +
-        "  " + (useGpuDiff ? "GPU16F" : "CPU") +
+        "  " + (useGpuDiff ? "GPU32F" : "CPU") +
         "  spine " + graph.spine.length;
     },
   });
@@ -1194,6 +1202,7 @@ ${PANEL_HTML}
     visMode: () => visMode,
     setMode: (m) => { if (chrome) chrome.setMode(m); },
     prob: () => prob,
+    gpuProb: () => readGpuProb(),
     graph: () => graph,
     impulse: () => impulseIndex,
     pickNode,

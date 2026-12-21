@@ -30,8 +30,10 @@ URL slugs stay stable. Index cards keep the original entry numbers.
 
 ## Classroom pages
 
-- `/verify` runs the shared invariant suite in the browser.
-- `/labs` has four printable 1-page mini-labs for entries 09, 11, 12, and 14.
+- `/teach` is the educator portal: all 14 instruments by academic subject, with demo presets, exercises, and copyable Quarto / Beamer slides.
+- `/verify` runs the shared invariant suite in the browser and can download a JSON report.
+- `/labs` has four printable 1-page mini-labs for entries 09, 11, 12, and 14, plus a course-alignment table.
+- `/notebooks/verify_reference.ipynb` is the downloadable independent Python reference verifier.
 
 ## Offline classroom mode
 
@@ -51,12 +53,13 @@ Then open `http://127.0.0.1:8000/`. Do not open `index.html` as a `file://` URL.
 python3 -m http.server 8000 --directory site
 ```
 
-Open `http://127.0.0.1:8000/`. Asset URLs use `?v=32`.
+Open `http://127.0.0.1:8000/`. Asset URLs use `?v=33`.
 
 Invariant CI:
 
 ```bash
 node work/test_invariants.mjs
+python3 notebooks/verify_reference.py
 ```
 
 ## License

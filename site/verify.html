@@ -20,10 +20,25 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="verify / fractals.desync.us">
 <meta name="twitter:image" content="/og/index.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "LearningResource",
+  "name": "fractals.desync.us invariant verification",
+  "url": "https://fractals.desync.us/verify",
+  "author": {"@type": "Person", "name": "Joseph Ball"},
+  "educationalLevel": "Undergraduate and graduate",
+  "teaches": "Exact algebraic identities versus finite-precision numerical evaluation of the 14 instruments",
+  "interactivityType": "active",
+  "isAccessibleForFree": true,
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "learningResourceType": "Assessment"
+}
+</script>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=32">
+<link rel="stylesheet" href="/styles.css?v=33">
 <style>
   body.verify-page { overflow: auto; }
   .verify-wrap {
@@ -65,16 +80,18 @@
   <nav class="topbar-route" aria-label="Breadcrumb">
     <a href="/">fractals.desync.us</a><span class="sep">/</span><span class="route-here">verify</span>
   </nav>
-  <span class="topbar-count">v32</span>
+  <span class="topbar-count">v33</span>
 </header>
 <main class="verify-wrap">
   <section class="verify-card">
     <h1>verify / mathematical invariants</h1>
-    <p>This page runs the same <code>site/fractals/invariants.js</code> suite used by the Node CI runner. Source revision <code>?v=32</code>.</p>
+    <p>This page runs the same <code>site/fractals/invariants.js</code> suite used by the Node CI runner. Source revision <code>?v=33</code>.</p>
+    <p id="buildStamp">asset v33 / commit pending / verificationSchemaVersion 1</p>
     <p>Passing invariant tests provide reproducible verification of these specific mathematical properties, not formal proof of complete algorithmic correctness.</p>
+    <p>Exact algebraic identity means a mathematical theorem, such as det(B) = 1, I(T(x)) = I(x), s = H e^T over GF(2), FRI degree-halving, and U^T P_i U = 0. Finite-precision numerical evaluation means IEEE-754 float64 on this CPU suite and WebGL2 float32 in the live shaders.</p>
     <p class="verify-note">100% client-side execution with zero tracking or accounts reduces privacy friction for classroom and lecture use. That local execution does not automatically waive every university's institutional review.</p>
-    <p class="verify-nav"><a href="/">index</a> <a href="/labs">/labs</a></p>
-    <p>Verification Layer labels: Shared CPU Generator, Analytic CPU Check, and Shader / GPU Render.</p>
+    <p class="verify-nav"><a href="/">index</a> <a href="/teach">/teach</a> <a href="/labs">/labs</a> <a href="/notebooks/verify_reference.ipynb">verify_reference.ipynb</a></p>
+    <p>Verification Layer labels: Shared CPU Generator, Analytic CPU Check, and Shader / GPU Render. Independent Python cross-check: <a href="/notebooks/verify_reference.ipynb">notebooks/verify_reference.ipynb</a>.</p>
 
     <h2>Scope classification</h2>
     <p>Each live entry is classified as one or more of: Analytic / exact algebra, Numerical regression or numerical model, and Artistic / schematic representation.</p>
@@ -86,6 +103,7 @@
     <h2>Flagship invariant table</h2>
     <div class="verify-actions">
       <button type="button" id="runAllBtn">[ RUN ALL ]</button>
+      <button type="button" id="downloadReportBtn">[ download json report ]</button>
       <span id="runSummary" class="status-idle">idle</span>
     </div>
     <table class="verify-table" id="invTable">
@@ -97,6 +115,7 @@
           <th>Verification Layer</th>
           <th>Tolerance</th>
           <th>Precision</th>
+          <th>Exact vs finite-precision</th>
           <th>Tested Parameter Ranges</th>
           <th>Source Revision</th>
           <th>Live Status</th>
@@ -107,6 +126,6 @@
     </table>
   </section>
 </main>
-<script type="module" src="/verify.js?v=32"></script>
+<script type="module" src="/verify.js?v=33"></script>
 </body>
 </html>

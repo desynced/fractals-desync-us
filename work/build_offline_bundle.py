@@ -68,6 +68,8 @@ def check_zip(dest):
             "index.html",
             "verify.html",
             "labs.html",
+            "teach.html",
+            "notebooks/verify_reference.ipynb",
             "sw.js",
             "app.js",
             "fractals/engine.js",

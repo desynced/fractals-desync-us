@@ -203,8 +203,17 @@ body.projector-mode .stage .math-hud,
   border: 1px solid #0f0; padding: 1px 6px; font-size: 11px; letter-spacing: .03em;
 }
 .stage .math-scope-drawer h3 { margin: 8px 0 4px; font-size: 12px; font-weight: normal; opacity: .85; }
-.stage .math-scope-drawer ul { margin: 0 0 6px 18px; padding: 0; }
+.stage .math-scope-drawer ul, .stage .math-scope-drawer ol { margin: 0 0 6px 18px; padding: 0; }
 .stage .math-scope-drawer p { margin: 0 0 6px; }
+.stage .math-ml-block { margin: 0 0 6px; }
+.stage .math-ml { margin: 0 0 6px; overflow-x: auto; }
+.stage .math-ml math { font-size: 13px; color: #0f0; }
+.stage .math-scope-copyrow { margin: 4px 0 8px; }
+.stage .math-scope-copyrow .btn {
+  font: inherit; color: #0f0; background: #111; border: 1px solid #0f0;
+  padding: 3px 8px; cursor: pointer;
+}
+.stage .math-deriv li { margin: 0 0 4px; }
 .stage .val-edit { cursor: text; border-bottom: 1px dotted rgba(0, 255, 0, 0.55); }
 .stage .val-input {
   width: 72px; font: inherit; color: #0f0; background: #000;

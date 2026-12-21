@@ -77,6 +77,7 @@ export const INVARIANTS = [
     formula: "det(B) = 1, B* = B^{-T}, B^T B* = I",
     tolerance: "1e-12",
     precision: "IEEE-754 float64",
+    evaluation: "exact algebraic identity det(B)=1 and B^T B*=I; finite-precision float64 check",
     paramRange: "skew in {0, 0.45, 1.2, 1.8}",
     run() {
       const skews = [0, 0.45, 1.2, 1.8];
@@ -106,6 +107,7 @@ export const INVARIANTS = [
     formula: "|V| = floor(p/12) + 2, each vertex has 3 Phi_2 neighbor slots",
     tolerance: "exact integer",
     precision: "exact integer mod p",
+    evaluation: "exact integer identity |V|=floor(p/12)+2 and degree multiplicity 3",
     paramRange: "p in {419, 1019, 1787, 2531}",
     run() {
       const notes = [];
@@ -145,6 +147,7 @@ export const INVARIANTS = [
     formula: "I(x,y,z) = x^2 + y^2 + z^2 - 2 x y z - 1, T(x,y,z) = (y, z, 2 y z - x)",
     tolerance: "1e-12",
     precision: "IEEE-754 float64",
+    evaluation: "exact algebraic identity I(T(x))=I(x); finite-precision float64 samples",
     paramRange: "samples on and near I = C for C in {-0.22, 0, 0.2025, 0.45}",
     run() {
       const samples = [
@@ -178,6 +181,7 @@ export const INVARIANTS = [
     formula: "s = H e^T (mod 2); min-sum / bit-flip recover wt(e) = 6",
     tolerance: "exact GF(2)",
     precision: "exact integer mod 2",
+    evaluation: "exact GF(2) identity s = H e^T; decoder success is exact bit arithmetic",
     paramRange: "n in {67, 101, 139, 199}, t = 6",
     run() {
       for (let i = 0; i < BLOCK_LENGTHS.length; i++) {
@@ -212,6 +216,7 @@ export const INVARIANTS = [
     formula: "honest apex std ~ 0; 1-bit fraud apex std > 1e-2",
     tolerance: "honest < 1e-11, fraud > 1e-2",
     precision: "IEEE-754 float64",
+    evaluation: "exact degree-halving fold; finite-precision IEEE-754 complex apex std",
     paramRange: "N=128, B=4, default seeds",
     run() {
       const honest = buildInstance({
@@ -244,6 +249,7 @@ export const INVARIANTS = [
     formula: "sum_v mu_t(v) = 1 for t = 0..24",
     tolerance: "1e-12",
     precision: "IEEE-754 float64",
+    evaluation: "exact probability conservation sum(mu)=1; finite-precision float64 walk mass",
     paramRange: "p in {11, 19, 23, 31}, lazy = 0.18",
     run() {
       let worst = 0;
@@ -270,6 +276,7 @@ export const INVARIANTS = [
     formula: "|M_OO| = 0 and P(o) = 0 on Oil vectors in the secret frame",
     tolerance: "1e-12",
     precision: "IEEE-754 float64",
+    evaluation: "exact algebraic identity U^T P_i U = 0 and |M_OO|=0; finite-precision float64 residual",
     paramRange: "twist in {0, 0.35, 0.85, 1.25}, whip = 0",
     run() {
       const secret = secretOilOilNorm();
@@ -318,6 +325,7 @@ export function listInvariants() {
     precision: inv.precision,
     paramRange: inv.paramRange,
     layer: inv.layer,
+    evaluation: inv.evaluation,
   }));
 }
 

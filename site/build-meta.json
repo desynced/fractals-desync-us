@@ -1,6 +1,6 @@
 {
   "verificationSchemaVersion": 1,
   "assetVersion": "v37",
-  "gitCommit": "084ed789ba29facfe8c7a3d4b0c28ae989d8dffb",
+  "gitCommit": "de013eb51fc41aea0e95b9035cb129b82fc20289",
   "note": "Build provenance for /verify JSON reports. gitCommit is the v1.1.1 / ?v=37 bugfix source revision."
 }

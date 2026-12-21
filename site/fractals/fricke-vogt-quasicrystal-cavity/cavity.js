@@ -4,13 +4,13 @@
  * and accumulate a local Lyapunov stretch of the surface-tangent Jacobian.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=19";
-import { createHashState } from "../hash-state.js?v=19";
+import { PANEL_HTML } from "./panel.js?v=20";
+import { createHashState } from "../hash-state.js?v=20";
 import {
   createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=19";
+} from "../engine.js?v=20";
 
 export const VIEW_PRESETS = [
   { name: "Cayley Pinch (V = 0)", invC: 0.00, clipR: 2.45, dist: 4.55, yaw: 0.72, pitch: 0.38, target: [0.00, 0.00, 0.00], zoom: 1.00 },
@@ -292,9 +292,8 @@ bool marchSurface(vec3 ro, vec3 rd, int maxSteps, out float tHit, out vec3 pHit)
     float stepSafe = (glen < 0.28) ? 0.42 : 0.68;
     float step = clamp(de * stepSafe, 0.00085, 0.078);
 
-    bool nearZero = abs(f) < max(0.00055, 0.0016 * max(glen, 0.12));
-    bool crossed = (fPrev * f) < 0.0;
-    if (nearZero || crossed) {
+    bool crossed = (fPrev * f) <= 0.0;
+    if (crossed) {
       float ta = tPrev;
       float tb = t;
       float fa = fPrev;
@@ -312,6 +311,50 @@ bool marchSurface(vec3 ro, vec3 rd, int maxSteps, out float tHit, out vec3 pHit)
       pHit = ro + rd * tHit;
       if (length(pHit) <= clipR + 0.012) return true;
       return false;
+    }
+
+    // Non-crossing rays: a loose near-zero test plus unbracketed bisection
+    // snaps to t and paints a false grazing hit just before silhouette edges.
+    bool nearZero = abs(f) < max(0.00018, 0.00045 * max(glen, 0.12));
+    if (nearZero) {
+      float tRef = t;
+      float dfdt = dot(g, rd);
+      float denom = f - fPrev;
+      if (abs(dfdt) > 1.0e-4) {
+        tRef = t - f / dfdt;
+      } else if (abs(denom) > 1.0e-8) {
+        tRef = t - f * (t - tPrev) / denom;
+      }
+      tRef = clamp(tRef, tPrev, t);
+      vec3 pRef = ro + rd * tRef;
+      float fRef = fieldF(pRef);
+      if ((fPrev * fRef) <= 0.0) {
+        float ta = tPrev;
+        float tb = tRef;
+        float fa = fPrev;
+        for (int k = 0; k < 10; k++) {
+          float tm = 0.5 * (ta + tb);
+          float fm = fieldF(ro + rd * tm);
+          if (fa * fm <= 0.0) {
+            tb = tm;
+          } else {
+            ta = tm;
+            fa = fm;
+          }
+        }
+        tHit = 0.5 * (ta + tb);
+        pHit = ro + rd * tHit;
+        if (length(pHit) <= clipR + 0.012) return true;
+        return false;
+      }
+      float glenRef = length(gradI(pRef));
+      float epsRef = max(0.00018, 0.00045 * max(glenRef, 0.12));
+      if (abs(fRef) < epsRef) {
+        tHit = tRef;
+        pHit = pRef;
+        if (length(pHit) <= clipR + 0.012) return true;
+        return false;
+      }
     }
 
     tPrev = t;
@@ -371,10 +414,14 @@ void main() {
     float lyapT = clamp((lyap + 0.05) / 1.45, 0.0, 1.0);
     float band = abs(fract(escapeNu * 0.92 + uPhase) - 0.5) * 2.0;
     float ridge = 1.0 - smoothstep(0.0, 0.16, band);
-    float ndv = max(dot(n, -rd), 0.0);
+    float ndvRaw = max(dot(n, -rd), 0.0);
+    float ndv = max(ndvRaw, 0.035);
     float fres = pow(1.0 - ndv, 3.4);
-    float diffKey = max(dot(n, keyDir), 0.0);
-    float diffFill = max(dot(n, fillDir), 0.0);
+    float graze = smoothstep(0.0, 0.18, ndvRaw);
+    float wrapKey = max((dot(n, keyDir) + 0.42) / 1.42, 0.0);
+    float wrapFill = max((dot(n, fillDir) + 0.42) / 1.42, 0.0);
+    float diffKey = mix(wrapKey, max(dot(n, keyDir), 0.0), graze);
+    float diffFill = mix(wrapFill, max(dot(n, fillDir), 0.0), graze);
     float specKey = pow(max(dot(n, normalize(keyDir - rd)), 0.0), 72.0);
     float specFill = pow(max(dot(n, normalize(fillDir - rd)), 0.0), 28.0);
 
@@ -411,7 +458,7 @@ void main() {
       vec3 mathHi = vec3(0.94, 0.64, 0.16);
       vec3 mathCol = mix(mathLo, mathMid, smoothstep(0.0, 0.50, lyapT));
       mathCol = mix(mathCol, mathHi, smoothstep(0.38, 1.0, lyapT));
-      float shade = 0.35 + 0.65 * max(dot(n, keyDir), 0.0);
+      float shade = 0.35 + 0.65 * diffKey;
       col = mathCol * shade;
     }
   } else if (uMode == 1) {

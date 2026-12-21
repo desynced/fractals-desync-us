@@ -6,11 +6,12 @@ Public architecture and development notes for the static WebGL2 directory.
 
 - Domain: https://fractals.desync.us
 - Static files live in `site/`.
-- Shared viewer modules: `site/fractals/engine.js`, `site/fractals/hash-state.js`, `site/fractals/guided-tour.js`, `site/fractals/viewer-chrome.js`, `site/fractals/math-scope.js`, `site/fractals/invariants.js`, and `site/fractals/a11y.js`.
-- Asset version in this tree: `?v=34`.
+- Shared viewer modules: `site/fractals/engine.js`, `site/fractals/hash-state.js`, `site/fractals/guided-tour.js`, `site/fractals/tour-engine.js`, `site/fractals/tours-data.js`, `site/fractals/viewer-chrome.js`, `site/fractals/math-scope.js`, `site/fractals/invariants.js`, and `site/fractals/a11y.js`.
+- Asset version in this tree: `?v=35`.
 - Classroom pages: `/teach`, `/verify`, and `/labs`.
 - Independent Python verifier: `notebooks/verify_reference.py` and `notebooks/verify_reference.ipynb`, also served at `/notebooks/verify_reference.ipynb`.
-- Offline cache: `site/sw.js` with cache name `desync-v34`.
+- Offline cache: `site/sw.js` with cache name `desync-v35`.
+- Interactive tours: Presenter Mode (`P`), clicker `PageDown` / `PageUp`, Return to Step, and non-blocking Predict -> Manipulate -> Check checkpoints. Tour presentation state never enters recipe JSON or URL hashes.
 
 ## Standing rules
 

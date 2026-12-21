@@ -25,7 +25,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=33">
+<link rel="stylesheet" href="/styles.css?v=34">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -52,13 +52,21 @@
   .teach-card p, .teach-card li { font-size: 14px; line-height: 1.45; }
   .teach-card a { text-decoration: underline; }
   .teach-nav { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 0; }
+  .teach-subjects {
+    position: sticky; top: var(--topbar-h); z-index: 20;
+    display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline;
+    border: var(--frame); box-shadow: var(--glow); background: #000;
+    padding: 10px 14px; margin: 0 0 18px; font-size: 13px;
+  }
+  .teach-subjects .teach-subjects-label { opacity: .85; margin-right: 4px; }
+  .teach-subjects a { text-decoration: underline; }
+  .teach-cross { opacity: .78; }
+  .teach-cross-card { padding: 12px 16px 14px; }
   .teach-card button {
     font: inherit; color: #0f0; background: #111; border: 1px solid #0f0;
     padding: 4px 8px; cursor: pointer; margin: 0 6px 6px 0;
   }
-  .snippet {
-    display: none;
-  }
+  .snippet { display: none; }
   .teach-license { margin-top: 18px; font-size: 13px; opacity: .85; }
   :focus-visible { outline: 2px solid #0f0; outline-offset: 3px; }
 </style>
@@ -70,7 +78,7 @@
   <nav class="topbar-route" aria-label="Breadcrumb">
     <a href="/">fractals.desync.us</a><span class="sep">/</span><span class="route-here">teach</span>
   </nav>
-  <span class="topbar-count">v33</span>
+  <span class="topbar-count">v34</span>
 </header>
 <main class="teach-wrap">
   <section class="teach-card">
@@ -78,201 +86,204 @@
     <p>All 14 instruments, grouped by academic subject. Each card has a level, prerequisites, a 5-minute demo preset, a 20-minute exercise, and copyable 1-slide Quarto / Reveal.js and LaTeX Beamer snippets.</p>
     <p class="teach-nav"><a href="/">index</a> <a href="/labs">/labs</a> <a href="/verify">/verify</a> <a href="/notebooks/verify_reference.ipynb">verify_reference.ipynb</a></p>
   </section>
-  <section class="teach-card">
+  <nav class="teach-subjects" aria-label="teach / subject index">
+    <span class="teach-subjects-label">teach / subject index</span>
+    <a href="#pqc">Post-Quantum Cryptography</a> <a href="#coding">Coding Theory</a> <a href="#proofs">Cryptographic Proof Systems</a> <a href="#algebraic-geometry">Algebraic Geometry</a> <a href="#abstract-algebra">Abstract Algebra</a> <a href="#linear-algebra">Linear Algebra</a> <a href="#dynamical-systems">Dynamical Systems</a> <a href="#numerical-methods">Numerical Methods</a> <a href="#computational-graphics">Computational Graphics</a>
+  </nav>
+  <section class="teach-card" id="pqc">
     <h2>Post-Quantum Cryptography</h2>
   <article class="teach-card" id="e09" data-subject="Post-Quantum Cryptography">
     <h3>09 Supersingular Isogeny Expander</h3>
-    <p><strong>Subject:</strong> Post-Quantum Cryptography. <strong>Level:</strong> grad. <strong>Prerequisites:</strong> Finite fields, elliptic curves, and random walks.</p>
-    <p>5-minute demo: <a href="/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=1">/supersingular-isogeny-expander#p=1&lz=0.18&ai=1</a></p>
-    <p>20-minute exercise: Run Lab 1 on /labs. Export TV(t) for p=419 and p=1019. Compute log2(p) and argue whether the larger graph mixes slower. Confirm |V|=floor(p/12)+2 and degree multiplicity 3 on /verify.</p>
+    <p><strong>Subject:</strong> Post-Quantum Cryptography. <span class="teach-cross">Also: Algebraic Geometry.</span> <strong>Level:</strong> grad. <strong>Prerequisites:</strong> Finite fields, elliptic curves, and random walks.</p>
+    <p>5-minute demo: <a href="/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=1">/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=1</a></p>
+    <p>20-minute exercise: Run Lab 1 on /labs. Export TV(t) for p=419 and p=1019. Compute log2(p) and argue whether the larger graph mixes slower. Confirm that these live primes satisfy p == 11 (mod 12), so |V|=floor(p/12)+2, while the general count is floor(p/12)+e_2+e_3. Check degree multiplicity 3 on /verify.</p>
     <p>
       <button type="button" data-copy="q09">[ copy Quarto / Reveal.js ]</button>
       <button type="button" data-copy="b09">[ copy LaTeX Beamer ]</button>
     </p>
     <pre id="q09" class="snippet">---
-title: "09 Supersingular Isogeny Expander"
+title: &quot;09 Supersingular Isogeny Expander&quot;
 format: revealjs
 ---
 
 ## Supersingular Isogeny Expander
 
-&lt;iframe src="https://fractals.desync.us/supersingular-isogeny-expander?embed=1" width="960" height="540"&gt;&lt;/iframe&gt;
+&lt;iframe src=&quot;https://fractals.desync.us/supersingular-isogeny-expander?embed=1#p=1&amp;lz=0.18&amp;ai=1&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
 
 ::: {.notes}
-- Open the 5-minute demo preset and name the invariant.
-- Distinguish the exact algebraic identity from finite-precision evaluation.
-- Point students to /verify and /labs for the quantitative check.
+- Drop a Dirac impulse and watch TV(t) mix toward the Aut-weighted stationary law pi(j).
+- Switch p=419 versus p=1019 and compare |V| with log2(p).
+- Conclude that these live primes satisfy p == 11 (mod 12), so |V| = floor(p/12)+2; the general count is floor(p/12)+e_2+e_3.
 :::
 </pre>
     <pre id="b09" class="snippet">\begin{frame}{09 Supersingular Isogeny Expander}
-  Live instrument: \url{https://fractals.desync.us/supersingular-isogeny-expander}
+  Live instrument: \href{https://fractals.desync.us/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=1}{https://fractals.desync.us/supersingular-isogeny-expander}
   Paper-Mode PNG: export from the viewer with P then S.
   Demo preset: \url{https://fractals.desync.us/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=1}
   \note{
-    Open the 5-minute demo preset and name the invariant.
-    Distinguish the exact algebraic identity from finite-precision evaluation.
-    Point students to /verify and /labs for the quantitative check.
+    Drop a Dirac impulse and watch TV(t) mix toward the Aut-weighted stationary law pi(j).
+    Switch p=419 versus p=1019 and compare |V| with log2(p).
+    Conclude that these live primes satisfy p == 11 (mod 12), so |V| = floor(p/12)+2; the general count is floor(p/12)+e_2+e_3.
   }
 \end{frame}
 </pre>
   </article>
-
   <article class="teach-card" id="e14" data-subject="Post-Quantum Cryptography">
     <h3>14 Multivariate Quadratic Trapdoor (UOV / MAYO)</h3>
-    <p><strong>Subject:</strong> Post-Quantum Cryptography. <strong>Level:</strong> grad. <strong>Prerequisites:</strong> Quadratic forms, linear algebra, and multivariate cryptography.</p>
-    <p>5-minute demo: <a href="/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0">/multivariate-quadric-trapdoor#v=1&tw=0&rv=1&vg=0&wh=0</a></p>
-    <p>20-minute exercise: Run Lab 4 on /labs. At twist 0 with Oil revealed, read |M_OO|. Raise Secret Twist T and watch public |M_OO| leave zero. Derive U^T P_i U = 0 from the vanishing Oil-Oil block.</p>
+    <p><strong>Subject:</strong> Post-Quantum Cryptography. <span class="teach-cross">Also: Linear Algebra.</span> <strong>Level:</strong> grad. <strong>Prerequisites:</strong> Quadratic forms, linear algebra, and multivariate cryptography.</p>
+    <p>5-minute demo: <a href="/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0">/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0</a></p>
+    <p>20-minute exercise: Run Lab 4 on /labs. At twist 0 with Oil revealed, read |M_OO|. Raise Secret Twist T and watch public |M_OO| leave zero. Distinguish the fixed coordinate block M_OO in standard coordinates from the transformed hidden isotropic subspace U under the secret linear map S. Derive U^T P_i U = 0 from the vanishing Oil-Oil block.</p>
     <p>
       <button type="button" data-copy="q14">[ copy Quarto / Reveal.js ]</button>
       <button type="button" data-copy="b14">[ copy LaTeX Beamer ]</button>
     </p>
     <pre id="q14" class="snippet">---
-title: "14 Multivariate Quadratic Trapdoor (UOV / MAYO)"
+title: &quot;14 Multivariate Quadratic Trapdoor (UOV / MAYO)&quot;
 format: revealjs
 ---
 
 ## Multivariate Quadratic Trapdoor (UOV / MAYO)
 
-&lt;iframe src="https://fractals.desync.us/multivariate-quadric-trapdoor?embed=1" width="960" height="540"&gt;&lt;/iframe&gt;
+&lt;iframe src=&quot;https://fractals.desync.us/multivariate-quadric-trapdoor?embed=1#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
 
 ::: {.notes}
-- Open the 5-minute demo preset and name the invariant.
-- Distinguish the exact algebraic identity from finite-precision evaluation.
-- Point students to /verify and /labs for the quantitative check.
+- Explain why the quadratic forms vanish when restricted to the Oil subspace.
+- Apply the secret transformation and observe the fixed-coordinate Oil-Oil block change.
+- Explain why fixing Vinegar variables leaves equations linear in the Oil variables.
 :::
 </pre>
     <pre id="b14" class="snippet">\begin{frame}{14 Multivariate Quadratic Trapdoor (UOV / MAYO)}
-  Live instrument: \url{https://fractals.desync.us/multivariate-quadric-trapdoor}
+  Live instrument: \href{https://fractals.desync.us/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0}{https://fractals.desync.us/multivariate-quadric-trapdoor}
   Paper-Mode PNG: export from the viewer with P then S.
   Demo preset: \url{https://fractals.desync.us/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0}
   \note{
-    Open the 5-minute demo preset and name the invariant.
-    Distinguish the exact algebraic identity from finite-precision evaluation.
-    Point students to /verify and /labs for the quantitative check.
+    Explain why the quadratic forms vanish when restricted to the Oil subspace.
+    Apply the secret transformation and observe the fixed-coordinate Oil-Oil block change.
+    Explain why fixing Vinegar variables leaves equations linear in the Oil variables.
   }
 \end{frame}
 </pre>
   </article>
+  <article class="teach-card teach-cross-card" id="x07-pqc"><h3>07 LWE Lattice Horizon</h3><p>Cross-listed from Linear Algebra. Open the full card at <a href="#e07">#e07</a>.</p><p>5-minute demo: <a href="/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0">/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0</a></p></article>
   </section>
-  <section class="teach-card">
+  <section class="teach-card" id="coding">
     <h2>Coding Theory</h2>
   <article class="teach-card" id="e11" data-subject="Coding Theory">
     <h3>11 HQC / Quasi-Cyclic Syndrome Decoding</h3>
-    <p><strong>Subject:</strong> Coding Theory. <strong>Level:</strong> grad. <strong>Prerequisites:</strong> Linear codes over GF(2) and parity-check matrices.</p>
-    <p>5-minute demo: <a href="/hqc-syndrome-decoding#v=0&amp;t=6&amp;sd=3&amp;dec=0">/hqc-syndrome-decoding#v=0&t=6&sd=3&dec=0</a></p>
-    <p>20-minute exercise: Run Lab 2 on /labs. Compare t=6 LOCKED vs t=14 STALLED. Write s = H e^T (mod 2) and explain syndrome linearity. Download verify_reference.ipynb and re-run the independent GF(2) check.</p>
+    <p><strong>Subject:</strong> Coding Theory. <span class="teach-cross">Also: Linear Algebra.</span> <strong>Level:</strong> grad. <strong>Prerequisites:</strong> Linear codes over GF(2) and parity-check matrices.</p>
+    <p>5-minute demo: <a href="/hqc-syndrome-decoding#v=0&amp;t=6&amp;sd=3&amp;dec=0">/hqc-syndrome-decoding#v=0&amp;t=6&amp;sd=3&amp;dec=0</a></p>
+    <p>20-minute exercise: Run Lab 2 on /labs. Hold the teaching code and seed fixed while sweeping error weight t across the cliff, then repeat across multiple seeds. Write s = H e^T (mod 2) and explain syndrome linearity. Download verify_reference.ipynb and re-run the independent GF(2) check.</p>
     <p>
       <button type="button" data-copy="q11">[ copy Quarto / Reveal.js ]</button>
       <button type="button" data-copy="b11">[ copy LaTeX Beamer ]</button>
     </p>
     <pre id="q11" class="snippet">---
-title: "11 HQC / Quasi-Cyclic Syndrome Decoding"
+title: &quot;11 HQC / Quasi-Cyclic Syndrome Decoding&quot;
 format: revealjs
 ---
 
 ## HQC / Quasi-Cyclic Syndrome Decoding
 
-&lt;iframe src="https://fractals.desync.us/hqc-syndrome-decoding?embed=1" width="960" height="540"&gt;&lt;/iframe&gt;
+&lt;iframe src=&quot;https://fractals.desync.us/hqc-syndrome-decoding?embed=1#v=0&amp;t=6&amp;sd=3&amp;dec=0&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
 
 ::: {.notes}
-- Open the 5-minute demo preset and name the invariant.
-- Distinguish the exact algebraic identity from finite-precision evaluation.
-- Point students to /verify and /labs for the quantitative check.
+- Hold the teaching code and seed fixed, then compare a low error weight with a weight near the decoding cliff.
+- Watch syndrome weight and residual s_res, and write s = H e^T (mod 2).
+- Conclude that syndrome linearity is exact over GF(2), while LOCKED versus STALLED is an empirical decoder outcome.
 :::
 </pre>
     <pre id="b11" class="snippet">\begin{frame}{11 HQC / Quasi-Cyclic Syndrome Decoding}
-  Live instrument: \url{https://fractals.desync.us/hqc-syndrome-decoding}
+  Live instrument: \href{https://fractals.desync.us/hqc-syndrome-decoding#v=0&amp;t=6&amp;sd=3&amp;dec=0}{https://fractals.desync.us/hqc-syndrome-decoding}
   Paper-Mode PNG: export from the viewer with P then S.
   Demo preset: \url{https://fractals.desync.us/hqc-syndrome-decoding#v=0&amp;t=6&amp;sd=3&amp;dec=0}
   \note{
-    Open the 5-minute demo preset and name the invariant.
-    Distinguish the exact algebraic identity from finite-precision evaluation.
-    Point students to /verify and /labs for the quantitative check.
+    Hold the teaching code and seed fixed, then compare a low error weight with a weight near the decoding cliff.
+    Watch syndrome weight and residual s_res, and write s = H e^T (mod 2).
+    Conclude that syndrome linearity is exact over GF(2), while LOCKED versus STALLED is an empirical decoder outcome.
   }
 \end{frame}
 </pre>
   </article>
   </section>
-  <section class="teach-card">
+  <section class="teach-card" id="proofs">
     <h2>Cryptographic Proof Systems</h2>
   <article class="teach-card" id="e12" data-subject="Cryptographic Proof Systems">
     <h3>12 ZK-STARK / FRI Polynomial Folding</h3>
-    <p><strong>Subject:</strong> Cryptographic Proof Systems. <strong>Level:</strong> grad. <strong>Prerequisites:</strong> Polynomials, roots of unity, and a first look at interactive proofs.</p>
-    <p>5-minute demo: <a href="/fri-polynomial-folding#v=0&amp;fr=0&amp;hd=0">/fri-polynomial-folding#v=0&fr=0&hd=0</a></p>
-    <p>20-minute exercise: Run Lab 3 on /labs. Confirm the honest apex ACCEPT, then inject 1-bit fraud and record REJECT. Derive the even/odd split and explain why an honest fold halves the degree bound.</p>
+    <p><strong>Subject:</strong> Cryptographic Proof Systems. <span class="teach-cross">Also: Abstract Algebra.</span> <strong>Level:</strong> grad. <strong>Prerequisites:</strong> Polynomials, roots of unity, and a first look at interactive proofs.</p>
+    <p>5-minute demo: <a href="/fri-polynomial-folding#v=0&amp;fr=0&amp;hd=0">/fri-polynomial-folding#v=0&amp;fr=0&amp;hd=0</a></p>
+    <p>20-minute exercise: Run Lab 3 on /labs. Confirm the honest apex ACCEPT, then inject 1-bit fraud and record REJECT. Derive the even/odd split and explain why an honest fold halves the degree bound. Note that discrepancy need not decrease monotonically, and that detecting one fraudulent proof does not by itself establish protocol soundness.</p>
     <p>
       <button type="button" data-copy="q12">[ copy Quarto / Reveal.js ]</button>
       <button type="button" data-copy="b12">[ copy LaTeX Beamer ]</button>
     </p>
     <pre id="q12" class="snippet">---
-title: "12 ZK-STARK / FRI Polynomial Folding"
+title: &quot;12 ZK-STARK / FRI Polynomial Folding&quot;
 format: revealjs
 ---
 
 ## ZK-STARK / FRI Polynomial Folding
 
-&lt;iframe src="https://fractals.desync.us/fri-polynomial-folding?embed=1" width="960" height="540"&gt;&lt;/iframe&gt;
+&lt;iframe src=&quot;https://fractals.desync.us/fri-polynomial-folding?embed=1#v=0&amp;fr=0&amp;hd=0&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
 
 ::: {.notes}
-- Open the 5-minute demo preset and name the invariant.
-- Distinguish the exact algebraic identity from finite-precision evaluation.
-- Point students to /verify and /labs for the quantitative check.
+- Confirm the honest apex ACCEPT, then inject 1-bit fraud and record REJECT.
+- Scrub folding rounds and watch discrepancy; it need not decrease monotonically.
+- Conclude that an honest fold halves the degree bound, and that detecting one fraudulent demo proof does not establish protocol soundness.
 :::
 </pre>
     <pre id="b12" class="snippet">\begin{frame}{12 ZK-STARK / FRI Polynomial Folding}
-  Live instrument: \url{https://fractals.desync.us/fri-polynomial-folding}
+  Live instrument: \href{https://fractals.desync.us/fri-polynomial-folding#v=0&amp;fr=0&amp;hd=0}{https://fractals.desync.us/fri-polynomial-folding}
   Paper-Mode PNG: export from the viewer with P then S.
   Demo preset: \url{https://fractals.desync.us/fri-polynomial-folding#v=0&amp;fr=0&amp;hd=0}
   \note{
-    Open the 5-minute demo preset and name the invariant.
-    Distinguish the exact algebraic identity from finite-precision evaluation.
-    Point students to /verify and /labs for the quantitative check.
+    Confirm the honest apex ACCEPT, then inject 1-bit fraud and record REJECT.
+    Scrub folding rounds and watch discrepancy; it need not decrease monotonically.
+    Conclude that an honest fold halves the degree bound, and that detecting one fraudulent demo proof does not establish protocol soundness.
   }
 \end{frame}
 </pre>
   </article>
   </section>
-  <section class="teach-card">
+  <section class="teach-card" id="algebraic-geometry">
     <h2>Algebraic Geometry</h2>
   <article class="teach-card" id="e06" data-subject="Algebraic Geometry">
     <h3>06 Hyperbolic H3 Modular Honeycomb</h3>
-    <p><strong>Subject:</strong> Algebraic Geometry. <strong>Level:</strong> grad. <strong>Prerequisites:</strong> Hyperbolic geometry and modular groups.</p>
+    <p><strong>Subject:</strong> Algebraic Geometry. <span class="teach-cross">Also: Hyperbolic Geometry / Geometric Group Theory / Arithmetic Groups.</span> <strong>Level:</strong> grad. <strong>Prerequisites:</strong> Hyperbolic geometry, modular groups, and a first look at arithmetic groups.</p>
     <p>5-minute demo: <a href="/hyperbolic-modular-honeycomb#v=1">/hyperbolic-modular-honeycomb#v=1</a></p>
-    <p>20-minute exercise: Switch between Picard-style and PSL(2, Z) slices. Raise cusp height and describe the Ford-sphere proxies. Write the H^3 metric and name the arithmetic group used by the fold.</p>
+    <p>20-minute exercise: Switch between Picard-style and PSL(2, Z) slices. Raise cusp height and describe the Ford-sphere proxies. Write the H^3 metric and name the arithmetic group used by the fold. Cross-list this instrument under hyperbolic geometry, geometric group theory, and arithmetic groups.</p>
     <p>
       <button type="button" data-copy="q06">[ copy Quarto / Reveal.js ]</button>
       <button type="button" data-copy="b06">[ copy LaTeX Beamer ]</button>
     </p>
     <pre id="q06" class="snippet">---
-title: "06 Hyperbolic H3 Modular Honeycomb"
+title: &quot;06 Hyperbolic H3 Modular Honeycomb&quot;
 format: revealjs
 ---
 
 ## Hyperbolic H3 Modular Honeycomb
 
-&lt;iframe src="https://fractals.desync.us/hyperbolic-modular-honeycomb?embed=1" width="960" height="540"&gt;&lt;/iframe&gt;
+&lt;iframe src=&quot;https://fractals.desync.us/hyperbolic-modular-honeycomb?embed=1#v=1&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
 
 ::: {.notes}
-- Open the 5-minute demo preset and name the invariant.
-- Distinguish the exact algebraic identity from finite-precision evaluation.
-- Point students to /verify and /labs for the quantitative check.
+- Switch Picard-style PSL(2, Z[i]) and PSL(2, Z) slices, and write the H^3 metric ds^2 = (dx^2+dy^2+dz^2)/z^2.
+- Raise cusp height and describe the Ford-sphere proxies near the ideal boundary.
+- Conclude that the fold is an arithmetic-group action on hyperbolic H^3, hence also a geometric group theory example.
 :::
 </pre>
     <pre id="b06" class="snippet">\begin{frame}{06 Hyperbolic H3 Modular Honeycomb}
-  Live instrument: \url{https://fractals.desync.us/hyperbolic-modular-honeycomb}
+  Live instrument: \href{https://fractals.desync.us/hyperbolic-modular-honeycomb#v=1}{https://fractals.desync.us/hyperbolic-modular-honeycomb}
   Paper-Mode PNG: export from the viewer with P then S.
   Demo preset: \url{https://fractals.desync.us/hyperbolic-modular-honeycomb#v=1}
   \note{
-    Open the 5-minute demo preset and name the invariant.
-    Distinguish the exact algebraic identity from finite-precision evaluation.
-    Point students to /verify and /labs for the quantitative check.
+    Switch Picard-style PSL(2, Z[i]) and PSL(2, Z) slices, and write the H^3 metric ds^2 = (dx^2+dy^2+dz^2)/z^2.
+    Raise cusp height and describe the Ford-sphere proxies near the ideal boundary.
+    Conclude that the fold is an arithmetic-group action on hyperbolic H^3, hence also a geometric group theory example.
   }
 \end{frame}
 </pre>
   </article>
-
   <article class="teach-card" id="e13" data-subject="Algebraic Geometry">
-    <h3>13 Genus-2 / Superspecial Richelot Isogenies & Humbert Slice</h3>
+    <h3>13 Genus-2 / Superspecial Richelot Isogenies &amp; Humbert Slice</h3>
     <p><strong>Subject:</strong> Algebraic Geometry. <strong>Level:</strong> grad. <strong>Prerequisites:</strong> Genus-2 curves, Jacobians, and isogenies.</p>
     <p>5-minute demo: <a href="/genus2-richelot-humbert#p=0">/genus2-richelot-humbert#p=0</a></p>
     <p>20-minute exercise: Click a Jacobian vertex and watch walk mass fall onto H_1 along gold splitting bridges. Explain why a vanishing Richelot determinant yields an elliptic product E_1 x E_2, and why sum(mu)=1 is conserved.</p>
@@ -281,34 +292,35 @@ format: revealjs
       <button type="button" data-copy="b13">[ copy LaTeX Beamer ]</button>
     </p>
     <pre id="q13" class="snippet">---
-title: "13 Genus-2 / Superspecial Richelot Isogenies &amp; Humbert Slice"
+title: &quot;13 Genus-2 / Superspecial Richelot Isogenies &amp; Humbert Slice&quot;
 format: revealjs
 ---
 
-## Genus-2 / Superspecial Richelot Isogenies &amp; Humbert Slice
+## Genus-2 / Superspecial Richelot Isogenies and Humbert Slice
 
-&lt;iframe src="https://fractals.desync.us/genus2-richelot-humbert?embed=1" width="960" height="540"&gt;&lt;/iframe&gt;
+&lt;iframe src=&quot;https://fractals.desync.us/genus2-richelot-humbert?embed=1#p=0&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
 
 ::: {.notes}
-- Open the 5-minute demo preset and name the invariant.
-- Distinguish the exact algebraic identity from finite-precision evaluation.
-- Point students to /verify and /labs for the quantitative check.
+- Click a Jacobian vertex and watch walk mass fall onto H_1 along gold splitting bridges.
+- Identify a vanishing Richelot determinant and the resulting elliptic-product node.
+- Conclude that delta = 0 yields Jac(C&#x27;) isomorphic to E_1 x E_2, and that sum(mu)=1 is conserved.
 :::
 </pre>
     <pre id="b13" class="snippet">\begin{frame}{13 Genus-2 / Superspecial Richelot Isogenies &amp; Humbert Slice}
-  Live instrument: \url{https://fractals.desync.us/genus2-richelot-humbert}
+  Live instrument: \href{https://fractals.desync.us/genus2-richelot-humbert#p=0}{https://fractals.desync.us/genus2-richelot-humbert}
   Paper-Mode PNG: export from the viewer with P then S.
   Demo preset: \url{https://fractals.desync.us/genus2-richelot-humbert#p=0}
   \note{
-    Open the 5-minute demo preset and name the invariant.
-    Distinguish the exact algebraic identity from finite-precision evaluation.
-    Point students to /verify and /labs for the quantitative check.
+    Click a Jacobian vertex and watch walk mass fall onto H_1 along gold splitting bridges.
+    Identify a vanishing Richelot determinant and the resulting elliptic-product node.
+    Conclude that delta = 0 yields Jac(C&#x27;) isomorphic to E_1 x E_2, and that sum(mu)=1 is conserved.
   }
 \end{frame}
 </pre>
   </article>
+  <article class="teach-card teach-cross-card" id="x09-ag"><h3>09 Supersingular Isogeny Expander</h3><p>Cross-listed from Post-Quantum Cryptography. Open the full card at <a href="#e09">#e09</a>.</p><p>5-minute demo: <a href="/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=1">/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=1</a></p></article>
   </section>
-  <section class="teach-card">
+  <section class="teach-card" id="abstract-algebra">
     <h2>Abstract Algebra</h2>
   <article class="teach-card" id="e01" data-subject="Abstract Algebra">
     <h3>01 Twin-Spiral Kleinian Column</h3>
@@ -320,73 +332,76 @@ format: revealjs
       <button type="button" data-copy="b01">[ copy LaTeX Beamer ]</button>
     </p>
     <pre id="q01" class="snippet">---
-title: "01 Twin-Spiral Kleinian Column"
+title: &quot;01 Twin-Spiral Kleinian Column&quot;
 format: revealjs
 ---
 
 ## Twin-Spiral Kleinian Column
 
-&lt;iframe src="https://fractals.desync.us/twin-spiral-kleinian-column?embed=1" width="960" height="540"&gt;&lt;/iframe&gt;
+&lt;iframe src=&quot;https://fractals.desync.us/twin-spiral-kleinian-column?embed=1#v=1&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
 
 ::: {.notes}
-- Open the 5-minute demo preset and name the invariant.
-- Distinguish the exact algebraic identity from finite-precision evaluation.
-- Point students to /verify and /labs for the quantitative check.
+- Point out the twin Julia spirals wrapping the stacked-disc column, and name one Mobius generator g(z)=(az+b)/(cz+d).
+- Change the Julia seed and maxIter, and watch the stipple fill the Kleinian limit set.
+- Conclude that composition of Mobius maps is matrix multiplication in PSL(2, C).
 :::
 </pre>
     <pre id="b01" class="snippet">\begin{frame}{01 Twin-Spiral Kleinian Column}
-  Live instrument: \url{https://fractals.desync.us/twin-spiral-kleinian-column}
+  Live instrument: \href{https://fractals.desync.us/twin-spiral-kleinian-column#v=1}{https://fractals.desync.us/twin-spiral-kleinian-column}
   Paper-Mode PNG: export from the viewer with P then S.
   Demo preset: \url{https://fractals.desync.us/twin-spiral-kleinian-column#v=1}
   \note{
-    Open the 5-minute demo preset and name the invariant.
-    Distinguish the exact algebraic identity from finite-precision evaluation.
-    Point students to /verify and /labs for the quantitative check.
+    Point out the twin Julia spirals wrapping the stacked-disc column, and name one Mobius generator g(z)=(az+b)/(cz+d).
+    Change the Julia seed and maxIter, and watch the stipple fill the Kleinian limit set.
+    Conclude that composition of Mobius maps is matrix multiplication in PSL(2, C).
   }
 \end{frame}
 </pre>
   </article>
+  <article class="teach-card teach-cross-card" id="x12-aa"><h3>12 ZK-STARK / FRI Polynomial Folding</h3><p>Cross-listed from Cryptographic Proof Systems. Open the full card at <a href="#e12">#e12</a>.</p><p>5-minute demo: <a href="/fri-polynomial-folding#v=0&amp;fr=0&amp;hd=0">/fri-polynomial-folding#v=0&amp;fr=0&amp;hd=0</a></p></article>
   </section>
-  <section class="teach-card">
+  <section class="teach-card" id="linear-algebra">
     <h2>Linear Algebra</h2>
   <article class="teach-card" id="e07" data-subject="Linear Algebra">
     <h3>07 LWE Lattice Horizon</h3>
-    <p><strong>Subject:</strong> Linear Algebra. <strong>Level:</strong> undergrad. <strong>Prerequisites:</strong> Matrices, determinants, and dual bases. Lattice cryptography is helpful.</p>
-    <p>5-minute demo: <a href="/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0">/lwe-lattice-horizon#pr=1&sig=0&sk=0</a></p>
+    <p><strong>Subject:</strong> Linear Algebra. <span class="teach-cross">Also: Post-Quantum Cryptography.</span> <strong>Level:</strong> undergrad. <strong>Prerequisites:</strong> Matrices, determinants, and dual bases. Lattice cryptography is helpful.</p>
+    <p>5-minute demo: <a href="/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0">/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0</a></p>
     <p>20-minute exercise: Start from the clean-rhythm preset with sigma=0. Raise Basis Skew toward the Bad Basis preset and compare Babai vs nearest-site. Derive B^T B* = I from B* = B^{-T} and check det(B)=1 on /verify.</p>
     <p>
       <button type="button" data-copy="q07">[ copy Quarto / Reveal.js ]</button>
       <button type="button" data-copy="b07">[ copy LaTeX Beamer ]</button>
     </p>
     <pre id="q07" class="snippet">---
-title: "07 LWE Lattice Horizon"
+title: &quot;07 LWE Lattice Horizon&quot;
 format: revealjs
 ---
 
 ## LWE Lattice Horizon
 
-&lt;iframe src="https://fractals.desync.us/lwe-lattice-horizon?embed=1" width="960" height="540"&gt;&lt;/iframe&gt;
+&lt;iframe src=&quot;https://fractals.desync.us/lwe-lattice-horizon?embed=1#pr=1&amp;sig=0&amp;sk=0&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
 
 ::: {.notes}
-- Open the 5-minute demo preset and name the invariant.
-- Distinguish the exact algebraic identity from finite-precision evaluation.
-- Point students to /verify and /labs for the quantitative check.
+- Start from the clean-rhythm preset with sigma=0 and read det(B)=1 with the dual overlay.
+- Raise Basis Skew toward the Bad Basis preset and compare Babai rounding with nearest-site.
+- Conclude that B^T B* = I is the exact dual identity, while hashed error is a numerical teaching model of LWE.
 :::
 </pre>
     <pre id="b07" class="snippet">\begin{frame}{07 LWE Lattice Horizon}
-  Live instrument: \url{https://fractals.desync.us/lwe-lattice-horizon}
+  Live instrument: \href{https://fractals.desync.us/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0}{https://fractals.desync.us/lwe-lattice-horizon}
   Paper-Mode PNG: export from the viewer with P then S.
   Demo preset: \url{https://fractals.desync.us/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0}
   \note{
-    Open the 5-minute demo preset and name the invariant.
-    Distinguish the exact algebraic identity from finite-precision evaluation.
-    Point students to /verify and /labs for the quantitative check.
+    Start from the clean-rhythm preset with sigma=0 and read det(B)=1 with the dual overlay.
+    Raise Basis Skew toward the Bad Basis preset and compare Babai rounding with nearest-site.
+    Conclude that B^T B* = I is the exact dual identity, while hashed error is a numerical teaching model of LWE.
   }
 \end{frame}
 </pre>
   </article>
+  <article class="teach-card teach-cross-card" id="x11-la"><h3>11 HQC / Quasi-Cyclic Syndrome Decoding</h3><p>Cross-listed from Coding Theory. Open the full card at <a href="#e11">#e11</a>.</p><p>5-minute demo: <a href="/hqc-syndrome-decoding#v=0&amp;t=6&amp;sd=3&amp;dec=0">/hqc-syndrome-decoding#v=0&amp;t=6&amp;sd=3&amp;dec=0</a></p></article>
+  <article class="teach-card teach-cross-card" id="x14-la"><h3>14 Multivariate Quadratic Trapdoor (UOV / MAYO)</h3><p>Cross-listed from Post-Quantum Cryptography. Open the full card at <a href="#e14">#e14</a>.</p><p>5-minute demo: <a href="/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0">/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0</a></p></article>
   </section>
-  <section class="teach-card">
+  <section class="teach-card" id="dynamical-systems">
     <h2>Dynamical Systems</h2>
   <article class="teach-card" id="e02" data-subject="Dynamical Systems">
     <h3>02 Henon-Atanh Bifolium Totem</h3>
@@ -398,185 +413,182 @@ format: revealjs
       <button type="button" data-copy="b02">[ copy LaTeX Beamer ]</button>
     </p>
     <pre id="q02" class="snippet">---
-title: "02 Henon-Atanh Bifolium Totem"
+title: &quot;02 Henon-Atanh Bifolium Totem&quot;
 format: revealjs
 ---
 
 ## Henon-Atanh Bifolium Totem
 
-&lt;iframe src="https://fractals.desync.us/henon-atanh-bifolium-totem?embed=1" width="960" height="540"&gt;&lt;/iframe&gt;
+&lt;iframe src=&quot;https://fractals.desync.us/henon-atanh-bifolium-totem?embed=1#v=1&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
 
 ::: {.notes}
-- Open the 5-minute demo preset and name the invariant.
-- Distinguish the exact algebraic identity from finite-precision evaluation.
-- Point students to /verify and /labs for the quantitative check.
+- Toggle the atanh branch-cut markers and read the abscissae +/- 1/beta from the HUD.
+- Raise the Henon warp and describe how the bifolium trap changes.
+- Conclude that the cuts sit at those abscissae because principal atanh(w) branches for |w| &gt;= 1 and w = beta z.
 :::
 </pre>
     <pre id="b02" class="snippet">\begin{frame}{02 Henon-Atanh Bifolium Totem}
-  Live instrument: \url{https://fractals.desync.us/henon-atanh-bifolium-totem}
+  Live instrument: \href{https://fractals.desync.us/henon-atanh-bifolium-totem#v=1}{https://fractals.desync.us/henon-atanh-bifolium-totem}
   Paper-Mode PNG: export from the viewer with P then S.
   Demo preset: \url{https://fractals.desync.us/henon-atanh-bifolium-totem#v=1}
   \note{
-    Open the 5-minute demo preset and name the invariant.
-    Distinguish the exact algebraic identity from finite-precision evaluation.
-    Point students to /verify and /labs for the quantitative check.
+    Toggle the atanh branch-cut markers and read the abscissae +/- 1/beta from the HUD.
+    Raise the Henon warp and describe how the bifolium trap changes.
+    Conclude that the cuts sit at those abscissae because principal atanh(w) branches for |w| &gt;= 1 and w = beta z.
   }
 \end{frame}
 </pre>
   </article>
-
   <article class="teach-card" id="e08" data-subject="Dynamical Systems">
     <h3>08 Delay-Differential Silk Attractor</h3>
     <p><strong>Subject:</strong> Dynamical Systems. <strong>Level:</strong> undergrad. <strong>Prerequisites:</strong> ODEs, and a first look at delay equations.</p>
     <p>5-minute demo: <a href="/delay-differential-silk-attractor#v=1">/delay-differential-silk-attractor#v=1</a></p>
-    <p>20-minute exercise: Increase delay tau and watch the Takens embedding. Compare Mackey-Glass silk with the Ikeda ribbon. Write the Mackey-Glass equation and state what Takens delay coordinates reconstruct.</p>
+    <p>20-minute exercise: Increase delay tau and watch the delay-coordinate plot. Compare Mackey-Glass silk with the Ikeda ribbon. Write the Mackey-Glass equation and distinguish this delay-coordinate visualization from the formal hypotheses required by Takens&#x27; embedding theorem.</p>
     <p>
       <button type="button" data-copy="q08">[ copy Quarto / Reveal.js ]</button>
       <button type="button" data-copy="b08">[ copy LaTeX Beamer ]</button>
     </p>
     <pre id="q08" class="snippet">---
-title: "08 Delay-Differential Silk Attractor"
+title: &quot;08 Delay-Differential Silk Attractor&quot;
 format: revealjs
 ---
 
 ## Delay-Differential Silk Attractor
 
-&lt;iframe src="https://fractals.desync.us/delay-differential-silk-attractor?embed=1" width="960" height="540"&gt;&lt;/iframe&gt;
+&lt;iframe src=&quot;https://fractals.desync.us/delay-differential-silk-attractor?embed=1#v=1&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
 
 ::: {.notes}
-- Open the 5-minute demo preset and name the invariant.
-- Distinguish the exact algebraic identity from finite-precision evaluation.
-- Point students to /verify and /labs for the quantitative check.
+- Increase delay tau and watch the delay-coordinate plot (x(t), x(t-tau), x(t-2 tau)).
+- Compare Mackey-Glass silk with the Ikeda ribbon, and write the Mackey-Glass equation.
+- Conclude that this is a delay-coordinate visualization; Takens&#x27; embedding theorem needs extra hypotheses that the live plot does not verify.
 :::
 </pre>
     <pre id="b08" class="snippet">\begin{frame}{08 Delay-Differential Silk Attractor}
-  Live instrument: \url{https://fractals.desync.us/delay-differential-silk-attractor}
+  Live instrument: \href{https://fractals.desync.us/delay-differential-silk-attractor#v=1}{https://fractals.desync.us/delay-differential-silk-attractor}
   Paper-Mode PNG: export from the viewer with P then S.
   Demo preset: \url{https://fractals.desync.us/delay-differential-silk-attractor#v=1}
   \note{
-    Open the 5-minute demo preset and name the invariant.
-    Distinguish the exact algebraic identity from finite-precision evaluation.
-    Point students to /verify and /labs for the quantitative check.
+    Increase delay tau and watch the delay-coordinate plot (x(t), x(t-tau), x(t-2 tau)).
+    Compare Mackey-Glass silk with the Ikeda ribbon, and write the Mackey-Glass equation.
+    Conclude that this is a delay-coordinate visualization; Takens&#x27; embedding theorem needs extra hypotheses that the live plot does not verify.
   }
 \end{frame}
 </pre>
   </article>
-
   <article class="teach-card" id="e10" data-subject="Dynamical Systems">
     <h3>10 Fricke-Vogt / KKT Quasicrystal Cavity</h3>
-    <p><strong>Subject:</strong> Dynamical Systems. <strong>Level:</strong> grad. <strong>Prerequisites:</strong> Trace maps, polynomials in three variables, and level sets.</p>
+    <p><strong>Subject:</strong> Dynamical Systems. <span class="teach-cross">Also: Algebraic Geometry.</span> <strong>Level:</strong> grad. <strong>Prerequisites:</strong> Trace maps, polynomials in three variables, and level sets.</p>
     <p>5-minute demo: <a href="/fricke-vogt-quasicrystal-cavity#c=0.20">/fricke-vogt-quasicrystal-cavity#c=0.20</a></p>
-    <p>20-minute exercise: Scrub C through the Cayley pinch at C=0. Open [ math & scope ] and follow the 5-line derivation of I(T(x))=I(x). Distinguish the polynomial identity from the float32 raymarch of the level set.</p>
+    <p>20-minute exercise: Scrub C through the Cayley pinch at C=0. Open [ math &amp; scope ] and follow the 5-line derivation of I(T(x))=I(x). Distinguish the polynomial identity from the float32 raymarch of the level set.</p>
     <p>
       <button type="button" data-copy="q10">[ copy Quarto / Reveal.js ]</button>
       <button type="button" data-copy="b10">[ copy LaTeX Beamer ]</button>
     </p>
     <pre id="q10" class="snippet">---
-title: "10 Fricke-Vogt / KKT Quasicrystal Cavity"
+title: &quot;10 Fricke-Vogt / KKT Quasicrystal Cavity&quot;
 format: revealjs
 ---
 
 ## Fricke-Vogt / KKT Quasicrystal Cavity
 
-&lt;iframe src="https://fractals.desync.us/fricke-vogt-quasicrystal-cavity?embed=1" width="960" height="540"&gt;&lt;/iframe&gt;
+&lt;iframe src=&quot;https://fractals.desync.us/fricke-vogt-quasicrystal-cavity?embed=1#c=0.20&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
 
 ::: {.notes}
-- Open the 5-minute demo preset and name the invariant.
-- Distinguish the exact algebraic identity from finite-precision evaluation.
-- Point students to /verify and /labs for the quantitative check.
+- Scrub C through the Cayley pinch at C=0 and name the four cone points.
+- Open [ math &amp; scope ] and follow the derivation of I(T(x))=I(x).
+- Conclude that the polynomial identity is exact, while the float32 raymarch of the level set I=C is numerical.
 :::
 </pre>
     <pre id="b10" class="snippet">\begin{frame}{10 Fricke-Vogt / KKT Quasicrystal Cavity}
-  Live instrument: \url{https://fractals.desync.us/fricke-vogt-quasicrystal-cavity}
+  Live instrument: \href{https://fractals.desync.us/fricke-vogt-quasicrystal-cavity#c=0.20}{https://fractals.desync.us/fricke-vogt-quasicrystal-cavity}
   Paper-Mode PNG: export from the viewer with P then S.
   Demo preset: \url{https://fractals.desync.us/fricke-vogt-quasicrystal-cavity#c=0.20}
   \note{
-    Open the 5-minute demo preset and name the invariant.
-    Distinguish the exact algebraic identity from finite-precision evaluation.
-    Point students to /verify and /labs for the quantitative check.
+    Scrub C through the Cayley pinch at C=0 and name the four cone points.
+    Open [ math &amp; scope ] and follow the derivation of I(T(x))=I(x).
+    Conclude that the polynomial identity is exact, while the float32 raymarch of the level set I=C is numerical.
   }
 \end{frame}
 </pre>
   </article>
   </section>
-  <section class="teach-card">
+  <section class="teach-card" id="numerical-methods">
     <h2>Numerical Methods</h2>
   <article class="teach-card" id="e03" data-subject="Numerical Methods">
     <h3>03 3D Mandelbox Cathedral</h3>
     <p><strong>Subject:</strong> Numerical Methods. <strong>Level:</strong> undergrad. <strong>Prerequisites:</strong> 3D coordinates, iteration, and a first look at raymarching.</p>
-    <p>5-minute demo: <a href="/mandelbox-cathedral#v=1&amp;mt=1">/mandelbox-cathedral#v=1&mt=1</a></p>
-    <p>20-minute exercise: Load the matte-obsidian nave preset. Increase Fold Twist and watch whether thin walls stay intact. Explain why the distance estimator must clamp the raymarch step when twist is nonzero.</p>
+    <p>5-minute demo: <a href="/mandelbox-cathedral#v=1&amp;mt=1">/mandelbox-cathedral#v=1&amp;mt=1</a></p>
+    <p>20-minute exercise: Load the matte-obsidian nave preset. Increase Fold Twist and watch whether thin walls stay intact. Explain why the raymarcher clamps the step when twist is nonzero, and why that clamp mitigates numerical overshoot without automatically establishing a globally conservative distance estimator.</p>
     <p>
       <button type="button" data-copy="q03">[ copy Quarto / Reveal.js ]</button>
       <button type="button" data-copy="b03">[ copy LaTeX Beamer ]</button>
     </p>
     <pre id="q03" class="snippet">---
-title: "03 3D Mandelbox Cathedral"
+title: &quot;03 3D Mandelbox Cathedral&quot;
 format: revealjs
 ---
 
 ## 3D Mandelbox Cathedral
 
-&lt;iframe src="https://fractals.desync.us/mandelbox-cathedral?embed=1" width="960" height="540"&gt;&lt;/iframe&gt;
+&lt;iframe src=&quot;https://fractals.desync.us/mandelbox-cathedral?embed=1#v=1&amp;mt=1&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
 
 ::: {.notes}
-- Open the 5-minute demo preset and name the invariant.
-- Distinguish the exact algebraic identity from finite-precision evaluation.
-- Point students to /verify and /labs for the quantitative check.
+- Load the matte-obsidian nave and identify the box-fold and sphere-fold architecture.
+- Raise Fold Twist and watch whether thin walls stay intact under the raymarch step clamp.
+- Conclude that step clamping mitigates numerical overshoot and does not automatically establish a globally conservative distance estimator.
 :::
 </pre>
     <pre id="b03" class="snippet">\begin{frame}{03 3D Mandelbox Cathedral}
-  Live instrument: \url{https://fractals.desync.us/mandelbox-cathedral}
+  Live instrument: \href{https://fractals.desync.us/mandelbox-cathedral#v=1&amp;mt=1}{https://fractals.desync.us/mandelbox-cathedral}
   Paper-Mode PNG: export from the viewer with P then S.
   Demo preset: \url{https://fractals.desync.us/mandelbox-cathedral#v=1&amp;mt=1}
   \note{
-    Open the 5-minute demo preset and name the invariant.
-    Distinguish the exact algebraic identity from finite-precision evaluation.
-    Point students to /verify and /labs for the quantitative check.
+    Load the matte-obsidian nave and identify the box-fold and sphere-fold architecture.
+    Raise Fold Twist and watch whether thin walls stay intact under the raymarch step clamp.
+    Conclude that step clamping mitigates numerical overshoot and does not automatically establish a globally conservative distance estimator.
   }
 \end{frame}
 </pre>
   </article>
   </section>
-  <section class="teach-card">
+  <section class="teach-card" id="computational-graphics">
     <h2>Computational Graphics</h2>
   <article class="teach-card" id="e04" data-subject="Computational Graphics">
     <h3>04 4D Quaternion Julia Sculpture</h3>
     <p><strong>Subject:</strong> Computational Graphics. <strong>Level:</strong> undergrad. <strong>Prerequisites:</strong> Complex iteration, and willingness to treat a 4D slice.</p>
     <p>5-minute demo: <a href="/quaternion-julia-4d#v=1">/quaternion-julia-4d#v=1</a></p>
-    <p>20-minute exercise: Scrub the W-slice, then apply a small XW rotation. Describe how the sculpture changes. Write the recurrence q <- q^2 + c and state why a 3D slice is required to display a 4D orbit.</p>
+    <p>20-minute exercise: Scrub the W-slice, then apply a small XW rotation. Describe how the sculpture changes. Write the recurrence q &lt;- q^2 + c and state that a 3D hyperplane slice is one way to visualize a 4D set, among other possible representations.</p>
     <p>
       <button type="button" data-copy="q04">[ copy Quarto / Reveal.js ]</button>
       <button type="button" data-copy="b04">[ copy LaTeX Beamer ]</button>
     </p>
     <pre id="q04" class="snippet">---
-title: "04 4D Quaternion Julia Sculpture"
+title: &quot;04 4D Quaternion Julia Sculpture&quot;
 format: revealjs
 ---
 
 ## 4D Quaternion Julia Sculpture
 
-&lt;iframe src="https://fractals.desync.us/quaternion-julia-4d?embed=1" width="960" height="540"&gt;&lt;/iframe&gt;
+&lt;iframe src=&quot;https://fractals.desync.us/quaternion-julia-4d?embed=1#v=1&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
 
 ::: {.notes}
-- Open the 5-minute demo preset and name the invariant.
-- Distinguish the exact algebraic identity from finite-precision evaluation.
-- Point students to /verify and /labs for the quantitative check.
+- Scrub the W-slice of the 4D quaternion Julia set and name the recurrence q &lt;- q^2 + c.
+- Apply a small XW rotation and describe how the sculpture changes.
+- Conclude that a 3D hyperplane slice is one way to visualize a 4D set, among other possible representations.
 :::
 </pre>
     <pre id="b04" class="snippet">\begin{frame}{04 4D Quaternion Julia Sculpture}
-  Live instrument: \url{https://fractals.desync.us/quaternion-julia-4d}
+  Live instrument: \href{https://fractals.desync.us/quaternion-julia-4d#v=1}{https://fractals.desync.us/quaternion-julia-4d}
   Paper-Mode PNG: export from the viewer with P then S.
   Demo preset: \url{https://fractals.desync.us/quaternion-julia-4d#v=1}
   \note{
-    Open the 5-minute demo preset and name the invariant.
-    Distinguish the exact algebraic identity from finite-precision evaluation.
-    Point students to /verify and /labs for the quantitative check.
+    Scrub the W-slice of the 4D quaternion Julia set and name the recurrence q &lt;- q^2 + c.
+    Apply a small XW rotation and describe how the sculpture changes.
+    Conclude that a 3D hyperplane slice is one way to visualize a 4D set, among other possible representations.
   }
 \end{frame}
 </pre>
   </article>
-
   <article class="teach-card" id="e05" data-subject="Computational Graphics">
     <h3>05 Apollonian Crystal Tunnel</h3>
     <p><strong>Subject:</strong> Computational Graphics. <strong>Level:</strong> undergrad. <strong>Prerequisites:</strong> Sphere geometry and a first look at inversion.</p>
@@ -587,28 +599,28 @@ format: revealjs
       <button type="button" data-copy="b05">[ copy LaTeX Beamer ]</button>
     </p>
     <pre id="q05" class="snippet">---
-title: "05 Apollonian Crystal Tunnel"
+title: &quot;05 Apollonian Crystal Tunnel&quot;
 format: revealjs
 ---
 
 ## Apollonian Crystal Tunnel
 
-&lt;iframe src="https://fractals.desync.us/apollonian-crystal-tunnel?embed=1" width="960" height="540"&gt;&lt;/iframe&gt;
+&lt;iframe src=&quot;https://fractals.desync.us/apollonian-crystal-tunnel?embed=1#v=1&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
 
 ::: {.notes}
-- Open the 5-minute demo preset and name the invariant.
-- Distinguish the exact algebraic identity from finite-precision evaluation.
-- Point students to /verify and /labs for the quantitative check.
+- Pause autopilot and compare Dispersion against Depth of Field.
+- Trace one sphere inversion x &lt;- c + r^2 (x-c)/|x-c|^2 and the accumulated inversion scale.
+- Conclude that the local Lipschitz factor is r^2 / |x-c|^2, which the viewer tracks as inversion scale.
 :::
 </pre>
     <pre id="b05" class="snippet">\begin{frame}{05 Apollonian Crystal Tunnel}
-  Live instrument: \url{https://fractals.desync.us/apollonian-crystal-tunnel}
+  Live instrument: \href{https://fractals.desync.us/apollonian-crystal-tunnel#v=1}{https://fractals.desync.us/apollonian-crystal-tunnel}
   Paper-Mode PNG: export from the viewer with P then S.
   Demo preset: \url{https://fractals.desync.us/apollonian-crystal-tunnel#v=1}
   \note{
-    Open the 5-minute demo preset and name the invariant.
-    Distinguish the exact algebraic identity from finite-precision evaluation.
-    Point students to /verify and /labs for the quantitative check.
+    Pause autopilot and compare Dispersion against Depth of Field.
+    Trace one sphere inversion x &lt;- c + r^2 (x-c)/|x-c|^2 and the accumulated inversion scale.
+    Conclude that the local Lipschitz factor is r^2 / |x-c|^2, which the viewer tracks as inversion scale.
   }
 \end{frame}
 </pre>
@@ -617,6 +629,6 @@ format: revealjs
 
   <p class="teach-license">Educational content on this page is licensed CC BY 4.0. Faculty may remix and distribute it with attribution to Joseph Ball. See LICENSE-CONTENT. Viewer code is MIT. See LICENSE.</p>
 </main>
-<script type="module" src="/teach.js?v=33"></script>
+<script type="module" src="/teach.js?v=34"></script>
 </body>
 </html>

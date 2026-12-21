@@ -1,4 +1,4 @@
 /* Printable labs page for fractals.desync.us. Plain ASCII. */
-import { registerServiceWorker } from "/fractals/a11y.js?v=33";
+import { registerServiceWorker } from "/fractals/a11y.js?v=34";
 
 registerServiceWorker();

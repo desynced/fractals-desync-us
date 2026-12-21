@@ -29,7 +29,7 @@ ENTRIES = [
         "index": "01",
         "slug": "twin-spiral-kleinian-column",
         "title": "Twin-Spiral Kleinian Column",
-        "short": "Twin-Spiral Kleinian",
+        "short": "Twin-Spiral",
         "blurb": "Kleinian limit set with twin Julia seahorse spirals",
         "family": "Kleinian / Julia",
         "tags": "webgl2 / kleinian / julia spiral / interactive",
@@ -38,7 +38,7 @@ ENTRIES = [
         "index": "02",
         "slug": "henon-atanh-bifolium-totem",
         "title": "Henon-Atanh Bifolium Totem",
-        "short": "Henon-Atanh Bifolium",
+        "short": "Henon-Atanh",
         "blurb": "Continuous atanh + z^2 iteration under a Henon warp",
         "family": "Henon / Atanh / Orbit trap",
         "tags": "webgl2 / henon / atanh / bifolium trap / interactive",
@@ -47,7 +47,7 @@ ENTRIES = [
         "index": "03",
         "slug": "mandelbox-cathedral",
         "title": "3D Mandelbox Cathedral",
-        "short": "3D Mandelbox Cathedral",
+        "short": "Mandelbox",
         "blurb": "Raymarched AmazingBox architecture with volumetric light shafts",
         "family": "3D Raymarching / Mandelbox",
         "tags": "webgl2 / 3d / mandelbox / volumetric / interactive",
@@ -56,7 +56,7 @@ ENTRIES = [
         "index": "04",
         "slug": "quaternion-julia-4d",
         "title": "4D Quaternion Julia Sculpture",
-        "short": "4D Quaternion Julia",
+        "short": "Quaternion Julia",
         "blurb": "3D slice of a 4D quaternion Julia set in chrome and glass",
         "family": "4D Raymarching / Quaternion Julia",
         "tags": "webgl2 / 4d / quaternion / subsurface / interactive",
@@ -65,7 +65,7 @@ ENTRIES = [
         "index": "05",
         "slug": "apollonian-crystal-tunnel",
         "title": "Apollonian Crystal Tunnel",
-        "short": "Apollonian Crystal Tunnel",
+        "short": "Apollonian",
         "blurb": "Inside-the-world sphere-inversion tunnel with dispersion and bloom",
         "family": "3D Raymarching / Apollonian / Optics",
         "tags": "webgl2 / 3d / apollonian / dispersion / bloom / dof",
@@ -74,7 +74,7 @@ ENTRIES = [
         "index": "06",
         "slug": "hyperbolic-modular-honeycomb",
         "title": "Hyperbolic H3 Modular Honeycomb",
-        "short": "H3 Modular Honeycomb",
+        "short": "H3 Honeycomb",
         "blurb": "Picard PSL(2,Z[i]) geodesic labyrinth in upper half-space H^3",
         "family": "Hyperbolic H3 / Modular Group",
         "tags": "webgl2 / 3d / hyperbolic / modular / picard / interactive",
@@ -83,7 +83,7 @@ ENTRIES = [
         "index": "07",
         "slug": "lwe-lattice-horizon",
         "title": "LWE Lattice Horizon",
-        "short": "LWE Lattice Horizon",
+        "short": "LWE Lattice",
         "blurb": "Learning With Errors lattice with Primal / Dual Fourier crossfade",
         "family": "3D Post-Quantum / LWE Lattice",
         "tags": "webgl2 / 3d / post-quantum / lwe / lattice / fourier",
@@ -105,6 +105,15 @@ ENTRIES = [
         "blurb": "Supersingular 2-isogeny Ramanujan graph with Dirac walk diffusion",
         "family": "Post-Quantum / Isogeny Expander",
         "tags": "webgl2 / 3d / post-quantum / isogeny / ramanujan",
+    },
+    {
+        "index": "10",
+        "slug": "fricke-vogt-quasicrystal-cavity",
+        "title": "Fricke-Vogt / KKT Quasicrystal Cavity",
+        "short": "Fricke-Vogt",
+        "blurb": "Invariant cubic with Fibonacci trace-map Cantor bands",
+        "family": "Algebraic Surface / KKT Trace Map",
+        "tags": "webgl2 / 3d / fricke-vogt / kkt / quasicrystal",
     },
 ]
 
@@ -226,14 +235,14 @@ def make_index_card(entries):
     draw.text((36, 68), sub, font=sub_font, fill=GREEN_DIM)
     draw.line([(36, 96), (1164, 96)], fill=GREEN, width=1)
 
-    # 9 entries: 3 rows of 3.
-    cols = 3
-    rows = 3
-    gap = 14
+    # 10 entries: 2 rows of 5.
+    cols = 5
+    rows = 2
+    gap = 12
     left, right = 36, 1164
     top, bot = 112, 608
     label_h = 20
-    row_gap = 10
+    row_gap = 14
 
     def row_boxes(count, y0, y1):
         usable = right - left
@@ -251,7 +260,7 @@ def make_index_card(entries):
         y0 = top + r * (row_h + row_gap)
         boxes.extend(row_boxes(cols, y0, y0 + row_h))
 
-    lab_font = font(14, bold=True)
+    lab_font = font(12, bold=True)
     for entry, box in zip(entries, boxes):
         x0, y0, x1, y1 = box
         thumb = Image.open(thumb_path(entry["slug"])).convert("RGB")
@@ -259,8 +268,11 @@ def make_index_card(entries):
         thumb = thumb.resize((tw, th), Image.Resampling.LANCZOS)
         im.paste(thumb, (x0, y0))
         draw.rectangle([x0, y0, x1, y0 + th], outline=GREEN)
-        label = entry["index"] + "  /  " + entry["short"]
-        draw.text((x0 + 4, y0 + th + 3), label, font=lab_font, fill=GREEN)
+        label = entry["index"] + " / " + entry["short"]
+        max_w = tw - 6
+        while label and draw.textlength(label, font=lab_font) > max_w:
+            label = label[:-1]
+        draw.text((x0 + 3, y0 + th + 3), label, font=lab_font, fill=GREEN)
 
     out = os.path.join(OG, "index.png")
     im.save(out, "PNG")

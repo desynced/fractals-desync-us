@@ -3,7 +3,7 @@
  * hotkeys, tiled PNG export, and mobile [H] drawer. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-export const ASSET_V = "17";
+export const ASSET_V = "18";
 export const MODE_ART = 0;
 export const MODE_MATH = 1;
 export const MODE_DEBUG = 2;

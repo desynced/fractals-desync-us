@@ -97,6 +97,15 @@ ENTRIES = [
         "family": "Chaotic Flow / Delay Embedding",
         "tags": "webgl2 / gpu splat / dde / takens / hdr / interactive",
     },
+    {
+        "index": "09",
+        "slug": "supersingular-isogeny-expander",
+        "title": "Supersingular Isogeny Expander",
+        "short": "Isogeny Expander",
+        "blurb": "Supersingular 2-isogeny Ramanujan graph with Dirac walk diffusion",
+        "family": "Post-Quantum / Isogeny Expander",
+        "tags": "webgl2 / 3d / post-quantum / isogeny / ramanujan",
+    },
 ]
 
 
@@ -217,12 +226,14 @@ def make_index_card(entries):
     draw.text((36, 68), sub, font=sub_font, fill=GREEN_DIM)
     draw.line([(36, 96), (1164, 96)], fill=GREEN, width=1)
 
-    # 8 entries: 4 on the first row, 4 on the second.
-    cols_top, cols_bot = 4, 4
-    gap = 16
+    # 9 entries: 3 rows of 3.
+    cols = 3
+    rows = 3
+    gap = 14
     left, right = 36, 1164
-    top, mid, bot = 112, 360, 600
-    label_h = 22
+    top, bot = 112, 608
+    label_h = 20
+    row_gap = 10
 
     def row_boxes(count, y0, y1):
         usable = right - left
@@ -234,14 +245,11 @@ def make_index_card(entries):
             x += cw + gap
         return boxes
 
-    boxes = row_boxes(cols_top, top, mid) + row_boxes(cols_bot, mid + 18, bot)
-    # Center a shorter second row when the directory is not a full 4+4 grid.
-    if cols_bot < cols_top:
-        cw = (right - left - gap * (cols_top - 1)) // cols_top
-        total = cols_bot * cw + (cols_bot - 1) * gap
-        x0 = left + ((right - left) - total) // 2
-        boxes = row_boxes(cols_top, top, mid)
-        boxes += [(x0 + i * (cw + gap), mid + 18, x0 + i * (cw + gap) + cw, bot) for i in range(cols_bot)]
+    row_h = (bot - top - row_gap * (rows - 1)) // rows
+    boxes = []
+    for r in range(rows):
+        y0 = top + r * (row_h + row_gap)
+        boxes.extend(row_boxes(cols, y0, y0 + row_h))
 
     lab_font = font(14, bold=True)
     for entry, box in zip(entries, boxes):

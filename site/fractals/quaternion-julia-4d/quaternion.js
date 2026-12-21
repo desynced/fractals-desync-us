@@ -4,13 +4,13 @@
  * and continuous 4D seed/W-slice morphing.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=16";
-import { createHashState } from "../hash-state.js?v=16";
+import { PANEL_HTML } from "./panel.js?v=17";
+import { createHashState } from "../hash-state.js?v=17";
 import {
   createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=16";
+} from "../engine.js?v=17";
 
 export const VIEW_PRESETS = [
   { name: "Hero Sculpture", dist: 3.10, yaw: 0.62, pitch: 0.26, target: [0.52, 0.0, 0.0] },

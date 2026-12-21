@@ -10,7 +10,7 @@ import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SITE = os.path.join(ROOT, "site")
-ASSET_V = "16"
+ASSET_V = "17"
 
 ENTRIES = [
     {
@@ -69,14 +69,21 @@ ENTRIES = [
         "desc": "08 // Delay-Differential Silk Attractor by Joseph Ball: a live WebGL2 GPU point-splat of Mackey-Glass and sine-delay Takens embeddings, Ikeda ribbons, and Chua double-scroll filaments, with progressive additive HDR accumulation, log-density AgX tone mapping, velocity and curvature spectral coloring, MATH false-color, and a DEBUG density heatmap.",
         "alt": "Delay-Differential Silk Attractor GPU point-splat preview in a green terminal frame",
     },
+    {
+        "index": "09",
+        "slug": "supersingular-isogeny-expander",
+        "title": "Supersingular Isogeny Expander",
+        "desc": "09 // Supersingular Isogeny Expander by Joseph Ball: a live WebGL2 3D constellation of the real supersingular 2-isogeny graph G_2(F_p^2) for p = 11 (mod 12), with Phi_2 neighbors, F_p spine symmetry, Dirac random-walk diffusion, TV mixing telemetry, MATH log-deviation coloring, and a DEBUG flux heatmap.",
+        "alt": "Supersingular Isogeny Expander 3D graph preview in a green terminal frame",
+    },
 ]
 
 INDEX_DESC = (
-    "An interactive directory of 8 fractals by Joseph Ball, rendered live in WebGL2. "
+    "An interactive directory of 9 fractals by Joseph Ball, rendered live in WebGL2. "
     "The index climbs from 2D complex-plane maps (01-02) through 3D Euclidean folding and 4D quaternion slices (03-04), "
-    "conformal sphere inversions and hyperbolic H3 reflections (05-06), then modular crypto lattices and chaotic delay-differential phase-space flows (07-08)."
+    "conformal sphere inversions and hyperbolic H3 reflections (05-06), then modular crypto lattices, chaotic delay-differential phase-space flows, and supersingular isogeny expanders (07-09)."
 )
-INDEX_ALT = "fractals.desync.us index showing 8 interactive fractals in a green terminal frame"
+INDEX_ALT = "fractals.desync.us index showing 9 interactive fractals in a green terminal frame"
 
 CSS_LINKS = [
     "/styles.css",
@@ -88,6 +95,7 @@ CSS_LINKS = [
     "/fractals/hyperbolic-modular-honeycomb/viewer.css",
     "/fractals/lwe-lattice-horizon/viewer.css",
     "/fractals/delay-differential-silk-attractor/viewer.css",
+    "/fractals/supersingular-isogeny-expander/viewer.css",
     "/fractals/viewer-shared.css",
 ]
 
@@ -109,11 +117,11 @@ BODY = """<body>
       <div class="dir-intro">
         <p class="dir-line"><span class="prompt">&gt;</span> index of interactive fractals by Joseph Ball</p>
         <div class="dir-progress">
-          <p>The directory climbs cleanly in dimension and math from 01 through 08.</p>
+          <p>The directory climbs cleanly in dimension and math from 01 through 09.</p>
           <p>01-02 stay on the 2D complex plane: twin Julia spiral compositions, then iterated complex maps with branch cuts and domain warps.</p>
           <p>03-04 step into 3D Euclidean folding (Mandelbox), then 4D hypercomplex quaternion slices.</p>
           <p>05-06 move from conformal 3D sphere inversions (Apollonian) into non-Euclidean hyperbolic H3 reflections (Picard modular honeycomb).</p>
-          <p>07-08 leave classic fractals for discrete modular crypto lattices with Fourier duality (LWE) and continuous chaotic phase-space flows (Delay-Differential Silk Attractor).</p>
+          <p>07-09 leave classic fractals for post-quantum and dynamical systems: LWE lattices with Fourier duality (07) paired with supersingular 2-isogeny Ramanujan expanders (09), plus continuous chaotic phase-space flows (Delay-Differential Silk Attractor, 08).</p>
         </div>
         <p class="dir-meta" id="dirMeta"></p>
       </div>

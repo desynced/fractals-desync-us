@@ -7,10 +7,11 @@ Public architecture and development notes for the static WebGL2 directory.
 - Domain: https://fractals.desync.us
 - Static files live in `site/`.
 - Shared viewer modules: `site/fractals/engine.js`, `site/fractals/hash-state.js`, `site/fractals/guided-tour.js`, `site/fractals/tour-engine.js`, `site/fractals/tours-data.js`, `site/fractals/viewer-chrome.js`, `site/fractals/math-scope.js`, `site/fractals/invariants.js`, and `site/fractals/a11y.js`.
-- Asset version in this tree: `?v=35`.
-- Classroom pages: `/teach`, `/verify`, and `/labs`.
+- Asset version in this tree: `?v=36`.
+- Classroom pages: `/teach`, `/verify`, and `/labs`. Document themes Slate / Paper / Terminal live in `site/doc-theme.js` and `site/doc-theme.css`, with zero storage and optional `?theme=` query state.
 - Independent Python verifier: `notebooks/verify_reference.py` and `notebooks/verify_reference.ipynb`, also served at `/notebooks/verify_reference.ipynb`.
-- Offline cache: `site/sw.js` with cache name `desync-v35`.
+- Independent isogeny cross-check: `notebooks/fp2_isogeny_crosscheck.py` and `notebooks/verify_isogenies.sage`.
+- Offline cache: `site/sw.js` with cache name `desync-v36`.
 - Interactive tours: Presenter Mode (`P`), clicker `PageDown` / `PageUp`, Return to Step, and non-blocking Predict -> Manipulate -> Check checkpoints. Tour presentation state never enters recipe JSON or URL hashes.
 
 ## Standing rules
@@ -47,6 +48,8 @@ python3 -m http.server 8000 --directory site
 node work/test_invariants.mjs
 python3 work/build_offline_bundle.py --check
 python3 notebooks/verify_reference.py
+python3 notebooks/fp2_isogeny_crosscheck.py
+node work/test_recipe_tour.mjs
 ```
 
 When adding a fractal, follow `ADDING-FRACTALS.md` and bump the `?v=` asset query strings together, including `site/sw.js`.

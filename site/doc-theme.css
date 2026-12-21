@@ -1,0 +1,170 @@
+/* Document themes for /teach, /labs, and /verify.
+ * Default is Slate. Paper is the light academic theme and the print theme.
+ * Terminal keeps the classic high-contrast phosphor look.
+ * Viewer pages do not load this file.
+ * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
+ */
+
+html[data-theme="slate"] {
+  --bg: #1b2028;
+  --fg: #d7dde6;
+  --fg-dim: #b7c0cc;
+  --fg-soft: rgba(215, 221, 230, 0.72);
+  --chrome: #151a21;
+  --frame: 1px solid #4a5564;
+  --glow: none;
+  --glow-strong: none;
+  --card: #222833;
+  --line: #4a5564;
+  --btn-bg: #2a3140;
+  --btn-fg: #d7dde6;
+  --btn-border: #8ea0b5;
+  --pass: #b7e0c2;
+  --fail: #f0b4b4;
+  --focus: #c5d4e8;
+  --select-bg: #c5d4e8;
+  --select-fg: #1b2028;
+  --vignette: none;
+}
+
+html[data-theme="paper"] {
+  --bg: #f7f4ee;
+  --fg: #1c1c1c;
+  --fg-dim: #333333;
+  --fg-soft: rgba(28, 28, 28, 0.78);
+  --chrome: #efeae1;
+  --frame: 1px solid #c8c0b2;
+  --glow: none;
+  --glow-strong: none;
+  --card: #fffdf8;
+  --line: #c8c0b2;
+  --btn-bg: #fffdf8;
+  --btn-fg: #1c1c1c;
+  --btn-border: #5c564c;
+  --pass: #1d5a32;
+  --fail: #8a1f1f;
+  --focus: #1c1c1c;
+  --select-bg: #1c1c1c;
+  --select-fg: #f7f4ee;
+  --vignette: none;
+}
+
+html[data-theme="terminal"] {
+  --bg: #000000;
+  --fg: #00ff00;
+  --fg-dim: #00c400;
+  --fg-soft: rgba(0, 255, 0, 0.62);
+  --chrome: #111111;
+  --frame: 2px solid #00ff00;
+  --glow: 0 0 10px rgba(0, 255, 0, 0.5);
+  --glow-strong: 0 0 18px rgba(0, 255, 0, 0.55), 0 0 2px rgba(0, 255, 0, 0.8);
+  --card: #000000;
+  --line: rgba(0, 255, 0, 0.45);
+  --btn-bg: #111111;
+  --btn-fg: #00ff00;
+  --btn-border: #00ff00;
+  --pass: #99ff99;
+  --fail: #ff8888;
+  --focus: #00ff00;
+  --select-bg: #00ff00;
+  --select-fg: #000000;
+  --vignette: radial-gradient(circle, rgba(0,0,0,0) 60%, rgba(0,0,0,0.5) 100%);
+}
+
+html[data-theme] body.teach-page,
+html[data-theme] body.labs-page,
+html[data-theme] body.verify-page {
+  background: var(--bg);
+  color: var(--fg);
+}
+html[data-theme] a { color: var(--fg); }
+html[data-theme] ::selection { background: var(--select-bg); color: var(--select-fg); }
+html[data-theme] :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+html[data-theme] .vignette { background: var(--vignette); }
+html[data-theme="slate"] .vignette,
+html[data-theme="paper"] .vignette { display: none; }
+html[data-theme] .topbar {
+  background: var(--chrome);
+  border-bottom: 1px solid var(--line);
+  color: var(--fg);
+}
+html[data-theme] .topbar-home:hover,
+html[data-theme] .topbar-route a:hover { text-shadow: none; }
+html[data-theme="terminal"] .topbar-home:hover,
+html[data-theme="terminal"] .topbar-route a:hover { text-shadow: 0 0 8px rgba(0, 255, 0, 0.8); }
+
+.theme-toggle {
+  display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; align-items: center;
+}
+.theme-toggle button {
+  font: inherit; font-size: 12px; color: var(--btn-fg); background: var(--btn-bg);
+  border: 1px solid var(--btn-border); padding: 2px 6px; cursor: pointer;
+}
+.theme-toggle button.active,
+.theme-toggle button[aria-pressed="true"] {
+  background: var(--btn-fg); color: var(--bg);
+}
+
+html[data-theme] .teach-card,
+html[data-theme] .labs-card,
+html[data-theme] .verify-card,
+html[data-theme] .teach-subjects {
+  background: var(--card);
+  border: var(--frame);
+  box-shadow: var(--glow);
+  color: var(--fg);
+}
+html[data-theme] .teach-card button,
+html[data-theme] .verify-actions button,
+html[data-theme] .verify-table button {
+  color: var(--btn-fg); background: var(--btn-bg); border: 1px solid var(--btn-border);
+}
+html[data-theme] .verify-actions button:hover,
+html[data-theme] .verify-table button:hover {
+  background: var(--btn-fg); color: var(--bg);
+}
+html[data-theme] .verify-table th,
+html[data-theme] .verify-table td,
+html[data-theme] .scope-sum th,
+html[data-theme] .scope-sum td,
+html[data-theme] .course-table th,
+html[data-theme] .course-table td,
+html[data-theme] details.instructor-key {
+  border-color: var(--line);
+}
+html[data-theme] .verify-table th,
+html[data-theme] .course-table th { background: var(--chrome); }
+html[data-theme] .status-pass { color: var(--pass); }
+html[data-theme] .status-fail { color: var(--fail); }
+
+.quickstart-card { padding: 14px 16px 16px; }
+.quickstart-card h2 { font-size: 16px; margin: 0 0 8px; }
+.quickstart-tagline { margin: 0 0 10px; }
+.quickstart-steps {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px;
+  margin: 0; padding: 0; list-style: none;
+}
+.quickstart-steps li {
+  border: 1px solid var(--line); padding: 8px 8px 10px; background: var(--bg);
+}
+.quickstart-steps .qs-num { display: block; opacity: .8; font-size: 12px; margin-bottom: 4px; }
+.quickstart-steps strong { font-weight: normal; }
+@media (max-width: 860px) {
+  .quickstart-steps { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 520px) {
+  .quickstart-steps { grid-template-columns: 1fr; }
+}
+
+@media print {
+  html, body, html[data-theme] body.teach-page, html[data-theme] body.labs-page, html[data-theme] body.verify-page {
+    background: #ffffff !important; color: #000000 !important;
+  }
+  html[data-theme] .theme-toggle, html[data-theme] .vignette, html[data-theme] .topbar { display: none !important; }
+  html[data-theme] .teach-card, html[data-theme] .labs-card, html[data-theme] .verify-card,
+  html[data-theme] .teach-subjects, html[data-theme] .quickstart-steps li {
+    background: #ffffff !important; color: #000000 !important;
+    border: 1px solid #000000 !important; box-shadow: none !important;
+  }
+  html[data-theme] a { color: #000000 !important; }
+}

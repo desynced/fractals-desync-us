@@ -756,11 +756,16 @@ console.log(JSON.stringify(out));
         if row["n"] != (row["p"] // 12) + 2:
             return {"id": "09-phi2-vertex-degree", "ok": False, "detail": "formula mismatch p=%s" % row["p"]}
         notes.append("p=%s |V|=%s deg=3" % (row["p"], row["n"]))
+    sys.path.insert(0, os.path.join(ROOT, "notebooks"))
+    from fp2_isogeny_crosscheck import check_entry_09
+    ok_ind, detail_ind = check_entry_09()
+    if not ok_ind:
+        return {"id": "09-phi2-vertex-degree", "ok": False, "detail": "independent F_p^2 check: " + detail_ind}
     return {
         "id": "09-phi2-vertex-degree",
         "ok": True,
-        "detail": "; ".join(notes),
-        "evaluation": "exact integer |V| = floor(p/12)+2 for live primes p == 11 (mod 12); general count floor(p/12)+e_2+e_3; degree multiplicity sum = 3",
+        "detail": "; ".join(notes) + " | independent: " + detail_ind,
+        "evaluation": "exact integer |V| = floor(p/12)+2 for live primes p == 11 (mod 12); general count floor(p/12)+e_2+e_3; degree multiplicity sum = 3; independent F_p^2 Phi_2 rebuild with weighted reciprocity",
     }
 
 
@@ -788,11 +793,21 @@ console.log(JSON.stringify(out));
         if row["n"] <= 0:
             return {"id": "13-richelot-mass", "ok": False, "detail": "empty graph p=%s" % row["p"]}
     ok = worst < 1e-12
+    if not ok:
+        return {
+            "id": "13-richelot-mass",
+            "ok": False,
+            "detail": "max |sum(mu) - 1| = %s" % worst,
+            "evaluation": "exact probability conservation sum(mu)=1; finite-precision float64 walk mass",
+        }
+    sys.path.insert(0, os.path.join(ROOT, "notebooks"))
+    from fp2_isogeny_crosscheck import check_entry_13
+    ok_ind, detail_ind = check_entry_13()
     return {
         "id": "13-richelot-mass",
-        "ok": ok,
-        "detail": "max |sum(mu) - 1| = %s" % worst,
-        "evaluation": "exact probability conservation sum(mu)=1; finite-precision float64 walk mass",
+        "ok": ok_ind,
+        "detail": "max |sum(mu) - 1| = %s | independent fixtures: %s" % (worst, detail_ind),
+        "evaluation": "exact probability conservation sum(mu)=1; finite-precision float64 walk mass; independent 15-partition and Cartier-Manin seed fixtures",
     }
 
 

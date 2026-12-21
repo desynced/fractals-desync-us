@@ -1,0 +1,19 @@
+verify_isogenies local verification log
+=====================================
+
+SageMath was not preinstalled in this workspace, apt had no sagemath candidate,
+and Docker was unavailable. The SageMath install budget was not extended.
+
+Pinned SageMath path for independent reruns:
+  container: sagemath/sagemath:10.10
+  command:   sage notebooks/verify_isogenies.sage
+
+Local independent Python F_p^2 cross-check:
+  command: python3 notebooks/fp2_isogeny_crosscheck.py
+
+PASS  09  p=419 |V|=36 deg=3 loops=3 parallel=5 recip=ok asym=4 Aut-pi stationary
+PASS  09  p=1019 |V|=86 deg=3 loops=1 parallel=4 recip=ok asym=4 Aut-pi stationary
+PASS  09  p=1787 |V|=150 deg=3 loops=1 parallel=2 recip=ok asym=4 Aut-pi stationary
+PASS  09  p=2531 |V|=212 deg=3 loops=1 parallel=4 recip=ok asym=4 Aut-pi stationary
+PASS  13  selected Richelot fixtures: 15 partitions, Cartier-Manin seeds, delta=0 splitting
+NOTE  13  3D geometric rendering remains schematic

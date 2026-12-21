@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="slate">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -25,7 +25,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=35">
+<link rel="stylesheet" href="/styles.css?v=36">
+<link rel="stylesheet" href="/doc-theme.css?v=36">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -78,13 +79,30 @@
   <nav class="topbar-route" aria-label="Breadcrumb">
     <a href="/">fractals.desync.us</a><span class="sep">/</span><span class="route-here">teach</span>
   </nav>
-  <span class="topbar-count">v34</span>
+  <div class="topbar-count">
+    <div class="theme-toggle" role="group" aria-label="Document theme">
+      <button type="button" data-theme-set="slate" aria-pressed="true">Slate</button>
+      <button type="button" data-theme-set="paper" aria-pressed="false">Paper</button>
+      <button type="button" data-theme-set="terminal" aria-pressed="false">Terminal</button>
+    </div>
+  </div>
 </header>
 <main class="teach-wrap">
   <section class="teach-card">
     <h1>teach / educator portal</h1>
     <p>All 14 instruments, grouped by academic subject. Each card has a level, prerequisites, a 5-minute demo preset, a 20-minute exercise, and copyable 1-slide Quarto / Reveal.js and LaTeX Beamer snippets.</p>
-    <p class="teach-nav"><a href="/">index</a> <a href="/labs">/labs</a> <a href="/verify">/verify</a> <a href="/notebooks/verify_reference.ipynb">verify_reference.ipynb</a></p>
+    <p class="teach-nav"><a href="/">index</a> <a href="/labs">/labs</a> <a href="/verify">/verify</a> <a href="/notebooks/verify_reference.ipynb">verify_reference.ipynb</a> <a href="https://github.com/desynced/fractals-desync-us/issues/new?template=mathematical-issue.yml">[ report mathematical issue ]</a></p>
+  </section>
+  <section class="teach-card quickstart-card" id="quickstart">
+    <h2>Educator Quick-Start</h2>
+    <p class="quickstart-tagline">Free, open-source interactive mathematics. No accounts or installation required.</p>
+    <ol class="quickstart-steps">
+      <li><span class="qs-num">01</span> <strong>Choose an instrument</strong> by subject or course level.</li>
+      <li><span class="qs-num">02</span> <strong>Open a 5-minute guided demo</strong> with clicker Presenter Mode: P + PageDown / PageUp.</li>
+      <li><span class="qs-num">03</span> <strong>Embed or export a figure</strong> with ?embed=1 for Quarto / Reveal.js / LMS iframes, or Paper Mode 2x PNG.</li>
+      <li><span class="qs-num">04</span> <strong>Assign a lab</strong> from the printable CC BY 4.0 worksheets and instructor keys on /labs.</li>
+      <li><span class="qs-num">05</span> <strong>Review methods and verification</strong> on /verify, plus the Python / SageMath reference verifiers.</li>
+    </ol>
   </section>
   <nav class="teach-subjects" aria-label="teach / subject index">
     <span class="teach-subjects-label">teach / subject index</span>
@@ -629,6 +647,7 @@ format: revealjs
 
   <p class="teach-license">Educational content on this page is licensed CC BY 4.0. Faculty may remix and distribute it with attribution to Joseph Ball. See LICENSE-CONTENT. Viewer code is MIT. See LICENSE.</p>
 </main>
-<script type="module" src="/teach.js?v=35"></script>
+<script type="module" src="/doc-theme.js?v=36"></script>
+<script type="module" src="/teach.js?v=36"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
  * Every fractal module exports: mount(host, opts) -> { unmount() }, plus presets / defaults / controls.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { mount as mountApollonian, DEFAULTS, VIEW_PRESETS } from "./apollonian.js?v=20";
+import { mount as mountApollonian, DEFAULTS, VIEW_PRESETS } from "./apollonian.js?v=21";
 
 export const defaults = DEFAULTS;
 export const presets = { views: VIEW_PRESETS };

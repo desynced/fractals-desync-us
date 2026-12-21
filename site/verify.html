@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="Public invariant verification for fractals.desync.us. Runs the same pure-JS math checks as the Node suite, and classifies all 14 entries as analytic, numerical, or schematic.">
+<title>verify / fractals.desync.us</title>
+<link rel="canonical" href="https://fractals.desync.us/verify">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+<link rel="stylesheet" href="/styles.css?v=31">
+<style>
+  body.verify-page { overflow: auto; }
+  .verify-wrap {
+    max-width: 1180px; margin: 0 auto;
+    padding: calc(var(--topbar-h) + 24px) 20px 40px;
+  }
+  .verify-card {
+    border: var(--frame); box-shadow: var(--glow); background: #000; padding: 18px 20px 22px;
+  }
+  .verify-card h1 { margin: 0 0 10px; font-size: 20px; font-weight: normal; }
+  .verify-card p, .verify-card li { font-size: 14px; line-height: 1.45; }
+  .verify-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .verify-actions button, .verify-table button {
+    font: inherit; color: #0f0; background: #111; border: 1px solid #0f0;
+    padding: 6px 10px; cursor: pointer;
+  }
+  .verify-actions button:hover, .verify-table button:hover { background: #0f0; color: #000; }
+  .verify-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12.5px; }
+  .verify-table th, .verify-table td {
+    border: 1px solid rgba(0, 255, 0, 0.45); padding: 6px 7px; text-align: left; vertical-align: top;
+  }
+  .verify-table th { background: #111; font-weight: normal; }
+  .status-pass { color: #9f9; }
+  .status-fail { color: #f88; }
+  .status-idle { opacity: .7; }
+  .scope-sum { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+  .scope-sum th, .scope-sum td { border: 1px solid rgba(0, 255, 0, 0.35); padding: 5px 7px; text-align: left; }
+  .verify-note { opacity: .82; }
+</style>
+</head>
+<body class="verify-page">
+<div class="vignette" aria-hidden="true"></div>
+<header class="topbar" id="topbar">
+  <a class="topbar-home" href="https://desync.us" title="Back to desync.us">desync.us</a>
+  <nav class="topbar-route" aria-label="Breadcrumb">
+    <a href="/">fractals.desync.us</a><span class="sep">/</span><span class="route-here">verify</span>
+  </nav>
+  <span class="topbar-count">v31</span>
+</header>
+<main class="verify-wrap">
+  <section class="verify-card">
+    <h1>verify / mathematical invariants</h1>
+    <p>This page runs the same <code>site/fractals/invariants.js</code> suite used by the Node CI runner. Source revision <code>?v=31</code>.</p>
+    <p>Passing invariant tests provide reproducible verification of these specific mathematical properties, not formal proof of complete algorithmic correctness.</p>
+    <p class="verify-note">100% client-side execution with zero tracking or accounts reduces privacy friction for classroom and lecture use. That local execution does not automatically waive every university's institutional review.</p>
+
+    <h2>Scope classification</h2>
+    <p>Each live entry is classified as one or more of: Analytic / exact algebra, Numerical regression or numerical model, and Artistic / schematic representation.</p>
+    <table class="scope-sum" id="scopeTable">
+      <thead><tr><th>Entry</th><th>Title</th><th>Classification</th></tr></thead>
+      <tbody></tbody>
+    </table>
+
+    <h2>Flagship invariant table</h2>
+    <div class="verify-actions">
+      <button type="button" id="runAllBtn">[ RUN ALL ]</button>
+      <span id="runSummary" class="status-idle">idle</span>
+    </div>
+    <table class="verify-table" id="invTable">
+      <thead>
+        <tr>
+          <th>Entry</th>
+          <th>Invariant</th>
+          <th>Type</th>
+          <th>Tolerance</th>
+          <th>Precision</th>
+          <th>Tested Parameter Ranges</th>
+          <th>Source Revision</th>
+          <th>Live Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </section>
+</main>
+<script type="module" src="/verify.js?v=31"></script>
+</body>
+</html>

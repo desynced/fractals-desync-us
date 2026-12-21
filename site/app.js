@@ -1,7 +1,19 @@
 /* fractals.desync.us - directory index + SPA router with FLIP transitions. */
-import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=30";
-import { clearHash } from "./fractals/hash-state.js?v=30";
-import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=30";
+import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=31";
+import { clearHash } from "./fractals/hash-state.js?v=31";
+import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=31";
+import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=31";
+
+const BIBTEX = [
+  "@misc{ball2026fractals,",
+  "  author = {Joseph Ball},",
+  "  title = {fractals.desync.us},",
+  "  year = {2026},",
+  "  url = {https://fractals.desync.us},",
+  "  note = {Interactive WebGL2 mathematical directory, version v31}",
+  "}",
+  "",
+].join("\n");
 
 const $ = (id) => document.getElementById(id);
 const indexEl = $("index"), stage = $("stage"), flip = $("flip"), flipImg = flip.querySelector("img");
@@ -287,6 +299,42 @@ function bindFilters() {
   });
 }
 
+function fallbackCopy(text) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (_) {}
+  ta.remove();
+  return ok;
+}
+
+async function copyBibtex(btn) {
+  let ok = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext !== false) {
+      await navigator.clipboard.writeText(BIBTEX);
+      ok = true;
+    }
+  } catch (_) { ok = false; }
+  if (!ok) ok = fallbackCopy(BIBTEX);
+  if (btn) {
+    btn.textContent = ok ? "Copied BibTeX" : "[ cite failed ]";
+    clearTimeout(btn._citeTimer);
+    btn._citeTimer = setTimeout(() => { btn.textContent = "[ cite ]"; }, 1500);
+  }
+}
+
+function bindCite() {
+  const btn = document.getElementById("citeBtn");
+  if (!btn) return;
+  btn.addEventListener("click", () => { copyBibtex(btn); });
+}
+
 function bindViews() {
   if (!dirViews) return;
   dirViews.addEventListener("click", (e) => {
@@ -560,7 +608,11 @@ window.addEventListener("popstate", () => { applyRoute(true); });
 window.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (current) {
-    if (e.key === "Escape") { e.preventDefault(); goIndex(true); }
+    if (e.key === "Escape") {
+      if (numericEditActive()) return;
+      e.preventDefault();
+      goIndex(true);
+    }
     return;
   }
   if (indexEl.hidden || busy) return;
@@ -579,10 +631,12 @@ window.addEventListener("keydown", (e) => {
 });
 
 /* ------------------------------------------------------------- Boot ---- */
+applyEmbedMode();
 activeTrack = trackFromURL();
 activeView = viewFromURL();
 bindFilters();
 bindViews();
+bindCite();
 renderIndex();
 history.replaceState(Object.assign({}, history.state || {}, { spa: false }), "", location.href);
 normalizeIndexURL();

@@ -4,10 +4,11 @@
  * and a 5-second 30fps loop recorder. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { mountGuidedTour } from "./guided-tour.js?v=30";
-import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=30";
+import { mountGuidedTour } from "./guided-tour.js?v=31";
+import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=31";
+import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=31";
 
-export const ASSET_V = "30";
+export const ASSET_V = "31";
 export const MODE_ART = 0;
 export const MODE_MATH = 1;
 export const MODE_DEBUG = 2;
@@ -699,6 +700,8 @@ export function mountChrome(host, opts) {
   }
 
   mountSharedLayer(host, opts);
+  applyEmbedMode();
+  mountAcademicChrome(host, opts);
   bindVisModeHash({
     get: () => visMode,
     set: (m) => { setMode(m); },

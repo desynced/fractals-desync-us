@@ -109,6 +109,16 @@ body.ready .index { opacity: 1; }
   padding: 4px 8px;
   min-height: 36px;
 }
+.dir-tools {
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.dir-tools a, .dir-tools button {
+  font: inherit; color: #0f0; background: transparent;
+  border: 1px solid rgba(0, 255, 0, 0.6);
+  padding: 4px 8px; min-height: 36px; cursor: pointer;
+  text-decoration: none;
+}
+.dir-tools a:hover, .dir-tools button:hover { background: rgba(0, 255, 0, 0.1); }
 .dir-view-bracket, .dir-view-sep { opacity: .75; }
 .dir-view {
   border: 0;

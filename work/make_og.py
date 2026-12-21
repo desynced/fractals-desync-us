@@ -124,6 +124,15 @@ ENTRIES = [
         "family": "Post-Quantum / QC Syndrome Decoding",
         "tags": "webgl2 / 3d / post-quantum / hqc / ldpc",
     },
+    {
+        "index": "12",
+        "slug": "fri-polynomial-folding",
+        "title": "ZK-STARK / FRI Polynomial Folding",
+        "short": "FRI Folding",
+        "blurb": "Exact FRI folding cascade from a roots-of-unity codeword to a constant apex",
+        "family": "ZK-STARK / FRI Folding",
+        "tags": "webgl2 / 3d / fri / stark / reed-solomon",
+    },
 ]
 
 
@@ -244,13 +253,13 @@ def make_index_card(entries):
     draw.text((36, 68), sub, font=sub_font, fill=GREEN_DIM)
     draw.line([(36, 96), (1164, 96)], fill=GREEN, width=1)
 
-    # 11 entries: rows of 4, 4, and 3.
+    # 12 entries: rows of 4, 4, and 4.
     gap = 12
     left, right = 36, 1164
     top, bot = 112, 608
     label_h = 20
     row_gap = 12
-    row_counts = [4, 4, 3]
+    row_counts = [4, 4, 4]
     rows = len(row_counts)
 
     def row_boxes(count, y0, y1):

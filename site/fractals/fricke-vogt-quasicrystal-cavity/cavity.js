@@ -4,13 +4,13 @@
  * and accumulate a local Lyapunov stretch of the surface-tangent Jacobian.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=40";
-import { createHashState } from "../hash-state.js?v=40";
+import { PANEL_HTML } from "./panel.js?v=41";
+import { createHashState } from "../hash-state.js?v=41";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=40";
+} from "../engine.js?v=41";
 
 export const VIEW_PRESETS = [
   { name: "Cayley Pinch (V = 0)", invC: 0.00, clipR: 2.45, dist: 4.55, yaw: 0.72, pitch: 0.38, target: [0.00, 0.00, 0.00], zoom: 1.00 },
@@ -79,11 +79,26 @@ float invariantI(vec3 p) {
 }
 
 vec3 gradI(vec3 p) {
+  // Exact gradient of I(x,y,z) = x^2 + y^2 + z^2 - 2xyz - 1.
   return vec3(
     2.0 * p.x - 2.0 * p.y * p.z,
     2.0 * p.y - 2.0 * p.x * p.z,
     2.0 * p.z - 2.0 * p.x * p.y
   );
+}
+
+vec3 surfaceNormal(vec3 p, vec3 rd) {
+  vec3 g = gradI(p);
+  float glen = length(g);
+  vec3 n;
+  if (glen < 1e-5) {
+    // Cayley pinch / singular level: fall back to a stable radial direction.
+    n = length(p) > 1e-6 ? normalize(p) : vec3(0.0, 1.0, 0.0);
+  } else {
+    n = g / glen;
+  }
+  if (dot(n, rd) > 0.0) n = -n;
+  return n;
 }
 
 float fieldF(vec3 p) {
@@ -401,8 +416,7 @@ void main() {
     vec3 p = pHit;
     vec3 g = gradI(p);
     gGrad = length(g);
-    vec3 n = normalize(g + vec3(1e-6));
-    if (dot(n, rd) > 0.0) n = -n;
+    vec3 n = surfaceNormal(p, rd);
 
     float escapeNu, lyap;
     traceMap(p, n, escapeNu, lyap);

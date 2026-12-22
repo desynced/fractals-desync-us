@@ -64,6 +64,22 @@ let ver = null;
 try { ver = JSON.parse(verifyOne.stdout); } catch (_) { ver = null; }
 check(verifyOne.status === 0 && ver && ver.ok === true, "verify 11 json");
 
+const verifyQuick = run(["verify", "--profile", "quick", "--json", "--seed", "1"]);
+let quick = null;
+try { quick = JSON.parse(verifyQuick.stdout); } catch (_) { quick = null; }
+check(verifyQuick.status === 0 && quick && quick.ok === true, "verify --profile quick --json");
+check(quick && quick.profile === "quick" && quick.seed === 1, "quick json profile and seed");
+check(quick && typeof quick.durationMs === "number" && quick.passed === quick.total, "quick json passed/total/durationMs");
+check(quick && (quick.commit === null || typeof quick.commit === "string"), "quick json commit field");
+check(quick && Array.isArray(quick.results) && quick.results[0] && "residual" in quick.results[0] && "tolerance" in quick.results[0] && "margin" in quick.results[0] && "durationMs" in quick.results[0], "quick json per-invariant residual fields");
+check(quick && quick.propertySweep && quick.propertySweep.ok === true && quick.propertySweep.total > 0, "quick json property sweep summary");
+if (quick && quick.results) {
+  for (let i = 0; i < quick.results.length; i++) {
+    const m = quick.results[i].margin;
+    check(m === null || Number.isFinite(m), "margin JSON-safe for " + quick.results[i].id);
+  }
+}
+
 const verifyGeom = run(["verify", "01"]);
 check(verifyGeom.status === 0 && verifyGeom.stdout.indexOf("PASS") >= 0, "verify geometry entry without invariant still exits 0");
 

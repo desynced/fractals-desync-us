@@ -57,7 +57,7 @@ Then open `http://127.0.0.1:8000/`. Do not open `index.html` as a `file://` URL.
 python3 -m http.server 8000 --directory site
 ```
 
-Open `http://127.0.0.1:8000/`. Asset URLs use `?v=40`.
+Open `http://127.0.0.1:8000/`. Asset URLs use `?v=41`.
 
 Headless CLI (no graphics):
 
@@ -65,7 +65,8 @@ Headless CLI (no graphics):
 node cli/fractals-cli.mjs list
 node cli/fractals-cli.mjs run 11 --param t=6 --seed 3 --format json
 node cli/fractals-cli.mjs sweep 07 --param skew --from 0 --to 1.2 --steps 5 --format csv
-node cli/fractals-cli.mjs verify --json
+node cli/fractals-cli.mjs verify --profile quick --json
+node cli/fractals-cli.mjs verify --profile extended --json
 ```
 
 Invariant CI:

@@ -22,6 +22,7 @@ import {
   secretOilOilNorm, publicOilOilNorm, oilResidual, evalCentral, evalPublic, twistMatrix, mat4Inverse, mat4Vec,
 } from "./multivariate-quadric-trapdoor/math.js";
 import { buildLweBasis } from "./engine.js";
+import { jsonSafeMargin } from "./nearly.js";
 
 function mat3Mul(a, b) {
   const o = new Array(9);
@@ -62,8 +63,21 @@ function traceMap(x, y, z) {
   return [y, z, 2 * y * z - x];
 }
 
-function result(ok, detail, value) {
-  return { ok: !!ok, detail: detail || "", value: value };
+function result(ok, detail, value, extra) {
+  const residual = extra && extra.residual != null ? extra.residual : (typeof value === "number" ? value : (ok ? 0 : 1));
+  const tolerance = extra && extra.tolerance != null ? extra.tolerance : (ok ? 0 : 0);
+  const seed = extra && extra.seed != null ? extra.seed : 0;
+  return {
+    ok: !!ok,
+    pass: !!ok,
+    detail: detail || "",
+    value: value,
+    residual: residual,
+    tolerance: tolerance,
+    margin: jsonSafeMargin(residual, tolerance),
+    durationMs: extra && extra.durationMs != null ? extra.durationMs : 0,
+    seed: seed,
+  };
 }
 
 export const INVARIANTS = [
@@ -93,8 +107,11 @@ export const INVARIANTS = [
         const recon = mat3Mul(Binv, B);
         worstOrth = Math.max(worstOrth, maxAbsDiff(recon, identity3()));
       }
-      const ok = worstDet < 1e-12 && worstOrth < 1e-12;
-      return result(ok, "det err " + worstDet + ", orth err " + worstOrth, { worstDet, worstOrth });
+      const residual = Math.max(worstDet, worstOrth);
+      const ok = residual < 1e-12;
+      return result(ok, "det err " + worstDet + ", orth err " + worstOrth, { worstDet, worstOrth }, {
+        residual: residual, tolerance: 1e-12, seed: 0,
+      });
     },
   },
   {
@@ -116,25 +133,27 @@ export const INVARIANTS = [
         const g = buildGraph(p);
         const expect = expectedVertexCount(p);
         if (g.n !== expect) {
-          return result(false, "p=" + p + " |V|=" + g.n + " expected " + expect);
+          return result(false, "p=" + p + " |V|=" + g.n + " expected " + expect, null, {
+            residual: Math.abs(g.n - expect), tolerance: 0, seed: p,
+          });
         }
         const report = verifyGraph(g);
         if (!report || !report.ok) {
           const err = report && report.errors && report.errors[0] ? report.errors[0] : "verifyGraph failed";
-          return result(false, "p=" + p + " " + err);
+          return result(false, "p=" + p + " " + err, null, { residual: 1, tolerance: 0, seed: p });
         }
         for (let u = 0; u < g.n; u++) {
           const nb = g.verts[u].neighbors;
           if (!nb || nb.length !== 3) {
-            return result(false, "p=" + p + " degree slots != 3 at " + u);
+            return result(false, "p=" + p + " degree slots != 3 at " + u, null, { residual: 1, tolerance: 0, seed: p });
           }
           let filled = 0;
           for (let k = 0; k < 3; k++) if (nb[k] >= 0) filled += 1;
-          if (filled !== 3) return result(false, "p=" + p + " unfilled neighbor at " + u);
+          if (filled !== 3) return result(false, "p=" + p + " unfilled neighbor at " + u, null, { residual: 1, tolerance: 0, seed: p });
         }
         notes.push("p=" + p + " |V|=" + g.n);
       }
-      return result(true, notes.join("; "), notes);
+      return result(true, notes.join("; "), notes, { residual: 0, tolerance: 0, seed: 0 });
     },
   },
   {
@@ -168,7 +187,9 @@ export const INVARIANTS = [
           worst = Math.max(worst, Math.abs(frickeI(x, y, z) - i0));
         }
       }
-      return result(worst < 1e-12, "max |I(T)-I| = " + worst, worst);
+      return result(worst < 1e-12, "max |I(T)-I| = " + worst, worst, {
+        residual: worst, tolerance: 1e-12, seed: 0,
+      });
     },
   },
   {
@@ -188,7 +209,7 @@ export const INVARIANTS = [
         const n = BLOCK_LENGTHS[i];
         const code = buildCode(n, TAP_WEIGHT);
         const e = randomError(code, 6, DEFAULT_SEED + n);
-        if (hammingWeight(e) !== 6) return result(false, "wt(e) != 6 n=" + n);
+        if (hammingWeight(e) !== 6) return result(false, "wt(e) != 6 n=" + n, null, { residual: 1, tolerance: 0, seed: DEFAULT_SEED + n });
         if (!verifySyndromeExact(code, e)) return result(false, "dense H mismatch n=" + n);
         const s = syndrome(code, e);
         if (s.length !== n) return result(false, "syndrome length n=" + n);
@@ -219,7 +240,9 @@ export const INVARIANTS = [
           }
         }
       }
-      return result(true, "syndrome identity and clean decode on all block lengths");
+      return result(true, "syndrome identity and clean decode on all block lengths", 0, {
+        residual: 0, tolerance: 0, seed: DEFAULT_SEED,
+      });
     },
   },
   {
@@ -252,7 +275,7 @@ export const INVARIANTS = [
       }
       return result(true, "honest std " + honest.apexStd + ", fraud std " + fraud.apexStd, {
         honest: honest.apexStd, fraud: fraud.apexStd,
-      });
+      }, { residual: honest.apexStd, tolerance: ACCEPT_STD, seed: FRI_SEED });
     },
   },
   {
@@ -279,7 +302,9 @@ export const INVARIANTS = [
           worst = Math.max(worst, Math.abs(massSum(mass) - 1));
         }
       }
-      return result(worst < 1e-12, "max |sum(mu) - 1| = " + worst, worst);
+      return result(worst < 1e-12, "max |sum(mu) - 1| = " + worst, worst, {
+        residual: worst, tolerance: 1e-12, seed: 0,
+      });
     },
   },
   {
@@ -324,7 +349,9 @@ export const INVARIANTS = [
           worst = Math.max(worst, Math.hypot(p[0], p[1], p[2]));
         }
       }
-      return result(worst < 1e-12, "max Oil residual " + worst, worst);
+      return result(worst < 1e-12, "max Oil residual " + worst, worst, {
+        residual: worst, tolerance: 1e-12, seed: 0,
+      });
     },
   },
 ];
@@ -371,12 +398,24 @@ export function gpuSanityCheck() {
 
 export function runInvariant(id) {
   const inv = INVARIANTS.find((x) => x.id === id);
-  if (!inv) return { ok: false, detail: "unknown invariant " + id };
+  if (!inv) return { ok: false, pass: false, detail: "unknown invariant " + id, residual: 1, tolerance: 0, margin: null, durationMs: 0, seed: 0 };
+  const t0 = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
   try {
     const out = inv.run();
-    return Object.assign({ id: inv.id, entry: inv.entry, name: inv.name }, out);
+    const t1 = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    const packed = Object.assign({ id: inv.id, entry: inv.entry, name: inv.name }, out);
+    packed.pass = !!packed.ok;
+    packed.durationMs = Math.max(0, t1 - t0);
+    if (packed.margin != null && !Number.isFinite(packed.margin)) packed.margin = null;
+    if (packed.residual != null && !Number.isFinite(packed.residual)) packed.residual = null;
+    return packed;
   } catch (err) {
-    return { ok: false, id: inv.id, entry: inv.entry, name: inv.name, detail: String(err && err.message ? err.message : err) };
+    const t1 = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    return {
+      ok: false, pass: false, id: inv.id, entry: inv.entry, name: inv.name,
+      detail: String(err && err.message ? err.message : err),
+      residual: 1, tolerance: 0, margin: null, durationMs: Math.max(0, t1 - t0), seed: 0,
+    };
   }
 }
 

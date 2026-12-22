@@ -3,9 +3,9 @@
  * Zero storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { fractals } from "./registry.js?v=40";
-import { getActiveHashState } from "./hash-state.js?v=40";
-import { snapshotsFor } from "./snapshots.js?v=40";
+import { fractals } from "./registry.js?v=41";
+import { getActiveHashState } from "./hash-state.js?v=41";
+import { snapshotsFor } from "./snapshots.js?v=41";
 
 function prefersReducedMotion() {
   try {

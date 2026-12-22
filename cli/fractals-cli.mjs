@@ -4,8 +4,14 @@
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
+import { spawnSync } from "child_process";
+import { fileURLToPath } from "url";
+import { dirname, join } from "path";
 import { INVARIANTS, runAllInvariants, runInvariant } from "../site/fractals/invariants.js";
+import { runPropertySweeps } from "../site/fractals/property-sweeps.js";
 import { catalogRows, resolveEntry, runKernel, flattenRow } from "./kernels.mjs";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 function printHelp() {
   const lines = [
@@ -16,7 +22,7 @@ function printHelp() {
     "  node cli/fractals-cli.mjs run <entry> [--param key=val] [--seed n] [--format json|csv]",
     "  node cli/fractals-cli.mjs sweep <entry> --param name --from a --to b --steps n [--seed n] [--format csv|json]",
     "  node cli/fractals-cli.mjs sweep <entry> --param name --values v1,v2,... [--format csv|json]",
-    "  node cli/fractals-cli.mjs verify [entry] [--json]",
+    "  node cli/fractals-cli.mjs verify [entry] [--profile quick|extended] [--seed n] [--json]",
     "",
     "Entries accept 01..14 or a slug. Output is plain ASCII.",
   ];
@@ -24,13 +30,14 @@ function printHelp() {
 }
 
 function parseArgs(argv) {
-  const out = { _: [], param: {}, values: null, json: false, format: null, seed: null, from: null, to: null, steps: null, sweepParam: null };
+  const out = { _: [], param: {}, values: null, json: false, format: null, seed: null, from: null, to: null, steps: null, sweepParam: null, profile: "quick" };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--help" || a === "-h") out.help = true;
     else if (a === "--json") out.json = true;
     else if (a === "--format") out.format = argv[++i];
     else if (a === "--seed") out.seed = Number(argv[++i]);
+    else if (a === "--profile") out.profile = String(argv[++i] || "quick");
     else if (a === "--from") out.from = Number(argv[++i]);
     else if (a === "--to") out.to = Number(argv[++i]);
     else if (a === "--steps") out.steps = Number(argv[++i]);
@@ -131,7 +138,30 @@ function cmdSweep(opts) {
   return 0;
 }
 
+function gitCommit() {
+  try {
+    const out = spawnSync("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT, encoding: "utf8" });
+    if (out.status === 0) {
+      const hash = String(out.stdout || "").trim();
+      return hash || null;
+    }
+  } catch (_) {}
+  return null;
+}
+
+function jsonSafe(v) {
+  if (v == null) return null;
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  return v;
+}
+
 function cmdVerify(opts) {
+  const profile = opts.profile === "extended" ? "extended" : "quick";
+  if (opts.profile && opts.profile !== "quick" && opts.profile !== "extended") {
+    throw new Error("profile must be quick or extended");
+  }
+  const seed = opts.seed == null || !Number.isFinite(opts.seed) ? 1 : (opts.seed >>> 0);
+  const t0 = Date.now();
   const token = opts._[1];
   let results;
   if (!token) {
@@ -141,21 +171,70 @@ function cmdVerify(opts) {
     if (!entry) throw new Error("unknown entry");
     const ids = INVARIANTS.filter((inv) => inv.entry === entry.entry).map((inv) => inv.id);
     if (!ids.length) {
-      results = [{ ok: true, skipped: true, id: entry.entry + "-no-invariant", detail: "no shared invariant for this entry" }];
+      results = [{
+        ok: true, pass: true, skipped: true, id: entry.entry + "-no-invariant",
+        detail: "no shared invariant for this entry", residual: 0, tolerance: 0, margin: null, durationMs: 0, seed: seed,
+      }];
     } else {
       results = ids.map((id) => runInvariant(id));
     }
   }
+  const sweep = runPropertySweeps({ profile: profile, seed: seed });
   let fail = 0;
   for (let i = 0; i < results.length; i++) if (!results[i].ok) fail += 1;
+  if (!sweep.ok) fail += 1;
+  const passed = results.filter((r) => r.ok).length + (sweep.ok ? 1 : 0);
+  const total = results.length + 1;
+  const durationMs = Date.now() - t0;
   if (opts.json) {
-    writeOut(JSON.stringify({ ok: fail === 0, fail: fail, results: results }, null, 2) + "\n");
+    const report = {
+      profile: profile,
+      seed: seed,
+      commit: gitCommit(),
+      durationMs: durationMs,
+      passed: passed,
+      total: total,
+      ok: fail === 0,
+      fail: fail,
+      propertySweep: {
+        profile: sweep.profile,
+        seed: sweep.seed,
+        passed: sweep.passed,
+        total: sweep.total,
+        ok: sweep.ok,
+        durationMs: sweep.durationMs,
+        checks: sweep.checks.map((c) => ({
+          id: c.id,
+          ok: !!c.ok,
+          residual: jsonSafe(c.residual),
+          tolerance: jsonSafe(c.tolerance),
+          margin: jsonSafe(c.margin),
+          detail: c.detail || "",
+        })),
+      },
+      results: results.map((r) => ({
+        id: r.id,
+        entry: r.entry || "",
+        name: r.name || "",
+        ok: !!r.ok,
+        pass: !!r.ok,
+        detail: r.detail || "",
+        residual: jsonSafe(r.residual),
+        tolerance: jsonSafe(r.tolerance),
+        margin: jsonSafe(r.margin),
+        durationMs: jsonSafe(r.durationMs),
+        seed: r.seed == null ? seed : r.seed,
+      })),
+    };
+    writeOut(JSON.stringify(report, null, 2) + "\n");
   } else {
     for (let i = 0; i < results.length; i++) {
       const r = results[i];
-      writeOut((r.ok ? "PASS" : "FAIL") + "  " + (r.id || "") + "  " + (r.detail || "") + "\n");
+      const resid = r.residual == null ? "-" : String(r.residual);
+      writeOut((r.ok ? "PASS" : "FAIL") + "  " + (r.id || "") + "  residual " + resid + "  " + (r.detail || "") + "\n");
     }
-    writeOut((fail ? "FAIL " : "PASS ") + (results.length - fail) + " / " + results.length + "\n");
+    writeOut((sweep.ok ? "PASS" : "FAIL") + "  property-sweep  " + sweep.passed + " / " + sweep.total + "  profile " + profile + "\n");
+    writeOut((fail ? "FAIL " : "PASS ") + passed + " / " + total + "\n");
   }
   return fail ? 1 : 0;
 }

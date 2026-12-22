@@ -42,8 +42,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=40">
-<link rel="stylesheet" href="/doc-theme.css?v=40">
+<link rel="stylesheet" href="/styles.css?v=41">
+<link rel="stylesheet" href="/doc-theme.css?v=41">
 <style>
   body.verify-page { overflow: auto; }
   .verify-wrap {
@@ -73,6 +73,7 @@
   .status-pass { color: #9f9; }
   .status-fail { color: #f88; }
   .status-idle { opacity: .7; }
+  .verify-table td.resid { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .scope-sum { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
   .scope-sum th, .scope-sum td { border: 1px solid rgba(0, 255, 0, 0.35); padding: 5px 7px; text-align: left; }
   .verify-note { opacity: .82; }
@@ -96,7 +97,7 @@
 <main class="verify-wrap">
   <section class="verify-card">
     <h1>verify / mathematical invariants</h1>
-    <p>This page runs the same <code>site/fractals/invariants.js</code> suite used by the Node CI runner. Source revision <code>?v=40</code>.</p>
+    <p>This page runs the same <code>site/fractals/invariants.js</code> suite used by the Node CI runner. Source revision <code>?v=41</code>.</p>
     <p id="buildStamp">asset v38 / commit pending / verificationSchemaVersion 1</p>
     <p>Passing invariant tests provide reproducible verification of these specific mathematical properties, not formal proof of complete algorithmic correctness.</p>
     <p>Exact algebraic identity means a mathematical theorem, such as det(B) = 1, I(T(x)) = I(x), s = H e^T over GF(2), FRI degree-halving, and U^T P_i U = 0. Finite-precision numerical evaluation means IEEE-754 float64 on this CPU suite and WebGL2 float32 in the live shaders.</p>
@@ -131,6 +132,7 @@
           <th>Exact vs finite-precision</th>
           <th>Tested Parameter Ranges</th>
           <th>Source Revision</th>
+          <th>Residual</th>
           <th>Live Status</th>
           <th></th>
         </tr>
@@ -139,7 +141,7 @@
     </table>
   </section>
 </main>
-<script type="module" src="/doc-theme.js?v=40"></script>
-<script type="module" src="/verify.js?v=40"></script>
+<script type="module" src="/doc-theme.js?v=41"></script>
+<script type="module" src="/verify.js?v=41"></script>
 </body>
 </html>

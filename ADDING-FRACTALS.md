@@ -24,7 +24,7 @@ export const controls = [ /* names of the controls, for documentation */ ];
 // Called by the router when the fractal opens. `host` is the full-screen stage element.
 // Build your DOM inside host, start rendering, and return an instance.
 export function mount(host, opts) {
-  // opts.onBack() — call it from your own "back" button if you add one.
+  // opts.onBack() -- call it from your own "back" button if you add one.
   return {
     canvas,            // optional: the WebGL canvas (used for the reverse transition snapshot)
     unmount() {        // required: stop animation loops, remove listeners, free the GL context, remove DOM
@@ -34,7 +34,7 @@ export function mount(host, opts) {
 export function unmount(instance) { instance && instance.unmount(); }
 ```
 
-The router draws its own `← index` / breadcrumb bar only if the module doesn't; the
+The router draws its own `<- index` / breadcrumb bar only if the module doesn't; the
 Twin-Spiral module includes its own `.viewer-bar` with `.back-btn`. Simplest path: copy
 `site/fractals/twin-spiral-kleinian-column/` and replace the shader, panel and metadata.
 Scope every DOM lookup to `host` and register listeners with an AbortController so
@@ -57,7 +57,7 @@ Append an entry to `site/fractals/registry.js`:
   subtitle: "Short one-line description",
   year: 2026,
   author: "Joseph Ball",
-  family: "Mandelbulb · ...",
+  family: "Mandelbulb / ...",
   tags: ["webgl2", "interactive"],
   summary: "A sentence or two shown on the card.",
   thumbnail: "/fractals/my-fractal/thumb.webp",
@@ -68,7 +68,7 @@ Append an entry to `site/fractals/registry.js`:
 
 The index count (`02 indexed`), keyboard navigation, transitions and the
 `/<slug>` route (Cloudflare Pages SPA fallback via `site/_redirects`) all update
-automatically. Only list real fractals — no placeholder cards.
+automatically. Only list real fractals -- no placeholder cards.
 
 ## Deploy
 

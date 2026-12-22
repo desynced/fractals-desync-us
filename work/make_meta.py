@@ -18,111 +18,120 @@ ENTRIES = [
         "index": "01",
         "slug": "twin-spiral-kleinian-column",
         "title": "Twin-Spiral Kleinian Column",
-        "desc": "01 // Twin-Spiral Kleinian Column by Joseph Ball: a live WebGL2 stacked-disc column wrapped by twin Julia seahorse spirals, with analytic fwidth Nyquist attenuation on the hyperbolic stipple. Pan, zoom, tune the Julia seed, stipple and animation, and recolor it with palette presets and cycling.",
+        "seo_title": "Twin-Spiral Kleinian Column | Interactive WebGL2 Demo",
+        "desc": "Live WebGL2 stacked-disc column wrapped by twin Julia seahorse spirals, with Nyquist-aware hyperbolic stipple, pan, zoom, and palette cycling.",
         "alt": "Twin-Spiral Kleinian Column fractal preview in a green terminal frame",
     },
     {
         "index": "02",
         "slug": "henon-atanh-bifolium-totem",
         "title": "Henon-Atanh Bifolium Totem",
-        "desc": "02 // Henon-Atanh Bifolium Totem by Joseph Ball: a continuous full-plane complex fractal, z = gain*atanh(beta*z) - z^2 + c, under a smooth Henon domain warp, with a polar bifolium trap, finite-time Lyapunov stretch, and toggleable vertical markers at the atanh branch-cut abscissae +/- 1/beta.",
+        "seo_title": "Henon-Atanh Bifolium Totem | Interactive WebGL2 Map",
+        "desc": "Live WebGL2 complex map z = gain*atanh(beta*z) - z^2 + c under a Henon warp, with a bifolium trap, Lyapunov stretch, and atanh branch-cut markers.",
         "alt": "Henon-Atanh Bifolium Totem fractal preview in a green terminal frame",
     },
     {
         "index": "03",
         "slug": "mandelbox-cathedral",
         "title": "3D Mandelbox Cathedral",
-        "desc": "03 // 3D Mandelbox Cathedral by Joseph Ball: real-time raymarched 3D Mandelbox architecture with ambient occlusion, soft shadows, Fresnel reflections, volumetric light shafts, auto-orbit, live fold twist, a matte-obsidian material preset, an interior nave camera, and 5 palettes in WebGL2. Fold-twist step clamping mitigates numerical overshoot and does not automatically establish a globally conservative distance estimator.",
+        "seo_title": "3D Mandelbox Cathedral | Interactive WebGL2 Raymarch",
+        "desc": "Real-time WebGL2 raymarch of 3D Mandelbox architecture with ambient occlusion, soft shadows, fold twist, an interior nave camera, and five palettes.",
         "alt": "3D Mandelbox Cathedral raymarched fractal preview in a green terminal frame",
     },
     {
         "index": "04",
         "slug": "quaternion-julia-4d",
         "title": "4D Quaternion Julia Sculpture",
-        "desc": "04 // 4D Quaternion Julia Sculpture by Joseph Ball: a real-time 3D hyperplane slice, one way to visualize a 4D quaternion Julia set, with studio chrome reflections and subsurface glow, plus 4D seed phase, W-slice, XW/YW/ZW hyperplane rotations, optional Beer-Lambert absorption, twist, and 5 palettes in WebGL2.",
+        "seo_title": "4D Quaternion Julia Sculpture | WebGL2 Hyperplane Slice",
+        "desc": "Real-time WebGL2 3D hyperplane slice of a 4D quaternion Julia set, with W-slice, hyperplane rotations, studio chrome, subsurface glow, and five palettes.",
         "alt": "4D Quaternion Julia Sculpture raymarched fractal preview in a green terminal frame",
     },
     {
         "index": "05",
         "slug": "apollonian-crystal-tunnel",
         "title": "Apollonian Crystal Tunnel",
-        "desc": "05 // Apollonian Crystal Tunnel by Joseph Ball: an inside-the-world 3D Apollonian sphere-inversion crystal tunnel with chromatic RGB dispersion, AgX tone mapping, multi-pass HDR bloom, independent aperture and focus distance, and progressive 32-sample AA and depth-of-field refinement on pause, in WebGL2.",
+        "seo_title": "Apollonian Crystal Tunnel | Interactive WebGL2 Flight",
+        "desc": "Inside-the-world WebGL2 3D Apollonian sphere-inversion tunnel with chromatic dispersion, AgX tone mapping, HDR bloom, aperture, focus, and paused AA refinement.",
         "alt": "Apollonian Crystal Tunnel raymarched 3D fractal preview in a green terminal frame",
     },
     {
         "index": "06",
         "slug": "hyperbolic-modular-honeycomb",
         "title": "Hyperbolic H3 Modular Honeycomb",
-        "desc": "06 // Hyperbolic H3 Modular Honeycomb by Joseph Ball: a real-time raymarched labyrinth in upper half-space H^3, folded by Picard-style PSL(2, Z[i]) and PSL(2, Z) lattice inversions, with arch tubes, Ford-like spheres, cusp-height glow, ART / MATH / DEBUG modes, and 5 palettes in WebGL2. Cross-listed under hyperbolic geometry, geometric group theory, and arithmetic groups.",
+        "seo_title": "Hyperbolic H3 Modular Honeycomb | WebGL2 Labyrinth",
+        "desc": "Real-time WebGL2 labyrinth in hyperbolic H3, folded by Picard-style lattice inversions, with arch tubes, Ford-like spheres, cusp glow, and ART / MATH / DEBUG.",
         "alt": "Hyperbolic H3 Modular Honeycomb raymarched fractal preview in a green terminal frame",
     },
     {
         "index": "07",
         "slug": "lwe-lattice-horizon",
         "title": "LWE Lattice Horizon",
-        "desc": "07 // LWE Lattice Horizon by Joseph Ball: a 3D lattice projection of B*(z + e) with unimodular basis shear, hashed error sigma, modulus q fold, exact largest-singular-value distance scaling, Babai vs nearest-site overlay, and a continuous Primal / Dual Fourier crossfade.",
+        "seo_title": "LWE Lattice Horizon | Interactive WebGL2 Lattice Demo",
+        "desc": "Interactive WebGL2 3D LWE lattice of B*(z + e) with unimodular shear, hashed error sigma, modulus q fold, Babai overlay, and primal / dual Fourier crossfade.",
         "alt": "LWE Lattice Horizon raymarched 3D fractal preview in a green terminal frame",
     },
     {
         "index": "08",
         "slug": "delay-differential-silk-attractor",
         "title": "Delay-Differential Silk Attractor",
-        "desc": "08 // Delay-Differential Silk Attractor by Joseph Ball: a live WebGL2 GPU point-splat of Mackey-Glass and sine-delay delay-coordinate plots, Ikeda ribbons, and Chua double-scroll filaments, with progressive additive HDR accumulation, log-density AgX tone mapping, velocity and curvature spectral coloring, MATH false-color, and a DEBUG density heatmap. The delay-coordinate visualization is distinct from the formal hypotheses of Takens' embedding theorem.",
+        "seo_title": "Delay-Differential Silk Attractor | WebGL2 Phase Plot",
+        "desc": "Live WebGL2 GPU point-splat of Mackey-Glass, sine-delay, Ikeda, and Chua delay plots, with HDR accumulation, spectral coloring, and MATH / DEBUG views.",
         "alt": "Delay-Differential Silk Attractor GPU point-splat preview in a green terminal frame",
     },
     {
         "index": "09",
         "slug": "supersingular-isogeny-expander",
         "title": "Supersingular Isogeny Expander",
-        "desc": "09 // Supersingular Isogeny Expander by Joseph Ball: a live WebGL2 3D constellation of the real supersingular 2-isogeny graph G_2(F_p^2) for p = 11 (mod 12), with Phi_2 neighbors, F_p spine symmetry, Dirac random-walk diffusion, Aut-weighted TV mixing telemetry, MATH log-deviation coloring, and a DEBUG flux heatmap.",
+        "seo_title": "Supersingular Isogeny Expander | WebGL2 Graph Demo",
+        "desc": "Live WebGL2 3D view of the supersingular 2-isogeny graph over F_p^2, with Phi_2 neighbors, Dirac walk diffusion, and Aut-weighted mixing telemetry.",
         "alt": "Supersingular Isogeny Expander 3D graph preview in a green terminal frame",
     },
     {
         "index": "10",
         "slug": "fricke-vogt-quasicrystal-cavity",
         "title": "Fricke-Vogt / KKT Quasicrystal Cavity",
-        "desc": "10 // Fricke-Vogt / KKT Quasicrystal Cavity by Joseph Ball: a live WebGL2 raymarch of the invariant cubic I = x^2 + y^2 + z^2 - 2xyz - 1 = C, with Fibonacci trace-map escape bands, local Lyapunov stretch, gold Cayley pinch markers, ART ceramic glass, MATH Lyapunov coloring, and a DEBUG step-count heatmap.",
+        "seo_title": "Fricke-Vogt / KKT Quasicrystal Cavity | WebGL2 Demo",
+        "desc": "Live WebGL2 raymarch of the Fricke-Vogt cubic I = x^2 + y^2 + z^2 - 2xyz - 1 = C, with Fibonacci bands, Lyapunov stretch, and gold Cayley pinch markers.",
         "alt": "Fricke-Vogt Quasicrystal Cavity raymarched cubic preview in a green terminal frame",
     },
     {
         "index": "11",
         "slug": "hqc-syndrome-decoding",
         "title": "HQC / Quasi-Cyclic Syndrome Decoding",
-        "desc": "11 // HQC / Quasi-Cyclic Syndrome Decoding by Joseph Ball: a live WebGL2 3D Tanner ring of a real GF(2) quasi-cyclic code H = [rot(h) | I_n], with exact syndrome decoding by normalized min-sum belief propagation and Gallager bit-flipping, click-to-flip variable nodes, MATH LLR coloring, and a DEBUG upc heatmap.",
+        "seo_title": "HQC / Quasi-Cyclic Syndrome Decoding | WebGL2 Demo",
+        "desc": "Live WebGL2 3D Tanner ring of a real GF(2) quasi-cyclic code, with min-sum and bit-flip decoding, click-to-flip nodes, MATH LLR color, and DEBUG heatmap.",
         "alt": "HQC Quasi-Cyclic Syndrome Decoding 3D Tanner ring preview in a green terminal frame",
     },
     {
         "index": "12",
         "slug": "fri-polynomial-folding",
         "title": "ZK-STARK / FRI Polynomial Folding",
-        "desc": "12 // ZK-STARK / FRI Polynomial Folding by Joseph Ball: a live WebGL2 3D spectral cascade of exact FRI folding on the complex N-th roots of unity, as a geometric demo rather than a production finite-field FRI protocol, with antipodal butterflies, a scrubbable folding challenge alpha, query-pair collinearity beams, a deterministic apex standard-deviation check, MATH phase-wheel spectra, and a DEBUG discrepancy heatmap.",
+        "seo_title": "ZK-STARK / FRI Polynomial Folding | WebGL2 Cascade",
+        "desc": "Live WebGL2 FRI folding on complex roots of unity, with antipodal butterflies, challenge alpha, query-pair beams, and an apex check. Geometric demo only.",
         "alt": "FRI Polynomial Folding 3D spectral cascade preview in a green terminal frame",
     },
     {
         "index": "13",
         "slug": "genus2-richelot-humbert",
         "title": "Genus-2 / Superspecial Richelot Isogenies & Humbert Slice",
-        "desc": "13 // Genus-2 / Superspecial Richelot Isogenies & Humbert Slice by Joseph Ball: a live WebGL2 lattice of the exact superspecial genus-2 Richelot (2,2)-isogeny graph over F_p^2, with Jacobian arches above and below a translucent Humbert H_1 membrane that is a schematic 3D embedding of the Humbert locus, gold splitting bridges onto elliptic products E_1 x E_2, Dirac walk diffusion, MATH distance-to-H_1 coloring, and a DEBUG flux heatmap.",
+        "seo_title": "Genus-2 Richelot Isogenies and Humbert Slice | WebGL2",
+        "desc": "Live WebGL2 lattice of superspecial genus-2 Richelot (2,2)-isogenies, with a schematic Humbert H_1 membrane, gold splitting bridges, and Dirac walks.",
         "alt": "Genus-2 Richelot Humbert slice 3D preview in a green terminal frame",
     },
     {
         "index": "14",
         "slug": "multivariate-quadric-trapdoor",
         "title": "Multivariate Quadratic Trapdoor (UOV / MAYO)",
-        "desc": "14 // Multivariate Quadratic Trapdoor (UOV / MAYO) by Joseph Ball: a live WebGL2 raymarch of a real-valued R^3 / R^4 quadric slice of a UOV / MAYO public key, with a vanishing Oil-Oil block, a secret twist T, a gold isotropic Oil plane and straight-line rulings, Vinegar slice linear fibers, MAYO whip, MATH Oil vs Vinegar coloring, and a DEBUG log residual heatmap. This is a geometric demonstration, not production finite-field F_q signing.",
+        "seo_title": "UOV / MAYO Multivariate Quadric Trapdoor | WebGL2 Demo",
+        "desc": "Live WebGL2 raymarch of a real-valued UOV / MAYO quadric slice, with vanishing Oil-Oil block, twist T, gold Oil plane, and Vinegar fibers. Not F_q signing.",
         "alt": "UOV MAYO multivariate quadric trapdoor 3D preview in a green terminal frame",
     },
 ]
 
+INDEX_TITLE = "14 Interactive WebGL2 Fractals | fractals.desync.us"
 INDEX_DESC = (
-    "An interactive directory of 14 fractals by Joseph Ball, rendered live in WebGL2. "
-    "The index climbs from 2D complex-plane maps (01-02) through 3D Euclidean folding and 4D quaternion slices (03-04), "
-    "conformal sphere inversions and hyperbolic H3 reflections (05-06), then modular crypto lattices, chaotic delay-differential phase-space flows, and supersingular isogeny expanders (07-09), "
-    "the Fricke-Vogt cubic cavity of the KKT Fibonacci trace map (10), a real GF(2) quasi-cyclic HQC syndrome decoder (11), "
-    "exact FRI polynomial folding of a complex roots-of-unity Reed-Solomon codeword (12), "
-    "the superspecial genus-2 Richelot (2,2)-isogeny lattice on a schematic Humbert H_1 slice (13), "
-    "and a real-valued UOV / MAYO multivariate quadric trapdoor slice with a hidden isotropic Oil subspace (14). "
-    "The directory groups Geometry & Dynamics (01-06, 08, 10) and Post-Quantum & ZK (07, 09, 11-14)."
+    "Interactive WebGL2 directory of 14 fractals by Joseph Ball: LWE lattices, "
+    "HQC syndrome decoding, FRI folding, isogeny graphs, and UOV / MAYO quadrics."
 )
 INDEX_ALT = "fractals.desync.us index showing 14 interactive fractals in a green terminal frame"
 
@@ -334,7 +343,7 @@ def main():
     write(
         os.path.join(SITE, "index.html"),
         page(
-            "fractals.desync.us",
+            INDEX_TITLE,
             INDEX_DESC,
             "https://fractals.desync.us/",
             "https://fractals.desync.us/og/index.png",
@@ -352,7 +361,7 @@ def main():
         write(
             os.path.join(SITE, e["slug"] + ".html"),
             page(
-                e["title"] + " / fractals.desync.us",
+                e["seo_title"],
                 e["desc"],
                 "https://fractals.desync.us/" + e["slug"],
                 "https://fractals.desync.us/og/" + e["slug"] + ".png",

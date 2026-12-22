@@ -3,19 +3,19 @@
  * message-passing chords, and a central Hamming error ball.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=39";
-import { createHashState } from "../hash-state.js?v=39";
+import { PANEL_HTML } from "./panel.js?v=40";
+import { createHashState } from "../hash-state.js?v=40";
 import {
-  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, nativeDpr, applyCanvasSize, bindStandardHotkeys,
+  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=39";
+} from "../engine.js?v=40";
 import {
   BLOCK_LENGTHS, TAP_WEIGHT, DEFAULT_N, DEFAULT_T, DEFAULT_SEED, CHAOS_SEED, EDGE_SEED,
   nFromIndex, blockIndex, buildCode, randomError, createDecoder, stepDecoder,
   flipErrorBit, setAlpha, setDecoderKind, resetDecoderMessages, telemetry,
   hammingWeight, xorWeight,
-} from "./code.js?v=39";
+} from "./code.js?v=40";
 
 export const VIEW_PRESETS = [
   { name: "Clean Decode (t=6)", t: 6, decoder: 0, seed: DEFAULT_SEED, cam: 0 },
@@ -743,6 +743,7 @@ ${PANEL_HTML}
   const drs = createDrs({ isAuto: () => state.qual === 0, dragScale: 0.62 });
   bindSliderScale(drs, host, signal, () => { render(); });
   let gpuLoop = null;
+  const inertia = createCameraInertia();
   let visMode = 0, heatOn = false, chrome = null;
   let keepSize = false;
   let lastMvp = mat4Identity();
@@ -906,6 +907,15 @@ ${PANEL_HTML}
     if (!alive) return;
     const dt = Math.min(0.05, (now - lastT) / 1000 || 0.016);
     lastT = now;
+    const coast = inertia.tick(dt);
+    if (coast.moving) {
+      const k = 3.2 / Math.max(canvas.clientHeight, 320);
+      state.yawOff -= coast.x * k;
+      state.pitchOff = clamp(state.pitchOff + coast.y * k, -1.15, 1.15);
+      if (coast.z) state.zoom = clamp(state.zoom * Math.exp(coast.z), ZOOM_MIN, ZOOM_MAX);
+      drs.markInteract();
+      syncUI(); render();
+    }
     if (state.anim) simTime += dt;
     drs.tick(now);
     if (state.anim && dec && dec.status !== "LOCKED") {
@@ -1259,6 +1269,8 @@ ${PANEL_HTML}
   updateShowBtn();
   resize();
   render();
+  bindCanvasInertia(canvas, inertia, signal);
+  window.fractalsPerf = { accum: () => ({ n: 0, max: 0 }) };
   gpuLoop = createGpuLoop({
     alive: () => alive,
     frame,
@@ -1281,6 +1293,9 @@ ${PANEL_HTML}
       if (!alive) return;
       alive = false;
       if (gpuLoop) gpuLoop.stop();
+      inertia.stop();
+      if (window.fractalsPerf) window.fractalsPerf = null;
+      if (window.fractalsInertia === inertia) window.fractalsInertia = null;
       ac.abort();
       clearTimeout(toastTimer);
       hashState.dispose();

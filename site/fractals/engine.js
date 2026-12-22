@@ -4,11 +4,12 @@
  * and a 5-second 30fps loop recorder. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=39";
-import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=39";
-import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=39";
+import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=40";
+import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=40";
+import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=40";
+import { mountViewerTools, togglePerfHud, viewerToolsHotkeys } from "./viewer-tools.js?v=40";
 
-export const ASSET_V = "39";
+export const ASSET_V = "40";
 export { prefersReducedMotion };
 export const MODE_ART = 0;
 export const MODE_MATH = 1;
@@ -164,9 +165,94 @@ export function gpuIdleReady(opts) {
   if (isRecordingLoop() || isTourMorphing() || wantsFullResolution()) return false;
   if (opts && opts.animating) return false;
   if (opts && opts.interacting) return false;
+  if (opts && opts.inertia && typeof opts.inertia.moving === "function" && opts.inertia.moving()) return false;
   if (opts && opts.drs && typeof opts.drs.settled === "function" && !opts.drs.settled()) return false;
   if (opts && opts.needsMore) return false;
+  if (typeof window !== "undefined" && window.fractalsInertia && window.fractalsInertia.moving && window.fractalsInertia.moving()) return false;
   return true;
+}
+
+/* Subtle orbit / pan / zoom inertia. Viewers feed deltas while dragging and
+ * keep coasting after release until velocity decays. Reduced motion skips coast. */
+export function createCameraInertia(opts) {
+  const damp = (opts && opts.damp) || 7.4;
+  const eps = (opts && opts.eps) || 0.012;
+  let vx = 0, vy = 0, vz = 0;
+  let dragging = false;
+
+  function reduced() {
+    return prefersReducedMotion();
+  }
+
+  function noteOrbit(dx, dy) {
+    if (reduced()) return;
+    vx = dx;
+    vy = dy;
+    dragging = true;
+  }
+
+  function noteZoom(delta) {
+    if (reduced()) return;
+    vz = delta;
+  }
+
+  function release() {
+    dragging = false;
+  }
+
+  function stop() {
+    vx = vy = vz = 0;
+    dragging = false;
+  }
+
+  function tick(dt) {
+    if (reduced()) {
+      stop();
+      return { x: 0, y: 0, z: 0, moving: false };
+    }
+    if (dragging) return { x: 0, y: 0, z: 0, moving: false };
+    const step = Math.max(0, Math.min(0.05, dt || 0.016));
+    const x = vx;
+    const y = vy;
+    const z = vz;
+    const k = Math.exp(-damp * step);
+    vx *= k;
+    vy *= k;
+    vz *= k;
+    if (Math.abs(vx) < eps) vx = 0;
+    if (Math.abs(vy) < eps) vy = 0;
+    if (Math.abs(vz) < eps) vz = 0;
+    return { x: x, y: y, z: z, moving: vx !== 0 || vy !== 0 || vz !== 0 || x !== 0 || y !== 0 || z !== 0 };
+  }
+
+  function moving() {
+    return !reduced() && !dragging && (vx !== 0 || vy !== 0 || vz !== 0);
+  }
+
+  const api = { noteOrbit, noteZoom, release, stop, tick, moving };
+  try { window.fractalsInertia = api; } catch (_) {}
+  return api;
+}
+
+export function bindCanvasInertia(canvas, inertia, signal) {
+  if (!canvas || !inertia) return;
+  let last = null;
+  const opt = signal ? { signal } : undefined;
+  canvas.addEventListener("pointerdown", (e) => {
+    last = { x: e.clientX, y: e.clientY };
+    inertia.stop();
+  }, opt);
+  canvas.addEventListener("pointermove", (e) => {
+    if (!last) return;
+    inertia.noteOrbit(e.clientX - last.x, e.clientY - last.y);
+    last = { x: e.clientX, y: e.clientY };
+  }, opt);
+  const end = () => { last = null; inertia.release(); };
+  canvas.addEventListener("pointerup", end, opt);
+  canvas.addEventListener("pointercancel", end, opt);
+  canvas.addEventListener("wheel", (e) => {
+    inertia.noteZoom(-e.deltaY * 0.0012);
+  }, signal ? { signal, passive: true } : { passive: true });
 }
 
 export function createGpuLoop(opts) {
@@ -770,7 +856,10 @@ export function bindStandardHotkeys(opts) {
     else if (k === "p") {
       if (window.fractalsTour) return;
       e.preventDefault();
-      toggleProjectorMode();
+      togglePerfHud();
+    }
+    else if (e.key === "[" || e.key === "]") {
+      if (viewerToolsHotkeys(e)) return;
     }
     else if (opts.onExtra) opts.onExtra(e);
   });
@@ -872,6 +961,7 @@ export function mountChrome(host, opts) {
   applyEmbedMode();
   mountAcademicChrome(host, opts);
   mountA11yChrome(host, opts);
+  mountViewerTools(host, opts);
   bindVisModeHash({
     get: () => visMode,
     set: (m) => { setMode(m); },
@@ -917,7 +1007,8 @@ export function updateHint(host) {
     "<kbd>Space</kbd> play / pause / <kbd>R</kbd> reset / <kbd>H</kbd> hide / " +
     "<kbd>F</kbd> fullscreen / <kbd>M</kbd> ART MATH DEBUG / <kbd>D</kbd> heatmap / " +
     extra +
-    "<kbd>C</kbd> copy link / <kbd>S</kbd> save PNG / <kbd>P</kbd> projector / <kbd>Esc</kbd> index";
+    "<kbd>C</kbd> copy link / <kbd>S</kbd> save PNG / <kbd>P</kbd> perf HUD / " +
+    "<kbd>[</kbd> <kbd>]</kbd> entries / <kbd>Esc</kbd> index";
 }
 
 /* 3x3 helpers for LWE operator norms.

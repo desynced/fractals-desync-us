@@ -7,12 +7,12 @@
  *   - Multi-pass RGBA16F HDR optical pipeline: reflections, chromatic dispersion, separable bloom, ACES, 32x progressive DoF.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=39";
-import { createHashState } from "../hash-state.js?v=39";
+import { PANEL_HTML } from "./panel.js?v=40";
+import { createHashState } from "../hash-state.js?v=40";
 import {
-  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, nativeDpr, bindStandardHotkeys, exportHiResPNG, stampName,
+  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, nativeDpr, bindStandardHotkeys, exportHiResPNG, stampName,
   toggleFullscreen, injectModePanel, mountChrome, updateHint, GLSL_HEAT, buildLweBasis,
-} from "../engine.js?v=39";
+} from "../engine.js?v=40";
 
 export const PRESETS = [
   { name: "Quantum Horizon",    dualMix: 0.0, sigma: 0.28, skew: 0.45, modQ: 0.65, bloom: 1.05, zoom: 1.00, yaw: 0.14,  pitch: -0.06, focus: 3.4 },
@@ -997,6 +997,7 @@ void main() {
   const drs = createDrs({ isAuto: () => state.qual === 0, dragScale: 0.58 });
   bindSliderScale(drs, host, signal, () => { resetAccum(); render(false); });
   let gpuLoop = null;
+  const inertia = createCameraInertia();
   let visMode = 0, heatOn = false, chrome = null;
 
   function resetAccum() {
@@ -1143,6 +1144,14 @@ void main() {
 
   let lastT = performance.now();
   function frame(now) {
+    const coast = inertia.tick(0.016);
+    if (coast.moving) {
+      state.yawOff += coast.x * 0.0045;
+      state.pitchOff = clamp(state.pitchOff + coast.y * 0.0040, -1.1, 1.1);
+      if (coast.z) state.zoom = clamp(state.zoom * Math.exp(coast.z), ZOOM_MIN, ZOOM_MAX);
+      resetAccum();
+      render(false);
+    }
     const dt = clamp((now - lastT) / 1000, 0, 0.1);
     lastT = now;
     drs.tick(now);
@@ -1561,6 +1570,8 @@ void main() {
   updateShowBtn();
   resize();
   render(false);
+  bindCanvasInertia(canvas, inertia, signal);
+  window.fractalsPerf = { accum: () => ({ n: sampleCount, max: MAX_SAMPLES }) };
   gpuLoop = createGpuLoop({
     alive: () => alive,
     frame,
@@ -1583,6 +1594,9 @@ void main() {
       if (!alive) return;
       alive = false;
       if (gpuLoop) gpuLoop.stop();
+      inertia.stop();
+      if (window.fractalsPerf) window.fractalsPerf = null;
+      if (window.fractalsInertia === inertia) window.fractalsInertia = null;
       ac.abort();
       clearTimeout(toastTimer);
       hashState.dispose();

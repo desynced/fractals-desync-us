@@ -316,6 +316,22 @@ html.embed-mode .topbar,
 body.embed-mode .topbar,
 html.embed-mode .vignette,
 body.embed-mode .vignette { display: none !important; }
+.stage .entry-switch-wrap { display: flex; align-items: center; margin-left: 8px; }
+.stage .entry-switch {
+  max-width: min(280px, 42vw);
+  font: inherit; font-size: 12px; color: #0f0; background: #000;
+  border: 1px solid #0f0; padding: 2px 6px;
+}
+.stage .perf-hud {
+  position: absolute; right: 10px; bottom: 10px; z-index: 13;
+  padding: 5px 8px;
+  background: rgba(0, 0, 0, 0.82);
+  border: 1px solid #0f0;
+  color: #0f0;
+  font-family: var(--mono);
+  font-size: 12px;
+  pointer-events: none;
+}
 html.embed-mode .stage .viewer-bar,
 body.embed-mode .stage .viewer-bar { display: none !important; }
 html.embed-mode .stage .panel,

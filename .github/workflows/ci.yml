@@ -28,6 +28,8 @@ jobs:
           for f in work/test_*.mjs; do
             node "$f"
           done
+      - name: Run headless CLI tests
+        run: node work/test_cli.mjs
       - name: Run independent Python reference verifier
         run: python3 notebooks/verify_reference.py
       - name: Run independent F_p^2 isogeny cross-check

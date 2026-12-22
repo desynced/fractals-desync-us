@@ -3,17 +3,17 @@
  * elliptic-product nodes on H_1 and gold splitting bridges.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=39";
-import { createHashState } from "../hash-state.js?v=39";
+import { PANEL_HTML } from "./panel.js?v=40";
+import { createHashState } from "../hash-state.js?v=40";
 import {
-  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, nativeDpr, applyCanvasSize, bindStandardHotkeys,
+  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=39";
+} from "../engine.js?v=40";
 import {
   PRIMES, buildGraph, walkInit, walkStep, massSum, splitMass,
   firstJacobian, firstProduct, humbertHeight,
-} from "./richelot.js?v=39";
+} from "./richelot.js?v=40";
 
 export const VIEW_PRESETS = [
   { name: "Humbert Wall Overview", prime: 1, cam: 0, opacity: 0.52, wall: true, splitHi: true, impulse: "jac" },
@@ -769,6 +769,7 @@ ${PANEL_HTML}
   const drs = createDrs({ isAuto: () => state.qual === 0, dragScale: 0.62 });
   bindSliderScale(drs, host, signal, () => { render(); });
   let gpuLoop = null;
+  const inertia = createCameraInertia();
   let visMode = 0, heatOn = false, chrome = null;
   let keepSize = false;
   let lastMvp = mat4Identity();
@@ -904,6 +905,14 @@ ${PANEL_HTML}
     if (!alive) return;
     const dt = Math.min(0.05, (now - lastT) / 1000 || 0.016);
     lastT = now;
+    const coast = inertia.tick(dt);
+    if (coast.moving) {
+      state.yawOff += coast.x * 0.005;
+      state.pitchOff = clamp(state.pitchOff - coast.y * 0.005, -1.15, 1.15);
+      if (coast.z) state.zoom = clamp(state.zoom * Math.exp(coast.z), ZOOM_MIN, ZOOM_MAX);
+      drs.markInteract();
+      syncUI(); render();
+    }
     if (state.anim) timeSec += dt;
     drs.tick(now);
     if (state.anim && graph) {
@@ -1232,6 +1241,8 @@ ${PANEL_HTML}
   updateShowBtn();
   resize();
   render();
+  bindCanvasInertia(canvas, inertia, signal);
+  window.fractalsPerf = { accum: () => ({ n: 0, max: 0 }) };
   gpuLoop = createGpuLoop({
     alive: () => alive,
     frame,
@@ -1260,6 +1271,9 @@ ${PANEL_HTML}
       if (!alive) return;
       alive = false;
       if (gpuLoop) gpuLoop.stop();
+      inertia.stop();
+      if (window.fractalsPerf) window.fractalsPerf = null;
+      if (window.fractalsInertia === inertia) window.fractalsInertia = null;
       ac.abort();
       clearTimeout(toastTimer);
       hashState.dispose();

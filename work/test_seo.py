@@ -20,6 +20,7 @@ TEXT_ROOTS = [
     os.path.join(ROOT, "site"),
     os.path.join(ROOT, "work"),
     os.path.join(ROOT, "notebooks"),
+    os.path.join(ROOT, "cli"),
 ]
 TEXT_FILES = [
     os.path.join(ROOT, "README.md"),

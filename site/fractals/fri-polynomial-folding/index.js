@@ -2,7 +2,7 @@
  * Every fractal module exports: mount(host, opts) -> { unmount() }, plus presets / defaults / controls.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { mount as mountFolding, DEFAULTS, VIEW_PRESETS } from "./folding.js?v=39";
+import { mount as mountFolding, DEFAULTS, VIEW_PRESETS } from "./folding.js?v=40";
 
 export const defaults = DEFAULTS;
 export const presets = { views: VIEW_PRESETS };

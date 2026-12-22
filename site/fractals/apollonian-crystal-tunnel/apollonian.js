@@ -4,12 +4,12 @@
  * HDR optical bloom, AgX tone mapping, and progressive temporal subpixel AA + DoF bokeh.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=39";
-import { createHashState } from "../hash-state.js?v=39";
+import { PANEL_HTML } from "./panel.js?v=40";
+import { createHashState } from "../hash-state.js?v=40";
 import {
-  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, nativeDpr, bindStandardHotkeys, exportHiResPNG, stampName,
+  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, nativeDpr, bindStandardHotkeys, exportHiResPNG, stampName,
   toggleFullscreen, injectModePanel, mountChrome, updateHint, GLSL_HEAT, GLSL_AGX,
-} from "../engine.js?v=39";
+} from "../engine.js?v=40";
 
 export const VIEW_PRESETS = [
   { name: "Infinite Nave",    zOff: 0.0,  xOff: 0.00, yOff: 0.00, yaw: 0.00,  pitch: 0.02, zoom: 1.00, focus: 2.65 },
@@ -834,6 +834,7 @@ void main() {
   const drs = createDrs({ isAuto: () => state.qual === 0, dragScale: 0.58 });
   bindSliderScale(drs, host, signal, () => { resetAccum(); render(false); });
   let gpuLoop = null;
+  const inertia = createCameraInertia();
   let visMode = 0, heatOn = false, chrome = null;
 
   function resetAccum() {
@@ -992,6 +993,14 @@ void main() {
   let dragging = false;
 
   function frame(now) {
+    const coast = inertia.tick(0.016);
+    if (coast.moving) {
+      state.yawOff -= coast.x * 0.0052;
+      state.pitchOff = clamp(state.pitchOff + coast.y * 0.0046, -1.25, 1.25);
+      if (coast.z) state.zoom = clamp(state.zoom * Math.exp(coast.z), ZOOM_MIN, ZOOM_MAX);
+      resetAccum();
+      render(false);
+    }
     const dt = clamp((now - lastT) / 1000, 0, 0.1);
     lastT = now;
     drs.tick(now);
@@ -1356,6 +1365,8 @@ void main() {
   updateShowBtn();
   resize();
   render(false);
+  bindCanvasInertia(canvas, inertia, signal);
+  window.fractalsPerf = { accum: () => ({ n: sampleCount, max: MAX_SAMPLES }) };
   gpuLoop = createGpuLoop({
     alive: () => alive,
     frame,
@@ -1378,6 +1389,9 @@ void main() {
       if (!alive) return;
       alive = false;
       if (gpuLoop) gpuLoop.stop();
+      inertia.stop();
+      if (window.fractalsPerf) window.fractalsPerf = null;
+      if (window.fractalsInertia === inertia) window.fractalsInertia = null;
       ac.abort();
       clearTimeout(toastTimer);
       hashState.dispose();

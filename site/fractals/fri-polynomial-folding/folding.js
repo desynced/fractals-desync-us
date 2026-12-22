@@ -2,19 +2,19 @@
  * cascade. Exact roots-of-unity evaluations and FRI butterfly folds from fri.js.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=39";
-import { createHashState } from "../hash-state.js?v=39";
+import { PANEL_HTML } from "./panel.js?v=40";
+import { createHashState } from "../hash-state.js?v=40";
 import {
-  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, nativeDpr, applyCanvasSize, bindStandardHotkeys,
+  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=39";
+} from "../engine.js?v=40";
 import {
   DOMAIN_SIZES, BLOWUPS, DEFAULT_N, DEFAULT_B, DEFAULT_SEED, DEFAULT_QUERY_SEED,
   DEFAULT_FRAUD_INDEX, DEFAULT_ALPHA_PHASE, DEFAULT_FRAUD_AMP, QUERY_COUNT,
   nFromIndex, bFromIndex, foldRounds, buildInstance, queryPath,
   telemetry, cAbs, complexMean, friCsv,
-} from "./fri.js?v=39";
+} from "./fri.js?v=40";
 
 export const VIEW_PRESETS = [
   { name: "Honest Codeword", nIdx: 1, bIdx: 1, highDegree: false, fraudOn: false, cam: 0, foldFocus: 0 },
@@ -896,6 +896,7 @@ ${PANEL_HTML}
   const drs = createDrs({ isAuto: () => state.qual === 0, dragScale: 0.62 });
   bindSliderScale(drs, host, signal, () => { render(); });
   let gpuLoop = null;
+  const inertia = createCameraInertia();
   let visMode = 0, heatOn = false, chrome = null;
   let keepSize = false;
   let lastMvp = mat4Identity();
@@ -1050,6 +1051,15 @@ ${PANEL_HTML}
     if (!alive) return;
     const dt = Math.min(0.05, (now - lastT) / 1000 || 0.016);
     lastT = now;
+    const coast = inertia.tick(dt);
+    if (coast.moving) {
+      const k = 3.2 / Math.max(canvas.clientHeight, 320);
+      state.yawOff -= coast.x * k;
+      state.pitchOff = clamp(state.pitchOff + coast.y * k, -1.15, 1.15);
+      if (coast.z) state.zoom = clamp(state.zoom * Math.exp(coast.z), ZOOM_MIN, ZOOM_MAX);
+      drs.markInteract();
+      syncUI(); render();
+    }
     if (state.anim) simTime += dt;
     drs.tick(now);
     if (state.anim) orbitYaw += dt * 0.11;
@@ -1448,6 +1458,8 @@ ${PANEL_HTML}
   updateShowBtn();
   resize();
   render();
+  bindCanvasInertia(canvas, inertia, signal);
+  window.fractalsPerf = { accum: () => ({ n: 0, max: 0 }) };
   gpuLoop = createGpuLoop({
     alive: () => alive,
     frame,
@@ -1470,6 +1482,9 @@ ${PANEL_HTML}
       if (!alive) return;
       alive = false;
       if (gpuLoop) gpuLoop.stop();
+      inertia.stop();
+      if (window.fractalsPerf) window.fractalsPerf = null;
+      if (window.fractalsInertia === inertia) window.fractalsInertia = null;
       ac.abort();
       clearTimeout(toastTimer);
       hashState.dispose();

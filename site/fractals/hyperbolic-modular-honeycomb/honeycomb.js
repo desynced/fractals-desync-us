@@ -5,13 +5,13 @@
  * a slice. Ford spheres and a cusp horosphere sit on the ideal boundary.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=39";
-import { createHashState } from "../hash-state.js?v=39";
+import { PANEL_HTML } from "./panel.js?v=40";
+import { createHashState } from "../hash-state.js?v=40";
 import {
-  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
+  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=39";
+} from "../engine.js?v=40";
 
 export const VIEW_PRESETS = [
   { name: "Arch Nave",      dist: 3.55, yaw: 0.00, pitch: 0.22, target: [0.00, 0.55, 0.98], group: 0, cusp: 0.52 },
@@ -538,6 +538,7 @@ void main() {
   const drs = createDrs({ isAuto: () => state.qual === 0, dragScale: 0.58 });
   bindSliderScale(drs, host, signal, () => { if (accum) accum.reset(); render(); });
   let gpuLoop = null;
+  const inertia = createCameraInertia();
   let accum = null;
   try { accum = createAccum(gl); } catch (_) { accum = null; }
   let visMode = 0;
@@ -622,6 +623,15 @@ void main() {
   let lastT = performance.now();
   const keysHeld = new Set();
   function frame(now) {
+    const coast = inertia.tick(0.016);
+    if (coast.moving) {
+      const k = 3.2 / Math.max(canvas.clientHeight, 320);
+      state.yawOff -= coast.x * k;
+      state.pitchOff = clamp(state.pitchOff + coast.y * k, -1.25, 1.25);
+      if (coast.z) state.zoom = clamp(state.zoom * Math.exp(coast.z), ZOOM_MIN, ZOOM_MAX);
+      interacting = true; drs.markInteract(); if (accum) accum.reset();
+      syncUI(); render();
+    } else if (!pointers.size) { interacting = false; drs.markSettle(); }
     const dt = clamp((now - lastT) / 1000, 0, 0.1);
     lastT = now;
     let dirty = false, zoomKey = false;
@@ -925,6 +935,8 @@ void main() {
   updateShowBtn();
   resize();
   render();
+  bindCanvasInertia(canvas, inertia, signal);
+  window.fractalsPerf = { accum: () => ({ n: accum ? accum.samples() : 0, max: accum ? accum.maxSamples() : 16 }) };
   gpuLoop = createGpuLoop({
     alive: () => alive,
     frame,
@@ -947,6 +959,9 @@ void main() {
       if (!alive) return;
       alive = false;
       if (gpuLoop) gpuLoop.stop();
+      inertia.stop();
+      if (window.fractalsPerf) window.fractalsPerf = null;
+      if (window.fractalsInertia === inertia) window.fractalsInertia = null;
       ac.abort();
       clearTimeout(toastTimer);
       hashState.dispose();

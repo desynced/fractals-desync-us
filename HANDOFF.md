@@ -6,13 +6,15 @@ Public architecture and development notes for the static WebGL2 directory.
 
 - Domain: https://fractals.desync.us
 - Static files live in `site/`.
-- Shared viewer modules: `site/fractals/engine.js`, `site/fractals/hash-state.js`, `site/fractals/guided-tour.js`, `site/fractals/tour-engine.js`, `site/fractals/tours-data.js`, `site/fractals/viewer-chrome.js`, `site/fractals/math-scope.js`, `site/fractals/invariants.js`, and `site/fractals/a11y.js`.
-- Asset version in this tree: `?v=39`.
+- Shared viewer modules: `site/fractals/engine.js`, `site/fractals/hash-state.js`, `site/fractals/guided-tour.js`, `site/fractals/tour-engine.js`, `site/fractals/tours-data.js`, `site/fractals/viewer-chrome.js`, `site/fractals/viewer-tools.js`, `site/fractals/snapshots.js`, `site/fractals/math-scope.js`, `site/fractals/invariants.js`, and `site/fractals/a11y.js`.
+- Headless CLI: `cli/fractals-cli.mjs` with kernels in `cli/kernels.mjs`.
+- Asset version in this tree: `?v=40`.
 - Classroom pages: `/teach`, `/verify`, and `/labs`. Document themes Slate / Paper / Terminal live in `site/doc-theme.js` and `site/doc-theme.css`, with zero storage and optional `?theme=` query state.
 - Independent Python verifier: `notebooks/verify_reference.py` and `notebooks/verify_reference.ipynb`, also served at `/notebooks/verify_reference.ipynb`.
 - Independent isogeny cross-check: `notebooks/fp2_isogeny_crosscheck.py` and `notebooks/verify_isogenies.sage`.
-- Offline cache: `site/sw.js` with cache name `desync-v40`.
-- Interactive tours: Presenter Mode (`P`), clicker `PageDown` / `PageUp`, Return to Step, and non-blocking Predict -> Manipulate -> Check checkpoints. Tour presentation state never enters recipe JSON or URL hashes.
+- Offline cache: `site/sw.js` with cache name `desync-v41`.
+- Interactive tours: Presenter Mode (`P` while a tour is open), clicker `PageDown` / `PageUp`, Return to Step, and non-blocking Predict -> Manipulate -> Check checkpoints. Tour presentation state never enters recipe JSON or URL hashes.
+- Viewer tools: `[` and `]` jump between entries, named snapshots glide unless reduced motion is on, and `P` toggles the optional performance HUD when no tour is open.
 
 ## Standing rules
 
@@ -50,6 +52,11 @@ python3 work/build_offline_bundle.py --check
 python3 notebooks/verify_reference.py
 python3 notebooks/fp2_isogeny_crosscheck.py
 node work/test_recipe_tour.mjs
+node work/test_cli.mjs
+node cli/fractals-cli.mjs list
+node cli/fractals-cli.mjs run 11 --param t=6 --seed 3 --format json
+node cli/fractals-cli.mjs sweep 07 --param skew --from 0 --to 1.2 --steps 5 --format csv
+node cli/fractals-cli.mjs verify --json
 ```
 
 When adding a fractal, follow `ADDING-FRACTALS.md` and bump the `?v=` asset query strings together, including `site/sw.js`.

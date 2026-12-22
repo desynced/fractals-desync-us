@@ -51,24 +51,40 @@ for (const k of keys) {
 
 console.log("PASS recipe keeps settled math parameters and drops tour / Presenter Mode metadata");
 
-const friTour = TOURS["fri-polynomial-folding"];
-if (!friTour || !Array.isArray(friTour.steps) || friTour.steps.length !== 5) {
-  console.log("FAIL Entry 12 tour must have 5 steps");
+const slugs = Object.keys(TOURS);
+if (slugs.length !== 14) {
+  console.log("FAIL expected 14 tours, got " + slugs.length);
   process.exit(1);
 }
-for (let i = 0; i < friTour.steps.length; i++) {
-  const check = friTour.steps[i] && friTour.steps[i].check;
-  if (!check || typeof check.prompt !== "string" || !check.prompt) {
-    console.log("FAIL Entry 12 step " + (i + 1) + " missing check.prompt");
+let stepCount = 0;
+for (let s = 0; s < slugs.length; s++) {
+  const slug = slugs[s];
+  const tour = TOURS[slug];
+  if (!tour || !Array.isArray(tour.steps) || !tour.steps.length) {
+    console.log("FAIL tour " + slug + " has no steps");
     process.exit(1);
   }
-  if (!Array.isArray(check.choices) || check.choices.length < 3) {
-    console.log("FAIL Entry 12 step " + (i + 1) + " needs >=3 choices");
-    process.exit(1);
-  }
-  if (typeof check.reveal !== "string" || !check.reveal) {
-    console.log("FAIL Entry 12 step " + (i + 1) + " missing check.reveal");
-    process.exit(1);
+  for (let i = 0; i < tour.steps.length; i++) {
+    stepCount += 1;
+    const check = tour.steps[i] && tour.steps[i].check;
+    if (!check || typeof check.prompt !== "string" || !check.prompt) {
+      console.log("FAIL " + slug + " step " + (i + 1) + " missing check.prompt");
+      process.exit(1);
+    }
+    if (!Array.isArray(check.choices) || check.choices.length < 3) {
+      console.log("FAIL " + slug + " step " + (i + 1) + " needs >=3 choices");
+      process.exit(1);
+    }
+    for (let c = 0; c < check.choices.length; c++) {
+      if (typeof check.choices[c] !== "string" || !check.choices[c]) {
+        console.log("FAIL " + slug + " step " + (i + 1) + " has an empty choice");
+        process.exit(1);
+      }
+    }
+    if (typeof check.reveal !== "string" || !check.reveal) {
+      console.log("FAIL " + slug + " step " + (i + 1) + " missing check.reveal");
+      process.exit(1);
+    }
   }
 }
-console.log("PASS Entry 12 tour steps each have prompt, >=3 choices, and reveal");
+console.log("PASS all " + slugs.length + " tours / " + stepCount + " steps have prompt, >=3 choices, and reveal");

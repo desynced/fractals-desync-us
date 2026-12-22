@@ -9,13 +9,13 @@
  * and a DEBUG density heatmap complete the viewer.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=42";
-import { createHashState } from "../hash-state.js?v=42";
+import { PANEL_HTML } from "./panel.js?v=43";
+import { createHashState } from "../hash-state.js?v=43";
 import {
-  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, nativeDpr, applyCanvasSize, bindStandardHotkeys,
+  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=42";
+} from "../engine.js?v=43";
 
 export const ATTRACTOR_PRESETS = [
   { name: "Mackey-Glass Silk",       kind: 0, tau: 1.85, gain: 1.00, damp: 1.00, yaw: 0.42, pitch: 0.28, dist: 3.35 },
@@ -920,6 +920,8 @@ ${PANEL_HTML}
   }
 
   function render(opt) {
+
+    noteGpuDraw();
     if (!progSplat || !alive) return;
     const tiling = opt && opt.tile;
     if (!tiling && !keepSize) resize();
@@ -973,7 +975,8 @@ ${PANEL_HTML}
   let lastT = performance.now();
   const keysHeld = new Set();
   function frame(now) {
-    const coast = inertia.tick(0.016);
+    const dtInertia = Math.min(Math.max((now - lastT) / 1000, 0), 0.1);
+    const coast = inertia.tick(dtInertia);
     if (coast.moving) {
       const k = 3.2 / Math.max(canvas.clientHeight, 320);
       state.yawOff -= coast.x * k;

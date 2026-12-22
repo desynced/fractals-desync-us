@@ -4,12 +4,12 @@
  * and a 5-second 30fps loop recorder. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=42";
-import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=42";
-import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=42";
-import { mountViewerTools, togglePerfHud, viewerToolsHotkeys } from "./viewer-tools.js?v=42";
+import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=43";
+import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=43";
+import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=43";
+import { mountViewerTools, togglePerfHud, viewerToolsHotkeys } from "./viewer-tools.js?v=43";
 
-export const ASSET_V = "40";
+export const ASSET_V = "43";
 export { prefersReducedMotion };
 export const MODE_ART = 0;
 export const MODE_MATH = 1;
@@ -175,8 +175,8 @@ export function gpuIdleReady(opts) {
 /* Subtle orbit / pan / zoom inertia. Viewers feed deltas while dragging and
  * keep coasting after release until velocity decays. Reduced motion skips coast. */
 export function createCameraInertia(opts) {
-  const damp = (opts && opts.damp) || 7.4;
-  const eps = (opts && opts.eps) || 0.012;
+  const damp = (opts && opts.damp != null) ? opts.damp : 7.4;
+  const eps = (opts && opts.eps != null) ? opts.eps : 0.012;
   let vx = 0, vy = 0, vz = 0;
   let dragging = false;
 
@@ -184,16 +184,29 @@ export function createCameraInertia(opts) {
     return prefersReducedMotion();
   }
 
-  function noteOrbit(dx, dy) {
+  let lastNote = 0;
+
+  function resolveSampleDt(sampleDt) {
+    const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    let step = Number(sampleDt);
+    if (!(step > 0) && lastNote) step = (now - lastNote) / 1000;
+    lastNote = now;
+    if (!(step > 0) || step > 0.1) step = 1 / 60;
+    return step;
+  }
+
+  function noteOrbit(dx, dy, sampleDt) {
     if (reduced()) return;
-    vx = dx;
-    vy = dy;
+    const step = resolveSampleDt(sampleDt);
+    vx = dx / step;
+    vy = dy / step;
     dragging = true;
   }
 
-  function noteZoom(delta) {
+  function noteZoom(delta, sampleDt) {
     if (reduced()) return;
-    vz = delta;
+    const step = resolveSampleDt(sampleDt);
+    vz = delta / step;
   }
 
   function release() {
@@ -211,14 +224,23 @@ export function createCameraInertia(opts) {
       return { x: 0, y: 0, z: 0, moving: false };
     }
     if (dragging) return { x: 0, y: 0, z: 0, moving: false };
-    const step = Math.max(0, Math.min(0.05, dt || 0.016));
-    const x = vx;
-    const y = vy;
-    const z = vz;
-    const k = Math.exp(-damp * step);
-    vx *= k;
-    vy *= k;
-    vz *= k;
+    const step = Math.min(Math.max(Number(dt) || 0, 0), 0.1);
+    const k = damp;
+    let decay;
+    let integ;
+    if (k === 0) {
+      decay = 1;
+      integ = step;
+    } else {
+      decay = Math.exp(-k * step);
+      integ = (1 - decay) / k;
+    }
+    const x = vx * integ;
+    const y = vy * integ;
+    const z = vz * integ;
+    vx *= decay;
+    vy *= decay;
+    vz *= decay;
     if (Math.abs(vx) < eps) vx = 0;
     if (Math.abs(vy) < eps) vy = 0;
     if (Math.abs(vz) < eps) vz = 0;
@@ -239,13 +261,15 @@ export function bindCanvasInertia(canvas, inertia, signal) {
   let last = null;
   const opt = signal ? { signal } : undefined;
   canvas.addEventListener("pointerdown", (e) => {
-    last = { x: e.clientX, y: e.clientY };
+    last = { x: e.clientX, y: e.clientY, t: (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now() };
     inertia.stop();
   }, opt);
   canvas.addEventListener("pointermove", (e) => {
     if (!last) return;
-    inertia.noteOrbit(e.clientX - last.x, e.clientY - last.y);
-    last = { x: e.clientX, y: e.clientY };
+    const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    const sample = last.t ? (now - last.t) / 1000 : 1 / 60;
+    inertia.noteOrbit(e.clientX - last.x, e.clientY - last.y, sample);
+    last = { x: e.clientX, y: e.clientY, t: now };
   }, opt);
   const end = () => { last = null; inertia.release(); };
   canvas.addEventListener("pointerup", end, opt);
@@ -292,19 +316,66 @@ export function bindGpuWake(loop, host, signal) {
   if (!loop || !host) return;
   const wake = () => loop.wake();
   const opt = signal ? { signal } : undefined;
-  const types = [
-    "pointerdown", "pointermove", "pointerup", "pointercancel",
+  const hostTypes = [
+    "pointerdown", "pointerup", "pointercancel",
     "wheel", "keydown", "keyup", "input", "change", "click",
   ];
-  for (let i = 0; i < types.length; i++) {
-    host.addEventListener(types[i], wake, opt);
-    window.addEventListener(types[i], wake, opt);
+  for (let i = 0; i < hostTypes.length; i++) {
+    host.addEventListener(hostTypes[i], wake, opt);
   }
+  const canvas = host.querySelector("canvas");
+  if (canvas) {
+    canvas.addEventListener("pointerdown", wake, opt);
+    canvas.addEventListener("wheel", wake, opt);
+    canvas.addEventListener("pointermove", (e) => {
+      if (e.buttons) wake();
+    }, opt);
+  }
+  window.addEventListener("keydown", wake, opt);
+  window.addEventListener("keyup", wake, opt);
   window.addEventListener("resize", wake, opt);
   window.addEventListener("hashchange", wake, opt);
   window.addEventListener("fractals-live-apply", wake, opt);
   document.addEventListener("visibilitychange", wake, opt);
 }
+
+let gpuDrawCount = 0;
+let gpuDrawWindowStart = 0;
+let gpuDrawWindowCount = 0;
+let gpuDrawsPerSec = 0;
+
+export function noteGpuDraw() {
+  const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+  gpuDrawCount += 1;
+  if (!gpuDrawWindowStart) gpuDrawWindowStart = now;
+  gpuDrawWindowCount += 1;
+  const dt = now - gpuDrawWindowStart;
+  if (dt >= 250) {
+    gpuDrawsPerSec = (gpuDrawWindowCount * 1000) / dt;
+    gpuDrawWindowCount = 0;
+    gpuDrawWindowStart = now;
+  } else if (gpuDrawWindowCount === 1) {
+    gpuDrawsPerSec = Math.max(gpuDrawsPerSec, 1);
+  }
+}
+
+export function gpuDrawStats() {
+  const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+  if (!gpuDrawWindowStart || (gpuDrawWindowCount === 0 && now - gpuDrawWindowStart >= 1000)) {
+    gpuDrawsPerSec = 0;
+  } else if (gpuDrawWindowCount > 0 && now - gpuDrawWindowStart >= 250) {
+    gpuDrawsPerSec = (gpuDrawWindowCount * 1000) / (now - gpuDrawWindowStart);
+  }
+  return {
+    draws: gpuDrawCount,
+    drawsPerSec: gpuDrawsPerSec,
+    idle: gpuDrawsPerSec <= 0,
+  };
+}
+
+try {
+  if (typeof window !== "undefined") window.fractalsDrawStats = gpuDrawStats;
+} catch (_) {}
 
 export function applyCanvasSize(canvas, gl, dpr) {
   const w = Math.max(1, Math.round(canvas.clientWidth * dpr));

@@ -4,12 +4,12 @@
  * HDR optical bloom, AgX tone mapping, and progressive temporal subpixel AA + DoF bokeh.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=42";
-import { createHashState } from "../hash-state.js?v=42";
+import { PANEL_HTML } from "./panel.js?v=43";
+import { createHashState } from "../hash-state.js?v=43";
 import {
-  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, nativeDpr, bindStandardHotkeys, exportHiResPNG, stampName,
+  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, bindStandardHotkeys, exportHiResPNG, stampName,
   toggleFullscreen, injectModePanel, mountChrome, updateHint, GLSL_HEAT, GLSL_AGX,
-} from "../engine.js?v=42";
+} from "../engine.js?v=43";
 
 export const VIEW_PRESETS = [
   { name: "Infinite Nave",    zOff: 0.0,  xOff: 0.00, yOff: 0.00, yaw: 0.00,  pitch: 0.02, zoom: 1.00, focus: 2.65 },
@@ -891,6 +891,8 @@ void main() {
 
   let keepSize = false;
   function render(stepSample = false) {
+
+    noteGpuDraw();
     if (!alive || !progMarch) return;
     if (!keepSize) resize();
 
@@ -993,7 +995,8 @@ void main() {
   let dragging = false;
 
   function frame(now) {
-    const coast = inertia.tick(0.016);
+    const dtInertia = Math.min(Math.max((now - lastT) / 1000, 0), 0.1);
+    const coast = inertia.tick(dtInertia);
     if (coast.moving) {
       state.yawOff -= coast.x * 0.0052;
       state.pitchOff = clamp(state.pitchOff + coast.y * 0.0046, -1.25, 1.25);

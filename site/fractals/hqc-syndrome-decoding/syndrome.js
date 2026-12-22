@@ -3,19 +3,19 @@
  * message-passing chords, and a central Hamming error ball.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=42";
-import { createHashState } from "../hash-state.js?v=42";
+import { PANEL_HTML } from "./panel.js?v=43";
+import { createHashState } from "../hash-state.js?v=43";
 import {
-  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, nativeDpr, applyCanvasSize, bindStandardHotkeys,
+  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=42";
+} from "../engine.js?v=43";
 import {
   BLOCK_LENGTHS, TAP_WEIGHT, DEFAULT_N, DEFAULT_T, DEFAULT_SEED, CHAOS_SEED, EDGE_SEED,
   nFromIndex, blockIndex, buildCode, randomError, createDecoder, stepDecoder,
   flipErrorBit, setAlpha, setDecoderKind, resetDecoderMessages, telemetry,
   hammingWeight, xorWeight,
-} from "./code.js?v=42";
+} from "./code.js?v=43";
 
 export const VIEW_PRESETS = [
   { name: "Clean Decode (t=6)", t: 6, decoder: 0, seed: DEFAULT_SEED, cam: 0 },
@@ -797,6 +797,8 @@ ${PANEL_HTML}
   }
 
   function render() {
+
+    noteGpuDraw();
     if (!dec) return;
     resize();
     const w = canvas.width, h = canvas.height;
@@ -905,7 +907,7 @@ ${PANEL_HTML}
   let stepAccum = 0;
   function frame(now) {
     if (!alive) return;
-    const dt = Math.min(0.05, (now - lastT) / 1000 || 0.016);
+    const dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000 || 0));
     lastT = now;
     const coast = inertia.tick(dt);
     if (coast.moving) {

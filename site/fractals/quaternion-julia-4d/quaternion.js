@@ -4,13 +4,13 @@
  * and continuous 4D seed/W-slice morphing.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=42";
-import { createHashState } from "../hash-state.js?v=42";
+import { PANEL_HTML } from "./panel.js?v=43";
+import { createHashState } from "../hash-state.js?v=43";
 import {
-  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
+  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=42";
+} from "../engine.js?v=43";
 
 export const VIEW_PRESETS = [
   { name: "Hero Sculpture", dist: 3.10, yaw: 0.62, pitch: 0.26, target: [0.52, 0.0, 0.0] },
@@ -601,6 +601,8 @@ void main() {
   }
 
   function render(opt) {
+
+    noteGpuDraw();
     if (!program || !alive) return;
     const tiling = opt && opt.tile;
     if (!tiling) resize();
@@ -624,7 +626,8 @@ void main() {
   let lastT = performance.now();
   const keysHeld = new Set();
   function frame(now) {
-    const coast = inertia.tick(0.016);
+    const dtInertia = Math.min(Math.max((now - lastT) / 1000, 0), 0.1);
+    const coast = inertia.tick(dtInertia);
     if (coast.moving) {
       const k = 3.2 / Math.max(canvas.clientHeight, 320);
       state.yawOff -= coast.x * k;

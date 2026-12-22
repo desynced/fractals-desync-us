@@ -3,17 +3,17 @@
  * diffusion, Dirac impulses, F_p spine highlighting, and ART / MATH / DEBUG modes.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=42";
-import { createHashState } from "../hash-state.js?v=42";
+import { PANEL_HTML } from "./panel.js?v=43";
+import { createHashState } from "../hash-state.js?v=43";
 import {
-  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, nativeDpr, applyCanvasSize, bindStandardHotkeys,
+  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=42";
+} from "../engine.js?v=43";
 import {
   PRIMES, buildGraph, incomingSlots, walkStep, totalVariation,
   isogenyCsvFromRows,
-} from "./graph.js?v=42";
+} from "./graph.js?v=43";
 
 export const CAMERA_PRESETS = [
   { name: "Constellation", yaw: 0.58, pitch: 0.30, dist: 2.72 },
@@ -842,6 +842,8 @@ ${PANEL_HTML}
   }
 
   function render() {
+
+    noteGpuDraw();
     if (!graph) return;
     resize();
     const w = canvas.width, h = canvas.height;
@@ -914,7 +916,7 @@ ${PANEL_HTML}
   let stepAccum = 0;
   function frame(now) {
     if (!alive) return;
-    const dt = Math.min(0.05, (now - lastT) / 1000 || 0.016);
+    const dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000 || 0));
     lastT = now;
     const coast = inertia.tick(dt);
     if (coast.moving) {

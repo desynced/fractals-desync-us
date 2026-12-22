@@ -28,12 +28,6 @@ jobs:
           for f in work/test_*.mjs; do
             node "$f"
           done
-      - name: Run headless CLI tests
-        run: node work/test_cli.mjs
-      - name: Run mutation tests
-        run: node work/test_mutations.mjs
-      - name: Run seeded property sweeps
-        run: node work/test_property_sweeps.mjs
       - name: Run CLI verify profile quick
         run: node cli/fractals-cli.mjs verify --profile quick --json
       - name: Run independent Python reference verifier

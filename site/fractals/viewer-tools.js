@@ -3,9 +3,9 @@
  * Zero storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { fractals } from "./registry.js?v=42";
-import { getActiveHashState } from "./hash-state.js?v=42";
-import { snapshotsFor } from "./snapshots.js?v=42";
+import { fractals } from "./registry.js?v=43";
+import { getActiveHashState } from "./hash-state.js?v=43";
+import { snapshotsFor } from "./snapshots.js?v=43";
 
 function prefersReducedMotion() {
   try {
@@ -21,10 +21,7 @@ const CAMERA_KEYS = {
 };
 
 let hudOn = false;
-let hudRaf = 0;
-let hudLast = 0;
-let hudFrames = 0;
-let hudFps = 0;
+let hudTimer = 0;
 let glideRaf = 0;
 let glideToken = 0;
 
@@ -133,21 +130,21 @@ function canvasScale() {
   return canvas.width / (cssW * dpr);
 }
 
-function accumText() {
+function accumParts() {
   const perf = window.fractalsPerf;
   if (perf && typeof perf.accum === "function") {
     const a = perf.accum() || {};
     const n = a.n | 0;
     const max = a.max | 0;
-    if (max > 0) return n >= max ? (max + "/" + max + " idle") : (n + "/" + max);
+    if (max > 0) return { n: n, max: max, text: n + "/" + max };
   }
-  return "n/a";
+  return { n: 0, max: 0, text: "n/a" };
 }
 
 function stopHudLoop() {
-  if (hudRaf) {
-    cancelAnimationFrame(hudRaf);
-    hudRaf = 0;
+  if (hudTimer) {
+    clearTimeout(hudTimer);
+    hudTimer = 0;
   }
 }
 
@@ -155,27 +152,26 @@ function paintHud(host) {
   const el = host.querySelector("#perfHud");
   if (!el || !hudOn) return;
   const scale = canvasScale();
-  el.textContent = "FPS " + hudFps.toFixed(0) + "  scale " + scale.toFixed(2) + "x  accum " + accumText();
+  const stats = (typeof window !== "undefined" && window.fractalsDrawStats)
+    ? window.fractalsDrawStats()
+    : { drawsPerSec: 0 };
+  const draws = Math.max(0, stats.drawsPerSec || 0);
+  const accum = accumParts();
+  const idle = draws <= 0;
+  el.textContent = (idle ? "IDLE" : "LIVE")
+    + " | " + draws.toFixed(0) + " draws/s"
+    + " | SCALE " + scale.toFixed(2)
+    + " | SAMPLES " + accum.text;
 }
 
 function startHudLoop(host) {
   stopHudLoop();
-  hudLast = 0;
-  hudFrames = 0;
-  function tick(now) {
-    if (!hudOn) { hudRaf = 0; return; }
-    if (!hudLast) hudLast = now;
-    hudFrames += 1;
-    const dt = now - hudLast;
-    if (dt >= 250) {
-      hudFps = (hudFrames * 1000) / dt;
-      hudFrames = 0;
-      hudLast = now;
-      paintHud(host);
-    }
-    hudRaf = requestAnimationFrame(tick);
+  function tick() {
+    if (!hudOn) { hudTimer = 0; return; }
+    paintHud(host);
+    hudTimer = setTimeout(tick, 250);
   }
-  hudRaf = requestAnimationFrame(tick);
+  tick();
 }
 
 export function setPerfHud(onFlag, host) {

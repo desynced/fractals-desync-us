@@ -2,19 +2,19 @@
  * cascade. Exact roots-of-unity evaluations and FRI butterfly folds from fri.js.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=42";
-import { createHashState } from "../hash-state.js?v=42";
+import { PANEL_HTML } from "./panel.js?v=43";
+import { createHashState } from "../hash-state.js?v=43";
 import {
-  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, nativeDpr, applyCanvasSize, bindStandardHotkeys,
+  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=42";
+} from "../engine.js?v=43";
 import {
   DOMAIN_SIZES, BLOWUPS, DEFAULT_N, DEFAULT_B, DEFAULT_SEED, DEFAULT_QUERY_SEED,
   DEFAULT_FRAUD_INDEX, DEFAULT_ALPHA_PHASE, DEFAULT_FRAUD_AMP, QUERY_COUNT,
   nFromIndex, bFromIndex, foldRounds, buildInstance, queryPath,
   telemetry, cAbs, complexMean, friCsv,
-} from "./fri.js?v=42";
+} from "./fri.js?v=43";
 
 export const VIEW_PRESETS = [
   { name: "Honest Codeword", nIdx: 1, bIdx: 1, highDegree: false, fraudOn: false, cam: 0, foldFocus: 0 },
@@ -931,6 +931,8 @@ ${PANEL_HTML}
   }
 
   function render() {
+
+    noteGpuDraw();
     if (!inst) return;
     resize();
     const w = canvas.width, h = canvas.height;
@@ -1049,7 +1051,7 @@ ${PANEL_HTML}
   let lastT = 0;
   function frame(now) {
     if (!alive) return;
-    const dt = Math.min(0.05, (now - lastT) / 1000 || 0.016);
+    const dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000 || 0));
     lastT = now;
     const coast = inertia.tick(dt);
     if (coast.moving) {

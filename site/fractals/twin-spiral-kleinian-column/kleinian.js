@@ -7,13 +7,13 @@
  * Port of Joseph Ball's Shadertoy (Common + Buffer A + Image). MIT, (c) 2026 Joseph Ball.
  * Shadertoy's Buffer A texel state and bitmap HUD are replaced by JS state + HTML controls.
  */
-import { PANEL_HTML } from "./panel.js?v=42";
-import { createHashState } from "../hash-state.js?v=42";
+import { PANEL_HTML } from "./panel.js?v=43";
+import { createHashState } from "../hash-state.js?v=43";
 import {
-  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
+  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=42";
+} from "../engine.js?v=43";
 
 export const VIEW_PRESETS = [
   { name: "Full Composition", center: [0.0, 0.0], zoom: 1.0 },
@@ -598,6 +598,8 @@ void main() {
   }
 
   function render(opt) {
+
+    noteGpuDraw();
     if (!program || !alive) return;
     const tiling = opt && opt.tile;
     if (!tiling) resize();
@@ -622,7 +624,8 @@ void main() {
   let lastT = performance.now();
   const keysHeld = new Set();
   function frame(now) {
-    const coast = inertia.tick(0.016);
+    const dtInertia = Math.min(Math.max((now - lastT) / 1000, 0), 0.1);
+    const coast = inertia.tick(dtInertia);
     if (coast.moving) {
       panByPixels(coast.x * bufScale(), -coast.y * bufScale());
       if (coast.z) zoomAt(state.zoom * Math.exp(coast.z), canvas.clientWidth * 0.5, canvas.clientHeight * 0.5);

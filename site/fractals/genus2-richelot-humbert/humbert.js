@@ -3,17 +3,17 @@
  * elliptic-product nodes on H_1 and gold splitting bridges.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=42";
-import { createHashState } from "../hash-state.js?v=42";
+import { PANEL_HTML } from "./panel.js?v=43";
+import { createHashState } from "../hash-state.js?v=43";
 import {
-  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, nativeDpr, applyCanvasSize, bindStandardHotkeys,
+  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=42";
+} from "../engine.js?v=43";
 import {
   PRIMES, buildGraph, walkInit, walkStep, massSum, splitMass,
   firstJacobian, firstProduct, humbertHeight,
-} from "./richelot.js?v=42";
+} from "./richelot.js?v=43";
 
 export const VIEW_PRESETS = [
   { name: "Humbert Wall Overview", prime: 1, cam: 0, opacity: 0.52, wall: true, splitHi: true, impulse: "jac" },
@@ -800,6 +800,8 @@ ${PANEL_HTML}
   }
 
   function render() {
+
+    noteGpuDraw();
     if (!graph) return;
     resize();
     const w = canvas.width, h = canvas.height;
@@ -903,7 +905,7 @@ ${PANEL_HTML}
   let stepAccum = 0;
   function frame(now) {
     if (!alive) return;
-    const dt = Math.min(0.05, (now - lastT) / 1000 || 0.016);
+    const dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000 || 0));
     lastT = now;
     const coast = inertia.tick(dt);
     if (coast.moving) {

@@ -56,7 +56,10 @@ if (slugs.length !== 14) {
   console.log("FAIL expected 14 tours, got " + slugs.length);
   process.exit(1);
 }
+import assert from "assert";
+
 let stepCount = 0;
+let checkCount = 0;
 for (let s = 0; s < slugs.length; s++) {
   const slug = slugs[s];
   const tour = TOURS[slug];
@@ -71,6 +74,7 @@ for (let s = 0; s < slugs.length; s++) {
       console.log("FAIL " + slug + " step " + (i + 1) + " missing check.prompt");
       process.exit(1);
     }
+    checkCount += 1;
     if (!Array.isArray(check.choices) || check.choices.length < 3) {
       console.log("FAIL " + slug + " step " + (i + 1) + " needs >=3 choices");
       process.exit(1);
@@ -81,10 +85,22 @@ for (let s = 0; s < slugs.length; s++) {
         process.exit(1);
       }
     }
+    // tours-data has no answer/correct field. tour-engine treats every choice
+    // as selectable and reveals check.reveal; the authored correct choice is
+    // index 0 by convention.
+    let answer = 0;
+    if (Object.prototype.hasOwnProperty.call(check, "answer")) answer = check.answer;
+    else if (Object.prototype.hasOwnProperty.call(check, "correct")) answer = check.correct;
+    if (!Number.isInteger(answer) || answer < 0 || answer >= check.choices.length) {
+      console.log("FAIL " + slug + " step " + (i + 1) + " has an invalid answer index");
+      process.exit(1);
+    }
     if (typeof check.reveal !== "string" || !check.reveal) {
       console.log("FAIL " + slug + " step " + (i + 1) + " missing check.reveal");
       process.exit(1);
     }
   }
 }
-console.log("PASS all " + slugs.length + " tours / " + stepCount + " steps have prompt, >=3 choices, and reveal");
+assert.strictEqual(stepCount, 59);
+assert.strictEqual(checkCount, 59);
+console.log("PASS all " + slugs.length + " tours / " + stepCount + " steps / " + checkCount + " checks have prompt, >=3 choices, valid answer index, and reveal");

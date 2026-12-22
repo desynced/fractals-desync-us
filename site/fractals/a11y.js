@@ -3,7 +3,7 @@
  */
 
 export const ASSET_V = "38";
-export const SW_URL = "/sw.js?v=38";
+export const SW_URL = "/sw.js?v=39";
 
 let cbPaletteOn = false;
 let paperModeOn = false;
@@ -215,48 +215,54 @@ export async function exportPaperPNG(host) {
   const mathBtn = host.querySelector('#modeViewSeg button[data-vismode="1"]');
   if (mathBtn) mathBtn.click();
   const inst = currentInstance();
-  if (inst && typeof inst.render === "function") inst.render();
-  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  try { document.documentElement.dataset.fullRes = "1"; } catch (_) {}
+  try {
+    if (inst && typeof inst.render === "function") inst.render();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 
-  const srcW = Math.max(1, canvas.width);
-  const srcH = Math.max(1, canvas.height);
-  const grab = document.createElement("canvas");
-  grab.width = srcW;
-  grab.height = srcH;
-  const gctx = grab.getContext("2d");
-  gctx.drawImage(canvas, 0, 0);
-  const img = gctx.getImageData(0, 0, srcW, srcH);
-  paperizeImageData(img);
-  gctx.putImageData(img, 0, 0);
+    const srcW = Math.max(1, canvas.width);
+    const srcH = Math.max(1, canvas.height);
+    const grab = document.createElement("canvas");
+    grab.width = srcW;
+    grab.height = srcH;
+    const gctx = grab.getContext("2d");
+    gctx.drawImage(canvas, 0, 0);
+    const img = gctx.getImageData(0, 0, srcW, srcH);
+    paperizeImageData(img);
+    gctx.putImageData(img, 0, 0);
 
-  const out = document.createElement("canvas");
-  out.width = srcW * 2;
-  out.height = srcH * 2;
-  const octx = out.getContext("2d");
-  octx.imageSmoothingEnabled = false;
-  octx.fillStyle = "#FFFFFF";
-  octx.fillRect(0, 0, out.width, out.height);
-  octx.drawImage(grab, 0, 0, out.width, out.height);
+    const out = document.createElement("canvas");
+    out.width = srcW * 2;
+    out.height = srcH * 2;
+    const octx = out.getContext("2d");
+    octx.imageSmoothingEnabled = false;
+    octx.fillStyle = "#FFFFFF";
+    octx.fillRect(0, 0, out.width, out.height);
+    octx.drawImage(grab, 0, 0, out.width, out.height);
 
-  const slug = (host.querySelector(".route-slug") && host.querySelector(".route-slug").textContent.trim()) || "fractal";
-  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-  const name = slug + "-paper-2x-" + stamp + ".png";
-  await new Promise((resolve) => {
-    if (out.toBlob) {
-      out.toBlob((blob) => {
-        if (blob) downloadBlob(blob, name);
+    const slug = (host.querySelector(".route-slug") && host.querySelector(".route-slug").textContent.trim()) || "fractal";
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+    const name = slug + "-paper-2x-" + stamp + ".png";
+    await new Promise((resolve) => {
+      if (out.toBlob) {
+        out.toBlob((blob) => {
+          if (blob) downloadBlob(blob, name);
+          resolve();
+        }, "image/png");
+      } else {
+        const a = document.createElement("a");
+        a.download = name;
+        a.href = out.toDataURL("image/png");
+        a.click();
         resolve();
-      }, "image/png");
-    } else {
-      const a = document.createElement("a");
-      a.download = name;
-      a.href = out.toDataURL("image/png");
-      a.click();
-      resolve();
-    }
-  });
-  announce("Saved print PNG 2x");
-  return { width: out.width, height: out.height, name };
+      }
+    });
+    announce("Saved print PNG 2x");
+    return { width: out.width, height: out.height, name };
+  } finally {
+    try { delete document.documentElement.dataset.fullRes; } catch (_) {}
+    if (inst && typeof inst.render === "function") inst.render();
+  }
 }
 
 function showGlNotice(host, text) {

@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install NumPy
-        run: python3 -m pip install --disable-pip-version-check numpy
+        run: python3 -m pip install --disable-pip-version-check numpy==2.2.3
       - name: Run JS regression tests
         run: |
           for f in work/test_*.mjs; do

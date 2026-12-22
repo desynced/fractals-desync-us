@@ -239,7 +239,7 @@ def main():
         for item in ascii_bad:
             print("  " + item)
     else:
-        print("PASS 0 non-ASCII bytes in site/, work/, notebooks/, README.md, CITATION.cff text files")
+        print("PASS 0 non-ASCII bytes in site/, work/, notebooks/, README.md, CITATION.cff, ADDING-FRACTALS.md text files")
 
     redirects = open(os.path.join(SITE, "_redirects"), encoding="ascii").read().splitlines()
     splat = None

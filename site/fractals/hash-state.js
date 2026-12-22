@@ -232,6 +232,7 @@ export function createHashState(opts) {
         visModeHook.set(values.vm | 0);
       }
       if (liveApply) liveApply();
+      try { window.dispatchEvent(new Event("fractals-live-apply")); } catch (_) {}
     } finally {
       liveApplying = false;
     }

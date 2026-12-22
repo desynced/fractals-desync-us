@@ -4,11 +4,11 @@
  * and a 5-second 30fps loop recorder. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=38";
-import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=38";
-import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=38";
+import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=39";
+import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=39";
+import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=39";
 
-export const ASSET_V = "35";
+export const ASSET_V = "39";
 export { prefersReducedMotion };
 export const MODE_ART = 0;
 export const MODE_MATH = 1;
@@ -60,13 +60,48 @@ export function halton2(index) {
   return [halton(index, 2) - 0.5, halton(index, 3) - 0.5];
 }
 
-/* Adaptive DRS: under Auto, drop resolution while dragging or flying, then
- * snap back to native DPR when the view settles. */
+let fullResHolds = 0;
+
+export function holdFullResolution() {
+  fullResHolds += 1;
+}
+
+export function releaseFullResolution() {
+  fullResHolds = Math.max(0, fullResHolds - 1);
+}
+
+export function wantsFullResolution() {
+  if (fullResHolds > 0) return true;
+  if (recState) return true;
+  try {
+    if (typeof document !== "undefined" && document.documentElement &&
+        document.documentElement.dataset && document.documentElement.dataset.fullRes === "1") {
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+export function isTourMorphing() {
+  try {
+    const tour = typeof window !== "undefined" ? window.fractalsTour : null;
+    return !!(tour && typeof tour.morphing === "function" && tour.morphing());
+  } catch (_) {
+    return false;
+  }
+}
+
+export function isRecordingLoop() {
+  return !!recState;
+}
+
+/* Adaptive DRS: under Auto, drop resolution while dragging, orbiting, wheel-
+ * zooming, or scrubbing sliders, then snap back to native DPR when idle. */
 export function createDrs(opts) {
   const dragScale = (opts && opts.dragScale) || 0.58;
   let interacting = false;
   let settleAt = 0;
-  const settleMs = (opts && opts.settleMs) || 140;
+  const settleMs = (opts && opts.settleMs) || 160;
 
   function isAuto() {
     return !opts || !opts.isAuto || !!opts.isAuto();
@@ -88,6 +123,7 @@ export function createDrs(opts) {
   }
 
   function scale() {
+    if (wantsFullResolution()) return 1;
     if (!isAuto()) return 1;
     return interacting ? dragScale : 1;
   }
@@ -97,6 +133,91 @@ export function createDrs(opts) {
   }
 
   return { markInteract, markSettle, tick, scale, settled, isInteracting: () => interacting };
+}
+
+export function bindSliderScale(drs, host, signal, onSettle) {
+  if (!drs || !host) return;
+  let timer = 0;
+  const settleMs = 160;
+  const onInput = (e) => {
+    const el = e && e.target;
+    if (!el || el.tagName !== "INPUT") return;
+    const t = (el.type || "").toLowerCase();
+    if (t !== "range" && t !== "color") return;
+    drs.markInteract();
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = 0;
+      drs.markSettle();
+      if (onSettle) onSettle();
+    }, settleMs);
+  };
+  host.addEventListener("input", onInput, signal ? { signal } : undefined);
+  if (signal) {
+    signal.addEventListener("abort", () => {
+      if (timer) { clearTimeout(timer); timer = 0; }
+    });
+  }
+}
+
+export function gpuIdleReady(opts) {
+  if (isRecordingLoop() || isTourMorphing() || wantsFullResolution()) return false;
+  if (opts && opts.animating) return false;
+  if (opts && opts.interacting) return false;
+  if (opts && opts.drs && typeof opts.drs.settled === "function" && !opts.drs.settled()) return false;
+  if (opts && opts.needsMore) return false;
+  return true;
+}
+
+export function createGpuLoop(opts) {
+  let rafId = 0;
+  let running = false;
+  const frame = opts.frame;
+  const alive = opts.alive;
+  const shouldHalt = opts.shouldHalt;
+
+  function tick(now) {
+    rafId = 0;
+    if (!alive()) { running = false; return; }
+    frame(now);
+    if (!alive()) { running = false; return; }
+    if (shouldHalt && shouldHalt()) { running = false; return; }
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function start() {
+    if (running || !alive()) return;
+    running = true;
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function wake() { start(); }
+
+  function stop() {
+    running = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+
+  return { start, wake, stop, id: () => rafId, running: () => running };
+}
+
+export function bindGpuWake(loop, host, signal) {
+  if (!loop || !host) return;
+  const wake = () => loop.wake();
+  const opt = signal ? { signal } : undefined;
+  const types = [
+    "pointerdown", "pointermove", "pointerup", "pointercancel",
+    "wheel", "keydown", "keyup", "input", "change", "click",
+  ];
+  for (let i = 0; i < types.length; i++) {
+    host.addEventListener(types[i], wake, opt);
+    window.addEventListener(types[i], wake, opt);
+  }
+  window.addEventListener("resize", wake, opt);
+  window.addEventListener("hashchange", wake, opt);
+  window.addEventListener("fractals-live-apply", wake, opt);
+  document.addEventListener("visibilitychange", wake, opt);
 }
 
 export function applyCanvasSize(canvas, gl, dpr) {
@@ -181,10 +302,19 @@ function makeTarget(gl, w, h) {
 
 /* Progressive Halton accumulation for single-pass viewers (01-04). */
 export function createAccum(gl) {
-  const vs = compile(gl, gl.VERTEX_SHADER, VERT_BLIT);
-  const progAccum = link(gl, vs, compile(gl, gl.FRAGMENT_SHADER, FRAG_ACCUM));
-  const progBlit = link(gl, vs, compile(gl, gl.FRAGMENT_SHADER, FRAG_BLIT));
-  gl.deleteShader(vs);
+  let vs = null, fsAccum = null, fsBlit = null;
+  let progAccum = null, progBlit = null;
+  try {
+    vs = compile(gl, gl.VERTEX_SHADER, VERT_BLIT);
+    fsAccum = compile(gl, gl.FRAGMENT_SHADER, FRAG_ACCUM);
+    progAccum = link(gl, vs, fsAccum);
+    fsBlit = compile(gl, gl.FRAGMENT_SHADER, FRAG_BLIT);
+    progBlit = link(gl, vs, fsBlit);
+  } finally {
+    if (vs) { try { gl.deleteShader(vs); } catch (_) {} }
+    if (fsAccum) { try { gl.deleteShader(fsAccum); } catch (_) {} }
+    if (fsBlit) { try { gl.deleteShader(fsBlit); } catch (_) {} }
+  }
   let curr = null, ping = [null, null];
   let w = 0, h = 0;
   let read = 0;
@@ -219,9 +349,25 @@ export function createAccum(gl) {
     gl.viewport(0, 0, w, h);
   }
 
+  function presentAccum() {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, w, h);
+    gl.useProgram(progBlit);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, ping[read].tex);
+    gl.uniform1i(gl.getUniformLocation(progBlit, "uTex"), 0);
+    gl.uniform2f(gl.getUniformLocation(progBlit, "uResolution"), w, h);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
   function blendAndPresent() {
     ensure(w, h);
+    if (samples >= maxSamples) {
+      presentAccum();
+      return;
+    }
     const write = 1 - read;
+    const n = samples + 1;
     gl.bindFramebuffer(gl.FRAMEBUFFER, ping[write].fbo);
     gl.viewport(0, 0, w, h);
     gl.useProgram(progAccum);
@@ -231,21 +377,12 @@ export function createAccum(gl) {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, curr.tex);
     gl.uniform1i(gl.getUniformLocation(progAccum, "uCurr"), 1);
-    const weight = samples === 0 ? 1.0 : 1.0 / (samples + 1);
-    gl.uniform1f(gl.getUniformLocation(progAccum, "uWeight"), weight);
+    gl.uniform1f(gl.getUniformLocation(progAccum, "uWeight"), 1.0 / n);
     gl.uniform2f(gl.getUniformLocation(progAccum, "uResolution"), w, h);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     read = write;
-    samples = Math.min(samples + 1, maxSamples);
-
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, w, h);
-    gl.useProgram(progBlit);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, ping[read].tex);
-    gl.uniform1i(gl.getUniformLocation(progBlit, "uTex"), 0);
-    gl.uniform2f(gl.getUniformLocation(progBlit, "uResolution"), w, h);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    samples = n;
+    presentAccum();
   }
 
   function dispose() {
@@ -286,6 +423,7 @@ export async function exportHiResPNG(opts) {
   const prevH = canvas.height;
   const w = Math.max(1, Math.round(prevW * scale));
   const h = Math.max(1, Math.round(prevH * scale));
+  holdFullResolution();
   canvas.width = w;
   canvas.height = h;
   try {
@@ -310,6 +448,7 @@ export async function exportHiResPNG(opts) {
   } finally {
     canvas.width = prevW;
     canvas.height = prevH;
+    releaseFullResolution();
     if (opts.restore) opts.restore();
   }
 }
@@ -329,6 +468,7 @@ export async function exportTiledPNG(opts) {
   const ctx = out.getContext("2d");
   const prevW = canvas.width;
   const prevH = canvas.height;
+  holdFullResolution();
 
   try {
     for (let y = 0; y < fullH; y += tile) {
@@ -349,6 +489,7 @@ export async function exportTiledPNG(opts) {
     canvas.width = prevW;
     canvas.height = prevH;
     if (gl) gl.viewport(0, 0, prevW, prevH);
+    releaseFullResolution();
     if (opts.restore) opts.restore();
   }
 
@@ -475,21 +616,41 @@ function resetRecButton(btn) {
 
 function finishRecorder(save) {
   const st = recState;
-  if (!st) return;
+  if (!st || st.finishing) return;
+  st.finishing = true;
   recState = null;
   if (st.timer) { clearInterval(st.timer); st.timer = 0; }
   if (st.timeout) { clearTimeout(st.timeout); st.timeout = 0; }
   const rec = st.recorder;
+  let cleaned = false;
   const done = () => {
+    if (cleaned) return;
+    cleaned = true;
+    if (st.cleanupTimer) { clearTimeout(st.cleanupTimer); st.cleanupTimer = 0; }
+    if (rec) {
+      try { rec.removeEventListener("stop", done); } catch (_) {}
+      try { rec.removeEventListener("error", onErr); } catch (_) {}
+      if (st.onData) {
+        try { rec.removeEventListener("dataavailable", st.onData); } catch (_) {}
+      }
+    }
     stopRecorderTracks(st.stream);
+    st.stream = null;
     if (save && st.chunks.length) {
       const blob = new Blob(st.chunks, { type: st.mime || "video/webm" });
       downloadBlob(blob, slugFromHost(st.host) + "-loop." + recorderExt(st.mime));
     }
+    st.chunks.length = 0;
     resetRecButton(st.btn);
+    releaseFullResolution();
   };
-  if (rec && rec.state !== "inactive") {
+  const onErr = () => { save = false; done(); };
+  st.cleanupTimer = setTimeout(done, 1600);
+  if (rec) {
     rec.addEventListener("stop", done, { once: true });
+    rec.addEventListener("error", onErr, { once: true });
+  }
+  if (rec && rec.state !== "inactive") {
     try { rec.stop(); } catch (_) { done(); }
   } else {
     done();
@@ -516,13 +677,15 @@ export function startLoopRecord(host, btn) {
     return;
   }
   const chunks = [];
-  recorder.addEventListener("dataavailable", (e) => {
+  const onData = (e) => {
     if (e.data && e.data.size) chunks.push(e.data);
-  });
+  };
+  recorder.addEventListener("dataavailable", onData);
+  holdFullResolution();
   recState = {
-    host, btn, stream, recorder, chunks,
+    host, btn, stream, recorder, chunks, onData,
     mime: recorder.mimeType || mime,
-    timer: 0, timeout: 0, left: 5,
+    timer: 0, timeout: 0, cleanupTimer: 0, left: 5, finishing: false,
   };
   if (btn) {
     btn.disabled = true;
@@ -532,6 +695,7 @@ export function startLoopRecord(host, btn) {
   try { recorder.start(200); } catch (_) {
     stopRecorderTracks(stream);
     recState = null;
+    releaseFullResolution();
     resetRecButton(btn);
     return;
   }

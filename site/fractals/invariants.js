@@ -8,7 +8,7 @@ import {
 } from "./supersingular-isogeny-expander/graph.js";
 import {
   BLOCK_LENGTHS, TAP_WEIGHT, DEFAULT_SEED, buildCode, syndrome,
-  hammingWeight, randomError, createDecoder, decodeUntil, verifySyndromeExact,
+  hammingWeight, xorWeight, randomError, createDecoder, decodeUntil, verifySyndromeExact,
 } from "./hqc-syndrome-decoding/code.js";
 import {
   DEFAULT_N, DEFAULT_B, DEFAULT_SEED as FRI_SEED, DEFAULT_QUERY_SEED,
@@ -197,10 +197,26 @@ export const INVARIANTS = [
         if (hammingWeight(bp.sRes) !== 0) {
           return result(false, "BP residual n=" + n + " sres=" + hammingWeight(bp.sRes));
         }
+        if (xorWeight(e, bp.eHat) !== 0) {
+          return result(false, "BP recovered error mismatch n=" + n + " xor=" + xorWeight(e, bp.eHat));
+        }
+        for (let k = 0; k < e.length; k++) {
+          if ((bp.eHat[k] & 1) !== (e[k] & 1)) {
+            return result(false, "BP error coordinate mismatch n=" + n + " k=" + k);
+          }
+        }
         const bf = createDecoder(code, e, { decoder: 1, alpha: 0.80 });
         decodeUntil(bf, 48);
         if (hammingWeight(bf.sRes) !== 0) {
           return result(false, "BF residual n=" + n + " sres=" + hammingWeight(bf.sRes));
+        }
+        if (xorWeight(e, bf.eHat) !== 0) {
+          return result(false, "BF recovered error mismatch n=" + n + " xor=" + xorWeight(e, bf.eHat));
+        }
+        for (let k = 0; k < e.length; k++) {
+          if ((bf.eHat[k] & 1) !== (e[k] & 1)) {
+            return result(false, "BF error coordinate mismatch n=" + n + " k=" + k);
+          }
         }
       }
       return result(true, "syndrome identity and clean decode on all block lengths");

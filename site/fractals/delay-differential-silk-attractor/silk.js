@@ -9,13 +9,13 @@
  * and a DEBUG density heatmap complete the viewer.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=38";
-import { createHashState } from "../hash-state.js?v=38";
+import { PANEL_HTML } from "./panel.js?v=39";
+import { createHashState } from "../hash-state.js?v=39";
 import {
-  createDrs, nativeDpr, applyCanvasSize, bindStandardHotkeys,
+  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=38";
+} from "../engine.js?v=39";
 
 export const ATTRACTOR_PRESETS = [
   { name: "Mackey-Glass Silk",       kind: 0, tau: 1.85, gain: 1.00, damp: 1.00, yaw: 0.42, pitch: 0.28, dist: 3.35 },
@@ -473,7 +473,9 @@ ${PANEL_HTML}
     gl.shaderSource(sh, src);
     gl.compileShader(sh);
     if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-      throw new Error("Shader compile error:\n" + gl.getShaderInfoLog(sh));
+      const log = gl.getShaderInfoLog(sh);
+      gl.deleteShader(sh);
+      throw new Error("Shader compile error:\n" + log);
     }
     return sh;
   }
@@ -484,11 +486,14 @@ ${PANEL_HTML}
     gl.attachShader(prog, vs);
     gl.attachShader(prog, fs);
     gl.linkProgram(prog);
-    gl.deleteShader(vs);
-    gl.deleteShader(fs);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      gl.deleteProgram(prog);
       throw new Error("Program link error:\n" + gl.getProgramInfoLog(prog));
     }
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
     return prog;
   }
 
@@ -620,6 +625,8 @@ ${PANEL_HTML}
   }
 
   const drs = createDrs({ isAuto: () => state.qual === 0, dragScale: 0.58 });
+  bindSliderScale(drs, host, signal, () => { needClear = true; render(); });
+  let gpuLoop = null;
   let visMode = 0, heatOn = false, chrome = null;
   let interacting = false;
   let jitter = [0, 0];
@@ -983,7 +990,6 @@ ${PANEL_HTML}
     drs.tick(now);
     if (dirty) { if (zoomKey) syncUI(); render(); }
     if (!(state.anim && state.speed > 0) && !keysHeld.size) interacting = false;
-    if (alive) rafId = requestAnimationFrame(frame);
   }
 
   const pointers = new Map();
@@ -1289,7 +1295,18 @@ ${PANEL_HTML}
   updateShowBtn();
   resize();
   accumulate(8);
-  rafId = requestAnimationFrame((t) => { lastT = t; if (alive) rafId = requestAnimationFrame(frame); });
+  gpuLoop = createGpuLoop({
+    alive: () => alive,
+    frame,
+    shouldHalt: () => gpuIdleReady({
+      drs,
+      animating: !!(state.anim && state.speed > 0),
+      interacting: interacting || keysHeld.size > 0,
+      needsMore: false,
+    }),
+  });
+  bindGpuWake(gpuLoop, host, signal);
+  gpuLoop.start();
 
   return {
     canvas,
@@ -1299,7 +1316,7 @@ ${PANEL_HTML}
     unmount() {
       if (!alive) return;
       alive = false;
-      cancelAnimationFrame(rafId);
+      if (gpuLoop) gpuLoop.stop();
       ac.abort();
       clearTimeout(toastTimer);
       hashState.dispose();

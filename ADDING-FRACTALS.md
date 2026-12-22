@@ -1,6 +1,7 @@
 # Adding a fractal to fractals.desync.us
 
-The directory is a static site in `site/`. Adding a fractal takes three steps.
+The directory is a static site in `site/`. Adding a fractal takes three required
+steps, then a fourth Open Graph / per-route HTML step.
 
 ## 1. Create the fractal folder
 
@@ -50,7 +51,7 @@ Append an entry to `site/fractals/registry.js`:
 ```js
 {
   id: "my-fractal",
-  index: "02",                 // next number in order
+  index: "15",                 // next number in order
   track: "geometry",           // "geometry" or "pqzk"
   slug: "my-fractal",
   title: "My Fractal",
@@ -66,7 +67,7 @@ Append an entry to `site/fractals/registry.js`:
 },
 ```
 
-The index count (`02 indexed`), keyboard navigation, transitions and the
+The index count (`15 indexed`), keyboard navigation, transitions and the
 `/<slug>` route (Cloudflare Pages SPA fallback via `site/_redirects`) all update
 automatically. Only list real fractals -- no placeholder cards.
 
@@ -80,7 +81,8 @@ npx wrangler pages deploy site --project-name fractals-desync-us --branch main
 ## 4. Link preview (Open Graph card) and per-route HTML
 
 Social crawlers (iMessage, Slack, X, Discord) do not run JavaScript, so each fractal
-needs its own static HTML with its own preview tags.
+needs its own static HTML with its own preview tags. This is the fourth step after
+the three required implementation steps above.
 
 1. Make a 1200x630 preview card `site/og/<slug>.png` in the desync.us terminal style
    (`work/make_og.py` builds them from the real 1440x900 render thumbnail).

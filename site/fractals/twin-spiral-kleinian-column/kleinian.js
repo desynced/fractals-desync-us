@@ -7,13 +7,13 @@
  * Port of Joseph Ball's Shadertoy (Common + Buffer A + Image). MIT, (c) 2026 Joseph Ball.
  * Shadertoy's Buffer A texel state and bitmap HUD are replaced by JS state + HTML controls.
  */
-import { PANEL_HTML } from "./panel.js?v=38";
-import { createHashState } from "../hash-state.js?v=38";
+import { PANEL_HTML } from "./panel.js?v=39";
+import { createHashState } from "../hash-state.js?v=39";
 import {
-  createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
+  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=38";
+} from "../engine.js?v=39";
 
 export const VIEW_PRESETS = [
   { name: "Full Composition", center: [0.0, 0.0], zoom: 1.0 },
@@ -512,20 +512,29 @@ void main() {
     gl.shaderSource(sh, src);
     gl.compileShader(sh);
     if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-      throw new Error("Shader compile error:\n" + gl.getShaderInfoLog(sh));
+      const log = gl.getShaderInfoLog(sh);
+      gl.deleteShader(sh);
+      throw new Error("Shader compile error:\n" + log);
     }
     return sh;
   }
   let program;
+  let vs = null, fs = null;
   try {
     program = gl.createProgram();
-    gl.attachShader(program, compile(gl.VERTEX_SHADER, VERT));
-    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAG));
+    vs = compile(gl.VERTEX_SHADER, VERT);
+    fs = compile(gl.FRAGMENT_SHADER, FRAG);
+    gl.attachShader(program, vs);
+    gl.attachShader(program, fs);
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       throw new Error("Program link error:\n" + gl.getProgramInfoLog(program));
     }
   } catch (e) { fail(String((e && e.message) || e)); program = null; }
+  finally {
+    if (vs) gl.deleteShader(vs);
+    if (fs) gl.deleteShader(fs);
+  }
   gl.useProgram(program);
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
@@ -542,6 +551,8 @@ void main() {
   }
 
   const drs = createDrs({ isAuto: () => state.ss !== 1, dragScale: 0.58 });
+  bindSliderScale(drs, host, signal, () => { if (accum) accum.reset(); render(); });
+  let gpuLoop = null;
   let accum = null;
   try { accum = createAccum(gl); } catch (_) { accum = null; }
   let visMode = 0, heatOn = false, jitter = [0, 0];
@@ -624,7 +635,6 @@ void main() {
     if (!dirty && !interacting && accum && accum.needsMore() && drs.settled() && !heatOn && visMode === 0) render();
     else if (dirty) { if (zoomKey) syncUI(); render(); }
     if (!(state.anim || state.cycle) && !keysHeld.size) interacting = false;
-    if (alive) rafId = requestAnimationFrame(frame);
   }
 
   // ---------------------------------------------------- Coordinate maths ----
@@ -975,7 +985,18 @@ void main() {
   updateShowBtn();
   resize();
   render();
-  rafId = requestAnimationFrame((t) => { lastT = t; if (alive) rafId = requestAnimationFrame(frame); });
+  gpuLoop = createGpuLoop({
+    alive: () => alive,
+    frame,
+    shouldHalt: () => gpuIdleReady({
+      drs,
+      animating: !!(state.anim || state.cycle),
+      interacting: interacting || keysHeld.size > 0,
+      needsMore: !!(accum && accum.needsMore() && !heatOn && visMode === 0),
+    }),
+  });
+  bindGpuWake(gpuLoop, host, signal);
+  gpuLoop.start();
 
   return {
     canvas,
@@ -985,7 +1006,7 @@ void main() {
     unmount() {
       if (!alive) return;
       alive = false;
-      cancelAnimationFrame(rafId);
+      if (gpuLoop) gpuLoop.stop();
       ac.abort();
       clearTimeout(toastTimer);
       hashState.dispose();

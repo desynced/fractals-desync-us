@@ -85,6 +85,31 @@ for (const N of DOMAIN_SIZES) {
     const err = cAbs(cSub(layers[1][j], expected));
     check(err < 1e-12, "base pair fold identity N=" + N + " B=" + B + " err=" + err);
 
+    // Independent even/odd butterfly from first principles. This block does
+    // not call foldLayer, foldExpected, or foldTower.
+    const half = N >> 1;
+    let refMax = 0;
+    for (let k = 0; k < half; k++) {
+      const fx = ev[k];
+      const fnx = ev[k + half];
+      const ang = (2 * Math.PI * (k % N)) / N;
+      const xr = Math.cos(ang);
+      const xi = Math.sin(ang);
+      const evenRe = 0.5 * (fx.re + fnx.re);
+      const evenIm = 0.5 * (fx.im + fnx.im);
+      const diffRe = 0.5 * (fx.re - fnx.re);
+      const diffIm = 0.5 * (fx.im - fnx.im);
+      const oddRe = diffRe * xr + diffIm * xi;
+      const oddIm = diffIm * xr - diffRe * xi;
+      const ar = alphas[0].re;
+      const ai = alphas[0].im;
+      const refRe = evenRe + ar * oddRe - ai * oddIm;
+      const refIm = evenIm + ar * oddIm + ai * oddRe;
+      const d = Math.hypot(layers[1][k].re - refRe, layers[1][k].im - refIm);
+      if (d > refMax) refMax = d;
+    }
+    check(refMax < 1e-12, "independent butterfly matches production fold N=" + N + " B=" + B + " err=" + refMax);
+
     const cheatCoeffs = withHighDegreeTerm(coeffs, 0.62);
     const cheatEv = evaluateOnRoots(cheatCoeffs, N);
     const cheatLayers = foldTower(cheatEv, N, alphas);

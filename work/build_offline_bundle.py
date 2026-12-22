@@ -69,6 +69,8 @@ def check_zip(dest):
             "verify.html",
             "labs.html",
             "teach.html",
+            "robots.txt",
+            "sitemap.xml",
             "notebooks/verify_reference.ipynb",
             "sw.js",
             "app.js",

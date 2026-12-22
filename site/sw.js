@@ -2,7 +2,7 @@
  * Cache key is tied to the asset build. Old desync-* caches are purged on activate.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-const CACHE_NAME = "desync-v37";
+const CACHE_NAME = "desync-v38";
 const PRECACHE = [
   "/",
   "/index.html",

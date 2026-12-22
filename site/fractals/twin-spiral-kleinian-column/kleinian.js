@@ -7,13 +7,13 @@
  * Port of Joseph Ball's Shadertoy (Common + Buffer A + Image). MIT, (c) 2026 Joseph Ball.
  * Shadertoy's Buffer A texel state and bitmap HUD are replaced by JS state + HTML controls.
  */
-import { PANEL_HTML } from "./panel.js?v=41";
-import { createHashState } from "../hash-state.js?v=41";
+import { PANEL_HTML } from "./panel.js?v=42";
+import { createHashState } from "../hash-state.js?v=42";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=41";
+} from "../engine.js?v=42";
 
 export const VIEW_PRESETS = [
   { name: "Full Composition", center: [0.0, 0.0], zoom: 1.0 },

@@ -7,8 +7,8 @@
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { getActiveHashState } from "./hash-state.js?v=41";
-import { stepsFor, tourFor } from "./tours-data.js?v=41";
+import { getActiveHashState } from "./hash-state.js?v=42";
+import { stepsFor, tourFor } from "./tours-data.js?v=42";
 
 export const MORPH_MS = 1200;
 export const PHASE_PROMPT = 0;
@@ -681,6 +681,7 @@ export function createTourEngine(host, opts) {
     if (!tourLive) return;
     const key = e.key;
     if (key === "p" || key === "P") {
+      if (presentation.stepIndex < 0 && !presentation.presenter) return;
       e.preventDefault();
       e.stopPropagation();
       togglePresenter();

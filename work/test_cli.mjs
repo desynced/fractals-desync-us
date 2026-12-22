@@ -59,6 +59,11 @@ check(sweepJson.status === 0 && Array.isArray(sweepRows) && sweepRows.length ===
 const verify = run(["verify"]);
 check(verify.status === 0 && verify.stdout.indexOf("PASS") >= 0, "verify all exits 0");
 
+const piped = spawnSync("bash", ["-lc", "node " + JSON.stringify(cli) + " list | head -n 5"], { encoding: "utf8" });
+check(piped.status === 0, "list | head exits 0");
+check(String(piped.stderr || "").indexOf("EPIPE") < 0, "list | head has no EPIPE stack");
+check(String(piped.stdout || "").indexOf("ENTRY") >= 0, "list | head prints header");
+
 const verifyOne = run(["verify", "11", "--json"]);
 let ver = null;
 try { ver = JSON.parse(verifyOne.stdout); } catch (_) { ver = null; }

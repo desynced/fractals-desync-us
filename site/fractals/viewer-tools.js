@@ -3,9 +3,9 @@
  * Zero storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { fractals } from "./registry.js?v=41";
-import { getActiveHashState } from "./hash-state.js?v=41";
-import { snapshotsFor } from "./snapshots.js?v=41";
+import { fractals } from "./registry.js?v=42";
+import { getActiveHashState } from "./hash-state.js?v=42";
+import { snapshotsFor } from "./snapshots.js?v=42";
 
 function prefersReducedMotion() {
   try {
@@ -316,8 +316,21 @@ export function mountViewerTools(host, opts) {
   }
 }
 
+function isTypingTarget(el) {
+  if (!el || !el.tagName) return false;
+  const tag = el.tagName;
+  if (tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (tag === "INPUT") {
+    const t = (el.type || "").toLowerCase();
+    return t !== "range" && t !== "checkbox" && t !== "button" && t !== "submit";
+  }
+  if (el.isContentEditable) return true;
+  return false;
+}
+
 export function viewerToolsHotkeys(e) {
   if (!e) return false;
+  if (isTypingTarget(e.target) || isTypingTarget(document.activeElement)) return false;
   const key = e.key;
   if (key === "[" || key === "]") {
     e.preventDefault();

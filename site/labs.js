@@ -1,6 +1,6 @@
 /* Printable labs page for fractals.desync.us. Plain ASCII. */
-import { registerServiceWorker } from "/fractals/a11y.js?v=41";
-import { INVARIANTS, runAllInvariants } from "/fractals/invariants.js?v=41";
+import { registerServiceWorker } from "/fractals/a11y.js?v=42";
+import { INVARIANTS, runAllInvariants } from "/fractals/invariants.js?v=42";
 
 registerServiceWorker();
 

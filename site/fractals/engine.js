@@ -4,10 +4,10 @@
  * and a 5-second 30fps loop recorder. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=41";
-import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=41";
-import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=41";
-import { mountViewerTools, togglePerfHud, viewerToolsHotkeys } from "./viewer-tools.js?v=41";
+import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=42";
+import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=42";
+import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=42";
+import { mountViewerTools, togglePerfHud, viewerToolsHotkeys } from "./viewer-tools.js?v=42";
 
 export const ASSET_V = "40";
 export { prefersReducedMotion };
@@ -854,7 +854,8 @@ export function bindStandardHotkeys(opts) {
     else if (k === "c") { e.preventDefault(); if (opts.onC) opts.onC(e); }
     else if (k === "s") { e.preventDefault(); if (opts.onS) opts.onS(e); }
     else if (k === "p") {
-      if (window.fractalsTour) return;
+      const tour = window.fractalsTour;
+      if (tour && typeof tour.active === "function" && tour.active()) return;
       e.preventDefault();
       togglePerfHud();
     }

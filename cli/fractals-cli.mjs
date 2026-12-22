@@ -13,6 +13,10 @@ import { catalogRows, resolveEntry, runKernel, flattenRow } from "./kernels.mjs"
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
+process.stdout.on("error", (err) => {
+  if (err && (err.code === "EPIPE" || err.code === "EOF")) process.exit(0);
+});
+
 function printHelp() {
   const lines = [
     "fractals-cli - headless math engine for fractals.desync.us",

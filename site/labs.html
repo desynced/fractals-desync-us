@@ -42,8 +42,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=41">
-<link rel="stylesheet" href="/doc-theme.css?v=41">
+<link rel="stylesheet" href="/styles.css?v=42">
+<link rel="stylesheet" href="/doc-theme.css?v=42">
 <style>
   body.labs-page { overflow: auto; }
   .labs-wrap { max-width: 980px; margin: 0 auto; padding: calc(var(--topbar-h) + 24px) 20px 40px; }
@@ -61,6 +61,7 @@
   .course-table { width: 100%; border-collapse: collapse; margin: 10px 0 0; font-size: 12.5px; }
   .course-table th, .course-table td { border: 1px solid rgba(0, 255, 0, 0.45); padding: 5px 7px; text-align: left; vertical-align: top; }
   .course-table th { background: #111; font-weight: normal; }
+  .table-scroll { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
   .resid-table { width: 100%; border-collapse: collapse; margin: 10px 0 0; font-size: 12.5px; }
   .resid-table th, .resid-table td { border: 1px solid rgba(0, 255, 0, 0.45); padding: 5px 7px; text-align: left; }
   .resid-table th { background: #111; font-weight: normal; }
@@ -111,12 +112,15 @@
     <h2>Live invariant residuals</h2>
     <p>Same CPU suite as <a href="/verify">/verify</a>. Residual is the measured error; tolerance is the permitted bound.</p>
     <p><button type="button" id="labsRunBtn">[ RUN CHECKS ]</button> <span id="labsRunSummary">idle</span></p>
+    <div class="table-scroll">
     <table class="resid-table" id="labsResidTable">
       <thead><tr><th>Entry</th><th>Invariant</th><th>Residual</th><th>Tolerance</th><th>Status</th></tr></thead>
       <tbody></tbody>
     </table>
+    </div>
     <h2>Course-alignment table</h2>
     <p>All 14 entries mapped to standard upper-division or graduate courses, with a 5-10 minute demo hook.</p>
+    <div class="table-scroll">
     <table class="course-table">
       <thead><tr><th>Entry</th><th>Course</th><th>5-10 minute demo hook</th></tr></thead>
       <tbody>
@@ -136,6 +140,7 @@
         <tr><td>14 UOV / MAYO Quadric Trapdoor</td><td>Post-quantum cryptography</td><td>Reveal Oil at twist 0 and read |M_OO| = 0.</td></tr>
       </tbody>
     </table>
+    </div>
   </section>
 
   <section class="labs-card" id="lab1">
@@ -254,7 +259,7 @@
 
   <p class="labs-license">These worksheets are licensed CC BY 4.0. Faculty may remix and distribute them with attribution to Joseph Ball. See LICENSE-CONTENT. Viewer code is MIT. See LICENSE.</p>
 </main>
-<script type="module" src="/doc-theme.js?v=41"></script>
-<script type="module" src="/labs.js?v=41"></script>
+<script type="module" src="/doc-theme.js?v=42"></script>
+<script type="module" src="/labs.js?v=42"></script>
 </body>
 </html>

@@ -30,7 +30,7 @@ ENTRIES = [
         "slug": "twin-spiral-kleinian-column",
         "title": "Twin-Spiral Kleinian Column",
         "short": "Twin-Spiral",
-        "blurb": "Kleinian limit set with twin Julia seahorse spirals",
+        "blurb": "Julia seahorse spirals with Kleinian-inspired procedural stipple",
         "family": "Kleinian / Julia",
         "tags": "webgl2 / kleinian / julia spiral / interactive",
     },

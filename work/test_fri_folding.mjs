@@ -45,8 +45,8 @@ for (const N of DOMAIN_SIZES) {
       alphaPhase: DEFAULT_ALPHA_PHASE, highDegree: false,
       frauds: [{ index: 3, amp: DEFAULT_FRAUD_AMP }],
     });
-    check(fraudInst.apexStd > REJECT_STD, "1-bit fraud apexStd > 1e-2 N=" + N + " B=" + B + " std=" + fraudInst.apexStd);
-    check(fraudInst.status === "REJECT", "1-bit fraud REJECT N=" + N + " B=" + B);
+    check(fraudInst.apexStd > REJECT_STD, "single-leaf corruption apexStd > 1e-2 N=" + N + " B=" + B + " std=" + fraudInst.apexStd);
+    check(fraudInst.status === "REJECT", "single-leaf corruption REJECT N=" + N + " B=" + B);
     check(fraudInst.coli.maxErr < 1e-12, "fraud fold still collinear N=" + N + " B=" + B);
 
     const cheat = buildInstance({

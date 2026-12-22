@@ -16,7 +16,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
       <div class="lbl">Presets</div>
       <div class="seg2" id="viewSeg" role="group" aria-label="Folding preset">
         <button type="button" data-view="0" aria-pressed="true">Honest Codeword</button>
-        <button type="button" data-view="1" aria-pressed="false">1-Bit Fraud Shock</button>
+        <button type="button" data-view="1" aria-pressed="false">Single-Leaf Corruption</button>
         <button type="button" data-view="2" aria-pressed="false">High-Degree Cheat</button>
         <button type="button" data-view="3" aria-pressed="false">Deep Blowup (1/8)</button>
         <button type="button" data-view="4" aria-pressed="false">Apex Constant View</button>
@@ -52,7 +52,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
       <div class="row"><label for="arcToggle">Show Butterfly Arcs</label><label class="switch"><input type="checkbox" id="arcToggle"><span class="track"></span></label></div>
       <div class="row"><label for="queryToggle">Query Beams</label><label class="switch"><input type="checkbox" id="queryToggle"><span class="track"></span></label></div>
       <div class="actions">
-        <button class="btn primary" id="fraudBtn" type="button">Inject 1-Bit Fraud</button>
+        <button class="btn primary" id="fraudBtn" type="button">Inject Single-Leaf Corruption</button>
         <button class="btn" id="clearBtn" type="button">Clear Fraud (Honest)</button>
         <button class="btn" id="polyBtn" type="button">New Polynomial</button>
         <button class="btn" id="queryBtn" type="button">New Queries</button>
@@ -76,6 +76,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
       <h2>Math Notes</h2>
       <p class="math-note">This cascade folds a Reed-Solomon codeword on the complex N-th roots of unity. It is a geometric FRI butterfly demonstration, not a production finite-field FRI protocol over a cryptographic field F_q.</p>
       <p class="math-note">The apex ACCEPT / REJECT lamp is a deterministic check: the standard deviation of the B folded evaluations at the apex. A production STARK verifier is probabilistic. Merkle commitments bind each oracle, Fiat-Shamir derives the folding challenges, and random query openings test consistency. The query beams here illustrate antipodal collinearity. They are not Merkle proofs.</p>
+      <p class="math-note">Layer discrepancy |live - honest| is an oracle-reference teaching diagnostic. A real FRI verifier does not hold the honest polynomial to compute that residual. Single-leaf evaluation corruption is a teaching perturbation of one evaluation, not a literal 1-bit flip.</p>
     </section>
 
     <section class="group">

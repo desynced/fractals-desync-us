@@ -54,7 +54,7 @@ export const TOURS = {
             "Yes: v=2 replaces the column with an independent Julia set",
             "The lower valley appears only after the Julia seed jumps",
           ],
-          reveal: "v=2 is the Lower Valley and Core camera, center (0, -0.195) at zoom 1.85. The twin-spiral Kleinian composition is unchanged; only the framing moves to the column base.",
+          reveal: "v=2 is the Lower Valley and Core camera, center (0, -0.195) at zoom 1.85. The twin Julia spirals and stacked-disc column are unchanged; only the framing moves to the column base. The stipple is Kleinian-inspired procedural hyperbolic geometry paired with quadratic Julia iteration, not Mobius orbit iteration.",
         },
       },
       {
@@ -205,7 +205,7 @@ export const TOURS = {
             "A 2D Mandelbrot set",
             "A loaded triangle mesh",
           ],
-          reveal: "Default W is 0. The viewer raymarches one 3D slice of the recurrence q <- q^2 + c. v=0 is the Hero Sculpture camera.",
+          reveal: "Default W is 0. The viewer raymarches one 3D slice of the recurrence q <- q^2 + c. The shader update dq = 2.0 * qMul(q, dq) is a scalar derivative-growth bound, not the exact noncommutative derivative Df_q[h] = qh + hq. v=0 is the Hero Sculpture camera.",
         },
       },
       {
@@ -424,7 +424,7 @@ export const TOURS = {
             "Yes: Babai is always exact for any unimodular basis",
             "Babai ignores the basis and rounds in Euclidean coordinates only",
           ],
-          reveal: "Babai uses B^{-1} and coordinate rounding. On a skewed basis that rounding can miss the true nearest lattice site. MATH mode overlays that disagreement.",
+          reveal: "Babai-style rounding uses B^{-1} and lattice-coordinate rounding. That fast approximation is not exact Euclidean closest-vector CVP on a skewed basis, so it can miss the true nearest lattice site. MATH mode overlays that disagreement. The live shear has real det(B) = 1; that is distinct from an integer unimodular basis change and from finite-field LWE over Z_q.",
         },
       },
       {
@@ -457,7 +457,7 @@ export const TOURS = {
             "The Ikeda ribbon",
             "A static triangle mesh",
           ],
-          reveal: "v=0 is Mackey-Glass Silk. Default tau is 1.85. The live plot is a numerical integration of that DDE in delay coordinates.",
+          reveal: "v=0 is Mackey-Glass Silk. Default tau is 1.85. Trajectory integration runs on the CPU; the GPU renders the history buffer. RK4 staging uses a fixed quantized delay, not 4th-order DDE convergence across continuous delays.",
         },
       },
       {
@@ -700,9 +700,9 @@ export const TOURS = {
       },
       {
         hash: "v=1&fr=1&hd=0",
-        caption: "Attack: how does a single corrupted leaf enter the folding tower after 1-bit fraud is injected?",
+        caption: "Attack: how does a single corrupted leaf enter the folding tower after single-leaf evaluation corruption is injected?",
         check: {
-          prompt: "Predict: a 1-bit leaf fraud stays local, or propagates through later butterflies?",
+          prompt: "Predict: a single-leaf evaluation corruption stays local, or propagates through later butterflies?",
           choices: [
             "It propagates: later folds mix the corrupted leaf into the tower",
             "It stays isolated on one leaf forever",
@@ -715,13 +715,13 @@ export const TOURS = {
         hash: "v=1&fr=1&cam=1&ff=5",
         caption: "Attack: does that high-frequency residual survive to the apex and trigger REJECT?",
         check: {
-          prompt: "Predict: does the 1-bit fraud residual survive to the apex and trigger REJECT?",
+          prompt: "Predict: does the single-leaf corruption residual survive to the apex and trigger REJECT?",
           choices: [
             "Yes: the apex is not constant, so apex std exceeds 1e-11 and the lamp is REJECT",
             "No: five folds average the fraud away and the lamp is ACCEPT",
             "REJECT needs a failed Merkle opening; the apex lamp stays ACCEPT",
           ],
-          reveal: "Live preset v=1 with fr=1 uses N=128, B=4, and default 1-bit fraud at leaf 11. After R=5 folds the B=4 apex is not constant: apex std stays well above ACCEPT_STD = 1e-11, so the lamp is REJECT. High-frequency energy remains at the apex. The FRI butterflies stay collinear; this lamp is the deterministic apex constant check, not Merkle or Fiat-Shamir. cam=1 and ff=5 only select the apex camera and fold focus.",
+          reveal: "Live preset v=1 with fr=1 uses N=128, B=4, and default single-leaf evaluation corruption at leaf 11. After R=5 folds the B=4 apex is not constant: apex std stays well above ACCEPT_STD = 1e-11, so the lamp is REJECT. High-frequency energy remains at the apex. The FRI butterflies stay collinear; this lamp is the deterministic apex constant check, not Merkle or Fiat-Shamir. Discrepancy |live - honest| is an oracle-reference teaching diagnostic. cam=1 and ff=5 only select the apex camera and fold focus.",
         },
       },
       {
@@ -735,7 +735,7 @@ export const TOURS = {
             "Only at the apex on round 5, after the residual survives",
             "Only on the focused layer ff=3",
           ],
-          reveal: "DEBUG (vm=2) paints discrepancy |live - honest| on every layer. With default fraud at leaf 11, round 0 already mismatches on that leaf. Each butterfly carries the mismatch to the folded child, so rounds 1 through 5 stay marked. Worst-layer discrepancy is not monotone across early rounds, and ff=3 only focuses round 3. The mismatches are not created at the apex.",
+          reveal: "DEBUG (vm=2) paints oracle-reference discrepancy |live - honest| on every layer. A real FRI verifier does not hold the honest polynomial. With default single-leaf corruption at leaf 11, round 0 already mismatches on that leaf. Each butterfly carries the mismatch to the folded child, so rounds 1 through 5 stay marked. Worst-layer discrepancy is not monotone across early rounds, and ff=3 only focuses round 3. The mismatches are not created at the apex.",
         },
       },
       {
@@ -869,7 +869,7 @@ export const TOURS = {
             "No: the whip destroys Oil vanishing",
             "MATH mode hides the residuals",
           ],
-          reveal: "whip=0.84, twist=0.70, reveal=1. Secret Oil vanishing is preserved, so |P(o)| stays near 0 on Oil samples. Public |M_OO| is nonzero because of the twist. MATH false-colors Vinegar and Oil coordinates. Revealing a known trapdoor subspace is NOT a practical cryptanalytic key-recovery attack.",
+          reveal: "whip=0.84, twist=0.70, reveal=1. Secret Oil vanishing is preserved, so |P(o)| stays near 0 on Oil samples. Public |M_OO| is nonzero because of the twist. The HUD reports schematic Oil width 2 - whip beside the true integer dim(O) = 2. MATH false-colors Vinegar and Oil coordinates. Revealing a known trapdoor subspace is NOT a practical cryptanalytic key-recovery attack.",
         },
       },
       {

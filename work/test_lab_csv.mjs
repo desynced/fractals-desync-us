@@ -97,6 +97,13 @@ function bodyRows(csv) {
   check(csv.indexOf("# degree " + fraud.D) >= 0, "Entry 12 CSV header degree");
   check(csv.indexOf("# blowup " + fraud.B) >= 0, "Entry 12 CSV header blowup");
   check(csv.indexOf("# version v1.1.1 / ?v=37") >= 0, "Entry 12 CSV header version");
+  check(csv.indexOf("# alpha_phase " + fraud.alphaPhase) >= 0, "Entry 12 CSV header alpha_phase");
+  check(csv.indexOf("# query_seed " + fraud.querySeed) >= 0, "Entry 12 CSV header query_seed");
+  check(csv.indexOf("# queries " + fraud.queries.join(",")) >= 0, "Entry 12 CSV header queries");
+  check(csv.indexOf("# fraud_on 1") >= 0, "Entry 12 CSV header fraud_on");
+  check(csv.indexOf("# fraud_index " + DEFAULT_FRAUD_INDEX) >= 0, "Entry 12 CSV header fraud_index");
+  check(csv.indexOf("# fraud_amp " + DEFAULT_FRAUD_AMP) >= 0, "Entry 12 CSV header fraud_amp");
+  check(csv.indexOf("oracle-reference teaching diagnostic") >= 0, "Entry 12 CSV notes oracle-reference discrepancy");
   check(headerLine(csv) === "round,discrepancy,residual,std,apex_std,status",
     "Entry 12 CSV column header");
 
@@ -146,6 +153,8 @@ function bodyRows(csv) {
   check(csvA === csvB, "Entry 14 CSV export is deterministic");
   check(csvA.indexOf("U_Mpub_U") >= 0, "Entry 14 CSV includes U_Mpub_U column");
   check(csvA.indexOf("M_OO_public") >= 0, "Entry 14 CSV includes public M_OO column");
+  check(csvA.indexOf("schematic_oil_width") >= 0, "Entry 14 CSV includes schematic Oil width");
+  check(csvA.indexOf("dim_O") >= 0, "Entry 14 CSV includes integer dim(O)");
   check(csvA.indexOf("# version v1.1.1 / ?v=37") >= 0, "Entry 14 CSV stamps version");
   const rows = bodyRows(csvA);
   check(rows.length === 1, "Entry 14 CSV is a deterministic snapshot row");

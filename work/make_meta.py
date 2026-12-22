@@ -19,7 +19,7 @@ ENTRIES = [
         "slug": "twin-spiral-kleinian-column",
         "title": "Twin-Spiral Kleinian Column",
         "seo_title": "Twin-Spiral Kleinian Column | Interactive WebGL2 Demo",
-        "desc": "Live WebGL2 stacked-disc column wrapped by twin Julia seahorse spirals, with Nyquist-aware hyperbolic stipple, pan, zoom, and palette cycling.",
+        "desc": "Live WebGL2 Julia seahorse spirals on a stacked-disc column, with Kleinian-inspired procedural hyperbolic stipple, pan, zoom, and palette cycling.",
         "alt": "Twin-Spiral Kleinian Column fractal preview in a green terminal frame",
     },
     {
@@ -75,7 +75,7 @@ ENTRIES = [
         "slug": "delay-differential-silk-attractor",
         "title": "Delay-Differential Silk Attractor",
         "seo_title": "Delay-Differential Silk Attractor | WebGL2 Phase Plot",
-        "desc": "Live WebGL2 GPU point-splat of Mackey-Glass, sine-delay, Ikeda, and Chua delay plots, with HDR accumulation, spectral coloring, and MATH / DEBUG views.",
+        "desc": "Live WebGL2 point-splat of CPU-integrated Mackey-Glass, sine-delay, Ikeda, and Chua delay plots, with HDR accumulation and MATH / DEBUG views.",
         "alt": "Delay-Differential Silk Attractor GPU point-splat preview in a green terminal frame",
     },
     {
@@ -181,7 +181,7 @@ BODY = """<body>
           <p>07-09 leave classic fractals for post-quantum and dynamical systems: LWE lattices with Fourier duality (07) paired with supersingular 2-isogeny Ramanujan expanders (09), plus continuous chaotic phase-space flows (Delay-Differential Silk Attractor, 08).</p>
           <p>10 returns to an algebraic cubic: the Fricke-Vogt invariant surface of the KKT Fibonacci trace map, with Cayley pinch topology and quasicrystal Cantor-set bands.</p>
           <p>11 opens a coding-theory instrument: a real GF(2) quasi-cyclic HQC-style syndrome decoder on a 3D Tanner ring, with min-sum belief propagation and bit-flipping across the clean-rhythm vs structured-noise phase boundary.</p>
-          <p>12 climbs a ZK-STARK instrument: exact FRI polynomial folding of a complex roots-of-unity Reed-Solomon codeword, with antipodal butterflies collapsing an honest low-degree oracle to a constant apex and a 1-bit fraud splintering that deterministic apex check.</p>
+          <p>12 climbs a ZK-STARK instrument: exact FRI polynomial folding of a complex roots-of-unity Reed-Solomon codeword, with antipodal butterflies collapsing an honest low-degree oracle to a constant apex and a single-leaf evaluation corruption splintering that deterministic apex check.</p>
           <p>13 opens a genus-2 isogeny instrument: the exact superspecial Richelot (2,2)-lattice over F_p^2, with Jacobian arches piercing a schematic translucent Humbert H_1 membrane and gold splitting bridges that drop walk mass onto elliptic products E_1 x E_2.</p>
           <p>14 opens a multivariate quadratic trapdoor: a real-valued R^3 / R^4 slice of a UOV / MAYO public key, with tangled intersecting quadric sheets, a secret twist T, and a gold isotropic Oil plane whose Oil-Oil block vanishes, distinct from production finite-field F_q signing.</p>
         </div>

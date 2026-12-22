@@ -57,7 +57,7 @@ const QUANT_SLUGS = {
     value: (row) => row.syndrome_weight,
   },
   "fri-polynomial-folding": {
-    title: "FRI layer discrepancy",
+    title: "FRI oracle-reference discrepancy",
     columns: ["round", "discrepancy", "apex_std"],
     sample: () => {
       const api = window.friPolynomialFolding;

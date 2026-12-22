@@ -131,6 +131,7 @@ float mapDE(vec3 p, vec4 c, float wVal) {
 
   for (int i = 0; i < 12; i++) {
     if (i >= maxIter) break;
+    // Scalar derivative-growth bound, not the exact noncommutative derivative Df_q[h] = qh + hq.
     dq = 2.0 * qMul(q, dq);
     q = qSquare(q) + c;
     m2 = dot(q, q);
@@ -157,6 +158,7 @@ float mapFast(vec3 p, vec4 c, float wVal) {
   int maxIter = (uQual == 0) ? 10 : 12;
   for (int i = 0; i < 12; i++) {
     if (i >= maxIter) break;
+    // Scalar derivative-growth bound, not the exact noncommutative derivative Df_q[h] = qh + hq.
     dq = 2.0 * qMul(q, dq);
     q = qSquare(q) + c;
     m2 = dot(q, q);

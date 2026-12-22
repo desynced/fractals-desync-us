@@ -1,6 +1,9 @@
 /* Delay-Differential Silk Attractor (08) - WebGL2 GPU point-splat of chaotic delay flows.
  * Mackey-Glass and sine-delay flows are integrated on the CPU and embedded with
- * Takens delay coordinates (x(t), x(t-tau), x(t-2*tau)). Ikeda uses (x, y, x(t-tau));
+ * delay coordinates (x(t), x(t-tau), x(t-2*tau)). Ikeda uses (x, y, x(t-tau));
+ * GPU work is rendering of the history buffer, not trajectory integration.
+ * RK4 staging uses a fixed quantized delay from the circular history, so this
+ * is not a claim of 4th-order DDE convergence across continuous delays.
  * Chua uses native (x, y, z). Trajectories are splatted into a progressive additive HDR buffer.
  * Log-density AgX tone mapping, velocity / curvature spectral coloring, MATH false-color,
  * and a DEBUG density heatmap complete the viewer.

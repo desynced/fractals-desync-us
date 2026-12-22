@@ -5,7 +5,7 @@ import {
   CENTRAL, twistMatrix, mat4Inverse, mat4Vec, mat4Mul, mat4Identity,
   evalCentral, evalPublic, evalWhippedCentral, secretOilOilNorm,
   publicOilOilNorm, oilResidual, linearityDefect, linearOilSystem,
-  solveOil2, oilPreservingMix, mayoOilDim,
+  solveOil2, oilPreservingMix, mayoOilDim, schematicOilWidth, oilDimInteger,
 } from "../site/fractals/multivariate-quadric-trapdoor/math.js";
 
 let fail = 0;
@@ -91,7 +91,9 @@ for (const whip of [0.25, 0.7, 1.0]) {
   check(Math.abs(Mo[0]) < 1e-14 && Math.abs(Mo[1]) < 1e-14, "MAYO mix preserves Oil whip=" + whip);
   const resid = oilResidual(0.9, whip, oilSamples);
   check(resid < 1e-11, "MAYO whip preserves P(Tinv o)=0 whip=" + whip + " resid=" + resid);
-  check(mayoOilDim(whip) < 2, "MAYO whip shrinks Oil dimension whip=" + whip);
+  check(mayoOilDim(whip) < 2, "MAYO whip shrinks schematic Oil width whip=" + whip);
+  check(schematicOilWidth(whip) === mayoOilDim(whip), "schematicOilWidth aliases mayoOilDim whip=" + whip);
+  check(oilDimInteger() === 2, "true hidden Oil dimension stays integer 2 whip=" + whip);
 }
 
 let whipVanish = true;
@@ -100,6 +102,8 @@ for (const o of oilSamples) {
   if (Math.hypot(f[0], f[1], f[2]) > 1e-12) whipVanish = false;
 }
 check(whipVanish, "whipped central map still vanishes on Oil");
+check(mayoOilDim(0.5) === 1.5, "schematic Oil width can be 1.5");
+check(oilDimInteger() === 2, "algebraic Oil dimension remains integer 2");
 
 if (fail) {
   console.log("FAILED", fail);

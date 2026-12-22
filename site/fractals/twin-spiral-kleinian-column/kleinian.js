@@ -248,7 +248,7 @@ vec3 evaluateFractal(vec2 p, float t, bool stipOn, float palShift) {
             float phase    = tierBias + 0.44 * (1.0 - up) + 0.26 * rim - 0.18 * (dp.x * dp.x) / (R * R)
                            + 0.03 * sin(t * 0.55 - fk * 0.55);
 
-            // Stippled sandblasted grain from Layer 2 hyperbolic orbit modulation
+            // Kleinian-inspired procedural hyperbolic stipple, not Mobius orbit iteration
             float grain = stipOn ? hyperbolicStipple(p * (1.4 + 0.18 * fk), t) * uStipStrength : 0.0;
             vec3  col   = sampleCyclicPalette(phase + grain * 0.055 + palShift);
 

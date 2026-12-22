@@ -132,7 +132,7 @@ void buildBasis(float s) {
   gBinv = Linv * Uinv;
   gDualB = transpose(gBinv);
   gDualBinv = transpose(gB);
-  // CPU-uploaded largest singular values (tighter than the Frobenius bound).
+  // CPU-uploaded Frobenius norms: guaranteed ||B||_2 <= ||B||_F for Lipschitz-safe steps.
   gNormB = max(uSpecB, 1e-4);
   gNormBinv = max(uSpecBinv, 1e-4);
 }
@@ -1526,7 +1526,8 @@ void main() {
         ((heatOn || visMode === 2) ? "  HEAT" : "") +
         "  sigma " + state.sigma.toFixed(2) +
         "  skew " + state.skew.toFixed(2) +
-        "  s1(B) " + basis.specB.toFixed(3) +
+        "  ||B||_F " + basis.specB.toFixed(3) +
+        "  s1(B) " + basis.specBPower.toFixed(3) +
         "  q " + state.modQ.toFixed(2) +
         "  drs " + drs.scale().toFixed(2);
     },

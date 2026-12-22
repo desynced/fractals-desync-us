@@ -908,7 +908,8 @@ void main() {
       "   |P(o)| " + formatSci(tel.oilResidual) +
       "   MQ degree " + tel.mqDegree +
       "   rank " + tel.mqRank +
-      "   Oil dim " + tel.oilDim.toFixed(2) +
+      "   schematic Oil width " + tel.schematicOilWidth.toFixed(2) +
+      "   dim(O) " + tel.oilDimInteger +
       "   linear residual " + formatSci(tel.linearResidual);
   }
 
@@ -1295,7 +1296,8 @@ void main() {
         "  |P(o)| " + formatSci(tel.oilResidual) +
         "  MQ deg " + tel.mqDegree +
         "  rank " + tel.mqRank +
-        "  Oil dim " + tel.oilDim.toFixed(2);
+        "  schematic Oil width " + tel.schematicOilWidth.toFixed(2) +
+        "  dim(O) " + tel.oilDimInteger;
     },
   });
   chrome.setTelemetry(true);

@@ -213,7 +213,7 @@ export const INVARIANTS = [
     name: "honest FRI fold to constant apex; corrupted codeword has nonzero discrepancy",
     category: "numerical regression",
     layer: "Shared CPU Generator",
-    formula: "honest apex std ~ 0; 1-bit fraud apex std > 1e-2",
+    formula: "honest apex std ~ 0; single-leaf evaluation corruption apex std > 1e-2",
     tolerance: "honest < 1e-11, fraud > 1e-2",
     precision: "IEEE-754 float64",
     evaluation: "exact degree-halving fold; finite-precision IEEE-754 complex apex std",

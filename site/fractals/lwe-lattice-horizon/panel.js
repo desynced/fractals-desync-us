@@ -60,7 +60,7 @@ export const PANEL_HTML = `
         <label for="bloom">Bloom &amp; DoF</label><span class="val" data-val="bloom"></span>
         <input type="range" id="bloom" data-range="bloom" min="0" max="2.0" step="0.02">
       </div>
-      <div class="row"><label for="babai">Babai vs Nearest Site</label><label class="switch"><input type="checkbox" id="babai"><span class="track"></span></label></div>
+      <div class="row"><label for="babai">Babai-style vs Nearest Site</label><label class="switch"><input type="checkbox" id="babai"><span class="track"></span></label></div>
       <div class="row"><label for="spectral">Spectral Reciprocal</label><label class="switch"><input type="checkbox" id="spectral"><span class="track"></span></label></div>
     </section>
 

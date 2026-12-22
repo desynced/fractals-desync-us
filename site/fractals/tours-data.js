@@ -471,11 +471,29 @@ export const TOURS = {
       {
         hash: "v=1&fr=1&cam=1&ff=5",
         caption: "Attack: does that high-frequency residual survive to the apex and trigger REJECT?",
+        check: {
+          prompt: "Predict: does the 1-bit fraud residual survive to the apex and trigger REJECT?",
+          choices: [
+            "Yes: the apex is not constant, so apex std exceeds 1e-11 and the lamp is REJECT",
+            "No: five folds average the fraud away and the lamp is ACCEPT",
+            "REJECT needs a failed Merkle opening; the apex lamp stays ACCEPT",
+          ],
+          reveal: "Live preset v=1 with fr=1 uses N=128, B=4, and default 1-bit fraud at leaf 11. After R=5 folds the B=4 apex is not constant: apex std stays well above ACCEPT_STD = 1e-11, so the lamp is REJECT. High-frequency energy remains at the apex. The FRI butterflies stay collinear; this lamp is the deterministic apex constant check, not Merkle or Fiat-Shamir. cam=1 and ff=5 only select the apex camera and fold focus.",
+        },
       },
       {
         hash: "v=1&fr=1&cam=0&ff=3",
         mode: 2,
         caption: "DEBUG: on which folding rounds do the discrepancy mismatches first appear?",
+        check: {
+          prompt: "Predict: in DEBUG, on which folding round do discrepancy mismatches first appear?",
+          choices: [
+            "On round 0, at the corrupted leaf, then on every later folded layer",
+            "Only at the apex on round 5, after the residual survives",
+            "Only on the focused layer ff=3",
+          ],
+          reveal: "DEBUG (vm=2) paints discrepancy |live - honest| on every layer. With default fraud at leaf 11, round 0 already mismatches on that leaf. Each butterfly carries the mismatch to the folded child, so rounds 1 through 5 stay marked. Worst-layer discrepancy is not monotone across early rounds, and ff=3 only focuses round 3. The mismatches are not created at the apex.",
+        },
       },
       {
         hash: "v=0&fr=0&hd=0",

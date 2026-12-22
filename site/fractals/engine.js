@@ -4,9 +4,9 @@
  * and a 5-second 30fps loop recorder. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=37";
-import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=37";
-import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=37";
+import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=38";
+import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=38";
+import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=38";
 
 export const ASSET_V = "35";
 export { prefersReducedMotion };

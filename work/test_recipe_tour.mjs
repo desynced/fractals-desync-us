@@ -2,6 +2,7 @@
  * tour / Presenter Mode metadata. Plain ASCII.
  */
 import { tourPresentationKeys } from "../site/fractals/tour-engine.js";
+import { TOURS } from "../site/fractals/tours-data.js";
 import { readFileSync } from "fs";
 
 const keys = tourPresentationKeys();
@@ -49,3 +50,25 @@ for (const k of keys) {
 }
 
 console.log("PASS recipe keeps settled math parameters and drops tour / Presenter Mode metadata");
+
+const friTour = TOURS["fri-polynomial-folding"];
+if (!friTour || !Array.isArray(friTour.steps) || friTour.steps.length !== 5) {
+  console.log("FAIL Entry 12 tour must have 5 steps");
+  process.exit(1);
+}
+for (let i = 0; i < friTour.steps.length; i++) {
+  const check = friTour.steps[i] && friTour.steps[i].check;
+  if (!check || typeof check.prompt !== "string" || !check.prompt) {
+    console.log("FAIL Entry 12 step " + (i + 1) + " missing check.prompt");
+    process.exit(1);
+  }
+  if (!Array.isArray(check.choices) || check.choices.length < 3) {
+    console.log("FAIL Entry 12 step " + (i + 1) + " needs >=3 choices");
+    process.exit(1);
+  }
+  if (typeof check.reveal !== "string" || !check.reveal) {
+    console.log("FAIL Entry 12 step " + (i + 1) + " missing check.reveal");
+    process.exit(1);
+  }
+}
+console.log("PASS Entry 12 tour steps each have prompt, >=3 choices, and reveal");

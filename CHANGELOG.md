@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.2.0 - 2026-12-22
+
+Interactive engine, viewer, CLI, and verification release on top of v1.1.1.
+
+- Engine: Auto dynamic resolution scaling during interaction, true 1/n progressive accumulation, and idle GPU halt after a converged static frame.
+- Unified viewer GUI: in-viewer preset switcher, curated snapshots, Reset, camera inertia, and optional performance HUD reporting renders/s.
+- Headless math CLI at `cli/fractals-cli.mjs` with `list`, `run`, `sweep`, and `verify --profile quick|extended --json`.
+- Measured invariant residuals, tolerances, and margins on `/verify` and `/labs`, plus structured CLI verification reports.
+- Seeded property sweeps and targeted fault-injection / negative-control checks (`7 / 7 caught`).
+- Automated deploy provenance via `work/stamp_build_meta.mjs` and committed `stamped-at-deploy` build metadata.
+- Asset query strings bumped to `?v=44`. Service worker cache key `desync-v45`.
+
 ## v1.1.1 - 2026-12-21
 
 Classroom CSV and readout bugfix on top of v1.1.0.

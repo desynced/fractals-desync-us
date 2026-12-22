@@ -3,9 +3,9 @@
  * Zero storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { fractals } from "./registry.js?v=43";
-import { getActiveHashState } from "./hash-state.js?v=43";
-import { snapshotsFor } from "./snapshots.js?v=43";
+import { fractals } from "./registry.js?v=44";
+import { getActiveHashState } from "./hash-state.js?v=44";
+import { snapshotsFor } from "./snapshots.js?v=44";
 
 function prefersReducedMotion() {
   try {
@@ -159,7 +159,7 @@ function paintHud(host) {
   const accum = accumParts();
   const idle = draws <= 0;
   el.textContent = (idle ? "IDLE" : "LIVE")
-    + " | " + draws.toFixed(0) + " draws/s"
+    + " | " + draws.toFixed(0) + " renders/s"
     + " | SCALE " + scale.toFixed(2)
     + " | SAMPLES " + accum.text;
 }

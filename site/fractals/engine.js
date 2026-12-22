@@ -4,12 +4,12 @@
  * and a 5-second 30fps loop recorder. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=43";
-import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=43";
-import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=43";
-import { mountViewerTools, togglePerfHud, viewerToolsHotkeys } from "./viewer-tools.js?v=43";
+import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=44";
+import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=44";
+import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=44";
+import { mountViewerTools, togglePerfHud, viewerToolsHotkeys } from "./viewer-tools.js?v=44";
 
-export const ASSET_V = "43";
+export const ASSET_V = "44";
 export { prefersReducedMotion };
 export const MODE_ART = 0;
 export const MODE_MATH = 1;
@@ -343,9 +343,24 @@ let gpuDrawCount = 0;
 let gpuDrawWindowStart = 0;
 let gpuDrawWindowCount = 0;
 let gpuDrawsPerSec = 0;
+let lastGpuDrawAt = -Infinity;
 
-export function noteGpuDraw() {
-  const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+function gpuNow(now) {
+  if (now != null && Number.isFinite(now)) return now;
+  return (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+}
+
+export function resetGpuDrawStats() {
+  gpuDrawCount = 0;
+  gpuDrawWindowStart = 0;
+  gpuDrawWindowCount = 0;
+  gpuDrawsPerSec = 0;
+  lastGpuDrawAt = -Infinity;
+}
+
+export function noteGpuDraw(now) {
+  now = gpuNow(now);
+  lastGpuDrawAt = now;
   gpuDrawCount += 1;
   if (!gpuDrawWindowStart) gpuDrawWindowStart = now;
   gpuDrawWindowCount += 1;
@@ -359,16 +374,19 @@ export function noteGpuDraw() {
   }
 }
 
-export function gpuDrawStats() {
-  const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
-  if (!gpuDrawWindowStart || (gpuDrawWindowCount === 0 && now - gpuDrawWindowStart >= 1000)) {
+export function gpuDrawStats(now) {
+  now = gpuNow(now);
+  if (now - lastGpuDrawAt >= 1000) {
     gpuDrawsPerSec = 0;
-  } else if (gpuDrawWindowCount > 0 && now - gpuDrawWindowStart >= 250) {
+    gpuDrawWindowCount = 0;
+    gpuDrawWindowStart = now;
+  } else if (gpuDrawWindowCount > 0 && gpuDrawWindowStart && now - gpuDrawWindowStart >= 250) {
     gpuDrawsPerSec = (gpuDrawWindowCount * 1000) / (now - gpuDrawWindowStart);
   }
   return {
     draws: gpuDrawCount,
     drawsPerSec: gpuDrawsPerSec,
+    rendersPerSec: gpuDrawsPerSec,
     idle: gpuDrawsPerSec <= 0,
   };
 }

@@ -43,16 +43,26 @@ for (const n of BLOCK_LENGTHS) {
     check((hammingWeight(s) === 0) === isCodeword(code, e), "s==0 iff codeword n=" + n + " t=" + t);
   }
 
-  const eClean = randomError(code, 6, DEFAULT_SEED);
-  check(hammingWeight(eClean) === 6, "Clean Decode wt=6 n=" + n);
-  const bp = createDecoder(code, eClean, { decoder: 0, alpha: 0.80 });
-  decodeUntil(bp, 32);
-  check(hammingWeight(bp.sRes) === 0 && xorWeight(eClean, bp.eHat) === 0,
-    "Clean Decode BP lock n=" + n + " iter=" + bp.iter);
-  const bf = createDecoder(code, eClean, { decoder: 1, alpha: 0.80 });
-  decodeUntil(bf, 48);
-  check(hammingWeight(bf.sRes) === 0 && xorWeight(eClean, bf.eHat) === 0,
-    "Clean Decode BF lock n=" + n + " iter=" + bf.iter);
+  const cleanSeeds = [DEFAULT_SEED, 11, 19, 23, 31, 43];
+  for (let s = 0; s < cleanSeeds.length; s++) {
+    const seed = cleanSeeds[s];
+    const eClean = randomError(code, 6, seed);
+    check(hammingWeight(eClean) === 6, "Clean Decode wt=6 n=" + n + " seed=" + seed);
+    const bp = createDecoder(code, eClean, { decoder: 0, alpha: 0.80 });
+    decodeUntil(bp, 32);
+    let bpExact = hammingWeight(bp.sRes) === 0 && bp.eHat.length === eClean.length;
+    for (let k = 0; k < eClean.length; k++) {
+      if ((bp.eHat[k] & 1) !== (eClean[k] & 1)) bpExact = false;
+    }
+    check(bpExact, "Clean Decode BP exact error vector n=" + n + " seed=" + seed + " iter=" + bp.iter);
+    const bf = createDecoder(code, eClean, { decoder: 1, alpha: 0.80 });
+    decodeUntil(bf, 48);
+    let bfExact = hammingWeight(bf.sRes) === 0 && bf.eHat.length === eClean.length;
+    for (let k = 0; k < eClean.length; k++) {
+      if ((bf.eHat[k] & 1) !== (eClean[k] & 1)) bfExact = false;
+    }
+    check(bfExact, "Clean Decode BF exact error vector n=" + n + " seed=" + seed + " iter=" + bf.iter);
+  }
 
   const eChaos = randomError(code, 28, CHAOS_SEED);
   const chaos = createDecoder(code, eChaos, { decoder: 0, alpha: 0.80 });

@@ -1,9 +1,9 @@
 /* fractals.desync.us - directory index + SPA router with FLIP transitions. */
-import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=38";
-import { clearHash } from "./fractals/hash-state.js?v=38";
-import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=38";
-import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=38";
-import { registerServiceWorker } from "./fractals/a11y.js?v=38";
+import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=44";
+import { clearHash } from "./fractals/hash-state.js?v=44";
+import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=44";
+import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=44";
+import { registerServiceWorker } from "./fractals/a11y.js?v=44";
 
 const BIBTEX = [
   "@misc{ball2026fractals,",
@@ -11,7 +11,7 @@ const BIBTEX = [
   "  title = {fractals.desync.us},",
   "  year = {2026},",
   "  url = {https://fractals.desync.us},",
-  "  note = {Interactive WebGL2 mathematical directory, version v38}",
+  "  note = {Interactive WebGL2 mathematical directory, version v40}",
   "}",
   "",
 ].join("\n");
@@ -611,6 +611,15 @@ document.addEventListener("click", (e) => {
 });
 
 window.addEventListener("popstate", () => { applyRoute(true); });
+window.addEventListener("fractals-jump", (e) => {
+  const slug = e && e.detail && e.detail.slug;
+  if (!slug || busy) return;
+  const entry = bySlug(slug);
+  if (!entry) return;
+  try { history.pushState({ spa: true }, "", "/" + entry.slug); } catch (_) {}
+  clearHash();
+  applyRoute(false);
+});
 
 /* --------------------------------------------------------- Keyboard ---- */
 window.addEventListener("keydown", (e) => {

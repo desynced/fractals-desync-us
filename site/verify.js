@@ -1,18 +1,25 @@
 /* Public /verify page for fractals.desync.us. Plain ASCII. */
-import { INVARIANTS, runInvariant, runAllInvariants, gpuSanityCheck } from "/fractals/invariants.js?v=38";
-import { allScopeEntries } from "/fractals/math-scope.js?v=38";
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=38";
+import { INVARIANTS, runInvariant, runAllInvariants, gpuSanityCheck } from "/fractals/invariants.js?v=44";
+import { allScopeEntries } from "/fractals/math-scope.js?v=44";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=44";
 
 registerServiceWorker();
 
 const VERIFICATION_SCHEMA_VERSION = 1;
-const ASSET_VERSION = "v38";
+const ASSET_VERSION = "v44";
 
 let buildMeta = {
   verificationSchemaVersion: VERIFICATION_SCHEMA_VERSION,
   assetVersion: ASSET_VERSION,
-  gitCommit: "unknown",
+  gitCommit: "stamped-at-deploy",
+  commit: "stamped-at-deploy",
 };
+
+function displayCommit(meta) {
+  const raw = (meta && (meta.commit || meta.gitCommit)) || "stamped-at-deploy";
+  if (!raw || raw === "unknown") return "stamped-at-deploy";
+  return raw;
+}
 
 async function loadBuildMeta() {
   try {
@@ -25,7 +32,7 @@ async function loadBuildMeta() {
   const stamp = document.getElementById("buildStamp");
   if (stamp) {
     stamp.textContent = "asset " + (buildMeta.assetVersion || ASSET_VERSION)
-      + " / commit " + (buildMeta.gitCommit || "unknown")
+      + " / commit " + displayCommit(buildMeta)
       + " / verificationSchemaVersion " + VERIFICATION_SCHEMA_VERSION;
   }
 }
@@ -51,7 +58,8 @@ INVARIANTS.forEach((inv) => {
     "<td>" + inv.precision + "</td>" +
     "<td>" + (inv.evaluation || "") + "</td>" +
     "<td>" + inv.paramRange + "</td>" +
-    "<td>?v=38</td>" +
+    "<td>?v=44</td>" +
+    "<td class=\"resid\" data-resid=\"" + inv.id + "\">-</td>" +
     "<td class=\"status-idle\" data-status=\"" + inv.id + "\">idle</td>" +
     "<td><button type=\"button\" data-test=\"" + inv.id + "\">[ TEST ]</button></td>";
   tbody.appendChild(tr);
@@ -69,18 +77,29 @@ gpuRow.innerHTML =
   "<td>GPU RGBA8</td>" +
   "<td>finite-precision GPU render smoke check</td>" +
   "<td>8x8 canvas</td>" +
-  "<td>?v=38</td>" +
+  "<td>?v=44</td>" +
+  "<td class=\"resid\" data-resid=\"gpu-webgl2-readback\">-</td>" +
   "<td class=\"status-idle\" data-status=\"gpu-webgl2-readback\">idle</td>" +
   "<td><button type=\"button\" data-test=\"gpu-webgl2-readback\">[ TEST ]</button></td>";
 tbody.appendChild(gpuRow);
 statusCells["gpu-webgl2-readback"] = gpuRow.querySelector("[data-status]");
+
+function formatResidual(result) {
+  if (!result || result.residual == null || !Number.isFinite(Number(result.residual))) return "-";
+  const r = Number(result.residual);
+  if (r === 0) return "0";
+  if (Math.abs(r) < 1e-3) return r.toExponential(2);
+  return r.toPrecision(4);
+}
 
 function paint(id, result) {
   const cell = statusCells[id];
   if (!cell) return;
   cell.textContent = result.ok ? "PASS" : "FAIL";
   cell.className = result.ok ? "status-pass" : "status-fail";
-  cell.title = result.detail || "";
+  cell.title = (result.detail || "") + (result.tolerance != null ? " tol=" + result.tolerance : "");
+  const resid = document.querySelector("[data-resid=\"" + id + "\"]");
+  if (resid) resid.textContent = formatResidual(result);
 }
 
 function setSummary(text, ok) {
@@ -136,8 +155,9 @@ function downloadReport() {
   INVARIANTS.forEach((inv) => { invById[inv.id] = inv; });
   const report = {
     verificationSchemaVersion: VERIFICATION_SCHEMA_VERSION,
-    assetVersion: ASSET_VERSION,
-    gitCommit: buildMeta.gitCommit || "unknown",
+    assetVersion: buildMeta.assetVersion || ASSET_VERSION,
+    gitCommit: displayCommit(buildMeta),
+    commit: displayCommit(buildMeta),
     timestamp: new Date().toISOString(),
     userAgent: navigator.userAgent || "",
     notes: {
@@ -153,6 +173,11 @@ function downloadReport() {
         name: r.name || inv.name || "",
         ok: !!r.ok,
         detail: r.detail || "",
+        residual: r.residual == null || !Number.isFinite(Number(r.residual)) ? null : Number(r.residual),
+        tolerance: r.tolerance == null || !Number.isFinite(Number(r.tolerance)) ? null : Number(r.tolerance),
+        margin: r.margin == null || !Number.isFinite(Number(r.margin)) ? null : Number(r.margin),
+        durationMs: r.durationMs == null || !Number.isFinite(Number(r.durationMs)) ? null : Number(r.durationMs),
+        seed: r.seed == null ? null : r.seed,
         evaluation: inv.evaluation || (r.id === "gpu-webgl2-readback" ? "finite-precision GPU render smoke check" : ""),
         precision: inv.precision || "",
         layer: inv.layer || r.layer || "",

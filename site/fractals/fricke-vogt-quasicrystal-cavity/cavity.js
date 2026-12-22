@@ -4,13 +4,13 @@
  * and accumulate a local Lyapunov stretch of the surface-tangent Jacobian.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=38";
-import { createHashState } from "../hash-state.js?v=38";
+import { PANEL_HTML } from "./panel.js?v=44";
+import { createHashState } from "../hash-state.js?v=44";
 import {
-  createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
+  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=38";
+} from "../engine.js?v=44";
 
 export const VIEW_PRESETS = [
   { name: "Cayley Pinch (V = 0)", invC: 0.00, clipR: 2.45, dist: 4.55, yaw: 0.72, pitch: 0.38, target: [0.00, 0.00, 0.00], zoom: 1.00 },
@@ -79,11 +79,26 @@ float invariantI(vec3 p) {
 }
 
 vec3 gradI(vec3 p) {
+  // Exact gradient of I(x,y,z) = x^2 + y^2 + z^2 - 2xyz - 1.
   return vec3(
     2.0 * p.x - 2.0 * p.y * p.z,
     2.0 * p.y - 2.0 * p.x * p.z,
     2.0 * p.z - 2.0 * p.x * p.y
   );
+}
+
+vec3 surfaceNormal(vec3 p, vec3 rd) {
+  vec3 g = gradI(p);
+  float glen = length(g);
+  vec3 n;
+  if (glen < 1e-5) {
+    // Cayley pinch / singular level: fall back to a stable radial direction.
+    n = length(p) > 1e-6 ? normalize(p) : vec3(0.0, 1.0, 0.0);
+  } else {
+    n = g / glen;
+  }
+  if (dot(n, rd) > 0.0) n = -n;
+  return n;
 }
 
 float fieldF(vec3 p) {
@@ -401,8 +416,7 @@ void main() {
     vec3 p = pHit;
     vec3 g = gradI(p);
     gGrad = length(g);
-    vec3 n = normalize(g + vec3(1e-6));
-    if (dot(n, rd) > 0.0) n = -n;
+    vec3 n = surfaceNormal(p, rd);
 
     float escapeNu, lyap;
     traceMap(p, n, escapeNu, lyap);
@@ -529,20 +543,29 @@ void main() {
     gl.shaderSource(sh, src);
     gl.compileShader(sh);
     if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-      throw new Error("Shader compile error:\n" + gl.getShaderInfoLog(sh));
+      const log = gl.getShaderInfoLog(sh);
+      gl.deleteShader(sh);
+      throw new Error("Shader compile error:\n" + log);
     }
     return sh;
   }
   let program;
+  let vs = null, fs = null;
   try {
     program = gl.createProgram();
-    gl.attachShader(program, compile(gl.VERTEX_SHADER, VERT));
-    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAG));
+    vs = compile(gl.VERTEX_SHADER, VERT);
+    fs = compile(gl.FRAGMENT_SHADER, FRAG);
+    gl.attachShader(program, vs);
+    gl.attachShader(program, fs);
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       throw new Error("Program link error:\n" + gl.getProgramInfoLog(program));
     }
   } catch (e) { fail(String((e && e.message) || e)); program = null; }
+  finally {
+    if (vs) gl.deleteShader(vs);
+    if (fs) gl.deleteShader(fs);
+  }
   gl.useProgram(program);
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
@@ -565,6 +588,9 @@ void main() {
   }
 
   const drs = createDrs({ isAuto: () => state.qual === 0, dragScale: 0.58 });
+  bindSliderScale(drs, host, signal, () => { if (accum) accum.reset(); render(); });
+  let gpuLoop = null;
+  const inertia = createCameraInertia();
   let accum = null;
   try { accum = createAccum(gl); } catch (_) { accum = null; }
   let visMode = 0;
@@ -633,6 +659,7 @@ void main() {
 
   function render(opt) {
     if (!program || !alive) return;
+    noteGpuDraw();
     const tiling = opt && opt.tile;
     if (!tiling) resize();
     const settle = !interacting && drs.settled() && accum && !heatOn && visMode === 0 && !tiling;
@@ -655,6 +682,16 @@ void main() {
   let lastT = performance.now();
   const keysHeld = new Set();
   function frame(now) {
+    const dtInertia = Math.min(Math.max((now - lastT) / 1000, 0), 0.1);
+    const coast = inertia.tick(dtInertia);
+    if (coast.moving) {
+      const k = 3.2 / Math.max(canvas.clientHeight, 320);
+      state.yawOff -= coast.x * k;
+      state.pitchOff = clamp(state.pitchOff + coast.y * k, -1.25, 1.25);
+      if (coast.z) state.zoom = clamp(state.zoom * Math.exp(coast.z), ZOOM_MIN, ZOOM_MAX);
+      interacting = true; drs.markInteract(); if (accum) accum.reset();
+      syncUI(); render();
+    } else if (!pointers.size) { interacting = false; drs.markSettle(); }
     const dt = clamp((now - lastT) / 1000, 0, 0.1);
     lastT = now;
     let dirty = false, zoomKey = false;
@@ -666,7 +703,6 @@ void main() {
       render();
     } else if (dirty) { if (zoomKey) syncUI(); render(); }
     if (!(state.anim && state.speed > 0) && !keysHeld.size) interacting = false;
-    if (alive) rafId = requestAnimationFrame(frame);
   }
 
   const pointers = new Map();
@@ -966,7 +1002,20 @@ void main() {
   updateShowBtn();
   resize();
   render();
-  rafId = requestAnimationFrame((t) => { lastT = t; if (alive) rafId = requestAnimationFrame(frame); });
+  bindCanvasInertia(canvas, inertia, signal);
+  window.fractalsPerf = { accum: () => ({ n: accum ? accum.samples() : 0, max: accum ? accum.maxSamples() : 16 }) };
+  gpuLoop = createGpuLoop({
+    alive: () => alive,
+    frame,
+    shouldHalt: () => gpuIdleReady({
+      drs,
+      animating: !!(state.anim && state.speed > 0),
+      interacting: interacting || keysHeld.size > 0,
+      needsMore: !!(accum && accum.needsMore() && !heatOn && visMode === 0),
+    }),
+  });
+  bindGpuWake(gpuLoop, host, signal);
+  gpuLoop.start();
 
   return {
     canvas,
@@ -976,7 +1025,10 @@ void main() {
     unmount() {
       if (!alive) return;
       alive = false;
-      cancelAnimationFrame(rafId);
+      if (gpuLoop) gpuLoop.stop();
+      inertia.stop();
+      if (window.fractalsPerf) window.fractalsPerf = null;
+      if (window.fractalsInertia === inertia) window.fractalsInertia = null;
       ac.abort();
       clearTimeout(toastTimer);
       hashState.dispose();

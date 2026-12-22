@@ -82,7 +82,16 @@ for (const v of vinSamples) {
 const sys = linearOilSystem(0.25, -0.40, 0);
 const sol = solveOil2(sys);
 check(sys.L.length === 3 && sys.L[0].length === 2, "linear Oil system is 3x2");
-check(typeof sol.residual === "number", "Oil solve reports a residual");
+check(sol.ok === true, "Oil solve succeeded");
+check(Number.isFinite(sol.residual), "Oil solve residual is finite");
+let recon = 0;
+for (let i = 0; i < sys.L.length; i++) {
+  const r = sys.L[i][0] * sol.o[0] + sys.L[i][1] * sol.o[1] - sys.rhs[i];
+  recon += r * r;
+}
+recon = Math.sqrt(recon);
+check(Math.abs(recon - sol.residual) < 1e-12, "Oil residual matches independent recomputation err=" + Math.abs(recon - sol.residual));
+check(sol.residual < 0.04, "Oil solve residual stays inside the verified 3x2 bound resid=" + sol.residual);
 
 for (const whip of [0.25, 0.7, 1.0]) {
   const M = oilPreservingMix(whip);

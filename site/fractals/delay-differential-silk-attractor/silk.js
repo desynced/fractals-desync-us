@@ -9,13 +9,13 @@
  * and a DEBUG density heatmap complete the viewer.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=38";
-import { createHashState } from "../hash-state.js?v=38";
+import { PANEL_HTML } from "./panel.js?v=44";
+import { createHashState } from "../hash-state.js?v=44";
 import {
-  createDrs, nativeDpr, applyCanvasSize, bindStandardHotkeys,
+  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=38";
+} from "../engine.js?v=44";
 
 export const ATTRACTOR_PRESETS = [
   { name: "Mackey-Glass Silk",       kind: 0, tau: 1.85, gain: 1.00, damp: 1.00, yaw: 0.42, pitch: 0.28, dist: 3.35 },
@@ -473,7 +473,9 @@ ${PANEL_HTML}
     gl.shaderSource(sh, src);
     gl.compileShader(sh);
     if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-      throw new Error("Shader compile error:\n" + gl.getShaderInfoLog(sh));
+      const log = gl.getShaderInfoLog(sh);
+      gl.deleteShader(sh);
+      throw new Error("Shader compile error:\n" + log);
     }
     return sh;
   }
@@ -484,11 +486,14 @@ ${PANEL_HTML}
     gl.attachShader(prog, vs);
     gl.attachShader(prog, fs);
     gl.linkProgram(prog);
-    gl.deleteShader(vs);
-    gl.deleteShader(fs);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      gl.deleteProgram(prog);
       throw new Error("Program link error:\n" + gl.getProgramInfoLog(prog));
     }
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
     return prog;
   }
 
@@ -620,6 +625,9 @@ ${PANEL_HTML}
   }
 
   const drs = createDrs({ isAuto: () => state.qual === 0, dragScale: 0.58 });
+  bindSliderScale(drs, host, signal, () => { needClear = true; render(); });
+  let gpuLoop = null;
+  const inertia = createCameraInertia();
   let visMode = 0, heatOn = false, chrome = null;
   let interacting = false;
   let jitter = [0, 0];
@@ -913,6 +921,7 @@ ${PANEL_HTML}
 
   function render(opt) {
     if (!progSplat || !alive) return;
+    noteGpuDraw();
     const tiling = opt && opt.tile;
     if (!tiling && !keepSize) resize();
     const write = 1 - accumRead;
@@ -965,6 +974,16 @@ ${PANEL_HTML}
   let lastT = performance.now();
   const keysHeld = new Set();
   function frame(now) {
+    const dtInertia = Math.min(Math.max((now - lastT) / 1000, 0), 0.1);
+    const coast = inertia.tick(dtInertia);
+    if (coast.moving) {
+      const k = 3.2 / Math.max(canvas.clientHeight, 320);
+      state.yawOff -= coast.x * k;
+      state.pitchOff = clamp(state.pitchOff + coast.y * k, -1.25, 1.25);
+      if (coast.z) state.zoom = clamp(state.zoom * Math.exp(coast.z), ZOOM_MIN, ZOOM_MAX);
+      interacting = true; drs.markInteract(); needClear = true;
+      syncUI(); render();
+    } else if (!pointers.size) { interacting = false; drs.markSettle(); }
     const dt = clamp((now - lastT) / 1000, 0, 0.1);
     lastT = now;
     let dirty = false, zoomKey = false;
@@ -983,7 +1002,6 @@ ${PANEL_HTML}
     drs.tick(now);
     if (dirty) { if (zoomKey) syncUI(); render(); }
     if (!(state.anim && state.speed > 0) && !keysHeld.size) interacting = false;
-    if (alive) rafId = requestAnimationFrame(frame);
   }
 
   const pointers = new Map();
@@ -1289,7 +1307,20 @@ ${PANEL_HTML}
   updateShowBtn();
   resize();
   accumulate(8);
-  rafId = requestAnimationFrame((t) => { lastT = t; if (alive) rafId = requestAnimationFrame(frame); });
+  bindCanvasInertia(canvas, inertia, signal);
+  window.fractalsPerf = { accum: () => ({ n: 0, max: 0 }) };
+  gpuLoop = createGpuLoop({
+    alive: () => alive,
+    frame,
+    shouldHalt: () => gpuIdleReady({
+      drs,
+      animating: !!(state.anim && state.speed > 0),
+      interacting: interacting || keysHeld.size > 0,
+      needsMore: false,
+    }),
+  });
+  bindGpuWake(gpuLoop, host, signal);
+  gpuLoop.start();
 
   return {
     canvas,
@@ -1299,7 +1330,10 @@ ${PANEL_HTML}
     unmount() {
       if (!alive) return;
       alive = false;
-      cancelAnimationFrame(rafId);
+      if (gpuLoop) gpuLoop.stop();
+      inertia.stop();
+      if (window.fractalsPerf) window.fractalsPerf = null;
+      if (window.fractalsInertia === inertia) window.fractalsInertia = null;
       ac.abort();
       clearTimeout(toastTimer);
       hashState.dispose();

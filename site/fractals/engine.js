@@ -4,11 +4,12 @@
  * and a 5-second 30fps loop recorder. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=38";
-import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=38";
-import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=38";
+import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=44";
+import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=44";
+import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=44";
+import { mountViewerTools, togglePerfHud, viewerToolsHotkeys } from "./viewer-tools.js?v=44";
 
-export const ASSET_V = "35";
+export const ASSET_V = "44";
 export { prefersReducedMotion };
 export const MODE_ART = 0;
 export const MODE_MATH = 1;
@@ -60,13 +61,48 @@ export function halton2(index) {
   return [halton(index, 2) - 0.5, halton(index, 3) - 0.5];
 }
 
-/* Adaptive DRS: under Auto, drop resolution while dragging or flying, then
- * snap back to native DPR when the view settles. */
+let fullResHolds = 0;
+
+export function holdFullResolution() {
+  fullResHolds += 1;
+}
+
+export function releaseFullResolution() {
+  fullResHolds = Math.max(0, fullResHolds - 1);
+}
+
+export function wantsFullResolution() {
+  if (fullResHolds > 0) return true;
+  if (recState) return true;
+  try {
+    if (typeof document !== "undefined" && document.documentElement &&
+        document.documentElement.dataset && document.documentElement.dataset.fullRes === "1") {
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+export function isTourMorphing() {
+  try {
+    const tour = typeof window !== "undefined" ? window.fractalsTour : null;
+    return !!(tour && typeof tour.morphing === "function" && tour.morphing());
+  } catch (_) {
+    return false;
+  }
+}
+
+export function isRecordingLoop() {
+  return !!recState;
+}
+
+/* Adaptive DRS: under Auto, drop resolution while dragging, orbiting, wheel-
+ * zooming, or scrubbing sliders, then snap back to native DPR when idle. */
 export function createDrs(opts) {
   const dragScale = (opts && opts.dragScale) || 0.58;
   let interacting = false;
   let settleAt = 0;
-  const settleMs = (opts && opts.settleMs) || 140;
+  const settleMs = (opts && opts.settleMs) || 160;
 
   function isAuto() {
     return !opts || !opts.isAuto || !!opts.isAuto();
@@ -88,6 +124,7 @@ export function createDrs(opts) {
   }
 
   function scale() {
+    if (wantsFullResolution()) return 1;
     if (!isAuto()) return 1;
     return interacting ? dragScale : 1;
   }
@@ -98,6 +135,265 @@ export function createDrs(opts) {
 
   return { markInteract, markSettle, tick, scale, settled, isInteracting: () => interacting };
 }
+
+export function bindSliderScale(drs, host, signal, onSettle) {
+  if (!drs || !host) return;
+  let timer = 0;
+  const settleMs = 160;
+  const onInput = (e) => {
+    const el = e && e.target;
+    if (!el || el.tagName !== "INPUT") return;
+    const t = (el.type || "").toLowerCase();
+    if (t !== "range" && t !== "color") return;
+    drs.markInteract();
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = 0;
+      drs.markSettle();
+      if (onSettle) onSettle();
+    }, settleMs);
+  };
+  host.addEventListener("input", onInput, signal ? { signal } : undefined);
+  if (signal) {
+    signal.addEventListener("abort", () => {
+      if (timer) { clearTimeout(timer); timer = 0; }
+    });
+  }
+}
+
+export function gpuIdleReady(opts) {
+  if (isRecordingLoop() || isTourMorphing() || wantsFullResolution()) return false;
+  if (opts && opts.animating) return false;
+  if (opts && opts.interacting) return false;
+  if (opts && opts.inertia && typeof opts.inertia.moving === "function" && opts.inertia.moving()) return false;
+  if (opts && opts.drs && typeof opts.drs.settled === "function" && !opts.drs.settled()) return false;
+  if (opts && opts.needsMore) return false;
+  if (typeof window !== "undefined" && window.fractalsInertia && window.fractalsInertia.moving && window.fractalsInertia.moving()) return false;
+  return true;
+}
+
+/* Subtle orbit / pan / zoom inertia. Viewers feed deltas while dragging and
+ * keep coasting after release until velocity decays. Reduced motion skips coast. */
+export function createCameraInertia(opts) {
+  const damp = (opts && opts.damp != null) ? opts.damp : 7.4;
+  const eps = (opts && opts.eps != null) ? opts.eps : 0.012;
+  let vx = 0, vy = 0, vz = 0;
+  let dragging = false;
+
+  function reduced() {
+    return prefersReducedMotion();
+  }
+
+  let lastNote = 0;
+
+  function resolveSampleDt(sampleDt) {
+    const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    let step = Number(sampleDt);
+    if (!(step > 0) && lastNote) step = (now - lastNote) / 1000;
+    lastNote = now;
+    if (!(step > 0) || step > 0.1) step = 1 / 60;
+    return step;
+  }
+
+  function noteOrbit(dx, dy, sampleDt) {
+    if (reduced()) return;
+    const step = resolveSampleDt(sampleDt);
+    vx = dx / step;
+    vy = dy / step;
+    dragging = true;
+  }
+
+  function noteZoom(delta, sampleDt) {
+    if (reduced()) return;
+    const step = resolveSampleDt(sampleDt);
+    vz = delta / step;
+  }
+
+  function release() {
+    dragging = false;
+  }
+
+  function stop() {
+    vx = vy = vz = 0;
+    dragging = false;
+  }
+
+  function tick(dt) {
+    if (reduced()) {
+      stop();
+      return { x: 0, y: 0, z: 0, moving: false };
+    }
+    if (dragging) return { x: 0, y: 0, z: 0, moving: false };
+    const step = Math.min(Math.max(Number(dt) || 0, 0), 0.1);
+    const k = damp;
+    let decay;
+    let integ;
+    if (k === 0) {
+      decay = 1;
+      integ = step;
+    } else {
+      decay = Math.exp(-k * step);
+      integ = (1 - decay) / k;
+    }
+    const x = vx * integ;
+    const y = vy * integ;
+    const z = vz * integ;
+    vx *= decay;
+    vy *= decay;
+    vz *= decay;
+    if (Math.abs(vx) < eps) vx = 0;
+    if (Math.abs(vy) < eps) vy = 0;
+    if (Math.abs(vz) < eps) vz = 0;
+    return { x: x, y: y, z: z, moving: vx !== 0 || vy !== 0 || vz !== 0 || x !== 0 || y !== 0 || z !== 0 };
+  }
+
+  function moving() {
+    return !reduced() && !dragging && (vx !== 0 || vy !== 0 || vz !== 0);
+  }
+
+  const api = { noteOrbit, noteZoom, release, stop, tick, moving };
+  try { window.fractalsInertia = api; } catch (_) {}
+  return api;
+}
+
+export function bindCanvasInertia(canvas, inertia, signal) {
+  if (!canvas || !inertia) return;
+  let last = null;
+  const opt = signal ? { signal } : undefined;
+  canvas.addEventListener("pointerdown", (e) => {
+    last = { x: e.clientX, y: e.clientY, t: (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now() };
+    inertia.stop();
+  }, opt);
+  canvas.addEventListener("pointermove", (e) => {
+    if (!last) return;
+    const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    const sample = last.t ? (now - last.t) / 1000 : 1 / 60;
+    inertia.noteOrbit(e.clientX - last.x, e.clientY - last.y, sample);
+    last = { x: e.clientX, y: e.clientY, t: now };
+  }, opt);
+  const end = () => { last = null; inertia.release(); };
+  canvas.addEventListener("pointerup", end, opt);
+  canvas.addEventListener("pointercancel", end, opt);
+  canvas.addEventListener("wheel", (e) => {
+    inertia.noteZoom(-e.deltaY * 0.0012);
+  }, signal ? { signal, passive: true } : { passive: true });
+}
+
+export function createGpuLoop(opts) {
+  let rafId = 0;
+  let running = false;
+  const frame = opts.frame;
+  const alive = opts.alive;
+  const shouldHalt = opts.shouldHalt;
+
+  function tick(now) {
+    rafId = 0;
+    if (!alive()) { running = false; return; }
+    frame(now);
+    if (!alive()) { running = false; return; }
+    if (shouldHalt && shouldHalt()) { running = false; return; }
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function start() {
+    if (running || !alive()) return;
+    running = true;
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function wake() { start(); }
+
+  function stop() {
+    running = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+
+  return { start, wake, stop, id: () => rafId, running: () => running };
+}
+
+export function bindGpuWake(loop, host, signal) {
+  if (!loop || !host) return;
+  const wake = () => loop.wake();
+  const opt = signal ? { signal } : undefined;
+  const hostTypes = [
+    "pointerdown", "pointerup", "pointercancel",
+    "wheel", "keydown", "keyup", "input", "change", "click",
+  ];
+  for (let i = 0; i < hostTypes.length; i++) {
+    host.addEventListener(hostTypes[i], wake, opt);
+  }
+  const canvas = host.querySelector("canvas");
+  if (canvas) {
+    canvas.addEventListener("pointerdown", wake, opt);
+    canvas.addEventListener("wheel", wake, opt);
+    canvas.addEventListener("pointermove", (e) => {
+      if (e.buttons) wake();
+    }, opt);
+  }
+  window.addEventListener("keydown", wake, opt);
+  window.addEventListener("keyup", wake, opt);
+  window.addEventListener("resize", wake, opt);
+  window.addEventListener("hashchange", wake, opt);
+  window.addEventListener("fractals-live-apply", wake, opt);
+  document.addEventListener("visibilitychange", wake, opt);
+}
+
+let gpuDrawCount = 0;
+let gpuDrawWindowStart = 0;
+let gpuDrawWindowCount = 0;
+let gpuDrawsPerSec = 0;
+let lastGpuDrawAt = -Infinity;
+
+function gpuNow(now) {
+  if (now != null && Number.isFinite(now)) return now;
+  return (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+}
+
+export function resetGpuDrawStats() {
+  gpuDrawCount = 0;
+  gpuDrawWindowStart = 0;
+  gpuDrawWindowCount = 0;
+  gpuDrawsPerSec = 0;
+  lastGpuDrawAt = -Infinity;
+}
+
+export function noteGpuDraw(now) {
+  now = gpuNow(now);
+  lastGpuDrawAt = now;
+  gpuDrawCount += 1;
+  if (!gpuDrawWindowStart) gpuDrawWindowStart = now;
+  gpuDrawWindowCount += 1;
+  const dt = now - gpuDrawWindowStart;
+  if (dt >= 250) {
+    gpuDrawsPerSec = (gpuDrawWindowCount * 1000) / dt;
+    gpuDrawWindowCount = 0;
+    gpuDrawWindowStart = now;
+  } else if (gpuDrawWindowCount === 1) {
+    gpuDrawsPerSec = Math.max(gpuDrawsPerSec, 1);
+  }
+}
+
+export function gpuDrawStats(now) {
+  now = gpuNow(now);
+  if (now - lastGpuDrawAt >= 1000) {
+    gpuDrawsPerSec = 0;
+    gpuDrawWindowCount = 0;
+    gpuDrawWindowStart = now;
+  } else if (gpuDrawWindowCount > 0 && gpuDrawWindowStart && now - gpuDrawWindowStart >= 250) {
+    gpuDrawsPerSec = (gpuDrawWindowCount * 1000) / (now - gpuDrawWindowStart);
+  }
+  return {
+    draws: gpuDrawCount,
+    drawsPerSec: gpuDrawsPerSec,
+    rendersPerSec: gpuDrawsPerSec,
+    idle: gpuDrawsPerSec <= 0,
+  };
+}
+
+try {
+  if (typeof window !== "undefined") window.fractalsDrawStats = gpuDrawStats;
+} catch (_) {}
 
 export function applyCanvasSize(canvas, gl, dpr) {
   const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
@@ -181,10 +477,19 @@ function makeTarget(gl, w, h) {
 
 /* Progressive Halton accumulation for single-pass viewers (01-04). */
 export function createAccum(gl) {
-  const vs = compile(gl, gl.VERTEX_SHADER, VERT_BLIT);
-  const progAccum = link(gl, vs, compile(gl, gl.FRAGMENT_SHADER, FRAG_ACCUM));
-  const progBlit = link(gl, vs, compile(gl, gl.FRAGMENT_SHADER, FRAG_BLIT));
-  gl.deleteShader(vs);
+  let vs = null, fsAccum = null, fsBlit = null;
+  let progAccum = null, progBlit = null;
+  try {
+    vs = compile(gl, gl.VERTEX_SHADER, VERT_BLIT);
+    fsAccum = compile(gl, gl.FRAGMENT_SHADER, FRAG_ACCUM);
+    progAccum = link(gl, vs, fsAccum);
+    fsBlit = compile(gl, gl.FRAGMENT_SHADER, FRAG_BLIT);
+    progBlit = link(gl, vs, fsBlit);
+  } finally {
+    if (vs) { try { gl.deleteShader(vs); } catch (_) {} }
+    if (fsAccum) { try { gl.deleteShader(fsAccum); } catch (_) {} }
+    if (fsBlit) { try { gl.deleteShader(fsBlit); } catch (_) {} }
+  }
   let curr = null, ping = [null, null];
   let w = 0, h = 0;
   let read = 0;
@@ -219,9 +524,25 @@ export function createAccum(gl) {
     gl.viewport(0, 0, w, h);
   }
 
+  function presentAccum() {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, w, h);
+    gl.useProgram(progBlit);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, ping[read].tex);
+    gl.uniform1i(gl.getUniformLocation(progBlit, "uTex"), 0);
+    gl.uniform2f(gl.getUniformLocation(progBlit, "uResolution"), w, h);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
   function blendAndPresent() {
     ensure(w, h);
+    if (samples >= maxSamples) {
+      presentAccum();
+      return;
+    }
     const write = 1 - read;
+    const n = samples + 1;
     gl.bindFramebuffer(gl.FRAMEBUFFER, ping[write].fbo);
     gl.viewport(0, 0, w, h);
     gl.useProgram(progAccum);
@@ -231,21 +552,12 @@ export function createAccum(gl) {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, curr.tex);
     gl.uniform1i(gl.getUniformLocation(progAccum, "uCurr"), 1);
-    const weight = samples === 0 ? 1.0 : 1.0 / (samples + 1);
-    gl.uniform1f(gl.getUniformLocation(progAccum, "uWeight"), weight);
+    gl.uniform1f(gl.getUniformLocation(progAccum, "uWeight"), 1.0 / n);
     gl.uniform2f(gl.getUniformLocation(progAccum, "uResolution"), w, h);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     read = write;
-    samples = Math.min(samples + 1, maxSamples);
-
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, w, h);
-    gl.useProgram(progBlit);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, ping[read].tex);
-    gl.uniform1i(gl.getUniformLocation(progBlit, "uTex"), 0);
-    gl.uniform2f(gl.getUniformLocation(progBlit, "uResolution"), w, h);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    samples = n;
+    presentAccum();
   }
 
   function dispose() {
@@ -286,6 +598,7 @@ export async function exportHiResPNG(opts) {
   const prevH = canvas.height;
   const w = Math.max(1, Math.round(prevW * scale));
   const h = Math.max(1, Math.round(prevH * scale));
+  holdFullResolution();
   canvas.width = w;
   canvas.height = h;
   try {
@@ -310,6 +623,7 @@ export async function exportHiResPNG(opts) {
   } finally {
     canvas.width = prevW;
     canvas.height = prevH;
+    releaseFullResolution();
     if (opts.restore) opts.restore();
   }
 }
@@ -329,6 +643,7 @@ export async function exportTiledPNG(opts) {
   const ctx = out.getContext("2d");
   const prevW = canvas.width;
   const prevH = canvas.height;
+  holdFullResolution();
 
   try {
     for (let y = 0; y < fullH; y += tile) {
@@ -349,6 +664,7 @@ export async function exportTiledPNG(opts) {
     canvas.width = prevW;
     canvas.height = prevH;
     if (gl) gl.viewport(0, 0, prevW, prevH);
+    releaseFullResolution();
     if (opts.restore) opts.restore();
   }
 
@@ -475,21 +791,41 @@ function resetRecButton(btn) {
 
 function finishRecorder(save) {
   const st = recState;
-  if (!st) return;
+  if (!st || st.finishing) return;
+  st.finishing = true;
   recState = null;
   if (st.timer) { clearInterval(st.timer); st.timer = 0; }
   if (st.timeout) { clearTimeout(st.timeout); st.timeout = 0; }
   const rec = st.recorder;
+  let cleaned = false;
   const done = () => {
+    if (cleaned) return;
+    cleaned = true;
+    if (st.cleanupTimer) { clearTimeout(st.cleanupTimer); st.cleanupTimer = 0; }
+    if (rec) {
+      try { rec.removeEventListener("stop", done); } catch (_) {}
+      try { rec.removeEventListener("error", onErr); } catch (_) {}
+      if (st.onData) {
+        try { rec.removeEventListener("dataavailable", st.onData); } catch (_) {}
+      }
+    }
     stopRecorderTracks(st.stream);
+    st.stream = null;
     if (save && st.chunks.length) {
       const blob = new Blob(st.chunks, { type: st.mime || "video/webm" });
       downloadBlob(blob, slugFromHost(st.host) + "-loop." + recorderExt(st.mime));
     }
+    st.chunks.length = 0;
     resetRecButton(st.btn);
+    releaseFullResolution();
   };
-  if (rec && rec.state !== "inactive") {
+  const onErr = () => { save = false; done(); };
+  st.cleanupTimer = setTimeout(done, 1600);
+  if (rec) {
     rec.addEventListener("stop", done, { once: true });
+    rec.addEventListener("error", onErr, { once: true });
+  }
+  if (rec && rec.state !== "inactive") {
     try { rec.stop(); } catch (_) { done(); }
   } else {
     done();
@@ -516,13 +852,15 @@ export function startLoopRecord(host, btn) {
     return;
   }
   const chunks = [];
-  recorder.addEventListener("dataavailable", (e) => {
+  const onData = (e) => {
     if (e.data && e.data.size) chunks.push(e.data);
-  });
+  };
+  recorder.addEventListener("dataavailable", onData);
+  holdFullResolution();
   recState = {
-    host, btn, stream, recorder, chunks,
+    host, btn, stream, recorder, chunks, onData,
     mime: recorder.mimeType || mime,
-    timer: 0, timeout: 0, left: 5,
+    timer: 0, timeout: 0, cleanupTimer: 0, left: 5, finishing: false,
   };
   if (btn) {
     btn.disabled = true;
@@ -532,6 +870,7 @@ export function startLoopRecord(host, btn) {
   try { recorder.start(200); } catch (_) {
     stopRecorderTracks(stream);
     recState = null;
+    releaseFullResolution();
     resetRecButton(btn);
     return;
   }
@@ -604,9 +943,13 @@ export function bindStandardHotkeys(opts) {
     else if (k === "c") { e.preventDefault(); if (opts.onC) opts.onC(e); }
     else if (k === "s") { e.preventDefault(); if (opts.onS) opts.onS(e); }
     else if (k === "p") {
-      if (window.fractalsTour) return;
+      const tour = window.fractalsTour;
+      if (tour && typeof tour.active === "function" && tour.active()) return;
       e.preventDefault();
-      toggleProjectorMode();
+      togglePerfHud();
+    }
+    else if (e.key === "[" || e.key === "]") {
+      if (viewerToolsHotkeys(e)) return;
     }
     else if (opts.onExtra) opts.onExtra(e);
   });
@@ -708,6 +1051,7 @@ export function mountChrome(host, opts) {
   applyEmbedMode();
   mountAcademicChrome(host, opts);
   mountA11yChrome(host, opts);
+  mountViewerTools(host, opts);
   bindVisModeHash({
     get: () => visMode,
     set: (m) => { setMode(m); },
@@ -753,7 +1097,8 @@ export function updateHint(host) {
     "<kbd>Space</kbd> play / pause / <kbd>R</kbd> reset / <kbd>H</kbd> hide / " +
     "<kbd>F</kbd> fullscreen / <kbd>M</kbd> ART MATH DEBUG / <kbd>D</kbd> heatmap / " +
     extra +
-    "<kbd>C</kbd> copy link / <kbd>S</kbd> save PNG / <kbd>P</kbd> projector / <kbd>Esc</kbd> index";
+    "<kbd>C</kbd> copy link / <kbd>S</kbd> save PNG / <kbd>P</kbd> perf HUD / " +
+    "<kbd>[</kbd> <kbd>]</kbd> entries / <kbd>Esc</kbd> index";
 }
 
 /* 3x3 helpers for LWE operator norms.

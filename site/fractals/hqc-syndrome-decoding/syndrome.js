@@ -3,19 +3,19 @@
  * message-passing chords, and a central Hamming error ball.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=38";
-import { createHashState } from "../hash-state.js?v=38";
+import { PANEL_HTML } from "./panel.js?v=44";
+import { createHashState } from "../hash-state.js?v=44";
 import {
-  createDrs, nativeDpr, applyCanvasSize, bindStandardHotkeys,
+  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=38";
+} from "../engine.js?v=44";
 import {
   BLOCK_LENGTHS, TAP_WEIGHT, DEFAULT_N, DEFAULT_T, DEFAULT_SEED, CHAOS_SEED, EDGE_SEED,
   nFromIndex, blockIndex, buildCode, randomError, createDecoder, stepDecoder,
   flipErrorBit, setAlpha, setDecoderKind, resetDecoderMessages, telemetry,
   hammingWeight, xorWeight,
-} from "./code.js?v=38";
+} from "./code.js?v=44";
 
 export const VIEW_PRESETS = [
   { name: "Clean Decode (t=6)", t: 6, decoder: 0, seed: DEFAULT_SEED, cam: 0 },
@@ -543,7 +543,9 @@ ${PANEL_HTML}
     gl.shaderSource(sh, src);
     gl.compileShader(sh);
     if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-      throw new Error("Shader compile error:\n" + gl.getShaderInfoLog(sh));
+      const log = gl.getShaderInfoLog(sh);
+      gl.deleteShader(sh);
+      throw new Error("Shader compile error:\n" + log);
     }
     return sh;
   }
@@ -554,11 +556,14 @@ ${PANEL_HTML}
     gl.attachShader(prog, vs);
     gl.attachShader(prog, fs);
     gl.linkProgram(prog);
-    gl.deleteShader(vs);
-    gl.deleteShader(fs);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      gl.deleteProgram(prog);
       throw new Error("Program link error:\n" + gl.getProgramInfoLog(prog));
     }
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
     return prog;
   }
 
@@ -736,6 +741,9 @@ ${PANEL_HTML}
   }
 
   const drs = createDrs({ isAuto: () => state.qual === 0, dragScale: 0.62 });
+  bindSliderScale(drs, host, signal, () => { render(); });
+  let gpuLoop = null;
+  const inertia = createCameraInertia();
   let visMode = 0, heatOn = false, chrome = null;
   let keepSize = false;
   let lastMvp = mat4Identity();
@@ -790,6 +798,7 @@ ${PANEL_HTML}
 
   function render() {
     if (!dec) return;
+    noteGpuDraw();
     resize();
     const w = canvas.width, h = canvas.height;
     gl.viewport(0, 0, w, h);
@@ -897,9 +906,18 @@ ${PANEL_HTML}
   let stepAccum = 0;
   function frame(now) {
     if (!alive) return;
-    const dt = Math.min(0.05, (now - lastT) / 1000 || 0.016);
+    const dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000 || 0));
     lastT = now;
-    simTime += dt;
+    const coast = inertia.tick(dt);
+    if (coast.moving) {
+      const k = 3.2 / Math.max(canvas.clientHeight, 320);
+      state.yawOff -= coast.x * k;
+      state.pitchOff = clamp(state.pitchOff + coast.y * k, -1.15, 1.15);
+      if (coast.z) state.zoom = clamp(state.zoom * Math.exp(coast.z), ZOOM_MIN, ZOOM_MAX);
+      drs.markInteract();
+      syncUI(); render();
+    }
+    if (state.anim) simTime += dt;
     drs.tick(now);
     if (state.anim && dec && dec.status !== "LOCKED") {
       stepAccum += dt * state.stepRate * 4.0;
@@ -909,7 +927,6 @@ ${PANEL_HTML}
       }
     }
     render();
-    rafId = requestAnimationFrame(frame);
   }
 
   function varWorld(v) {
@@ -1253,7 +1270,20 @@ ${PANEL_HTML}
   updateShowBtn();
   resize();
   render();
-  rafId = requestAnimationFrame((t) => { lastT = t; rafId = requestAnimationFrame(frame); });
+  bindCanvasInertia(canvas, inertia, signal);
+  window.fractalsPerf = { accum: () => ({ n: 0, max: 0 }) };
+  gpuLoop = createGpuLoop({
+    alive: () => alive,
+    frame,
+    shouldHalt: () => gpuIdleReady({
+      drs,
+      animating: !!state.anim,
+      interacting: pointers.size > 0,
+      needsMore: false,
+    }),
+  });
+  bindGpuWake(gpuLoop, host, signal);
+  gpuLoop.start();
 
   return {
     canvas,
@@ -1263,7 +1293,10 @@ ${PANEL_HTML}
     unmount() {
       if (!alive) return;
       alive = false;
-      cancelAnimationFrame(rafId);
+      if (gpuLoop) gpuLoop.stop();
+      inertia.stop();
+      if (window.fractalsPerf) window.fractalsPerf = null;
+      if (window.fractalsInertia === inertia) window.fractalsInertia = null;
       ac.abort();
       clearTimeout(toastTimer);
       hashState.dispose();
@@ -1271,9 +1304,14 @@ ${PANEL_HTML}
         destroyGpu();
         gl.deleteProgram(progNode); gl.deleteProgram(progEdge);
         gl.deleteProgram(progRing); gl.deleteProgram(progBall); gl.deleteProgram(progBg);
-        gl.deleteVertexArray(nodeMesh.vao); gl.deleteVertexArray(ballMesh.vao);
-        gl.deleteVertexArray(edgeMesh.vao); gl.deleteVertexArray(ringV.vao);
-        gl.deleteVertexArray(ringC.vao); gl.deleteVertexArray(ringP.vao);
+        const dropMesh = (m) => {
+          if (!m) return;
+          if (m.buf) gl.deleteBuffer(m.buf);
+          if (m.ibo) gl.deleteBuffer(m.ibo);
+          if (m.vao) gl.deleteVertexArray(m.vao);
+        };
+        dropMesh(nodeMesh); dropMesh(ballMesh); dropMesh(edgeMesh);
+        dropMesh(ringV); dropMesh(ringC); dropMesh(ringP);
         gl.deleteVertexArray(blitVao);
         const lose = gl.getExtension("WEBGL_lose_context");
         if (lose) lose.loseContext();

@@ -316,6 +316,48 @@ html.embed-mode .topbar,
 body.embed-mode .topbar,
 html.embed-mode .vignette,
 body.embed-mode .vignette { display: none !important; }
+.stage .viewer-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.stage .viewer-bar .back-btn { flex: 0 0 auto; }
+.stage .viewer-bar .bar-route {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+}
+.stage .viewer-bar .show-btn { margin-left: auto; flex: 0 0 auto; }
+.stage .entry-switch-wrap {
+  display: flex; align-items: center; margin-left: 0; min-width: 0;
+  flex: 0 1 auto; max-width: min(280px, 42vw); overflow: hidden;
+}
+.stage .entry-switch {
+  width: 100%;
+  max-width: 100%;
+  min-height: 28px;
+  box-sizing: border-box;
+  font: inherit; font-size: 12px; color: #0f0; background: #000;
+  border: 1px solid #0f0; padding: 2px 6px;
+}
+@media (max-width: 1023px) {
+  .stage .entry-switch { min-height: 44px; font-size: 16px; }
+}
+@media (max-width: 640px) {
+  .stage .viewer-bar .bar-route { display: none; }
+  .stage .entry-switch-wrap { max-width: min(210px, 52vw); }
+  .stage .entry-switch { max-width: 100%; }
+}
+.stage .perf-hud {
+  position: absolute; right: 10px; bottom: 10px; z-index: 13;
+  padding: 5px 8px;
+  background: rgba(0, 0, 0, 0.82);
+  border: 1px solid #0f0;
+  color: #0f0;
+  font-family: var(--mono);
+  font-size: 12px;
+  pointer-events: none;
+}
 html.embed-mode .stage .viewer-bar,
 body.embed-mode .stage .viewer-bar { display: none !important; }
 html.embed-mode .stage .panel,

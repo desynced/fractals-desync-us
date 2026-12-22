@@ -3,14 +3,14 @@
  * and embed=1 presentation mode. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { getActiveHashState } from "./hash-state.js?v=38";
-import { scopeFor } from "./math-scope.js?v=38";
-import { mountGuidedTour } from "./guided-tour.js?v=38";
-import { tourPresentationKeys } from "./tour-engine.js?v=38";
+import { getActiveHashState } from "./hash-state.js?v=44";
+import { scopeFor } from "./math-scope.js?v=44";
+import { mountGuidedTour } from "./guided-tour.js?v=44";
+import { tourPresentationKeys } from "./tour-engine.js?v=44";
 
 export const RECIPE_SCHEMA = "fractals.desync.us/recipe/v1";
 export const RECIPE_SCHEMA_VERSION = 1;
-export const RECIPE_VERSION = "v38";
+export const RECIPE_VERSION = "v40";
 
 const ZOOM_BOUNDS = {
   "twin-spiral-kleinian-column": [0.45, 24.0],

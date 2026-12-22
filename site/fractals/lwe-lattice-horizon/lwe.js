@@ -7,12 +7,12 @@
  *   - Multi-pass RGBA16F HDR optical pipeline: reflections, chromatic dispersion, separable bloom, ACES, 32x progressive DoF.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=38";
-import { createHashState } from "../hash-state.js?v=38";
+import { PANEL_HTML } from "./panel.js?v=44";
+import { createHashState } from "../hash-state.js?v=44";
 import {
-  createDrs, nativeDpr, bindStandardHotkeys, exportHiResPNG, stampName,
+  createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, bindStandardHotkeys, exportHiResPNG, stampName,
   toggleFullscreen, injectModePanel, mountChrome, updateHint, GLSL_HEAT, buildLweBasis,
-} from "../engine.js?v=38";
+} from "../engine.js?v=44";
 
 export const PRESETS = [
   { name: "Quantum Horizon",    dualMix: 0.0, sigma: 0.28, skew: 0.45, modQ: 0.65, bloom: 1.05, zoom: 1.00, yaw: 0.14,  pitch: -0.06, focus: 3.4 },
@@ -869,7 +869,9 @@ void main() {
     gl.shaderSource(sh, src);
     gl.compileShader(sh);
     if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-      throw new Error("Shader compile error:\n" + gl.getShaderInfoLog(sh));
+      const log = gl.getShaderInfoLog(sh);
+      gl.deleteShader(sh);
+      throw new Error("Shader compile error:\n" + log);
     }
     return sh;
   }
@@ -880,11 +882,14 @@ void main() {
     gl.attachShader(prog, vs);
     gl.attachShader(prog, fs);
     gl.linkProgram(prog);
-    gl.deleteShader(vs);
-    gl.deleteShader(fs);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      gl.deleteProgram(prog);
       throw new Error("Program link error:\n" + gl.getProgramInfoLog(prog));
     }
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
     return prog;
   }
 
@@ -990,6 +995,9 @@ void main() {
     return nativeDpr(state.qual, { highCap: 1.75, autoCap: 1.35 }) * drs.scale();
   }
   const drs = createDrs({ isAuto: () => state.qual === 0, dragScale: 0.58 });
+  bindSliderScale(drs, host, signal, () => { resetAccum(); render(false); });
+  let gpuLoop = null;
+  const inertia = createCameraInertia();
   let visMode = 0, heatOn = false, chrome = null;
 
   function resetAccum() {
@@ -1045,6 +1053,7 @@ void main() {
   let keepSize = false;
   function render(stepSample = false) {
     if (!alive || !progMarch) return;
+    noteGpuDraw();
     if (!keepSize) resize();
 
     const writeIdx = 1 - accumRead;
@@ -1136,8 +1145,18 @@ void main() {
 
   let lastT = performance.now();
   function frame(now) {
+    const dtInertia = Math.min(Math.max((now - lastT) / 1000, 0), 0.1);
+    const coast = inertia.tick(dtInertia);
+    if (coast.moving) {
+      state.yawOff += coast.x * 0.0045;
+      state.pitchOff = clamp(state.pitchOff + coast.y * 0.0040, -1.1, 1.1);
+      if (coast.z) state.zoom = clamp(state.zoom * Math.exp(coast.z), ZOOM_MIN, ZOOM_MAX);
+      resetAccum();
+      render(false);
+    }
     const dt = clamp((now - lastT) / 1000, 0, 0.1);
     lastT = now;
+    drs.tick(now);
     let moved = false, zoomKey = false;
     if (keysHeld.has("ArrowUp")) {
       if (state.mode === 1) { state.zFree += 1.6 * dt; }
@@ -1163,7 +1182,6 @@ void main() {
       drs.markSettle();
       render(true);
     }
-    if (alive) rafId = requestAnimationFrame(frame);
   }
 
   // Pointer orbit & pinch-zoom
@@ -1227,9 +1245,11 @@ void main() {
     e.preventDefault();
     const factor = Math.exp(-e.deltaY * 0.0014);
     state.zoom = clamp(state.zoom * factor, ZOOM_MIN, ZOOM_MAX);
+    drs.markInteract();
     syncUI();
     resetAccum();
     render(false);
+    drs.markSettle();
   }, { passive: false });
 
   bindStandardHotkeys({
@@ -1552,7 +1572,20 @@ void main() {
   updateShowBtn();
   resize();
   render(false);
-  rafId = requestAnimationFrame((t) => { lastT = t; if (alive) rafId = requestAnimationFrame(frame); });
+  bindCanvasInertia(canvas, inertia, signal);
+  window.fractalsPerf = { accum: () => ({ n: sampleCount, max: MAX_SAMPLES }) };
+  gpuLoop = createGpuLoop({
+    alive: () => alive,
+    frame,
+    shouldHalt: () => gpuIdleReady({
+      drs,
+      animating: !!(state.anim && state.speed > 0 && state.mode === 0),
+      interacting: dragging || keysHeld.size > 0,
+      needsMore: sampleCount < MAX_SAMPLES,
+    }),
+  });
+  bindGpuWake(gpuLoop, host, signal);
+  gpuLoop.start();
 
   return {
     canvas,
@@ -1562,7 +1595,10 @@ void main() {
     unmount() {
       if (!alive) return;
       alive = false;
-      cancelAnimationFrame(rafId);
+      if (gpuLoop) gpuLoop.stop();
+      inertia.stop();
+      if (window.fractalsPerf) window.fractalsPerf = null;
+      if (window.fractalsInertia === inertia) window.fractalsInertia = null;
       ac.abort();
       clearTimeout(toastTimer);
       hashState.dispose();

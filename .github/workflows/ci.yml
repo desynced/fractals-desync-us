@@ -22,12 +22,14 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install NumPy
-        run: python3 -m pip install --disable-pip-version-check numpy
+        run: python3 -m pip install --disable-pip-version-check numpy==2.2.3
       - name: Run JS regression tests
         run: |
           for f in work/test_*.mjs; do
             node "$f"
           done
+      - name: Run CLI verify profile quick
+        run: node cli/fractals-cli.mjs verify --profile quick --json
       - name: Run independent Python reference verifier
         run: python3 notebooks/verify_reference.py
       - name: Run independent F_p^2 isogeny cross-check

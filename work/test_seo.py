@@ -243,22 +243,24 @@ def main():
 
     redirects = open(os.path.join(SITE, "_redirects"), encoding="ascii").read().splitlines()
     splat = None
-    robots_rule = None
-    sitemap_rule = None
+    self_redirects = []
     for i, line in enumerate(redirects):
         stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
         if stripped.startswith("/*"):
             splat = i
-        if stripped.startswith("/robots.txt "):
-            robots_rule = i
-        if stripped.startswith("/sitemap.xml "):
-            sitemap_rule = i
-    if robots_rule is None or sitemap_rule is None or splat is None:
-        errors += fail("_redirects must list robots.txt and sitemap.xml before the splat fallback")
-    elif not (robots_rule < splat and sitemap_rule < splat):
-        errors += fail("_redirects SEO passthroughs must appear before /* fallback")
+        parts = stripped.split()
+        if len(parts) >= 2 and parts[0] == parts[1] and parts[0] in ("/robots.txt", "/sitemap.xml"):
+            self_redirects.append(stripped)
+    if not os.path.isfile(os.path.join(SITE, "robots.txt")) or not os.path.isfile(os.path.join(SITE, "sitemap.xml")):
+        errors += fail("site/robots.txt and site/sitemap.xml must exist as static files")
+    elif self_redirects:
+        errors += fail("_redirects must not contain self-referencing robots.txt or sitemap.xml rules")
+    elif splat is None:
+        errors += fail("_redirects must keep the /* SPA fallback after static files")
     else:
-        print("PASS _redirects serves robots.txt and sitemap.xml before the SPA fallback")
+        print("PASS static robots.txt and sitemap.xml are present without self-redirect rules")
 
     if errors:
         print("FAIL %d SEO checks" % errors)

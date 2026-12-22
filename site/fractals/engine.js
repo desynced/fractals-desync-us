@@ -4,9 +4,9 @@
  * and a 5-second 30fps loop recorder. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=37";
-import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=37";
-import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=37";
+import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=38";
+import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=38";
+import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=38";
 
 export const ASSET_V = "35";
 export { prefersReducedMotion };
@@ -756,7 +756,9 @@ export function updateHint(host) {
     "<kbd>C</kbd> copy link / <kbd>S</kbd> save PNG / <kbd>P</kbd> projector / <kbd>Esc</kbd> index";
 }
 
-/* 3x3 helpers for LWE spectral norm (largest singular value). */
+/* 3x3 helpers for LWE operator norms.
+ * Raymarching uses the Frobenius bound ||B||_2 <= ||B||_F.
+ * Power iteration estimates the spectral norm for telemetry only. */
 export function mat3Mul(a, b) {
   const o = new Array(9);
   for (let c = 0; c < 3; c++) {
@@ -769,6 +771,10 @@ export function mat3Mul(a, b) {
 
 export function mat3Transpose(a) {
   return [a[0], a[3], a[6], a[1], a[4], a[7], a[2], a[5], a[8]];
+}
+
+export function frobeniusNorm(m) {
+  return Math.hypot(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8]) * (1 + 1e-12);
 }
 
 export function largestSingularValue(m) {
@@ -819,8 +825,10 @@ export function buildLweBasis(s) {
   const Binv = mat3Mul(Linv, Uinv);
   return {
     B, Binv,
-    specB: largestSingularValue(B),
-    specBinv: largestSingularValue(Binv),
+    specB: frobeniusNorm(B),
+    specBinv: frobeniusNorm(Binv),
+    specBPower: largestSingularValue(B),
+    specBinvPower: largestSingularValue(Binv),
   };
 }
 

@@ -2,23 +2,23 @@
  * cascade. Exact roots-of-unity evaluations and FRI butterfly folds from fri.js.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=37";
-import { createHashState } from "../hash-state.js?v=37";
+import { PANEL_HTML } from "./panel.js?v=38";
+import { createHashState } from "../hash-state.js?v=38";
 import {
   createDrs, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=37";
+} from "../engine.js?v=38";
 import {
   DOMAIN_SIZES, BLOWUPS, DEFAULT_N, DEFAULT_B, DEFAULT_SEED, DEFAULT_QUERY_SEED,
   DEFAULT_FRAUD_INDEX, DEFAULT_ALPHA_PHASE, DEFAULT_FRAUD_AMP, QUERY_COUNT,
   nFromIndex, bFromIndex, foldRounds, buildInstance, queryPath,
   telemetry, cAbs, complexMean, friCsv,
-} from "./fri.js?v=37";
+} from "./fri.js?v=38";
 
 export const VIEW_PRESETS = [
   { name: "Honest Codeword", nIdx: 1, bIdx: 1, highDegree: false, fraudOn: false, cam: 0, foldFocus: 0 },
-  { name: "1-Bit Fraud Shock", nIdx: 1, bIdx: 1, highDegree: false, fraudOn: true, cam: 0, foldFocus: 0 },
+  { name: "Single-Leaf Corruption", nIdx: 1, bIdx: 1, highDegree: false, fraudOn: true, cam: 0, foldFocus: 0 },
   { name: "High-Degree Cheat", nIdx: 1, bIdx: 1, highDegree: true, fraudOn: false, cam: 0, foldFocus: 0 },
   { name: "Deep Blowup (1/8)", nIdx: 1, bIdx: 2, highDegree: false, fraudOn: false, cam: 0, foldFocus: 0 },
   { name: "Apex Constant View", nIdx: 1, bIdx: 1, highDegree: false, fraudOn: false, cam: 1, foldFocus: 5 },
@@ -578,7 +578,7 @@ export function mount(host, opts = {}) {
   <button class="bar-btn show-btn" id="showBtn" type="button" aria-controls="panel">[ controls ]</button>
 </div>
 ${PANEL_HTML}
-<div class="math-hud" id="mathHud" hidden>Complex roots-of-unity FRI demo, not a finite-field STARK protocol. Apex std is a deterministic constant check, not Merkle / Fiat-Shamir verification.</div>
+<div class="math-hud" id="mathHud" hidden>Complex roots-of-unity FRI demo, not a finite-field STARK protocol. Apex std is a deterministic constant check, not Merkle / Fiat-Shamir verification. Discrepancy is an oracle-reference teaching diagnostic; a real FRI verifier does not hold the honest polynomial.</div>
 <div class="toast" role="status" aria-live="polite"></div>
 <div class="error" hidden></div>`;
   host.insertAdjacentHTML("beforeend", MARKUP);
@@ -1351,7 +1351,7 @@ ${PANEL_HTML}
     bindRange("foldFocus", (v) => { state.foldFocus = Math.round(v); });
     on($("arcToggle"), "change", () => { state.butterflies = $("arcToggle").checked; uploadScene(); syncUI(); });
     on($("queryToggle"), "change", () => { state.queriesOn = $("queryToggle").checked; uploadScene(); syncUI(); });
-    on($("fraudBtn"), "click", () => { injectFraud(); toast(state.fraudOn ? "Injected 1-bit fraud" : "Fraud toggled off"); });
+    on($("fraudBtn"), "click", () => { injectFraud(); toast(state.fraudOn ? "Injected single-leaf evaluation corruption" : "Corruption toggled off"); });
     on($("clearBtn"), "click", () => { clearFraud(); toast("Honest codeword restored"); });
     on($("polyBtn"), "click", () => { newPoly(); toast("New polynomial"); syncUI(); });
     on($("queryBtn"), "click", () => { newQueries(); toast("New queries"); syncUI(); });

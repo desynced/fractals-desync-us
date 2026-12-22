@@ -384,9 +384,21 @@ function dot4(a, b) {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
 }
 
+/* Schematic MAYO mix width 2 - w. This is a continuous readout, not an
+ * algebraic subspace dimension: dim cannot be 1.5. */
 export function mayoOilDim(whip) {
   const w = Math.min(1, Math.max(0, Number(whip) || 0));
   return 2 - w;
+}
+
+export function schematicOilWidth(whip) {
+  return mayoOilDim(whip);
+}
+
+/* True integer dimension of the verified hidden Oil subspace. The whip is
+ * Oil-preserving, so the isotropic Oil plane remains 2-dimensional. */
+export function oilDimInteger() {
+  return 2;
 }
 
 /* Hidden Oil subspace U = T^{-1}(Oil). Returns the Frobenius norm of the
@@ -447,6 +459,8 @@ export function telemetry(theta, whip, vinegar) {
     mqDegree: rk.degree,
     mqRank: rk.rank,
     oilDim: mayoOilDim(whip),
+    schematicOilWidth: schematicOilWidth(whip),
+    oilDimInteger: oilDimInteger(),
     linearResidual: sol.residual,
     oilSolve: sol.o,
   };
@@ -467,11 +481,13 @@ export function uovCsv(opts) {
     "# public |M_OO| is the fixed-coordinate Oil-Oil block",
     "# ||U^T M_pub U|| is the transformed hidden Oil subspace restriction",
     "# U = S^{-1}(Oil); the hidden restriction stays 0 under secret twist",
+    "# schematic Oil width is 2 - whip and is not an algebraic dimension",
+    "# dim(O) is the integer dimension of the verified hidden Oil subspace",
     "# twist " + twist,
     "# whip " + whip,
     "# version " + ver,
-    "twist,whip,M_OO_secret,M_OO_public,U_Mpub_U,P_oil",
-    [twist, whip, tel.secretMOO, tel.publicMOO, tel.hiddenMOO, tel.oilResidual].join(","),
+    "twist,whip,M_OO_secret,M_OO_public,U_Mpub_U,P_oil,schematic_oil_width,dim_O",
+    [twist, whip, tel.secretMOO, tel.publicMOO, tel.hiddenMOO, tel.oilResidual, tel.schematicOilWidth, tel.oilDimInteger].join(","),
   ];
   return lines.join("\n") + "\n";
 }

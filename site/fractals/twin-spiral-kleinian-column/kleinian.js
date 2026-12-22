@@ -7,13 +7,13 @@
  * Port of Joseph Ball's Shadertoy (Common + Buffer A + Image). MIT, (c) 2026 Joseph Ball.
  * Shadertoy's Buffer A texel state and bitmap HUD are replaced by JS state + HTML controls.
  */
-import { PANEL_HTML } from "./panel.js?v=37";
-import { createHashState } from "../hash-state.js?v=37";
+import { PANEL_HTML } from "./panel.js?v=38";
+import { createHashState } from "../hash-state.js?v=38";
 import {
   createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=37";
+} from "../engine.js?v=38";
 
 export const VIEW_PRESETS = [
   { name: "Full Composition", center: [0.0, 0.0], zoom: 1.0 },
@@ -248,7 +248,7 @@ vec3 evaluateFractal(vec2 p, float t, bool stipOn, float palShift) {
             float phase    = tierBias + 0.44 * (1.0 - up) + 0.26 * rim - 0.18 * (dp.x * dp.x) / (R * R)
                            + 0.03 * sin(t * 0.55 - fk * 0.55);
 
-            // Stippled sandblasted grain from Layer 2 hyperbolic orbit modulation
+            // Kleinian-inspired procedural hyperbolic stipple, not Mobius orbit iteration
             float grain = stipOn ? hyperbolicStipple(p * (1.4 + 0.18 * fk), t) * uStipStrength : 0.0;
             vec3  col   = sampleCyclicPalette(phase + grain * 0.055 + palShift);
 

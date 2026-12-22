@@ -3,17 +3,17 @@
  * Oil subspace. Analytic gradients, clamped Newton / bisection hits,
  * and Entry 10 silhouette lighting. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=37";
-import { createHashState } from "../hash-state.js?v=37";
+import { PANEL_HTML } from "./panel.js?v=38";
+import { createHashState } from "../hash-state.js?v=38";
 import {
   createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=37";
+} from "../engine.js?v=38";
 import {
   CENTRAL, twistMatrix, mat4Inverse, mat4Vec, telemetry, formatSci,
   linearOilSystem, solveOil2, publicFromSecret, embedSlice, uovCsv,
-} from "./math.js?v=37";
+} from "./math.js?v=38";
 
 export const VIEW_PRESETS = [
   { name: "Public Key (Twisted)", twist: 1.08, vinegar: 0.46, vAnchor: 0.18, whip: 0.00, reveal: false, q3: true, dist: 6.85, yaw: 0.74, pitch: 0.36, zoom: 1.00 },
@@ -908,7 +908,8 @@ void main() {
       "   |P(o)| " + formatSci(tel.oilResidual) +
       "   MQ degree " + tel.mqDegree +
       "   rank " + tel.mqRank +
-      "   Oil dim " + tel.oilDim.toFixed(2) +
+      "   schematic Oil width " + tel.schematicOilWidth.toFixed(2) +
+      "   dim(O) " + tel.oilDimInteger +
       "   linear residual " + formatSci(tel.linearResidual);
   }
 
@@ -1295,7 +1296,8 @@ void main() {
         "  |P(o)| " + formatSci(tel.oilResidual) +
         "  MQ deg " + tel.mqDegree +
         "  rank " + tel.mqRank +
-        "  Oil dim " + tel.oilDim.toFixed(2);
+        "  schematic Oil width " + tel.schematicOilWidth.toFixed(2) +
+        "  dim(O) " + tel.oilDimInteger;
     },
   });
   chrome.setTelemetry(true);

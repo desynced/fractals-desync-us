@@ -47,6 +47,15 @@ export const TOURS = {
       {
         hash: "v=2",
         caption: "Where does the twin spiral meet the column base, and which structures survive in the lower valley?",
+        check: {
+          prompt: "Predict: in the Lower Valley view, does the twin spiral detach from the column base?",
+          choices: [
+            "No: the same composition remains; the camera frames the lower valley and core",
+            "Yes: v=2 replaces the column with an independent Julia set",
+            "The lower valley appears only after the Julia seed jumps",
+          ],
+          reveal: "v=2 is the Lower Valley and Core camera, center (0, -0.195) at zoom 1.85. The twin Julia spirals and stacked-disc column are unchanged; only the framing moves to the column base. The stipple is Kleinian-inspired procedural hyperbolic geometry paired with quadratic Julia iteration, not Mobius orbit iteration.",
+        },
       },
       {
         hash: "v=1&z=2.4&st=0",
@@ -71,6 +80,15 @@ export const TOURS = {
       {
         hash: "v=0",
         caption: "How does the Henon warp organize the continuous atanh plus z^2 iteration across the full totem?",
+        check: {
+          prompt: "Predict: does the Henon warp act on the plane before the atanh plus z^2 iteration?",
+          choices: [
+            "Yes: the Henon map warps the domain, then z <- gain * atanh(beta z) - z^2 + c is iterated",
+            "No: the Henon map is only a palette transform",
+            "The totem is a loaded mesh with no iteration",
+          ],
+          reveal: "The live map first applies the Henon domain warp, then iterates the continuous atanh plus z^2 step. v=0 is the Full Totem camera on that field.",
+        },
       },
       {
         hash: "v=1",
@@ -88,6 +106,15 @@ export const TOURS = {
       {
         hash: "v=3",
         caption: "Where is finite-time Lyapunov stretch largest once the atanh Jacobian is painted?",
+        check: {
+          prompt: "Predict: on the Lyapunov Warp preset, what does the shader paint?",
+          choices: [
+            "Finite-time Lyapunov stretch of the same warped atanh plus z^2 orbit",
+            "A second independent Julia set",
+            "Only the branch-cut markers, with stretch hidden",
+          ],
+          reveal: "v=3 is Lyapunov Warp. Hash decode turns viz on and sets Henon warp to 0.58. The shader paints finite-time Lyapunov stretch of the same iteration, largest where that stretch is largest.",
+        },
       },
       {
         hash: "v=2&cu=1",
@@ -112,6 +139,15 @@ export const TOURS = {
       {
         hash: "v=0",
         caption: "Which recursive folds read as nave architecture when the metallic Mandelbox is viewed down the cathedral axis?",
+        check: {
+          prompt: "Predict: looking down the cathedral axis, are the nave walls Mandelbox folds?",
+          choices: [
+            "Yes: recursive box and sphere folds read as the nave architecture",
+            "No: the nave is a loaded CAD mesh",
+            "The walls are a 2D Mandelbrot extrusion",
+          ],
+          reveal: "v=0 is Cathedral Nave. The live image is a raymarch of the Mandelbox distance estimator, with box folds and sphere folds.",
+        },
       },
       {
         hash: "v=3&mt=1",
@@ -129,11 +165,29 @@ export const TOURS = {
       {
         hash: "v=0&tw=0.85",
         caption: "When fold twist is raised, which cavern walls bend while the raymarch step stays clamped?",
+        check: {
+          prompt: "Predict: raising fold twist to 0.85 changes which part of the raymarch?",
+          choices: [
+            "It rotates the fold, bending cavern walls, while the step size stays clamped",
+            "It disables the Mandelbox recurrence",
+            "It only changes bloom, with walls unmoved",
+          ],
+          reveal: "Twist applies a per-iteration rotation of the fold. The raymarch step is scaled by 0.88 / (1 + abs(twist) * 1.35), so the step stays clamped. That clamp mitigates overshoot and does not automatically establish a globally conservative distance estimator.",
+        },
       },
       {
         hash: "v=2",
         mode: 1,
         caption: "In MATH mode, how does fold depth vary through the recursive lattice walls?",
+        check: {
+          prompt: "Predict: in MATH mode, what do the false-color bands on the Deep Lattice walls mark?",
+          choices: [
+            "Fold-depth and trap metrics of the Mandelbox estimator",
+            "Only the metallic ART palette",
+            "WebGL sample noise",
+          ],
+          reveal: "MATH mode paints a fold and trap metric ramp. v=2 is the Deep Lattice camera on the same Mandelbox estimator.",
+        },
       },
     ],
   },
@@ -144,6 +198,15 @@ export const TOURS = {
       {
         hash: "v=0",
         caption: "What 3D silhouette remains when the 4D quaternion Julia set is sliced at the default W value?",
+        check: {
+          prompt: "Predict: the default sculpture is which object?",
+          choices: [
+            "One 3D hyperplane slice of the 4D quaternion Julia set at the default W",
+            "A 2D Mandelbrot set",
+            "A loaded triangle mesh",
+          ],
+          reveal: "Default W is 0. The viewer raymarches one 3D slice of the recurrence q <- q^2 + c. The shader update dq = 2.0 * qMul(q, dq) is a scalar derivative-growth bound, not the exact noncommutative derivative Df_q[h] = qh + hq. v=0 is the Hero Sculpture camera.",
+        },
       },
       {
         hash: "w=0.35",
@@ -161,11 +224,29 @@ export const TOURS = {
       {
         hash: "xw=0.9&yw=0.6",
         caption: "Which features rotate into view after XW and YW hyperplane turns of the 4D seed?",
+        check: {
+          prompt: "Predict: XW and YW turns change what before the slice?",
+          choices: [
+            "They apply 4D Givens rotations of the seed and slice frame",
+            "They change only the 2D Mandelbrot c value",
+            "They only recolor the chrome material",
+          ],
+          reveal: "rotXW and rotYW are 4D hyperplane rotations applied before the W-slice. The recurrence remains q <- q^2 + c.",
+        },
       },
       {
         hash: "v=1&ab=1.2",
         mode: 1,
         caption: "In MATH mode, where does stronger Beer-Lambert absorption darken the crystal core?",
+        check: {
+          prompt: "Predict: in MATH mode with absorb 1.2, does Beer-Lambert still darken the ART crystal core?",
+          choices: [
+            "No: MATH paints a trap and potential metric; Beer-Lambert darkening is an ART interior effect",
+            "Yes: MATH uses the same Beer-Lambert path as ART",
+            "Absorption deletes the Julia set",
+          ],
+          reveal: "Beer-Lambert absorption runs in ART when absorb > 0. MATH mode paints a trap and potential metric ramp and skips that ART absorption path. ab=1.2 still sets the absorb uniform, and v=1 is the Crystal Core camera.",
+        },
       },
     ],
   },
@@ -176,6 +257,15 @@ export const TOURS = {
       {
         hash: "v=0",
         caption: "Which inversion spheres dominate the infinite nave during the default autopilot flight?",
+        check: {
+          prompt: "Predict: in the Infinite Nave, what dominates the near field?",
+          choices: [
+            "Large inversion spheres of the Apollonian gasket along the tunnel",
+            "A single Euclidean cube",
+            "A 2D circle packing only",
+          ],
+          reveal: "v=0 is Infinite Nave. Default flight is autopilot. The live tunnel is iterated sphere inversion.",
+        },
       },
       {
         hash: "v=1",
@@ -193,11 +283,29 @@ export const TOURS = {
       {
         hash: "v=2",
         caption: "What happens to sphere scale as the flight approaches the far inversion throat?",
+        check: {
+          prompt: "Predict: toward the Deep Singularity throat, what happens to nested sphere scale?",
+          choices: [
+            "Nested inverted spheres shrink as accumulated inversion scale grows",
+            "Spheres grow without bound",
+            "The gasket becomes a flat plane",
+          ],
+          reveal: "v=2 is Deep Singularity. Sphere inversion produces smaller nested spheres, and the viewer tracks the accumulated inversion scale.",
+        },
       },
       {
         hash: "v=1",
         mode: 1,
         caption: "In MATH mode, which inversion edges stay crisp in the prism vault diagnostic view?",
+        check: {
+          prompt: "Predict: in MATH mode, which edges stay crisp?",
+          choices: [
+            "Inversion-scale false-color edges, with fog and bloom skipped",
+            "Only ART glass reflections",
+            "WebGL sample noise",
+          ],
+          reveal: "MATH false-colors accumulated inversion scale and skips fog washout so diagnostic edges stay readable. v=1 is the Prism Vault camera.",
+        },
       },
     ],
   },
@@ -208,6 +316,15 @@ export const TOURS = {
       {
         hash: "v=0",
         caption: "How do Picard-style PSL(2, Z[i]) identifications organize the arch nave in H^3?",
+        check: {
+          prompt: "Predict: the Arch Nave is folded by which group?",
+          choices: [
+            "Picard-style PSL(2, Z[i]) identifications in H^3",
+            "A Euclidean cubic lattice only",
+            "The extruded PSL(2, Z) modular slice",
+          ],
+          reveal: "Default group is 0, Picard-style PSL(2, Z[i]). v=0 is Arch Nave, with default cusp height 0.52.",
+        },
       },
       {
         hash: "v=1&cu=0.88",
@@ -225,11 +342,29 @@ export const TOURS = {
       {
         hash: "v=3&g=1&cu=0.46",
         caption: "Which walls remain after the view switches to the extruded PSL(2, Z) modular slice?",
+        check: {
+          prompt: "Predict: v=3 with g=1 shows which honeycomb?",
+          choices: [
+            "The extruded PSL(2, Z) modular slice",
+            "The Picard PSL(2, Z[i]) nave unchanged",
+            "A Euclidean grid with no hyperbolic metric",
+          ],
+          reveal: "g=1 selects the PSL(2, Z) slice. v=3 is Modular Slice, and cu=0.46 is the cusp height on that preset.",
+        },
       },
       {
         hash: "v=4&cu=0.98",
         mode: 1,
         caption: "In MATH mode, how do fold depth, cusp height, and the 1/z metric paint the Ford field?",
+        check: {
+          prompt: "Predict: MATH mode on the Ford Field paints what?",
+          choices: [
+            "Fold depth, cusp height, and the 1/z metric, with Ford-sphere masks",
+            "Only the ART palette",
+            "WebGL sample count",
+          ],
+          reveal: "MATH mixes fold depth, cusp height, the 1/z metric, and Ford masks. v=4 is Ford Field with cu=0.98.",
+        },
       },
     ],
   },
@@ -268,6 +403,15 @@ export const TOURS = {
       {
         hash: "sig=0.92&sk=1.2&mq=0.85",
         caption: "Attack: when both sigma and basis skew are large, which nearest-site decisions become ambiguous?",
+        check: {
+          prompt: "Predict: with sigma 0.92 and skew 1.2, which decisions become ambiguous?",
+          choices: [
+            "Nearest-site Voronoi decisions near cell boundaries",
+            "None: det(B) = 1 keeps every nearest-site decision exact",
+            "The dual Fourier view appears automatically",
+          ],
+          reveal: "Large hashed error and basis skew make Voronoi nearest-site decisions ambiguous near cell boundaries. det(B) remains 1. 3D geometric lattice intuition is NOT a security estimate for production high-dimensional LWE.",
+        },
       },
       {
         hash: "pr=2&sig=0.18&sk=1.65&bb=1",
@@ -280,7 +424,7 @@ export const TOURS = {
             "Yes: Babai is always exact for any unimodular basis",
             "Babai ignores the basis and rounds in Euclidean coordinates only",
           ],
-          reveal: "Babai uses B^{-1} and coordinate rounding. On a skewed basis that rounding can miss the true nearest lattice site. MATH mode overlays that disagreement.",
+          reveal: "Babai-style rounding uses B^{-1} and lattice-coordinate rounding. That fast approximation is not exact Euclidean closest-vector CVP on a skewed basis, so it can miss the true nearest lattice site. MATH mode overlays that disagreement. The live shear has real det(B) = 1; that is distinct from an integer unimodular basis change and from finite-field LWE over Z_q.",
         },
       },
       {
@@ -306,6 +450,15 @@ export const TOURS = {
       {
         hash: "v=0",
         caption: "What filament structure appears in the delay-coordinate plot of the Mackey-Glass DDE?",
+        check: {
+          prompt: "Predict: the default silk is which system?",
+          choices: [
+            "Mackey-Glass, plotted in delay coordinates (x(t), x(t-tau), x(t-2 tau))",
+            "The Ikeda ribbon",
+            "A static triangle mesh",
+          ],
+          reveal: "v=0 is Mackey-Glass Silk. Default tau is 1.85. Trajectory integration runs on the CPU; the GPU renders the history buffer. RK4 staging uses a fixed quantized delay, not 4th-order DDE convergence across continuous delays.",
+        },
       },
       {
         hash: "v=1&tau=1.15&g=1&dmp=0.88",
@@ -323,11 +476,29 @@ export const TOURS = {
       {
         hash: "v=2&tau=2.2&g=1.18&dmp=0.74",
         caption: "Which loops open or close when the sine-delay embedding uses a longer tau?",
+        check: {
+          prompt: "Predict: the sine-delay vortex with tau 2.20 changes what?",
+          choices: [
+            "The delayed sine dynamics and the delay-coordinate loops",
+            "Only the palette",
+            "The renderer from WebGL to Canvas 2D",
+          ],
+          reveal: "v=2 is Sine-Delay Vortex. tau=2.20 is the delay of that integrated system, plotted in delay coordinates.",
+        },
       },
       {
         hash: "v=3&tau=1.55&g=1.1&dmp=0.92",
         mode: 1,
         caption: "In MATH mode, where do velocity and curvature peak along the double-scroll filaments?",
+        check: {
+          prompt: "Predict: MATH mode colors filaments by what?",
+          choices: [
+            "Velocity and curvature of the integrated orbit, weighted by log density",
+            "Only palette cycling",
+            "WebGL sample noise",
+          ],
+          reveal: "MATH mixes velocity into cyan and curvature into orange-red, weighted by log density. v=3 is Double-Scroll Filaments.",
+        },
       },
     ],
   },
@@ -351,6 +522,15 @@ export const TOURS = {
       {
         hash: "p=1&lz=0&sr=2.4",
         caption: "How many steps does the non-lazy walk need before TV(t) drops across this expander?",
+        check: {
+          prompt: "Predict: with lz=0, does TV(t) drop faster than a lazy walk?",
+          choices: [
+            "Yes: the non-lazy walk mixes faster as mass leaves the Dirac node",
+            "No: laziness is required for any mixing",
+            "TV stays 1 forever on this expander",
+          ],
+          reveal: "p=1 is prime 1019. After a Dirac impulse at j=1728, non-lazy TV falls from about 0.99; by step 11 TV is about 0.48. A lazy walk with lz=0.72 stays much higher at the same step. sr=2.4 only changes animation speed.",
+        },
       },
       {
         hash: "p=1&lz=0.72&sr=0.6",
@@ -369,6 +549,15 @@ export const TOURS = {
         hash: "p=2&lz=0.18",
         mode: 1,
         caption: "In MATH mode, which nodes sit farthest from the Aut-weighted stationary law pi(j)?",
+        check: {
+          prompt: "Predict: MATH mode on p=2 colors nodes by what?",
+          choices: [
+            "Log walk mass, which can be compared with Aut-weighted pi(j)",
+            "Only the ART palette",
+            "Euclidean distance from the camera",
+          ],
+          reveal: "p=2 is prime 1787. MATH false-colors log walk mass. The stationary law is pi(j) proportional to 1/|Aut|. Nodes farthest from pi are those whose current mass still differs most from that law.",
+        },
       },
     ],
   },
@@ -392,15 +581,42 @@ export const TOURS = {
       {
         hash: "v=2&c=-0.22",
         caption: "How does the cavity close into a compact pillow when C is negative?",
+        check: {
+          prompt: "Predict: at C = -0.22, what happens to the cavity?",
+          choices: [
+            "The level set I = C closes into a compact pillow",
+            "The Cayley pinch remains an open cone",
+            "The surface becomes a plane",
+          ],
+          reveal: "v=2 is Closed Pillow with C = -0.22. The clipped level set I = C is compact.",
+        },
       },
       {
         hash: "v=1&c=0.203",
         caption: "Which Fibonacci trace-map escape bands appear on the quasicrystal cavity surface?",
+        check: {
+          prompt: "Predict: at C = 0.203, what paints the cavity surface?",
+          choices: [
+            "Fibonacci trace-map escape and stretch of T(x,y,z) = (y, z, 2yz - x)",
+            "A loaded texture atlas",
+            "Mandelbox folds",
+          ],
+          reveal: "The tour hash c=0.203 sits on the quasicrystal cavity. Surface hits iterate the Fibonacci trace map, which preserves I, and accumulate stretch and escape.",
+        },
       },
       {
         hash: "v=3&c=0.45",
         mode: 1,
         caption: "In MATH mode, where is local Lyapunov stretch largest in the deep throat?",
+        check: {
+          prompt: "Predict: MATH mode in the deep throat paints what?",
+          choices: [
+            "Local Lyapunov stretch of the surface-tangent Jacobian",
+            "Only ceramic glass lighting",
+            "WebGL sample noise",
+          ],
+          reveal: "MATH false-colors local Lyapunov stretch. v=3 zooms the deep throat at C = 0.45.",
+        },
       },
     ],
   },
@@ -424,15 +640,42 @@ export const TOURS = {
       {
         hash: "v=1&t=14&sd=1&dec=0",
         caption: "What changes in residual weight as t approaches the t = 14 threshold edge?",
+        check: {
+          prompt: "Predict: at t = 14 with seed 1, does min-sum still lock on this live preset?",
+          choices: [
+            "Yes: this seed still locks, but residual takes more iterations than t = 6",
+            "No: every t = 14 error stalls with a nonzero residual",
+            "The decoder ignores t and always locks in one step",
+          ],
+          reveal: "Live n = 101, min-sum, seed 1, t = 14 locks with residual 0 after 14 iterations. t = 6 seed 3 locks in 2. Other seeds at t = 14 can stall. t = 14 is the threshold-edge preset, not an automatic failure.",
+        },
       },
       {
         hash: "v=2&t=28&sd=4&dec=0",
         caption: "Past threshold, which Tanner-ring checks remain unsatisfied after the decoder stalls?",
+        check: {
+          prompt: "Predict: at t = 28 seed 4, what remains after the decoder stalls?",
+          choices: [
+            "Unsatisfied Tanner checks and a nonzero residual syndrome",
+            "A guaranteed lock with residual 0",
+            "An empty ring with no checks",
+          ],
+          reveal: "Live chaos preset t = 28 seed 4: after 48 min-sum iterations residual weight stays 41. Checks remain unsatisfied.",
+        },
       },
       {
         hash: "v=4&t=28&sd=4&dec=0&cam=1",
         mode: 2,
         caption: "In DEBUG mode, how does the unsatisfied-check heatmap mark the stalled decode?",
+        check: {
+          prompt: "Predict: DEBUG heatmap marks what on the stalled decode?",
+          choices: [
+            "Unsatisfied-check counts on the Tanner nodes",
+            "Only camera height",
+            "Palette cycling",
+          ],
+          reveal: "DEBUG paints unsatisfied-check counts. cam=1 is the top circulant camera. t=28 seed 4 is still the stalled chaos decode.",
+        },
       },
     ],
   },
@@ -457,9 +700,9 @@ export const TOURS = {
       },
       {
         hash: "v=1&fr=1&hd=0",
-        caption: "Attack: how does a single corrupted leaf enter the folding tower after 1-bit fraud is injected?",
+        caption: "Attack: how does a single corrupted leaf enter the folding tower after single-leaf evaluation corruption is injected?",
         check: {
-          prompt: "Predict: a 1-bit leaf fraud stays local, or propagates through later butterflies?",
+          prompt: "Predict: a single-leaf evaluation corruption stays local, or propagates through later butterflies?",
           choices: [
             "It propagates: later folds mix the corrupted leaf into the tower",
             "It stays isolated on one leaf forever",
@@ -471,11 +714,29 @@ export const TOURS = {
       {
         hash: "v=1&fr=1&cam=1&ff=5",
         caption: "Attack: does that high-frequency residual survive to the apex and trigger REJECT?",
+        check: {
+          prompt: "Predict: does the single-leaf corruption residual survive to the apex and trigger REJECT?",
+          choices: [
+            "Yes: the apex is not constant, so apex std exceeds 1e-11 and the lamp is REJECT",
+            "No: five folds average the fraud away and the lamp is ACCEPT",
+            "REJECT needs a failed Merkle opening; the apex lamp stays ACCEPT",
+          ],
+          reveal: "Live preset v=1 with fr=1 uses N=128, B=4, and default single-leaf evaluation corruption at leaf 11. After R=5 folds the B=4 apex is not constant: apex std stays well above ACCEPT_STD = 1e-11, so the lamp is REJECT. High-frequency energy remains at the apex. The FRI butterflies stay collinear; this lamp is the deterministic apex constant check, not Merkle or Fiat-Shamir. Discrepancy |live - honest| is an oracle-reference teaching diagnostic. cam=1 and ff=5 only select the apex camera and fold focus.",
+        },
       },
       {
         hash: "v=1&fr=1&cam=0&ff=3",
         mode: 2,
         caption: "DEBUG: on which folding rounds do the discrepancy mismatches first appear?",
+        check: {
+          prompt: "Predict: in DEBUG, on which folding round do discrepancy mismatches first appear?",
+          choices: [
+            "On round 0, at the corrupted leaf, then on every later folded layer",
+            "Only at the apex on round 5, after the residual survives",
+            "Only on the focused layer ff=3",
+          ],
+          reveal: "DEBUG (vm=2) paints oracle-reference discrepancy |live - honest| on every layer. A real FRI verifier does not hold the honest polynomial. With default single-leaf corruption at leaf 11, round 0 already mismatches on that leaf. Each butterfly carries the mismatch to the folded child, so rounds 1 through 5 stay marked. Worst-layer discrepancy is not monotone across early rounds, and ff=3 only focuses round 3. The mismatches are not created at the apex.",
+        },
       },
       {
         hash: "v=0&fr=0&hd=0",
@@ -513,6 +774,15 @@ export const TOURS = {
       {
         hash: "v=0&p=1&cam=0&wall=1&op=0.7",
         caption: "How does raising membrane opacity change which arches pierce the H_1 wall?",
+        check: {
+          prompt: "Predict: raising membrane opacity to 0.7 changes the Richelot graph?",
+          choices: [
+            "No: opacity only changes the Humbert membrane; arches and vertices stay",
+            "Yes: new vertices appear on the wall",
+            "The H_1 wall disappears",
+          ],
+          reveal: "op=0.7 raises membrane opacity. Prime, wall, and graph topology stay. Jacobian arches still pierce the schematic H_1 wall.",
+        },
       },
       {
         hash: "v=2&p=2&cam=1&sp=1&wall=1",
@@ -531,6 +801,15 @@ export const TOURS = {
         hash: "v=1&p=1&cam=1&wall=1",
         mode: 1,
         caption: "In MATH mode, how does walk mass relate to distance from H_1 and Igusa class?",
+        check: {
+          prompt: "Predict: MATH mode colors Jacobian nodes by what?",
+          choices: [
+            "Schematic distance from H_1, with elliptic-product nodes marked separately",
+            "Only membrane opacity",
+            "Camera zoom",
+          ],
+          reveal: "MATH uses schematic distance from H_1 for Jacobian nodes and a separate ramp for split product nodes. Walk mass still scales node size. v=1 cam=1 is the bridge-dive camera.",
+        },
       },
     ],
   },
@@ -569,11 +848,29 @@ export const TOURS = {
       {
         hash: "v=4&tw=0&rv=1&vg=0.34&va=0.26&wh=0",
         caption: "Defense: with Vinegar fixed, which Oil variables drop out of the remaining linear solve?",
+        check: {
+          prompt: "Predict: with Vinegar fixed, what happens to the Oil equations?",
+          choices: [
+            "Oil-Oil quadratic terms drop out, leaving a linear solve in the Oil variables",
+            "The Oil variables disappear entirely from the system",
+            "A nonzero twist is required before the equations become linear",
+          ],
+          reveal: "Central forms have M_OO = 0, so F(v, o) is affine in Oil when Vinegar is fixed. Oil variables remain the unknowns of that linear solve. This hash uses v=4, twist 0, reveal on, vg=0.34, va=0.26.",
+        },
       },
       {
         hash: "v=3&tw=0.7&rv=1&vg=0.3&va=0.12&wh=0.84",
         mode: 1,
         caption: "MAYO whip: under MATH residuals, how do |M_OO| and |P(o)| change?",
+        check: {
+          prompt: "Predict: under the MAYO whip, does secret |M_OO| stay zero?",
+          choices: [
+            "Yes: the whip is Oil-preserving, so secret |M_OO| stays 0 while public |M_OO| can be nonzero under twist",
+            "No: the whip destroys Oil vanishing",
+            "MATH mode hides the residuals",
+          ],
+          reveal: "whip=0.84, twist=0.70, reveal=1. Secret Oil vanishing is preserved, so |P(o)| stays near 0 on Oil samples. Public |M_OO| is nonzero because of the twist. The HUD reports schematic Oil width 2 - whip beside the true integer dim(O) = 2. MATH false-colors Vinegar and Oil coordinates. Revealing a known trapdoor subspace is NOT a practical cryptanalytic key-recovery attack.",
+        },
       },
       {
         hash: "v=0&tw=1.08&rv=0&wh=0",

@@ -27,8 +27,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=37">
-<link rel="stylesheet" href="/doc-theme.css?v=37">
+<link rel="stylesheet" href="/styles.css?v=38">
+<link rel="stylesheet" href="/doc-theme.css?v=38">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -231,7 +231,7 @@ format: revealjs
     <h3>12 ZK-STARK / FRI Polynomial Folding</h3>
     <p><strong>Subject:</strong> Cryptographic Proof Systems. <span class="teach-cross">Also: Abstract Algebra.</span> <strong>Level:</strong> grad. <strong>Prerequisites:</strong> Polynomials, roots of unity, and a first look at interactive proofs.</p>
     <p>5-minute demo: <a href="/fri-polynomial-folding#v=0&amp;fr=0&amp;hd=0">/fri-polynomial-folding#v=0&amp;fr=0&amp;hd=0</a></p>
-    <p>20-minute exercise: Run Lab 3 on /labs. Confirm the honest apex ACCEPT, then inject 1-bit fraud and record REJECT. Derive the even/odd split and explain why an honest fold halves the degree bound. Note that discrepancy need not decrease monotonically, and that detecting one fraudulent proof does not by itself establish protocol soundness.</p>
+    <p>20-minute exercise: Run Lab 3 on /labs. Confirm the honest apex ACCEPT, then inject single-leaf evaluation corruption and record REJECT. Derive the even/odd split and explain why an honest fold halves the degree bound. Note that discrepancy need not decrease monotonically, and that detecting one fraudulent proof does not by itself establish protocol soundness.</p>
     <p>
       <button type="button" data-copy="q12">[ copy Quarto / Reveal.js ]</button>
       <button type="button" data-copy="b12">[ copy LaTeX Beamer ]</button>
@@ -246,7 +246,7 @@ format: revealjs
 &lt;iframe src=&quot;https://fractals.desync.us/fri-polynomial-folding?embed=1#v=0&amp;fr=0&amp;hd=0&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
 
 ::: {.notes}
-- Confirm the honest apex ACCEPT, then inject 1-bit fraud and record REJECT.
+- Confirm the honest apex ACCEPT, then inject single-leaf evaluation corruption and record REJECT.
 - Scrub folding rounds and watch discrepancy; it need not decrease monotonically.
 - Conclude that an honest fold halves the degree bound, and that detecting one fraudulent demo proof does not establish protocol soundness.
 :::
@@ -256,7 +256,7 @@ format: revealjs
   Paper-Mode PNG: export from the viewer with P then S.
   Demo preset: \url{https://fractals.desync.us/fri-polynomial-folding#v=0&amp;fr=0&amp;hd=0}
   \note{
-    Confirm the honest apex ACCEPT, then inject 1-bit fraud and record REJECT.
+    Confirm the honest apex ACCEPT, then inject single-leaf evaluation corruption and record REJECT.
     Scrub folding rounds and watch discrepancy; it need not decrease monotonically.
     Conclude that an honest fold halves the degree bound, and that detecting one fraudulent demo proof does not establish protocol soundness.
   }
@@ -346,7 +346,7 @@ format: revealjs
     <h3>01 Twin-Spiral Kleinian Column</h3>
     <p><strong>Subject:</strong> Abstract Algebra. <strong>Level:</strong> undergrad. <strong>Prerequisites:</strong> Complex numbers, groups, and Mobius maps.</p>
     <p>5-minute demo: <a href="/twin-spiral-kleinian-column#v=1">/twin-spiral-kleinian-column#v=1</a></p>
-    <p>20-minute exercise: Open the demo preset. Identify one Julia seed that keeps the twin spirals connected, then increase maxIter and describe how the stipple fills the Kleinian limit set. Write the Mobius generator form g(z)=(az+b)/(cz+d) and state why composition is matrix multiplication.</p>
+    <p>20-minute exercise: Open the demo preset. Identify one Julia seed that keeps the twin spirals connected, then increase maxIter and describe the Kleinian-inspired procedural hyperbolic stipple. Write the Julia recurrence z &lt;- z^2 + c, and note that this viewer does not iterate a Mobius group orbit.</p>
     <p>
       <button type="button" data-copy="q01">[ copy Quarto / Reveal.js ]</button>
       <button type="button" data-copy="b01">[ copy LaTeX Beamer ]</button>
@@ -361,9 +361,9 @@ format: revealjs
 &lt;iframe src=&quot;https://fractals.desync.us/twin-spiral-kleinian-column?embed=1#v=1&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
 
 ::: {.notes}
-- Point out the twin Julia spirals wrapping the stacked-disc column, and name one Mobius generator g(z)=(az+b)/(cz+d).
-- Change the Julia seed and maxIter, and watch the stipple fill the Kleinian limit set.
-- Conclude that composition of Mobius maps is matrix multiplication in PSL(2, C).
+- Point out the twin Julia spirals wrapping the stacked-disc column, and name the quadratic recurrence z &lt;- z^2 + c.
+- Change the Julia seed and maxIter, and describe the Kleinian-inspired procedural hyperbolic stipple.
+- Conclude that this viewer iterates Julia, not a Mobius group orbit, while composition of Mobius maps remains matrix multiplication in PSL(2, C).
 :::
 </pre>
     <pre id="b01" class="snippet">\begin{frame}{01 Twin-Spiral Kleinian Column}
@@ -371,9 +371,9 @@ format: revealjs
   Paper-Mode PNG: export from the viewer with P then S.
   Demo preset: \url{https://fractals.desync.us/twin-spiral-kleinian-column#v=1}
   \note{
-    Point out the twin Julia spirals wrapping the stacked-disc column, and name one Mobius generator g(z)=(az+b)/(cz+d).
-    Change the Julia seed and maxIter, and watch the stipple fill the Kleinian limit set.
-    Conclude that composition of Mobius maps is matrix multiplication in PSL(2, C).
+    Point out the twin Julia spirals wrapping the stacked-disc column, and name the quadratic recurrence z &lt;- z^2 + c.
+    Change the Julia seed and maxIter, and describe the Kleinian-inspired procedural hyperbolic stipple.
+    Conclude that this viewer iterates Julia, not a Mobius group orbit, while composition of Mobius maps remains matrix multiplication in PSL(2, C).
   }
 \end{frame}
 </pre>
@@ -386,7 +386,7 @@ format: revealjs
     <h3>07 LWE Lattice Horizon</h3>
     <p><strong>Subject:</strong> Linear Algebra. <span class="teach-cross">Also: Post-Quantum Cryptography.</span> <strong>Level:</strong> undergrad. <strong>Prerequisites:</strong> Matrices, determinants, and dual bases. Lattice cryptography is helpful.</p>
     <p>5-minute demo: <a href="/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0">/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0</a></p>
-    <p>20-minute exercise: Start from the clean-rhythm preset with sigma=0. Raise Basis Skew toward the Bad Basis preset and compare Babai vs nearest-site. Derive B^T B* = I from B* = B^{-T} and check det(B)=1 on /verify.</p>
+    <p>20-minute exercise: Start from the clean-rhythm preset with sigma=0. Raise Basis Skew toward the Bad Basis preset and compare Babai-style lattice-coordinate rounding with nearest-site. Derive B^T B* = I from B* = B^{-T} and check det(B)=1 on /verify.</p>
     <p>
       <button type="button" data-copy="q07">[ copy Quarto / Reveal.js ]</button>
       <button type="button" data-copy="b07">[ copy LaTeX Beamer ]</button>
@@ -402,8 +402,8 @@ format: revealjs
 
 ::: {.notes}
 - Start from the clean-rhythm preset with sigma=0 and read det(B)=1 with the dual overlay.
-- Raise Basis Skew toward the Bad Basis preset and compare Babai rounding with nearest-site.
-- Conclude that B^T B* = I is the exact dual identity, while hashed error is a numerical teaching model of LWE.
+- Raise Basis Skew toward the Bad Basis preset and compare Babai-style lattice-coordinate rounding with nearest-site.
+- Conclude that B^T B* = I is the exact dual identity, Babai-style rounding is not exact Euclidean CVP on a skewed basis, and hashed error is a numerical teaching model of LWE.
 :::
 </pre>
     <pre id="b07" class="snippet">\begin{frame}{07 LWE Lattice Horizon}
@@ -412,8 +412,8 @@ format: revealjs
   Demo preset: \url{https://fractals.desync.us/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0}
   \note{
     Start from the clean-rhythm preset with sigma=0 and read det(B)=1 with the dual overlay.
-    Raise Basis Skew toward the Bad Basis preset and compare Babai rounding with nearest-site.
-    Conclude that B^T B* = I is the exact dual identity, while hashed error is a numerical teaching model of LWE.
+    Raise Basis Skew toward the Bad Basis preset and compare Babai-style lattice-coordinate rounding with nearest-site.
+    Conclude that B^T B* = I is the exact dual identity, Babai-style rounding is not exact Euclidean CVP on a skewed basis, and hashed error is a numerical teaching model of LWE.
   }
 \end{frame}
 </pre>
@@ -463,7 +463,7 @@ format: revealjs
     <h3>08 Delay-Differential Silk Attractor</h3>
     <p><strong>Subject:</strong> Dynamical Systems. <strong>Level:</strong> undergrad. <strong>Prerequisites:</strong> ODEs, and a first look at delay equations.</p>
     <p>5-minute demo: <a href="/delay-differential-silk-attractor#v=1">/delay-differential-silk-attractor#v=1</a></p>
-    <p>20-minute exercise: Increase delay tau and watch the delay-coordinate plot. Compare Mackey-Glass silk with the Ikeda ribbon. Write the Mackey-Glass equation and distinguish this delay-coordinate visualization from the formal hypotheses required by Takens&#x27; embedding theorem.</p>
+    <p>20-minute exercise: Increase delay tau and watch the delay-coordinate plot. Compare Mackey-Glass silk with the Ikeda ribbon. Write the Mackey-Glass equation, note that integration runs on the CPU with a quantized delay history while the GPU renders that buffer, and distinguish this delay-coordinate visualization from the formal hypotheses required by Takens&#x27; embedding theorem.</p>
     <p>
       <button type="button" data-copy="q08">[ copy Quarto / Reveal.js ]</button>
       <button type="button" data-copy="b08">[ copy LaTeX Beamer ]</button>
@@ -480,7 +480,7 @@ format: revealjs
 ::: {.notes}
 - Increase delay tau and watch the delay-coordinate plot (x(t), x(t-tau), x(t-2 tau)).
 - Compare Mackey-Glass silk with the Ikeda ribbon, and write the Mackey-Glass equation.
-- Conclude that this is a delay-coordinate visualization; Takens&#x27; embedding theorem needs extra hypotheses that the live plot does not verify.
+- Conclude that integration runs on the CPU with a quantized delay history, the GPU renders that buffer, and Takens&#x27; embedding theorem needs extra hypotheses that the live plot does not verify.
 :::
 </pre>
     <pre id="b08" class="snippet">\begin{frame}{08 Delay-Differential Silk Attractor}
@@ -490,7 +490,7 @@ format: revealjs
   \note{
     Increase delay tau and watch the delay-coordinate plot (x(t), x(t-tau), x(t-2 tau)).
     Compare Mackey-Glass silk with the Ikeda ribbon, and write the Mackey-Glass equation.
-    Conclude that this is a delay-coordinate visualization; Takens&#x27; embedding theorem needs extra hypotheses that the live plot does not verify.
+    Conclude that integration runs on the CPU with a quantized delay history, the GPU renders that buffer, and Takens&#x27; embedding theorem needs extra hypotheses that the live plot does not verify.
   }
 \end{frame}
 </pre>
@@ -577,7 +577,7 @@ format: revealjs
     <h3>04 4D Quaternion Julia Sculpture</h3>
     <p><strong>Subject:</strong> Computational Graphics. <strong>Level:</strong> undergrad. <strong>Prerequisites:</strong> Complex iteration, and willingness to treat a 4D slice.</p>
     <p>5-minute demo: <a href="/quaternion-julia-4d#v=1">/quaternion-julia-4d#v=1</a></p>
-    <p>20-minute exercise: Scrub the W-slice, then apply a small XW rotation. Describe how the sculpture changes. Write the recurrence q &lt;- q^2 + c and state that a 3D hyperplane slice is one way to visualize a 4D set, among other possible representations.</p>
+    <p>20-minute exercise: Scrub the W-slice, then apply a small XW rotation. Describe how the sculpture changes. Write the recurrence q &lt;- q^2 + c and state that a 3D hyperplane slice is one way to visualize a 4D set. Note that dq = 2.0 * qMul(q, dq) is a scalar derivative-growth bound, not the exact noncommutative derivative Df_q[h] = qh + hq.</p>
     <p>
       <button type="button" data-copy="q04">[ copy Quarto / Reveal.js ]</button>
       <button type="button" data-copy="b04">[ copy LaTeX Beamer ]</button>
@@ -594,7 +594,7 @@ format: revealjs
 ::: {.notes}
 - Scrub the W-slice of the 4D quaternion Julia set and name the recurrence q &lt;- q^2 + c.
 - Apply a small XW rotation and describe how the sculpture changes.
-- Conclude that a 3D hyperplane slice is one way to visualize a 4D set, among other possible representations.
+- Conclude that a 3D hyperplane slice is one way to visualize a 4D set, and that dq = 2.0 * qMul(q, dq) is a scalar derivative-growth bound, not Df_q[h] = qh + hq.
 :::
 </pre>
     <pre id="b04" class="snippet">\begin{frame}{04 4D Quaternion Julia Sculpture}
@@ -604,7 +604,7 @@ format: revealjs
   \note{
     Scrub the W-slice of the 4D quaternion Julia set and name the recurrence q &lt;- q^2 + c.
     Apply a small XW rotation and describe how the sculpture changes.
-    Conclude that a 3D hyperplane slice is one way to visualize a 4D set, among other possible representations.
+    Conclude that a 3D hyperplane slice is one way to visualize a 4D set, and that dq = 2.0 * qMul(q, dq) is a scalar derivative-growth bound, not Df_q[h] = qh + hq.
   }
 \end{frame}
 </pre>
@@ -649,7 +649,7 @@ format: revealjs
 
   <p class="teach-license">Educational content on this page is licensed CC BY 4.0. Faculty may remix and distribute it with attribution to Joseph Ball. See LICENSE-CONTENT. Viewer code is MIT. See LICENSE.</p>
 </main>
-<script type="module" src="/doc-theme.js?v=37"></script>
-<script type="module" src="/teach.js?v=37"></script>
+<script type="module" src="/doc-theme.js?v=38"></script>
+<script type="module" src="/teach.js?v=38"></script>
 </body>
 </html>

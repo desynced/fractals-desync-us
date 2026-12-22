@@ -1,18 +1,21 @@
 /* Delay-Differential Silk Attractor (08) - WebGL2 GPU point-splat of chaotic delay flows.
  * Mackey-Glass and sine-delay flows are integrated on the CPU and embedded with
- * Takens delay coordinates (x(t), x(t-tau), x(t-2*tau)). Ikeda uses (x, y, x(t-tau));
+ * delay coordinates (x(t), x(t-tau), x(t-2*tau)). Ikeda uses (x, y, x(t-tau));
+ * GPU work is rendering of the history buffer, not trajectory integration.
+ * RK4 staging uses a fixed quantized delay from the circular history, so this
+ * is not a claim of 4th-order DDE convergence across continuous delays.
  * Chua uses native (x, y, z). Trajectories are splatted into a progressive additive HDR buffer.
  * Log-density AgX tone mapping, velocity / curvature spectral coloring, MATH false-color,
  * and a DEBUG density heatmap complete the viewer.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=37";
-import { createHashState } from "../hash-state.js?v=37";
+import { PANEL_HTML } from "./panel.js?v=38";
+import { createHashState } from "../hash-state.js?v=38";
 import {
   createDrs, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=37";
+} from "../engine.js?v=38";
 
 export const ATTRACTOR_PRESETS = [
   { name: "Mackey-Glass Silk",       kind: 0, tau: 1.85, gain: 1.00, damp: 1.00, yaw: 0.42, pitch: 0.28, dist: 3.35 },

@@ -4,13 +4,13 @@
  * and continuous 4D seed/W-slice morphing.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=37";
-import { createHashState } from "../hash-state.js?v=37";
+import { PANEL_HTML } from "./panel.js?v=38";
+import { createHashState } from "../hash-state.js?v=38";
 import {
   createDrs, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=37";
+} from "../engine.js?v=38";
 
 export const VIEW_PRESETS = [
   { name: "Hero Sculpture", dist: 3.10, yaw: 0.62, pitch: 0.26, target: [0.52, 0.0, 0.0] },
@@ -131,6 +131,7 @@ float mapDE(vec3 p, vec4 c, float wVal) {
 
   for (int i = 0; i < 12; i++) {
     if (i >= maxIter) break;
+    // Scalar derivative-growth bound, not the exact noncommutative derivative Df_q[h] = qh + hq.
     dq = 2.0 * qMul(q, dq);
     q = qSquare(q) + c;
     m2 = dot(q, q);
@@ -157,6 +158,7 @@ float mapFast(vec3 p, vec4 c, float wVal) {
   int maxIter = (uQual == 0) ? 10 : 12;
   for (int i = 0; i < 12; i++) {
     if (i >= maxIter) break;
+    // Scalar derivative-growth bound, not the exact noncommutative derivative Df_q[h] = qh + hq.
     dq = 2.0 * qMul(q, dq);
     q = qSquare(q) + c;
     m2 = dot(q, q);

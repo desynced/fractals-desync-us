@@ -1,5 +1,5 @@
 /* Educator portal for fractals.desync.us. Plain ASCII. */
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=37";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=38";
 
 registerServiceWorker();
 
@@ -13,9 +13,9 @@ export const TEACH_ENTRIES = [
     shortTitle: "Twin-Spiral Kleinian Column",
     hash: "v=1",
     notes: [
-      "Point out the twin Julia spirals wrapping the stacked-disc column, and name one Mobius generator g(z)=(az+b)/(cz+d).",
-      "Change the Julia seed and maxIter, and watch the stipple fill the Kleinian limit set.",
-      "Conclude that composition of Mobius maps is matrix multiplication in PSL(2, C).",
+      "Point out the twin Julia spirals wrapping the stacked-disc column, and name the quadratic recurrence z <- z^2 + c.",
+      "Change the Julia seed and maxIter, and describe the Kleinian-inspired procedural hyperbolic stipple.",
+      "Conclude that this viewer iterates Julia, not a Mobius group orbit, while composition of Mobius maps remains matrix multiplication in PSL(2, C).",
     ],
   },
   {
@@ -51,7 +51,7 @@ export const TEACH_ENTRIES = [
     notes: [
       "Scrub the W-slice of the 4D quaternion Julia set and name the recurrence q <- q^2 + c.",
       "Apply a small XW rotation and describe how the sculpture changes.",
-      "Conclude that a 3D hyperplane slice is one way to visualize a 4D set, among other possible representations.",
+      "Conclude that a 3D hyperplane slice is one way to visualize a 4D set, and that dq = 2.0 * qMul(q, dq) is a scalar derivative-growth bound, not Df_q[h] = qh + hq.",
     ],
   },
   {
@@ -86,8 +86,8 @@ export const TEACH_ENTRIES = [
     hash: "pr=1&sig=0&sk=0",
     notes: [
       "Start from the clean-rhythm preset with sigma=0 and read det(B)=1 with the dual overlay.",
-      "Raise Basis Skew toward the Bad Basis preset and compare Babai rounding with nearest-site.",
-      "Conclude that B^T B* = I is the exact dual identity, while hashed error is a numerical teaching model of LWE.",
+      "Raise Basis Skew toward the Bad Basis preset and compare Babai-style lattice-coordinate rounding with nearest-site.",
+      "Conclude that B^T B* = I is the exact dual identity, Babai-style rounding is not exact Euclidean CVP on a skewed basis, and hashed error is a numerical teaching model of LWE.",
     ],
   },
   {
@@ -99,7 +99,7 @@ export const TEACH_ENTRIES = [
     notes: [
       "Increase delay tau and watch the delay-coordinate plot (x(t), x(t-tau), x(t-2 tau)).",
       "Compare Mackey-Glass silk with the Ikeda ribbon, and write the Mackey-Glass equation.",
-      "Conclude that this is a delay-coordinate visualization; Takens' embedding theorem needs extra hypotheses that the live plot does not verify.",
+      "Conclude that integration runs on the CPU with a quantized delay history, the GPU renders that buffer, and Takens' embedding theorem needs extra hypotheses that the live plot does not verify.",
     ],
   },
   {
@@ -145,8 +145,8 @@ export const TEACH_ENTRIES = [
     shortTitle: "ZK-STARK / FRI Polynomial Folding",
     hash: "v=0&fr=0&hd=0",
     notes: [
-      "Confirm the honest apex ACCEPT, then inject 1-bit fraud and record REJECT.",
-      "Scrub folding rounds and watch discrepancy; it need not decrease monotonically.",
+      "Confirm the honest apex ACCEPT, then inject single-leaf evaluation corruption and record REJECT.",
+      "Scrub folding rounds and watch oracle-reference discrepancy; it need not decrease monotonically.",
       "Conclude that an honest fold halves the degree bound, and that detecting one fraudulent demo proof does not establish protocol soundness.",
     ],
   },
@@ -171,7 +171,7 @@ export const TEACH_ENTRIES = [
     notes: [
       "Explain why the quadratic forms vanish when restricted to the Oil subspace.",
       "Apply the secret transformation and observe the fixed-coordinate Oil-Oil block change.",
-      "Explain why fixing Vinegar variables leaves equations linear in the Oil variables.",
+      "Explain why fixing Vinegar variables leaves equations linear in the Oil variables, and distinguish schematic Oil width 2 - whip from integer dim(O) = 2.",
     ],
   },
 ];

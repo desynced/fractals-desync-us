@@ -3,14 +3,14 @@
  * and embed=1 presentation mode. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { getActiveHashState } from "./hash-state.js?v=37";
-import { scopeFor } from "./math-scope.js?v=37";
-import { mountGuidedTour } from "./guided-tour.js?v=37";
-import { tourPresentationKeys } from "./tour-engine.js?v=37";
+import { getActiveHashState } from "./hash-state.js?v=38";
+import { scopeFor } from "./math-scope.js?v=38";
+import { mountGuidedTour } from "./guided-tour.js?v=38";
+import { tourPresentationKeys } from "./tour-engine.js?v=38";
 
 export const RECIPE_SCHEMA = "fractals.desync.us/recipe/v1";
 export const RECIPE_SCHEMA_VERSION = 1;
-export const RECIPE_VERSION = "v37";
+export const RECIPE_VERSION = "v38";
 
 const ZOOM_BOUNDS = {
   "twin-spiral-kleinian-column": [0.45, 24.0],
@@ -57,7 +57,7 @@ const QUANT_SLUGS = {
     value: (row) => row.syndrome_weight,
   },
   "fri-polynomial-folding": {
-    title: "FRI layer discrepancy",
+    title: "FRI oracle-reference discrepancy",
     columns: ["round", "discrepancy", "apex_std"],
     sample: () => {
       const api = window.friPolynomialFolding;

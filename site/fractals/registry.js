@@ -67,11 +67,12 @@ export const fractals = [
       "A live WebGL2 stacked-disc column wrapped by a giant Julia spiral above and a twin spiral below, " +
       "with a filigree micro-spiral border and a hyperbolic orbit stipple. Analytic fwidth Nyquist attenuation " +
       "keeps the stipple stable in motion. Pan, zoom, tune the Julia seed, iterations, stipple and animation, " +
-      "and recolor it with palette stops, presets and palette cycling. MATH false-colors Julia iteration count; " +
+      "and recolor it with palette stops, presets and palette cycling. The stipple is Kleinian-inspired procedural hyperbolic geometry " +
+      "paired with genuine quadratic Julia iteration, not Mobius group orbit iteration. MATH false-colors Julia iteration count; " +
       "DEBUG / D shows the iteration heatmap.",
     thumbnail: "/fractals/twin-spiral-kleinian-column/thumb.webp",
     thumbnailFallback: "/fractals/twin-spiral-kleinian-column/thumb.png",
-    load: () => import("./twin-spiral-kleinian-column/index.js?v=37"),
+    load: () => import("./twin-spiral-kleinian-column/index.js?v=38"),
   },
   {
     id: "henon-atanh-bifolium-totem",
@@ -92,7 +93,7 @@ export const fractals = [
       "switch Mirror / None / Quad symmetry, and recolor it live with 5 palettes.",
     thumbnail: "/fractals/henon-atanh-bifolium-totem/thumb.webp",
     thumbnailFallback: "/fractals/henon-atanh-bifolium-totem/thumb.png",
-    load: () => import("./henon-atanh-bifolium-totem/index.js?v=37"),
+    load: () => import("./henon-atanh-bifolium-totem/index.js?v=38"),
   },
   {
     id: "mandelbox-cathedral",
@@ -113,7 +114,7 @@ export const fractals = [
       "and raymarch steps clamp when Fold Twist is non-zero. That clamp mitigates numerical overshoot and does not automatically establish a globally conservative distance estimator.",
     thumbnail: "/fractals/mandelbox-cathedral/thumb.webp",
     thumbnailFallback: "/fractals/mandelbox-cathedral/thumb.png",
-    load: () => import("./mandelbox-cathedral/index.js?v=37"),
+    load: () => import("./mandelbox-cathedral/index.js?v=38"),
   },
   {
     id: "quaternion-julia-4d",
@@ -133,7 +134,7 @@ export const fractals = [
       "to melt and reform the floating sculpture, across 5 palettes.",
     thumbnail: "/fractals/quaternion-julia-4d/thumb.webp",
     thumbnailFallback: "/fractals/quaternion-julia-4d/thumb.png",
-    load: () => import("./quaternion-julia-4d/index.js?v=37"),
+    load: () => import("./quaternion-julia-4d/index.js?v=38"),
   },
   {
     id: "apollonian-crystal-tunnel",
@@ -153,7 +154,7 @@ export const fractals = [
       "Switch autopilot or free look, pick view presets, and tune inversion scale, tunnel twist, dispersion, bloom, aperture, focus distance and 5 palettes.",
     thumbnail: "/fractals/apollonian-crystal-tunnel/thumb.webp",
     thumbnailFallback: "/fractals/apollonian-crystal-tunnel/thumb.png",
-    load: () => import("./apollonian-crystal-tunnel/index.js?v=37"),
+    load: () => import("./apollonian-crystal-tunnel/index.js?v=38"),
   },
   {
     id: "hyperbolic-modular-honeycomb",
@@ -175,7 +176,7 @@ export const fractals = [
       "MATH mode shades fold depth, cusp height, and 1/z metric; DEBUG shows the raymarch step-count heatmap.",
     thumbnail: "/fractals/hyperbolic-modular-honeycomb/thumb.webp",
     thumbnailFallback: "/fractals/hyperbolic-modular-honeycomb/thumb.png",
-    load: () => import("./hyperbolic-modular-honeycomb/index.js?v=37"),
+    load: () => import("./hyperbolic-modular-honeycomb/index.js?v=38"),
   },
   {
     id: "lwe-lattice-horizon",
@@ -193,11 +194,12 @@ export const fractals = [
       "(the lattice math behind NIST post-quantum standards ML-KEM / ML-DSA, which run in hundreds of dimensions in practice). " +
       "Inject hashed error (sigma) to dissolve crystalline periodicity into structured noise, " +
       "shear the unimodular basis (det B = 1) from Good to Bad Basis, tune the modulus q fold, and crossfade continuously " +
-      "between Primal lattice space and Dual / Fourier space. Distance fields are scaled by the exact largest singular value of B, " +
-      "with an optional Babai vs nearest-site overlay and a clean spectral reciprocal mode.",
+      "between Primal lattice space and Dual / Fourier space. Raymarch steps use the Frobenius bound ||B||_2 <= ||B||_F. " +
+      "Babai-style lattice-coordinate rounding is not exact Euclidean CVP on a skewed basis. The live shear has real det(B) = 1, " +
+      "distinct from an integer unimodular basis change and from finite-field LWE over Z_q.",
     thumbnail: "/fractals/lwe-lattice-horizon/thumb.webp",
     thumbnailFallback: "/fractals/lwe-lattice-horizon/thumb.png",
-    load: () => import("./lwe-lattice-horizon/index.js?v=37"),
+    load: () => import("./lwe-lattice-horizon/index.js?v=38"),
   },
   {
     id: "delay-differential-silk-attractor",
@@ -205,13 +207,14 @@ export const fractals = [
     track: "geometry",
     slug: "delay-differential-silk-attractor",
     title: "Delay-Differential Silk Attractor",
-    subtitle: "GPU point-splatted Mackey-Glass and sine-delay delay-coordinate plots, Ikeda ribbons, and Chua double-scroll filaments, with HDR log-density tone mapping",
+    subtitle: "CPU-integrated Mackey-Glass and sine-delay delay-coordinate plots, Ikeda ribbons, and Chua filaments, GPU point-splatted with HDR log-density tone mapping",
     year: 2026,
     author: "Joseph Ball",
     family: "Chaotic Flow / Delay Embedding",
     tags: ["webgl2", "gpu splat", "dde", "takens", "hdr", "interactive"],
     summary:
-      "A live WebGL2 GPU point-splat of delay-differential and chaotic phase-space attractors. " +
+      "A live WebGL2 point-splat of delay-differential and chaotic phase-space attractors. Trajectory integration runs on the CPU; the GPU renders the history buffer. " +
+      "RK4 staging uses a fixed quantized delay, not 4th-order DDE convergence across continuous delays. " +
       "Mackey-Glass and sine-delay orbits use delay coordinates (x(t), x(t-tau), x(t-2*tau)), a visualization distinct from the formal hypotheses of Takens' embedding theorem; " +
       "Ikeda uses (x, y, x(t-tau)); Double-Scroll Filaments traces the 3D Chua flow. Progressive additive HDR accumulation and log-density AgX tone mapping " +
       "keep luminous filaments readable, with velocity and curvature spectral coloring. Tune delay tau, nonlinearity, damping, " +
@@ -219,7 +222,7 @@ export const fractals = [
       "after accumulation; DEBUG / D shows the splat density heatmap.",
     thumbnail: "/fractals/delay-differential-silk-attractor/thumb.webp",
     thumbnailFallback: "/fractals/delay-differential-silk-attractor/thumb.png",
-    load: () => import("./delay-differential-silk-attractor/index.js?v=37"),
+    load: () => import("./delay-differential-silk-attractor/index.js?v=38"),
   },
   {
     id: "supersingular-isogeny-expander",
@@ -241,7 +244,7 @@ export const fractals = [
       "MATH mode colors signed log-deviation from that stationary law; DEBUG / D shows wavefront flux and multiplicity.",
     thumbnail: "/fractals/supersingular-isogeny-expander/thumb.webp",
     thumbnailFallback: "/fractals/supersingular-isogeny-expander/thumb.png",
-    load: () => import("./supersingular-isogeny-expander/index.js?v=37"),
+    load: () => import("./supersingular-isogeny-expander/index.js?v=38"),
   },
   {
     id: "fricke-vogt-quasicrystal-cavity",
@@ -261,7 +264,7 @@ export const fractals = [
       "Toggle Cayley cone markers to draw gold ray-space reticles at the four tetrahedral pinch points, breathe C, orbit the cavity, and switch ART ceramic glass, MATH Lyapunov coloring, and a DEBUG step-count heatmap.",
     thumbnail: "/fractals/fricke-vogt-quasicrystal-cavity/thumb.webp",
     thumbnailFallback: "/fractals/fricke-vogt-quasicrystal-cavity/thumb.png",
-    load: () => import("./fricke-vogt-quasicrystal-cavity/index.js?v=37"),
+    load: () => import("./fricke-vogt-quasicrystal-cavity/index.js?v=38"),
   },
   {
     id: "hqc-syndrome-decoding",
@@ -281,7 +284,7 @@ export const fractals = [
       "MATH mode paints signed LLRs; DEBUG / D shows the unsatisfied-check heatmap.",
     thumbnail: "/fractals/hqc-syndrome-decoding/thumb.webp",
     thumbnailFallback: "/fractals/hqc-syndrome-decoding/thumb.png",
-    load: () => import("./hqc-syndrome-decoding/index.js?v=37"),
+    load: () => import("./hqc-syndrome-decoding/index.js?v=38"),
   },
   {
     id: "fri-polynomial-folding",
@@ -298,12 +301,13 @@ export const fractals = [
       "A live WebGL2 instrument for exact FRI polynomial folding on the complex N-th roots of unity, as a geometric demo rather than a production finite-field FRI protocol. " +
       "A degree-<= D Reed-Solomon codeword is evaluated on domain D_0 and folded by the antipodal butterfly " +
       "f_even + alpha * f_odd until the remaining B evaluations are a constant. " +
-      "Inject a 1-bit fraud or a degree-(D+1) cheat and watch the high-frequency residual climb the tower until the apex splinters. " +
+      "Inject a single-leaf evaluation corruption or a degree-(D+1) cheat and watch the high-frequency residual climb the tower until the apex splinters. " +
+      "Layer discrepancy is an oracle-reference teaching diagnostic; a real FRI verifier does not hold the honest polynomial. " +
       "The apex ACCEPT / REJECT lamp is a deterministic standard-deviation check, not Merkle / Fiat-Shamir probabilistic verification. " +
       "Scrub the folding challenge alpha, trace query-pair collinearity beams, and switch ART holographic ribbons, MATH phase-wheel spectra, and a DEBUG discrepancy heatmap.",
     thumbnail: "/fractals/fri-polynomial-folding/thumb.webp",
     thumbnailFallback: "/fractals/fri-polynomial-folding/thumb.png",
-    load: () => import("./fri-polynomial-folding/index.js?v=37"),
+    load: () => import("./fri-polynomial-folding/index.js?v=38"),
   },
   {
     id: "genus2-richelot-humbert",
@@ -324,7 +328,7 @@ export const fractals = [
       "MATH mode colors distance to H_1 and Igusa class; DEBUG / D shows degree and wave-flux.",
     thumbnail: "/fractals/genus2-richelot-humbert/thumb.webp",
     thumbnailFallback: "/fractals/genus2-richelot-humbert/thumb.png",
-    load: () => import("./genus2-richelot-humbert/index.js?v=37"),
+    load: () => import("./genus2-richelot-humbert/index.js?v=38"),
   },
   {
     id: "multivariate-quadric-trapdoor",
@@ -341,11 +345,11 @@ export const fractals = [
       "A live WebGL2 raymarch of a real-valued R^3 / R^4 slice of a multivariate quadratic public key P_i(x) = 0. " +
       "The secret central map has a vanishing Oil-Oil block, so the Oil subspace is totally isotropic and fixing Vinegar reduces the system to linear equations in Oil. " +
       "A secret twist T hides that flat Oil plane inside tangled intersecting quadric sheets. " +
-      "Reveal the gold Oil plane and straight-line rulings, scrub Vinegar, whip the MAYO mix, and read |M_OO|, |P(o)|, and MQ degree / rank. " +
+      "Reveal the gold Oil plane and straight-line rulings, scrub Vinegar, whip the MAYO mix, and read |M_OO|, |P(o)|, schematic Oil width, integer dim(O), and MQ degree / rank. " +
       "MATH mode bypasses AgX and paints Oil vs Vinegar; DEBUG shows the log residual heatmap. This is a geometric slice, not production F_q signing.",
     thumbnail: "/fractals/multivariate-quadric-trapdoor/thumb.webp",
     thumbnailFallback: "/fractals/multivariate-quadric-trapdoor/thumb.png",
-    load: () => import("./multivariate-quadric-trapdoor/index.js?v=37"),
+    load: () => import("./multivariate-quadric-trapdoor/index.js?v=38"),
   },
 ];
 

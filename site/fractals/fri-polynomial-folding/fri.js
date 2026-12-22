@@ -9,6 +9,9 @@
  *   f_odd(x^2)  = 0.5 * (f(x) - f(-x)) / x
  *   f_next(x^2) = f_even + alpha * f_odd
  * Honest degree <= D = N/B - 1 folds to a strictly constant B-point apex.
+ * Discrepancy |live - honest| is an oracle-reference teaching diagnostic.
+ * A real FRI verifier does not hold the honest polynomial to compute it.
+ * Single-leaf evaluation corruption is a teaching perturbation, not a 1-bit flip.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
@@ -547,6 +550,14 @@ export function friCsv(inst, version) {
     "# domain " + inst.N,
     "# degree " + inst.D,
     "# blowup " + inst.B,
+    "# alpha_phase " + inst.alphaPhase,
+    "# query_seed " + inst.querySeed,
+    "# queries " + (inst.queries || []).join(","),
+    "# fraud_on " + ((inst.frauds && inst.frauds.length) ? 1 : 0),
+    "# fraud_index " + ((inst.frauds && inst.frauds.length) ? inst.frauds.map((f) => f.index).join(",") : "none"),
+    "# fraud_amp " + ((inst.frauds && inst.frauds.length) ? inst.frauds.map((f) => f.amp).join(",") : "0"),
+    "# discrepancy is an oracle-reference teaching diagnostic",
+    "# a real FRI verifier does not hold the honest polynomial",
     "# version " + ver,
     "round,discrepancy,residual,std,apex_std,status",
   ];

@@ -1,0 +1,34 @@
+{
+  "experimentSchemaVersion": 1,
+  "experimentId": "EXP-01-001",
+  "backend": "cpu-f64",
+  "precision": "float64",
+  "seed": 20260101,
+  "replicates": 4,
+  "sweep": [
+    {
+      "name": "wordLength",
+      "values": [
+        8,
+        16,
+        28
+      ]
+    },
+    {
+      "name": "relatorCount",
+      "values": [
+        1,
+        3
+      ]
+    }
+  ],
+  "parameters": {
+    "driftTol": 0.0001
+  },
+  "budget": {
+    "maxSweepPoints": 10000,
+    "maxSamples": 20000,
+    "maxReplicates": 1000,
+    "maxWallMs": 120000
+  }
+}

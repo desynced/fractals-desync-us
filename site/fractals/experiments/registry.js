@@ -13,6 +13,23 @@ import { fractals } from "../registry.js";
 import { createPrng } from "./prng.js";
 import { welfordSummary, kahanSumValues, quantileR7, compareResiduals } from "./stats.js";
 import {
+  EXP01_ID,
+  EXP01_IMPLEMENTATION_VERSION,
+  EXP01_DEFAULT_BUDGET,
+  EXP01_PARAMETER_SCHEMA,
+  EXP01_SWEEP_SCHEMA,
+  EXP01_METRIC_SCHEMA,
+  buildDefaultExp01Recipe,
+  estimateExp01Workload,
+  validateExp01Params,
+  validateExp01Sweep,
+  executeExp01Sample,
+  summarizeExp01,
+  evaluateExp01Status,
+  verifyExp01Sample,
+  verifyExp01Summary,
+} from "./entries/exp01_kleinian.js";
+import {
   EXP07_ID,
   EXP07_IMPLEMENTATION_VERSION,
   EXP07_PARAMETER_SCHEMA,
@@ -566,6 +583,11 @@ function defaultPrecisionFor(backend) {
     : "float64";
 }
 
+function exp01ParamsValidator(params, path, report) {
+  return validateParamsAgainstSchema(EXP01_PARAMETER_SCHEMA, params, path, report) +
+    validateExp01Params(params, path, report);
+}
+
 function exp07ParamsValidator(params, path, report) {
   return validateParamsAgainstSchema(EXP07_PARAMETER_SCHEMA, params, path, report);
 }
@@ -596,6 +618,26 @@ function exp14ParamsValidator(params, path, report) {
 }
 
 const IMPLEMENTED_RESEARCH_ENTRIES = Object.assign(Object.create(null), {
+  [EXP01_ID]: Object.freeze({
+    status: "IMPLEMENTED",
+    implemented: true,
+    allowedStatuses: SMOKE_ALLOWED_STATUSES,
+    implementationVersion: EXP01_IMPLEMENTATION_VERSION,
+    defaultBudget: EXP01_DEFAULT_BUDGET,
+    defaultRecipe: buildDefaultExp01Recipe,
+    estimateWorkload: estimateExp01Workload,
+    parameterSchema: EXP01_PARAMETER_SCHEMA,
+    paramsSchema: EXP01_PARAMETER_SCHEMA,
+    sweepSchema: EXP01_SWEEP_SCHEMA,
+    metricSchema: EXP01_METRIC_SCHEMA,
+    validateParams: exp01ParamsValidator,
+    validateSweep: validateExp01Sweep,
+    executeSample: executeExp01Sample,
+    summarize: summarizeExp01,
+    evaluateStatus: evaluateExp01Status,
+    verifySample: verifyExp01Sample,
+    verifySummary: verifyExp01Summary,
+  }),
   [EXP07_ID]: Object.freeze({
     status: "IMPLEMENTED",
     implemented: true,

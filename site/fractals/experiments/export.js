@@ -245,9 +245,12 @@ export function exportReportLatex(report, options = {}) {
     L.push("");
 
     let yKey = null;
-    if (cols.includes("y")) yKey = "y";
+    if (typeof options.yKey === "string" && cols.includes(options.yKey)) yKey = options.yKey;
+    else if (cols.includes("y")) yKey = "y";
+    else if (cols.includes("kappaF")) yKey = "kappaF";
     else {
-      yKey = cols.find((c) => !CSV_LEADING.includes(c) && rows.some((r) => typeof r[c] === "number")) || null;
+      const skipMeta = new Set(CSV_LEADING.concat(["replicates"]));
+      yKey = cols.find((c) => !skipMeta.has(c) && rows.some((r) => typeof r[c] === "number")) || null;
     }
     if (yKey) {
       const coords = [];

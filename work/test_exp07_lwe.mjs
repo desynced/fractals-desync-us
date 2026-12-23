@@ -22,6 +22,10 @@ import {
 } from "../site/fractals/experiments/schema.js";
 import { runExperiment, ExperimentRecipeError } from "../site/fractals/experiments/runner.js";
 import { computeDeterministicResultHash } from "../site/fractals/experiments/provenance.js";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
 let checks = 0;
 function ok(cond, msg) {
@@ -358,6 +362,55 @@ function rehash(rep) {
   const inc = await runExperiment(createDefaultRecipe("EXP-07-001"), { signal: ac.signal });
   eq(inc.status, "INCOMPLETE", "pre-aborted EXP-07-001 is INCOMPLETE");
   ok(verifyExperimentReportIntegrity(inc).ok, "INCOMPLETE EXP-07-001 passes integrity verification");
+}
+
+// ------------------------------------------------------------ 9. CLI run / validate / export (json, csv, tex) + Python cross-check
+{
+  const root = resolve(new URL("..", import.meta.url).pathname);
+  const cliPath = join(root, "cli", "fractals-cli.mjs");
+  const fixturePath = join(root, "work", "fixtures", "exp07-reference-recipe.json");
+  const tmp = mkdtempSync(join(tmpdir(), "exp07-cli-"));
+  try {
+    const repPath = join(tmp, "report.json");
+    const runRes = spawnSync(process.execPath, [cliPath, "experiment", "run", "--recipe", fixturePath, "--out", repPath], { cwd: root, encoding: "utf8" });
+    eq(runRes.status, 0, "CLI experiment run exits 0: " + runRes.stderr);
+
+    const valRes = spawnSync(process.execPath, [cliPath, "experiment", "validate", repPath], { cwd: root, encoding: "utf8" });
+    eq(valRes.status, 0, "CLI experiment validate exits 0: " + valRes.stderr);
+    ok(valRes.stdout.includes("VALID") && valRes.stdout.includes("integrity ok"), "CLI validate reports VALID + integrity ok");
+
+    const cliRep = JSON.parse(readFileSync(repPath, "utf8"));
+    const directRep = await runExperiment(createDefaultRecipe("EXP-07-001"));
+    eq(cliRep.recipeHash, directRep.recipeHash, "CLI reference fixture recipeHash matches defaultRecipe");
+    eq(cliRep.resultHash, directRep.resultHash, "CLI reference fixture resultHash matches defaultRecipe");
+
+    for (const fmt of ["json", "csv", "tex"]) {
+      const outPath = join(tmp, "export." + fmt);
+      const expRes = spawnSync(process.execPath, [cliPath, "experiment", "export", repPath, "--format", fmt, "--out", outPath], { cwd: root, encoding: "utf8" });
+      eq(expRes.status, 0, "CLI export --format " + fmt + " exits 0: " + expRes.stderr);
+      const raw = readFileSync(outPath, "utf8");
+      if (fmt === "json") {
+        eq(JSON.parse(raw).resultHash, cliRep.resultHash, "CLI JSON export preserves resultHash");
+      } else if (fmt === "csv") {
+        ok(raw.includes("\r\n"), "CLI CSV export uses RFC 4180 CRLF");
+        ok(raw.startsWith("experimentId,status,sampleIndex,sweepIndex,replicateIndex,sweepIndexTuple"), "CLI CSV header order");
+      } else if (fmt === "tex") {
+        ok(raw.includes("\\begin{table}") && raw.includes("\\begin{tikzpicture}"), "CLI LaTeX export includes table and PGFPlots");
+        ok(raw.includes("ylabel={kappaF}"), "CLI LaTeX PGFPlots plots kappaF");
+      }
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+
+  // Run independent Python (Fraction + NumPy) cross-check when python3 is available.
+  const pyCheck = spawnSync("python3", ["--version"], { encoding: "utf8" });
+  if (pyCheck.status === 0) {
+    const pyScript = join(root, "work", "test_exp07_cross_check.py");
+    const pyRes = spawnSync("python3", [pyScript], { cwd: root, encoding: "utf8" });
+    eq(pyRes.status, 0, "Python cross-check exited non-zero: " + pyRes.stderr + pyRes.stdout);
+    ok(pyRes.stdout.includes("PASS test_exp07_cross_check.py"), "Python cross-check reported PASS");
+  }
 }
 
 console.log("test_exp07_lwe: all " + checks + " checks passed");

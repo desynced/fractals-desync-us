@@ -46,7 +46,7 @@ function printHelp() {
     "  node cli/fractals-cli.mjs experiments describe <id>",
     "  node cli/fractals-cli.mjs experiment run --recipe <file> [--out <file>]",
     "  node cli/fractals-cli.mjs experiment validate <report.json>",
-    "  node cli/fractals-cli.mjs experiment export <report.json> --format csv|tex [--out <file>]",
+    "  node cli/fractals-cli.mjs experiment export <report.json> --format json|csv|tex [--out <file>]",
     "",
     "Entries accept 01..14 or a slug. Output is plain ASCII.",
   ];
@@ -424,7 +424,7 @@ async function cmdExperiment(opts) {
     const file = opts._[2];
     if (!file) throw new Error("experiment export needs a report file");
     const fmt = opts.format;
-    if (fmt !== "csv" && fmt !== "tex") throw new Error("experiment export --format must be csv or tex");
+    if (fmt !== "json" && fmt !== "csv" && fmt !== "tex") throw new Error("experiment export --format must be json, csv, or tex");
     const raw = readJsonFile(file, "report");
     let parsed;
     try {
@@ -438,7 +438,10 @@ async function cmdExperiment(opts) {
       process.stderr.write("INVALID  refusing to export: " + JSON.stringify(v.errors) + "\n");
       return 1;
     }
-    emitText(fmt === "csv" ? exportReportCsv(parsed) : exportReportLatex(parsed), opts.out);
+    const text = fmt === "json"
+      ? exportReportJson(parsed)
+      : (fmt === "csv" ? exportReportCsv(parsed) : exportReportLatex(parsed));
+    emitText(text, opts.out);
     return 0;
   }
   throw new Error("experiment needs run, validate, or export");

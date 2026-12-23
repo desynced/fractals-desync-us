@@ -17,6 +17,7 @@ Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import subprocess
@@ -166,6 +167,109 @@ def dual_quad_py(F: Fp2, Gj, Gk, delta):
     return poly_trim(F, [F.mul(c, inv_d) for c in num])
 
 
+MASK64 = (1 << 64) - 1
+SPLITMIX_GAMMA = 0x9E3779B97F4A7C15
+PCG_MULT = 6364136223846793005
+TWO32 = 4294967296
+
+
+def splitmix64_next(state: int) -> int:
+    s = (state + SPLITMIX_GAMMA) & MASK64
+    z = s
+    z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & MASK64
+    z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & MASK64
+    z = z ^ (z >> 31)
+    return z & MASK64
+
+
+def derive_sample_seed_py(recipe_hash: str, sweep_tuple: list[int], rep: int) -> str:
+    msg = (
+        f"fractals-exp-sample-v1|recipe={recipe_hash}"
+        f"|sweep={','.join(str(x) for x in sweep_tuple)}|rep={rep}"
+    )
+    digest = hashlib.sha256(msg.encode("utf-8")).hexdigest()
+    mixed = splitmix64_next(int(digest[:16], 16))
+    return f"{mixed:016x}"
+
+
+class Pcg32Py:
+    def __init__(self, seed_hex: str, stream: int = 1):
+        seed64 = int(seed_hex, 16) & MASK64
+        self.inc = ((stream << 1) | 1) & MASK64
+        self.state = 0
+        self._step()
+        self.state = (self.state + seed64) & MASK64
+        self._step()
+
+    def _step(self) -> int:
+        old = self.state
+        self.state = (old * PCG_MULT + self.inc) & MASK64
+        return old
+
+    def next_uint32(self) -> int:
+        old = self._step()
+        xorshifted = (((old >> 18) ^ old) >> 27) & 0xFFFFFFFF
+        rot = (old >> 59) & 31
+        if rot == 0:
+            return xorshifted
+        return ((xorshifted >> rot) | ((xorshifted << (32 - rot)) & 0xFFFFFFFF)) & 0xFFFFFFFF
+
+    def next_int(self, bound: int) -> int:
+        if bound == TWO32:
+            return self.next_uint32()
+        thresh = TWO32 % bound
+        while True:
+            r = self.next_uint32()
+            if r >= thresh:
+                return r % bound
+
+
+def pt_key(pt) -> str:
+    return "INF" if pt is None else f"{pt[0]},{pt[1]}"
+
+
+def part_key_py(pts, part) -> str:
+    return "/".join(sorted("+".join(sorted([pt_key(pts[i]), pt_key(pts[j])])) for (i, j) in part))
+
+
+PARTS_15_PY = partitions15_py()
+
+
+def enum_partitions_py(F: Fp2, f: list):
+    pts = weierstrass_pts_py(F, f)
+    assert len(pts) == 6
+    out = []
+    for idx, part in enumerate(PARTS_15_PY):
+        G1 = pair_poly_py(F, pts[part[0][0]], pts[part[0][1]])
+        G2 = pair_poly_py(F, pts[part[1][0]], pts[part[1][1]])
+        G3 = pair_poly_py(F, pts[part[2][0]], pts[part[2][1]])
+        d = det3_py(F, G1, G2, G3)
+        if d == F.zero:
+            out.append({"idx": idx, "is_split": True, "codomain_f": None, "dual_key": None})
+        else:
+            H1 = dual_quad_py(F, G2, G3, d)
+            H2 = dual_quad_py(F, G3, G1, d)
+            H3 = dual_quad_py(F, G1, G2, d)
+            f_cod = poly_mul(F, poly_mul(F, H1, H2), H3)
+            assert is_superspecial_py(F, f_cod)
+            dd = det3_py(F, H1, H2, H3)
+            assert dd != F.zero
+            K1 = dual_quad_py(F, H2, H3, dd)
+            K2 = dual_quad_py(F, H3, H1, dd)
+            K3 = dual_quad_py(F, H1, H2, dd)
+            back_pts = weierstrass_pts_py(F, poly_mul(F, poly_mul(F, K1, K2), K3))
+            assert set(back_pts) == set(pts)
+            h_keys = []
+            for H in (H1, H2, H3):
+                roots = weierstrass_pts_py(F, H)
+                if poly_deg(F, H) == 1:
+                    roots.append(None)
+                h_keys.append("+".join(sorted(pt_key(r) for r in roots)))
+            dual_key = "/".join(sorted(h_keys))
+            out.append({"idx": idx, "is_split": False, "codomain_f": f_cod, "dual_key": dual_key})
+    return pts, out
+
+
 def verify_seed_py(p: int):
     F = Fp2(p)
     cands = [
@@ -179,31 +283,10 @@ def verify_seed_py(p: int):
             seed = cand
             break
     assert seed is not None, f"no superspecial seed for p={p}"
-    pts = weierstrass_pts_py(F, seed)
-    parts = partitions15_py()
+    pts, parts = enum_partitions_py(F, seed)
     assert len(parts) == 15
-    split_count = 0
-    for part in parts:
-        G1 = pair_poly_py(F, pts[part[0][0]], pts[part[0][1]])
-        G2 = pair_poly_py(F, pts[part[1][0]], pts[part[1][1]])
-        G3 = pair_poly_py(F, pts[part[2][0]], pts[part[2][1]])
-        d = det3_py(F, G1, G2, G3)
-        if d == F.zero:
-            split_count += 1
-        else:
-            H1 = dual_quad_py(F, G2, G3, d)
-            H2 = dual_quad_py(F, G3, G1, d)
-            H3 = dual_quad_py(F, G1, G2, d)
-            f_cod = poly_mul(F, poly_mul(F, H1, H2), H3)
-            assert is_superspecial_py(F, f_cod), f"codomain not superspecial for p={p}"
-            dd = det3_py(F, H1, H2, H3)
-            assert dd != F.zero
-            K1 = dual_quad_py(F, H2, H3, dd)
-            K2 = dual_quad_py(F, H3, H1, dd)
-            K3 = dual_quad_py(F, H1, H2, dd)
-            back_pts = weierstrass_pts_py(F, poly_mul(F, poly_mul(F, K1, K2), K3))
-            assert set(back_pts) == set(pts), f"dual round-trip failed for p={p}"
-    return split_count
+    split_count = sum(1 for br in parts if br["is_split"])
+    return {"F": F, "seed_f": seed, "seed_pts": pts, "seed_parts": parts, "split_count": split_count}
 
 
 def wilson_95(k: int, n: int):
@@ -242,23 +325,117 @@ def verify_report(rep: dict, seed_cache: dict) -> int:
     samples = rep["results"]
     assert len(samples) > 0
 
+    recipe_hash = rep["recipeHash"]
+    part_cache = {}
+    indep_rows = []
     for s in samples:
         p = s["prime"]
         if p not in seed_cache:
             seed_cache[p] = verify_seed_py(p)
+        b = seed_cache[p]
+        F = b["F"]
+        expected_seed = derive_sample_seed_py(recipe_hash, s["sweepIndexTuple"], s["replicateIndex"])
+        assert s["seed"] == expected_seed, (s["seed"], expected_seed)
+        prng = Pcg32Py(expected_seed)
+
+        split_count = b["split_count"]
         assert s["seedSuperspecial"] is True
         assert s["seedPartitionCount"] == 15
-        assert s["seedSplitCount"] == seed_cache[p]
-        assert s["seedSmoothCount"] == 15 - seed_cache[p]
+        assert s["seedSplitCount"] == split_count
+        assert s["seedSmoothCount"] == 15 - split_count
+        thr_int = round(s["splitThreshold"] * 1_000_000)
+        exceeds = (split_count * 1_000_000) >= (thr_int * 15)
+        assert s["seedExceedsThreshold"] is exceeds
+
+        verified_smooth = 15 - split_count
+        na_split = split_count
+
+        def get_parts(f_poly):
+            fkey = (p, tuple(f_poly))
+            if fkey not in part_cache:
+                part_cache[fkey] = enum_partitions_py(F, f_poly)
+            return part_cache[fkey]
+
+        # Independently reproduce Policy 1: uniform15 walk
+        cur_f = b["seed_f"]
+        cur_parts = b["seed_parts"]
+        u_step1_hit = False
+        u_hit = False
+        u_steps = 0
+        for step in range(1, s["walkSteps"] + 1):
+            u_steps = step
+            ch = cur_parts[prng.next_int(15)]
+            if ch["is_split"]:
+                na_split += 1
+                if step == 1:
+                    u_step1_hit = True
+                u_hit = True
+                break
+            verified_smooth += 1
+            cur_f = ch["codomain_f"]
+            if step < s["walkSteps"]:
+                _, cur_parts = get_parts(cur_f)
+
+        # Independently reproduce Policy 2: strict nonBacktracking14 walk
+        cur_f = b["seed_f"]
+        cur_pts = b["seed_pts"]
+        cur_parts = b["seed_parts"]
+        prev_dual = None
+        nb_hit = False
+        nb_steps = 0
+        dual_matches = 0
+        for step in range(1, s["walkSteps"] + 1):
+            nb_steps = step
+            if prev_dual is not None:
+                matches = 0
+                pool = []
+                for i, br in enumerate(cur_parts):
+                    if part_key_py(cur_pts, PARTS_15_PY[i]) == prev_dual:
+                        matches += 1
+                    else:
+                        pool.append(br)
+                assert matches == 1 and len(pool) == 14
+                dual_matches += matches
+            else:
+                pool = cur_parts
+            ch = pool[prng.next_int(len(pool))]
+            if ch["is_split"]:
+                na_split += 1
+                nb_hit = True
+                break
+            verified_smooth += 1
+            prev_dual = ch["dual_key"]
+            cur_f = ch["codomain_f"]
+            if step < s["walkSteps"]:
+                cur_pts, cur_parts = get_parts(cur_f)
+
+        assert s["uniformStep1HitHumbert"] is u_step1_hit
+        assert s["uniformHitHumbert"] is u_hit
+        assert s["uniformStepsTaken"] == u_steps
+        assert s["nonBacktrackingHitHumbert"] is nb_hit
+        assert s["nonBacktrackingStepsTaken"] == nb_steps
+        assert s["dualPartitionMatchCount"] == dual_matches
+        assert s["nonBacktrackingPolicyValid"] is True
+        assert s["verifiedSmoothBranchCount"] == verified_smooth
+        assert s["naSplitBranchCount"] == na_split
         assert s["linDepOracleMatch"] is True
         assert s["dualRoundTripMatch"] is True
         assert s["allCodomainsSuperspecial"] is True
+
+        indep_rows.append({
+            "key": f"p={p}|t={s['walkSteps']}|thr={s['splitThreshold']}",
+            "seedExceedsThreshold": exceeds,
+            "uniformStep1HitHumbert": u_step1_hit,
+            "uniformHitHumbert": u_hit,
+            "nonBacktrackingHitHumbert": nb_hit,
+            "verifiedSmoothBranchCount": verified_smooth,
+            "naSplitBranchCount": na_split,
+        })
         checks += 1
 
     by_cell: dict[str, list] = {}
-    for s in samples:
-        key = f"p={s['prime']}|t={s['walkSteps']}|thr={s['splitThreshold']}"
-        by_cell.setdefault(key, []).append(s)
+    for r in indep_rows:
+        by_cell.setdefault(r["key"], []).append(r)
 
     summary = rep["summary"]
     assert summary["cellCount"] == len(by_cell)
@@ -266,6 +443,7 @@ def verify_report(rep: dict, seed_cache: dict) -> int:
         rows = by_cell[cell["key"]]
         cn = len(rows)
         for cfield, sfield in (
+            ("seedExceedsThreshold", "seedExceedsThreshold"),
             ("uniformStep1Hit", "uniformStep1HitHumbert"),
             ("uniformHitHumbert", "uniformHitHumbert"),
             ("nonBacktrackingHitHumbert", "nonBacktrackingHitHumbert"),
@@ -287,6 +465,15 @@ def verify_report(rep: dict, seed_cache: dict) -> int:
             assert (blk["n00"], blk["n01"], blk["n10"], blk["n11"]) == (n00, n01, n10, n11)
             assert abs(blk["pairedRateDiff"] - ((n10 - n01) / cn)) < 1e-15
         checks += 1
+
+    pd = summary["pooledDescriptive"]
+    assert pd["seedExceedsThresholdCount"] == sum(1 for r in indep_rows if r["seedExceedsThreshold"])
+    assert pd["verifiedSmoothBranchTotal"] == sum(r["verifiedSmoothBranchCount"] for r in indep_rows)
+    assert pd["naSplitBranchTotal"] == sum(r["naSplitBranchCount"] for r in indep_rows)
+    assert pd["uniformStep1HitCount"] == sum(1 for r in indep_rows if r["uniformStep1HitHumbert"])
+    assert pd["uniformHitCount"] == sum(1 for r in indep_rows if r["uniformHitHumbert"])
+    assert pd["nonBacktrackingHitCount"] == sum(1 for r in indep_rows if r["nonBacktrackingHitHumbert"])
+    checks += 1
     return checks
 
 

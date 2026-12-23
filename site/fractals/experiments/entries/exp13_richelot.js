@@ -88,9 +88,14 @@ export const EXP13_METRIC_SCHEMA = Object.freeze({
     seedPartitionCount: Object.freeze({ type: "integer", min: 15, max: 15 }),
     seedSplitCount: Object.freeze({ type: "integer", min: 0, max: 15 }),
     seedSmoothCount: Object.freeze({ type: "integer", min: 0, max: 15 }),
+    seedExceedsThreshold: Object.freeze({ type: "boolean" }),
     linDepOracleMatch: Object.freeze({ type: "boolean" }),
     dualRoundTripMatch: Object.freeze({ type: "boolean" }),
     allCodomainsSuperspecial: Object.freeze({ type: "boolean" }),
+    verifiedSmoothBranchCount: Object.freeze({ type: "integer", min: 0 }),
+    naSplitBranchCount: Object.freeze({ type: "integer", min: 0 }),
+    dualPartitionMatchCount: Object.freeze({ type: "integer", min: 0 }),
+    nonBacktrackingPolicyValid: Object.freeze({ type: "boolean" }),
     uniformStep1HitHumbert: Object.freeze({ type: "boolean" }),
     uniformHitHumbert: Object.freeze({ type: "boolean" }),
     uniformStepsTaken: Object.freeze({ type: "integer", min: 1 }),
@@ -395,14 +400,16 @@ export function enumerateRichelotPartitions(F, f) {
     const linDepOracleMatch = (isSplit === linDep);
 
     if (isSplit) {
+      // N11: Split branches (delta == 0, product of elliptic curves E_1 x E_2) have no smooth
+      // genus-2 codomain, so dual-Richelot round-trip and codomain superspeciality are N/A.
       out.push({
         partIdx: idx,
         isSplit: true,
         linDepOracleMatch,
-        dualRoundTripMatch: true,
-        codomainSuperspecial: true,
+        dualRoundTripMatch: "N/A",
+        codomainSuperspecial: "N/A",
         codomainF: null,
-        dualQuadKeys: null,
+        dualPartitionKey: null,
       });
     } else {
       const H1 = richelotDualQuad(F, G2, G3, delta);
@@ -411,9 +418,11 @@ export function enumerateRichelotPartitions(F, f) {
       const codomainF = polyMul(F, polyMul(F, H1, H2), H3);
       const dualRoundTripMatch = verifyDualRichelotRoundTrip(F, pts, H1, H2, H3);
       const codomainSuperspecial = isSuperspecialExact(F, codomainF);
-      // Canonical key for the dual partition {H1, H2, H3} so non-backtracking walks can exclude it
+      // Canonical key for the dual partition {H1, H2, H3} so non-backtracking walks can exclude it.
+      // When a factor H_k is linear (deg 1), its second Weierstrass root is the point at infinity INF.
       const hPts = [H1, H2, H3].map((H) => {
         const roots = weierstrassPointsExact(F, H);
+        if (polyDeg(F, H) === 1) roots.push({ inf: true, x: null, key: "INF" });
         return roots.map((r) => r.key).sort().join("+");
       }).sort().join("/");
       out.push({
@@ -430,8 +439,32 @@ export function enumerateRichelotPartitions(F, f) {
   return out;
 }
 
-function partitionKeyOf(F, pts, part) {
+export function partitionKeyOf(F, pts, part) {
   return part.map(([i, j]) => [pts[i].key, pts[j].key].sort().join("+")).sort().join("/");
+}
+
+/* B31: Strict non-backtracking filter enforcing exact 1 dual match and 14 forward partitions. */
+export function filterNonBacktrackingPartitions(F, pts, curParts, prevDualKey, customKeys = null) {
+  if (typeof prevDualKey !== "string" || prevDualKey.length === 0) {
+    throw new Error("NON_BACKTRACKING_DUAL_KEY_MISMATCH: missing prevDualKey");
+  }
+  const filtered = [];
+  let matchCount = 0;
+  for (let i = 0; i < curParts.length; i++) {
+    const key = customKeys ? customKeys[i] : partitionKeyOf(F, pts, PARTITIONS_15[i]);
+    if (key === prevDualKey) {
+      matchCount++;
+    } else {
+      filtered.push(curParts[i]);
+    }
+  }
+  if (matchCount !== 1 || filtered.length !== 14) {
+    throw new Error(
+      "NON_BACKTRACKING_DUAL_KEY_MISMATCH: expected matchCount=1 and filtered=14, got matchCount=" +
+      matchCount + " filtered=" + filtered.length
+    );
+  }
+  return { filtered, matchCount };
 }
 
 /* N03 pattern: Float64 probability diagnostic status strictly independent of disagreement. */
@@ -578,14 +611,37 @@ export function executeExp13Sample(ctx) {
   let linDepOracleMatch = true;
   let dualRoundTripMatch = true;
   let allCodomainsSuperspecial = true;
+  let verifiedSmoothBranchCount = 0;
+  let naSplitBranchCount = 0;
+
+  function accountBranch(br) {
+    if (!br.linDepOracleMatch) linDepOracleMatch = false;
+    if (br.isSplit) {
+      if (br.dualRoundTripMatch !== "N/A" || br.codomainSuperspecial !== "N/A") {
+        dualRoundTripMatch = false;
+        allCodomainsSuperspecial = false;
+      } else {
+        naSplitBranchCount++;
+      }
+    } else {
+      if (br.dualRoundTripMatch !== true) dualRoundTripMatch = false;
+      if (br.codomainSuperspecial !== true) allCodomainsSuperspecial = false;
+      if (br.dualRoundTripMatch === true && br.codomainSuperspecial === true) {
+        verifiedSmoothBranchCount++;
+      }
+    }
+  }
+
   for (let i = 0; i < seedParts.length; i++) {
     const sp = seedParts[i];
     if (sp.isSplit) seedSplitCount++;
-    if (!sp.linDepOracleMatch) linDepOracleMatch = false;
-    if (!sp.dualRoundTripMatch) dualRoundTripMatch = false;
-    if (!sp.codomainSuperspecial) allCodomainsSuperspecial = false;
+    accountBranch(sp);
   }
   const seedSmoothCount = seedPartitionCount - seedSplitCount;
+
+  // B32: Exact BigInt threshold check of seedSplitCount / 15 >= splitThreshold
+  const thresholdInt = BigInt(Math.round(splitThreshold * EXP13_GRID_SCALE));
+  const seedExceedsThreshold = BigInt(seedSplitCount) * BigInt(EXP13_GRID_SCALE) >= thresholdInt * 15n;
 
   // Policy 1: uniform-15 Richelot walk (absorbing on Humbert H_1)
   let curF = seedF;
@@ -596,9 +652,7 @@ export function executeExp13Sample(ctx) {
   for (let step = 1; step <= walkSteps; step++) {
     uniformStepsTaken = step;
     const choice = curParts[prng.nextInt(15)];
-    if (!choice.linDepOracleMatch) linDepOracleMatch = false;
-    if (!choice.dualRoundTripMatch) dualRoundTripMatch = false;
-    if (!choice.codomainSuperspecial) allCodomainsSuperspecial = false;
+    accountBranch(choice);
     if (choice.isSplit) {
       if (step === 1) uniformStep1HitHumbert = true;
       uniformHitHumbert = true;
@@ -608,27 +662,26 @@ export function executeExp13Sample(ctx) {
     if (step < walkSteps) curParts = enumerateRichelotPartitions(F, curF);
   }
 
-  // Policy 2: non-backtracking-14 Richelot walk (excludes dual partition of previous step)
+  // Policy 2: strict non-backtracking-14 Richelot walk (B31: enforces filtered.length === 14)
   curF = seedF;
   curParts = seedParts;
   let prevDualKey = null;
   let nonBacktrackingHitHumbert = false;
   let nonBacktrackingStepsTaken = 0;
+  let dualPartitionMatchCount = 0;
+  let nonBacktrackingPolicyValid = true;
   for (let step = 1; step <= walkSteps; step++) {
     nonBacktrackingStepsTaken = step;
     let pool = curParts;
     if (prevDualKey !== null) {
       const pts = weierstrassPointsExact(F, curF);
-      const filtered = [];
-      for (let i = 0; i < curParts.length; i++) {
-        if (partitionKeyOf(F, pts, PARTITIONS_15[i]) !== prevDualKey) filtered.push(curParts[i]);
-      }
-      if (filtered.length > 0) pool = filtered;
+      const nb = filterNonBacktrackingPartitions(F, pts, curParts, prevDualKey);
+      dualPartitionMatchCount += nb.matchCount;
+      if (nb.matchCount !== 1 || nb.filtered.length !== 14) nonBacktrackingPolicyValid = false;
+      pool = nb.filtered;
     }
     const choice = pool[prng.nextInt(pool.length)];
-    if (!choice.linDepOracleMatch) linDepOracleMatch = false;
-    if (!choice.dualRoundTripMatch) dualRoundTripMatch = false;
-    if (!choice.codomainSuperspecial) allCodomainsSuperspecial = false;
+    accountBranch(choice);
     if (choice.isSplit) {
       nonBacktrackingHitHumbert = true;
       break;
@@ -657,9 +710,14 @@ export function executeExp13Sample(ctx) {
     seedPartitionCount,
     seedSplitCount,
     seedSmoothCount,
+    seedExceedsThreshold,
     linDepOracleMatch,
     dualRoundTripMatch,
     allCodomainsSuperspecial,
+    verifiedSmoothBranchCount,
+    naSplitBranchCount,
+    dualPartitionMatchCount,
+    nonBacktrackingPolicyValid,
     uniformStep1HitHumbert,
     uniformHitHumbert,
     uniformStepsTaken,
@@ -730,8 +788,12 @@ export function summarizeExp13(samples, _recipe) {
   let allLinDepOracleMatch = true;
   let allDualRoundTripMatch = true;
   let allCodomainsSuperspecial = true;
+  let allNonBacktrackingPolicyValid = true;
   let maxF64ProbDiff = 0;
 
+  let seedExceedsThresholdCount = 0;
+  let verifiedSmoothBranchTotal = 0;
+  let naSplitBranchTotal = 0;
   let uniformStep1HitCount = 0;
   let uniformHitCount = 0;
   let nonBacktrackingHitCount = 0;
@@ -748,8 +810,12 @@ export function summarizeExp13(samples, _recipe) {
     if (!s.linDepOracleMatch) allLinDepOracleMatch = false;
     if (!s.dualRoundTripMatch) allDualRoundTripMatch = false;
     if (!s.allCodomainsSuperspecial) allCodomainsSuperspecial = false;
+    if (!s.nonBacktrackingPolicyValid) allNonBacktrackingPolicyValid = false;
     if (s.f64ProbAbsDiff > maxF64ProbDiff) maxF64ProbDiff = s.f64ProbAbsDiff;
 
+    if (s.seedExceedsThreshold) seedExceedsThresholdCount++;
+    verifiedSmoothBranchTotal += s.verifiedSmoothBranchCount;
+    naSplitBranchTotal += s.naSplitBranchCount;
     if (s.uniformStep1HitHumbert) uniformStep1HitCount++;
     if (s.uniformHitHumbert) uniformHitCount++;
     if (s.nonBacktrackingHitHumbert) nonBacktrackingHitCount++;
@@ -784,6 +850,7 @@ export function summarizeExp13(samples, _recipe) {
       seedSmoothCount: first.seedSmoothCount,
       uniformStepsTaken: distBlock(rows.map((r) => r.uniformStepsTaken)),
       nonBacktrackingStepsTaken: distBlock(rows.map((r) => r.nonBacktrackingStepsTaken)),
+      seedExceedsThreshold: rateWilsonBlock(rows, "seedExceedsThreshold"),
       uniformStep1Hit: rateWilsonBlock(rows, "uniformStep1HitHumbert"),
       uniformHitHumbert: rateWilsonBlock(rows, "uniformHitHumbert"),
       nonBacktrackingHitHumbert: rateWilsonBlock(rows, "nonBacktrackingHitHumbert"),
@@ -802,6 +869,9 @@ export function summarizeExp13(samples, _recipe) {
     stratified,
     pooledDescriptive: {
       note: "Descriptive pooled counts across heterogeneous (prime, walkSteps) cells; use stratified[].* wilson95 for per-cell inference.",
+      seedExceedsThresholdCount,
+      verifiedSmoothBranchTotal,
+      naSplitBranchTotal,
       uniformStep1HitCount,
       uniformHitCount,
       nonBacktrackingHitCount,
@@ -814,6 +884,7 @@ export function summarizeExp13(samples, _recipe) {
       allLinDepOracleMatch,
       allDualRoundTripMatch,
       allCodomainsSuperspecial,
+      allNonBacktrackingPolicyValid,
       maxF64ProbDiff,
     },
   };
@@ -830,7 +901,8 @@ export function evaluateExp13Status(summary) {
     !inv.allPartitionCounts15 ||
     !inv.allLinDepOracleMatch ||
     !inv.allDualRoundTripMatch ||
-    !inv.allCodomainsSuperspecial
+    !inv.allCodomainsSuperspecial ||
+    !inv.allNonBacktrackingPolicyValid
   ) {
     return { status: "FAIL", errors: ["EXP-13-001 mandatory genus-2 Richelot invariants failed"], warnings: [] };
   }

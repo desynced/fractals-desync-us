@@ -17,6 +17,8 @@ import {
   hasLinearDependenceOracle,
   verifyDualRichelotRoundTrip,
   enumerateRichelotPartitions,
+  partitionKeyOf,
+  filterNonBacktrackingPartitions,
   classifyF64ProbDiagnostics,
   evaluateExp13Status,
 } from "../site/fractals/experiments/entries/exp13_richelot.js";
@@ -143,6 +145,61 @@ function eq(a, b, msg) {
   badSum.invariants.allPartitionCounts15 = false;
   eq(evaluateExp13Status(badSum).status, "FAIL",
     "Mutation (d): omitting partition count 15 invariant evaluates to FAIL");
+
+  // N11: split branches explicitly mark dualRoundTripMatch and codomainSuperspecial as "N/A"
+  eq(split.dualRoundTripMatch, "N/A", "N11: split branch dualRoundTripMatch is explicitly N/A");
+  eq(split.codomainSuperspecial, "N/A", "N11: split branch codomainSuperspecial is explicitly N/A");
+
+  // B31 fault-injection tests: missing, incorrect, and duplicated dual partition keys
+  const smoothBr = parts.find((x) => !x.isSplit);
+  const codF = smoothBr.codomainF;
+  const codParts = enumerateRichelotPartitions(F, codF);
+  const codPts = weierstrassPointsExact(F, codF);
+  const trueDualKey = smoothBr.dualPartitionKey;
+  const validNb = filterNonBacktrackingPartitions(F, codPts, codParts, trueDualKey);
+  eq(validNb.matchCount, 1, "B31 baseline: valid dual partition key matches exactly 1 partition");
+  eq(validNb.filtered.length, 14, "B31 baseline: valid dual partition key leaves exactly 14 forward partitions");
+
+  // B31(a): missing dual partition key (matchCount === 0, filtered.length === 15) -> throws
+  let threwMissing = false;
+  try {
+    filterNonBacktrackingPartitions(F, codPts, codParts, "MISSING_KEY");
+  } catch (e) {
+    if (String(e.message).includes("NON_BACKTRACKING_DUAL_KEY_MISMATCH")) threwMissing = true;
+  }
+  ok(threwMissing, "B31(a): missing dual partition key (matchCount=0, filtered=15) throws strictly");
+
+  // B31(b): incorrect dual partition key (empty/malformed key throws; wrong existing key removes wrong branch)
+  let threwBad = false;
+  try {
+    filterNonBacktrackingPartitions(F, codPts, codParts, "");
+  } catch (e) {
+    if (String(e.message).includes("NON_BACKTRACKING_DUAL_KEY_MISMATCH")) threwBad = true;
+  }
+  ok(threwBad, "B31(b): empty/malformed dual partition key throws strictly");
+  const allCodKeys = PARTITIONS_15.map((pp) => partitionKeyOf(F, codPts, pp));
+  const wrongKey = allCodKeys.find((k) => k !== trueDualKey);
+  const wrongNb = filterNonBacktrackingPartitions(F, codPts, codParts, wrongKey);
+  ok(wrongNb.filtered.some((br) => partitionKeyOf(F, codPts, PARTITIONS_15[br.partIdx]) === trueDualKey),
+    "B31(b2): wrong dual key leaves true backtracking partition in pool (verifying key specificity)");
+
+  // B31(c): duplicated dual partition keys (matchCount >= 2, filtered.length <= 13) -> throws
+  const dupKeys = allCodKeys.slice();
+  const otherIdx = dupKeys.findIndex((k) => k !== trueDualKey);
+  dupKeys[otherIdx] = trueDualKey;
+  let threwDup = false;
+  try {
+    filterNonBacktrackingPartitions(F, codPts, codParts, trueDualKey, dupKeys);
+  } catch (e) {
+    if (String(e.message).includes("NON_BACKTRACKING_DUAL_KEY_MISMATCH")) threwDup = true;
+  }
+  ok(threwDup, "B31(c): duplicated dual partition keys (matchCount=2, filtered=13) throws strictly");
+
+  // B32: exact BigInt splitThreshold comparison (4/15 = 0.266666... >= 0.25 -> true; 0/15 >= 0.25 -> false)
+  const p11Sample = rep.results.find((r) => r.prime === 11);
+  const p19Sample = rep.results.find((r) => r.prime === 19);
+  eq(p11Sample.seedExceedsThreshold, true, "B32: p=11 (4/15 >= 0.25) has seedExceedsThreshold=true");
+  eq(p19Sample.seedExceedsThreshold, false, "B32: p=19 (0/15 >= 0.25) has seedExceedsThreshold=false");
 }
 
 // ------------------------------------------------------------ 6. Full runner, determinism, stratified summaries & integrity fault injection

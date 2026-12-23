@@ -184,8 +184,8 @@ def run(base_url):
     print("CLI EXP-00-SMOKE resultHash: " + cli_hash)
 
     research_recipe = default_smoke_recipe()
-    research_recipe["experimentId"] = "EXP-07-001"
-    cli_research = cli_run(research_recipe, tmpdir, "research07")
+    research_recipe["experimentId"] = "EXP-09-001"
+    cli_research = cli_run(research_recipe, tmpdir, "research09")
 
     with sync_playwright() as p:
         launch_kwargs = {
@@ -196,7 +196,7 @@ def run(base_url):
         if not os.path.exists(p.chromium.executable_path) and os.path.exists("/usr/bin/google-chrome"):
             launch_kwargs["executable_path"] = "/usr/bin/google-chrome"
         browser = p.chromium.launch(**launch_kwargs)
-        context = browser.new_context(viewport={"width": 1280, "height": 800}, accept_downloads=True)
+        context = browser.new_context(viewport={"width": 1280, "height": 800}, accept_downloads=True, reduced_motion="reduce")
         page = context.new_page()
         page.on("pageerror", lambda err: page_errors.append(str(err)))
         page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
@@ -231,7 +231,7 @@ def run(base_url):
 
             # 2. Viewer drawer + browser vs CLI hash parity
             print("2/6 Viewer [ experiment ] drawer + browser/CLI resultHash parity...")
-            page.goto(base + "/lwe-lattice-horizon", wait_until="load")
+            page.goto(base + "/supersingular-isogeny-expander", wait_until="load")
             ensure_drawer_toggle(page)
             page.wait_for_function("() => !!window.fractalsExperimentDrawer", timeout=15000)
             assert page.get_attribute("#experimentDrawerBtn", "aria-expanded") == "false"
@@ -240,7 +240,7 @@ def run(base_url):
             assert page.is_visible("#experimentDrawer")
             opts = page.evaluate("() => Array.from(document.querySelectorAll('#experimentPreset option')).map(o => o.value + '|' + o.textContent)")
             assert opts[0].startswith("smoke|EXP-00-SMOKE"), opts
-            assert len(opts) == 2 and "EXP-07-001" in opts[1] and "NOT_IMPLEMENTED" in opts[1], opts
+            assert len(opts) == 2 and "EXP-09-001" in opts[1] and "NOT_IMPLEMENTED" in opts[1], opts
             before_workers = len(workers_created)
             page.click("#experimentRunBtn")
             wait_status_settled(page, "#experimentDrawer")
@@ -258,10 +258,10 @@ def run(base_url):
             page.click("#experimentRunBtn")
             page.wait_for_function("() => document.getElementById('experimentDrawer').getAttribute('data-status') === 'NOT_IMPLEMENTED'", timeout=15000)
             rrep = page.evaluate("() => window.fractalsExperimentDrawer.getLastReport()")
-            assert rrep["experimentId"] == "EXP-07-001" and rrep["status"] == "NOT_IMPLEMENTED"
+            assert rrep["experimentId"] == "EXP-09-001" and rrep["status"] == "NOT_IMPLEMENTED"
             assert rrep["resultHash"] == cli_research["resultHash"], "research preset hash differs from CLI"
             page.select_option("#experimentPreset", "smoke")
-            print("    PASS research preset EXP-07-001 reports NOT_IMPLEMENTED (hash matches CLI)")
+            print("    PASS research preset EXP-09-001 reports NOT_IMPLEMENTED (hash matches CLI)")
 
             # 4. JSON / CSV export
             print("3/6 JSON + CSV export...")
@@ -293,7 +293,7 @@ def run(base_url):
             print("4/6 Compare A/B snapshot + viewer state independence...")
             page.keyboard.press("Escape")
             assert page.get_attribute("#experimentDrawerBtn", "aria-expanded") == "false", "Escape did not close drawer"
-            assert "/lwe-lattice-horizon" in page.url, "Escape closed the viewer instead of the drawer: " + page.url
+            assert "/supersingular-isogeny-expander" in page.url, "Escape closed the viewer instead of the drawer: " + page.url
             page.click("#compareModeBtn")
             page.wait_for_selector(".compare-overlay", timeout=15000)
             # Compare Mode applies State A, freezes Snapshot A after 3 frames,
@@ -345,17 +345,17 @@ def run(base_url):
             print("6/6 Route switch worker teardown...")
             page.evaluate("(r) => { window.__leakP = window.fractalsExperimentDrawer.runPreset({ recipe: r }).catch(() => null); }", big)
             page.wait_for_function("() => window.fractalsExperimentDrawer.getActiveWorkerCount() === 1", timeout=5000)
-            page.evaluate("() => window.fractalsApp.navigate('/mandelbox-cathedral')")
-            page.wait_for_function("() => location.pathname === '/mandelbox-cathedral' && window.fractalsExperimentDrawer && window.fractalsExperimentDrawer.slug === 'mandelbox-cathedral'", timeout=30000)
+            page.evaluate("() => window.fractalsApp.navigate('/henon-atanh-bifolium-totem')")
+            page.wait_for_function("() => location.pathname === '/henon-atanh-bifolium-totem' && window.fractalsExperimentDrawer && window.fractalsExperimentDrawer.slug === 'henon-atanh-bifolium-totem'", timeout=30000)
             torn = page.evaluate("() => ({ workers: window.fractalsExperimentDrawer.getActiveWorkerCount(), drawers: document.querySelectorAll('#experimentDrawer').length, toggles: document.querySelectorAll('#experimentDrawerBtn').length })")
             assert torn["workers"] == 0 and torn["drawers"] == 1 and torn["toggles"] == 1, torn
             opts2 = page.evaluate("() => Array.from(document.querySelectorAll('#experimentPreset option')).map(o => o.textContent)")
-            assert "EXP-03-001" in opts2[1] and "NOT_IMPLEMENTED" in opts2[1], opts2
+            assert "EXP-02-001" in opts2[1] and "NOT_IMPLEMENTED" in opts2[1], opts2
             page.click("#experimentDrawerBtn")
             page.click("#experimentRunBtn")
             page.wait_for_function("() => document.getElementById('experimentDrawer').getAttribute('data-status') === 'PASS'", timeout=15000)
             h2 = page.evaluate("() => window.fractalsExperimentDrawer.getLastReport().resultHash")
-            assert h2 == cli_hash, "mandelbox drawer hash differs from CLI"
+            assert h2 == cli_hash, "henon drawer hash differs from CLI"
             page.evaluate("(r) => { window.__leakP = window.fractalsExperimentDrawer.runPreset({ recipe: r }).catch(() => null); }", big)
             page.wait_for_function("() => window.fractalsExperimentDrawer.getActiveWorkerCount() === 1", timeout=5000)
             page.goto(base + "/research", wait_until="load")

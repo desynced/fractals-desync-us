@@ -442,8 +442,14 @@ def verify_report(rep: dict, seed_cache: dict) -> int:
     for cell in summary["stratified"]:
         rows = by_cell[cell["key"]]
         cn = len(rows)
+        # Refinement A: seedExceedsThreshold is deterministic per (prime, seedCurve) with no Wilson CI
+        det_block = cell["seedExceedsThreshold"]
+        assert det_block["deterministic"] is True
+        assert "wilson95" not in det_block
+        assert det_block["value"] is rows[0]["seedExceedsThreshold"]
+        assert all(r["seedExceedsThreshold"] is det_block["value"] for r in rows)
+
         for cfield, sfield in (
-            ("seedExceedsThreshold", "seedExceedsThreshold"),
             ("uniformStep1Hit", "uniformStep1HitHumbert"),
             ("uniformHitHumbert", "uniformHitHumbert"),
             ("nonBacktrackingHitHumbert", "nonBacktrackingHitHumbert"),

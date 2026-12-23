@@ -8,10 +8,10 @@
  * Explicitly contrasted with Entry 13's WebGL2 viewer, whose translucent Humbert membrane
  * is a schematic 3D embedding rather than a literal Euclidean moduli space.
  *
- * Algorithmically independent truth oracles (no circular self-checks):
- *   1. Exact F_{p^2} Gaussian elimination linear-dependence oracle on {G_1, G_2, G_3}
- *      independently verifying rank < 3 iff delta == 0 (Humbert split).
- *   2. Exact dual-Richelot round-trip Phi_hat(Phi(C)) independently verifying that
+ * In-engine verification layers:
+ *   1. Algorithmically independent exact F_{p^2} Gaussian elimination linear-dependence
+ *      oracle on {G_1, G_2, G_3} verifying rank < 3 iff delta == 0 (Humbert split).
+ *   2. Exact algebraic round-trip consistency check Phi_hat(Phi(C)) verifying that
  *      applying Richelot to {H_1, H_2, H_3} recovers C's exact 6 Weierstrass points
  *      (and Cartier-Manin M_p(C') == 0 preserves superspeciality on every smooth step).
  *
@@ -367,7 +367,7 @@ export function hasLinearDependenceOracle(F, G1, G2, G3) {
   return rank < 3;
 }
 
-/* Algorithmically independent Oracle 2: Dual Richelot round-trip Phi_hat(Phi(C)).
+/* Exact algebraic round-trip consistency check: Dual Richelot Phi_hat(Phi(C)).
  * Applying Richelot to {H_1, H_2, H_3} must recover the exact same 6 Weierstrass
  * points as C (up to reordering).
  */
@@ -385,9 +385,25 @@ export function verifyDualRichelotRoundTrip(F, origPts, H1, H2, H3) {
   return k1 === k2;
 }
 
+export function curvePointsKey(pts) {
+  return pts.map((pt) => pt.key).sort().join("|");
+}
+
+export function isValidDualPartitionKey(key) {
+  if (typeof key !== "string" || key.length === 0) return false;
+  const pairs = key.split("/");
+  if (pairs.length !== 3) return false;
+  for (let i = 0; i < 3; i++) {
+    const elems = pairs[i].split("+");
+    if (elems.length !== 2 || elems[0].length === 0 || elems[1].length === 0) return false;
+  }
+  return true;
+}
+
 export function enumerateRichelotPartitions(F, f) {
   const pts = weierstrassPointsExact(F, f);
   if (pts.length !== 6) throw new Error("expected 6 Weierstrass points in P^1(F_{p^2})");
+  const sourceCurveKey = curvePointsKey(pts);
   const out = [];
   for (let idx = 0; idx < PARTITIONS_15.length; idx++) {
     const part = PARTITIONS_15[idx];
@@ -410,6 +426,7 @@ export function enumerateRichelotPartitions(F, f) {
         codomainSuperspecial: "N/A",
         codomainF: null,
         dualPartitionKey: null,
+        transitionCertificate: null,
       });
     } else {
       const H1 = richelotDualQuad(F, G2, G3, delta);
@@ -425,6 +442,14 @@ export function enumerateRichelotPartitions(F, f) {
         if (polyDeg(F, H) === 1) roots.push({ inf: true, x: null, key: "INF" });
         return roots.map((r) => r.key).sort().join("+");
       }).sort().join("/");
+      const codPts = weierstrassPointsExact(F, codomainF);
+      const codomainCurveKey = curvePointsKey(codPts);
+      const transitionCertificate = Object.freeze({
+        sourceCurveKey,
+        codomainCurveKey,
+        dualPartitionKey: hPts,
+        partIdx: idx,
+      });
       out.push({
         partIdx: idx,
         isSplit: false,
@@ -433,6 +458,7 @@ export function enumerateRichelotPartitions(F, f) {
         codomainSuperspecial,
         codomainF,
         dualPartitionKey: hPts,
+        transitionCertificate,
       });
     }
   }
@@ -443,17 +469,36 @@ export function partitionKeyOf(F, pts, part) {
   return part.map(([i, j]) => [pts[i].key, pts[j].key].sort().join("+")).sort().join("/");
 }
 
-/* B31: Strict non-backtracking filter enforcing exact 1 dual match and 14 forward partitions. */
-export function filterNonBacktrackingPartitions(F, pts, curParts, prevDualKey, customKeys = null) {
-  if (typeof prevDualKey !== "string" || prevDualKey.length === 0) {
-    throw new Error("NON_BACKTRACKING_DUAL_KEY_MISMATCH: missing prevDualKey");
+/* B31: Strict non-backtracking filter enforcing exact 1 dual match, 14 forward partitions,
+ * and independent algebraic validation of the transition certificate so a wrong existing
+ * codomain partition key cannot evade the non-backtracking guard.
+ */
+export function filterNonBacktrackingPartitions(F, pts, curParts, transitionCertificate, customKeys = null) {
+  if (!transitionCertificate || typeof transitionCertificate !== "object") {
+    throw new Error("NON_BACKTRACKING_DUAL_KEY_MISMATCH: missing transitionCertificate");
+  }
+  const { sourceCurveKey, codomainCurveKey, dualPartitionKey } = transitionCertificate;
+  if (typeof sourceCurveKey !== "string" || sourceCurveKey.length === 0) {
+    throw new Error("NON_BACKTRACKING_DUAL_KEY_MISMATCH: missing sourceCurveKey in transitionCertificate");
+  }
+  if (typeof codomainCurveKey !== "string" || codomainCurveKey.length === 0) {
+    throw new Error("NON_BACKTRACKING_DUAL_KEY_MISMATCH: missing codomainCurveKey in transitionCertificate");
+  }
+  if (!isValidDualPartitionKey(dualPartitionKey)) {
+    throw new Error("NON_BACKTRACKING_DUAL_KEY_MISMATCH: missing or malformed dualPartitionKey");
+  }
+  const curCurveKey = curvePointsKey(pts);
+  if (curCurveKey !== codomainCurveKey) {
+    throw new Error("NON_BACKTRACKING_DUAL_KEY_MISMATCH: codomainCurveKey does not match current curve");
   }
   const filtered = [];
   let matchCount = 0;
+  let matchedIdx = -1;
   for (let i = 0; i < curParts.length; i++) {
     const key = customKeys ? customKeys[i] : partitionKeyOf(F, pts, PARTITIONS_15[i]);
-    if (key === prevDualKey) {
+    if (key === dualPartitionKey) {
       matchCount++;
+      matchedIdx = i;
     } else {
       filtered.push(curParts[i]);
     }
@@ -463,6 +508,23 @@ export function filterNonBacktrackingPartitions(F, pts, curParts, prevDualKey, c
       "NON_BACKTRACKING_DUAL_KEY_MISMATCH: expected matchCount=1 and filtered=14, got matchCount=" +
       matchCount + " filtered=" + filtered.length
     );
+  }
+  // Independently verify that the excluded partition maps back to sourceCurveKey under Richelot duality.
+  const matchedPart = PARTITIONS_15[matchedIdx];
+  const H1 = pairPoly(F, pts[matchedPart[0][0]], pts[matchedPart[0][1]]);
+  const H2 = pairPoly(F, pts[matchedPart[1][0]], pts[matchedPart[1][1]]);
+  const H3 = pairPoly(F, pts[matchedPart[2][0]], pts[matchedPart[2][1]]);
+  const deltaDual = richelotDet3(F, H1, H2, H3);
+  if (F.isZero(deltaDual)) {
+    throw new Error("NON_BACKTRACKING_DUAL_KEY_MISMATCH: matched partition is split and cannot be the smooth dual kernel");
+  }
+  const K1 = richelotDualQuad(F, H2, H3, deltaDual);
+  const K2 = richelotDualQuad(F, H3, H1, deltaDual);
+  const K3 = richelotDualQuad(F, H1, H2, deltaDual);
+  const fBack = polyMul(F, polyMul(F, K1, K2), K3);
+  const backPts = weierstrassPointsExact(F, fBack);
+  if (backPts.length !== 6 || curvePointsKey(backPts) !== sourceCurveKey) {
+    throw new Error("NON_BACKTRACKING_DUAL_KEY_MISMATCH: matched partition does not map back to sourceCurveKey");
   }
   return { filtered, matchCount };
 }
@@ -662,10 +724,10 @@ export function executeExp13Sample(ctx) {
     if (step < walkSteps) curParts = enumerateRichelotPartitions(F, curF);
   }
 
-  // Policy 2: strict non-backtracking-14 Richelot walk (B31: enforces filtered.length === 14)
+  // Policy 2: strict non-backtracking-14 Richelot walk (B31: mandatory on every step >= 2 with transition certificate)
   curF = seedF;
   curParts = seedParts;
-  let prevDualKey = null;
+  let prevCert = null;
   let nonBacktrackingHitHumbert = false;
   let nonBacktrackingStepsTaken = 0;
   let dualPartitionMatchCount = 0;
@@ -673,9 +735,9 @@ export function executeExp13Sample(ctx) {
   for (let step = 1; step <= walkSteps; step++) {
     nonBacktrackingStepsTaken = step;
     let pool = curParts;
-    if (prevDualKey !== null) {
+    if (step > 1) {
       const pts = weierstrassPointsExact(F, curF);
-      const nb = filterNonBacktrackingPartitions(F, pts, curParts, prevDualKey);
+      const nb = filterNonBacktrackingPartitions(F, pts, curParts, prevCert);
       dualPartitionMatchCount += nb.matchCount;
       if (nb.matchCount !== 1 || nb.filtered.length !== 14) nonBacktrackingPolicyValid = false;
       pool = nb.filtered;
@@ -686,9 +748,16 @@ export function executeExp13Sample(ctx) {
       nonBacktrackingHitHumbert = true;
       break;
     }
-    prevDualKey = choice.dualPartitionKey;
+    if (!choice.transitionCertificate || !isValidDualPartitionKey(choice.dualPartitionKey)) {
+      throw new Error("NON_BACKTRACKING_DUAL_KEY_MISMATCH: missing or malformed dual key at smooth transition boundary");
+    }
+    prevCert = choice.transitionCertificate;
     curF = choice.codomainF;
     if (step < walkSteps) curParts = enumerateRichelotPartitions(F, curF);
+  }
+  const expectedDualMatches = nonBacktrackingStepsTaken >= 1 ? nonBacktrackingStepsTaken - 1 : 0;
+  if (dualPartitionMatchCount !== expectedDualMatches) {
+    nonBacktrackingPolicyValid = false;
   }
 
   // Exact rational vs Float64 1-step split fraction diagnostic (N03)
@@ -810,7 +879,10 @@ export function summarizeExp13(samples, _recipe) {
     if (!s.linDepOracleMatch) allLinDepOracleMatch = false;
     if (!s.dualRoundTripMatch) allDualRoundTripMatch = false;
     if (!s.allCodomainsSuperspecial) allCodomainsSuperspecial = false;
-    if (!s.nonBacktrackingPolicyValid) allNonBacktrackingPolicyValid = false;
+    const expectedDualMatches = s.nonBacktrackingStepsTaken >= 1 ? s.nonBacktrackingStepsTaken - 1 : 0;
+    if (!s.nonBacktrackingPolicyValid || s.dualPartitionMatchCount !== expectedDualMatches) {
+      allNonBacktrackingPolicyValid = false;
+    }
     if (s.f64ProbAbsDiff > maxF64ProbDiff) maxF64ProbDiff = s.f64ProbAbsDiff;
 
     if (s.seedExceedsThreshold) seedExceedsThresholdCount++;
@@ -848,9 +920,16 @@ export function summarizeExp13(samples, _recipe) {
       n: rows.length,
       seedSplitCount: first.seedSplitCount,
       seedSmoothCount: first.seedSmoothCount,
+      seedSplitFraction: first.seedSplitFracExact,
+      seedExceedsThreshold: {
+        deterministic: true,
+        value: first.seedExceedsThreshold,
+        seedSplitCount: first.seedSplitCount,
+        partitionCount: first.seedPartitionCount,
+        splitThreshold: g.splitThreshold,
+      },
       uniformStepsTaken: distBlock(rows.map((r) => r.uniformStepsTaken)),
       nonBacktrackingStepsTaken: distBlock(rows.map((r) => r.nonBacktrackingStepsTaken)),
-      seedExceedsThreshold: rateWilsonBlock(rows, "seedExceedsThreshold"),
       uniformStep1Hit: rateWilsonBlock(rows, "uniformStep1HitHumbert"),
       uniformHitHumbert: rateWilsonBlock(rows, "uniformHitHumbert"),
       nonBacktrackingHitHumbert: rateWilsonBlock(rows, "nonBacktrackingHitHumbert"),

@@ -20,6 +20,7 @@ import {
   partitionKeyOf,
   filterNonBacktrackingPartitions,
   classifyF64ProbDiagnostics,
+  summarizeExp13,
   evaluateExp13Status,
 } from "../site/fractals/experiments/entries/exp13_richelot.js";
 import {
@@ -150,50 +151,90 @@ function eq(a, b, msg) {
   eq(split.dualRoundTripMatch, "N/A", "N11: split branch dualRoundTripMatch is explicitly N/A");
   eq(split.codomainSuperspecial, "N/A", "N11: split branch codomainSuperspecial is explicitly N/A");
 
-  // B31 fault-injection tests: missing, incorrect, and duplicated dual partition keys
+  // B31 fault-injection tests: transition certificate validation & mandatory fail-closed rejection
   const smoothBr = parts.find((x) => !x.isSplit);
   const codF = smoothBr.codomainF;
   const codParts = enumerateRichelotPartitions(F, codF);
   const codPts = weierstrassPointsExact(F, codF);
+  const trueCert = smoothBr.transitionCertificate;
   const trueDualKey = smoothBr.dualPartitionKey;
-  const validNb = filterNonBacktrackingPartitions(F, codPts, codParts, trueDualKey);
-  eq(validNb.matchCount, 1, "B31 baseline: valid dual partition key matches exactly 1 partition");
-  eq(validNb.filtered.length, 14, "B31 baseline: valid dual partition key leaves exactly 14 forward partitions");
+  const validNb = filterNonBacktrackingPartitions(F, codPts, codParts, trueCert);
+  eq(validNb.matchCount, 1, "B31 baseline: valid transition certificate matches exactly 1 partition");
+  eq(validNb.filtered.length, 14, "B31 baseline: valid transition certificate leaves exactly 14 forward partitions");
 
-  // B31(a): missing dual partition key (matchCount === 0, filtered.length === 15) -> throws
-  let threwMissing = false;
-  try {
-    filterNonBacktrackingPartitions(F, codPts, codParts, "MISSING_KEY");
-  } catch (e) {
-    if (String(e.message).includes("NON_BACKTRACKING_DUAL_KEY_MISMATCH")) threwMissing = true;
-  }
-  ok(threwMissing, "B31(a): missing dual partition key (matchCount=0, filtered=15) throws strictly");
+  const expectMismatch = (fn, label) => {
+    let threw = false;
+    try {
+      fn();
+    } catch (e) {
+      if (String(e.message).includes("NON_BACKTRACKING_DUAL_KEY_MISMATCH")) threw = true;
+    }
+    ok(threw, label);
+  };
 
-  // B31(b): incorrect dual partition key (empty/malformed key throws; wrong existing key removes wrong branch)
-  let threwBad = false;
-  try {
-    filterNonBacktrackingPartitions(F, codPts, codParts, "");
-  } catch (e) {
-    if (String(e.message).includes("NON_BACKTRACKING_DUAL_KEY_MISMATCH")) threwBad = true;
-  }
-  ok(threwBad, "B31(b): empty/malformed dual partition key throws strictly");
+  // B31(a): null / missing transition certificate -> fails closed
+  expectMismatch(
+    () => filterNonBacktrackingPartitions(F, codPts, codParts, null),
+    "B31(a1): null transitionCertificate fails closed"
+  );
+  expectMismatch(
+    () => filterNonBacktrackingPartitions(F, codPts, codParts, undefined),
+    "B31(a2): undefined transitionCertificate fails closed"
+  );
+
+  // B31(b): empty / malformed / nonexistent dual partition key -> fails closed
+  expectMismatch(
+    () => filterNonBacktrackingPartitions(F, codPts, codParts, Object.assign({}, trueCert, { dualPartitionKey: "" })),
+    "B31(b1): empty dualPartitionKey fails closed"
+  );
+  expectMismatch(
+    () => filterNonBacktrackingPartitions(F, codPts, codParts, Object.assign({}, trueCert, { dualPartitionKey: "MALFORMED_KEY" })),
+    "B31(b2): malformed dualPartitionKey fails closed"
+  );
+  expectMismatch(
+    () => filterNonBacktrackingPartitions(F, codPts, codParts, Object.assign({}, trueCert, { dualPartitionKey: "0,0+1,0/2,0+3,0/4,0+5,0" })),
+    "B31(b3): nonexistent well-formed dualPartitionKey (matchCount=0) fails closed"
+  );
+
+  // B31(c): wrong existing codomain partition key -> fails closed via independent Richelot dual verification
   const allCodKeys = PARTITIONS_15.map((pp) => partitionKeyOf(F, codPts, pp));
   const wrongKey = allCodKeys.find((k) => k !== trueDualKey);
-  const wrongNb = filterNonBacktrackingPartitions(F, codPts, codParts, wrongKey);
-  ok(wrongNb.filtered.some((br) => partitionKeyOf(F, codPts, PARTITIONS_15[br.partIdx]) === trueDualKey),
-    "B31(b2): wrong dual key leaves true backtracking partition in pool (verifying key specificity)");
+  expectMismatch(
+    () => filterNonBacktrackingPartitions(F, codPts, codParts, Object.assign({}, trueCert, { dualPartitionKey: wrongKey })),
+    "B31(c): wrong existing codomain partition key explicitly rejected by transition certificate"
+  );
 
-  // B31(c): duplicated dual partition keys (matchCount >= 2, filtered.length <= 13) -> throws
+  // B31(d): duplicated dual partition keys (matchCount >= 2, filtered.length <= 13) -> fails closed
   const dupKeys = allCodKeys.slice();
   const otherIdx = dupKeys.findIndex((k) => k !== trueDualKey);
   dupKeys[otherIdx] = trueDualKey;
-  let threwDup = false;
-  try {
-    filterNonBacktrackingPartitions(F, codPts, codParts, trueDualKey, dupKeys);
-  } catch (e) {
-    if (String(e.message).includes("NON_BACKTRACKING_DUAL_KEY_MISMATCH")) threwDup = true;
+  expectMismatch(
+    () => filterNonBacktrackingPartitions(F, codPts, codParts, trueCert, dupKeys),
+    "B31(d): duplicated dual partition keys (matchCount=2, filtered=13) fails closed"
+  );
+
+  // B31(e): completed-walk invariant check (dualPartitionMatchCount === nonBacktrackingStepsTaken - 1)
+  for (const s of rep.results) {
+    const expMatches = s.nonBacktrackingStepsTaken >= 1 ? s.nonBacktrackingStepsTaken - 1 : 0;
+    eq(s.dualPartitionMatchCount, expMatches, "B31(e): dualPartitionMatchCount === nonBacktrackingStepsTaken - 1");
   }
-  ok(threwDup, "B31(c): duplicated dual partition keys (matchCount=2, filtered=13) throws strictly");
+  const brokenMatch = structuredClone(rep.results);
+  const multiStep = brokenMatch.find((r) => r.nonBacktrackingStepsTaken >= 2);
+  if (multiStep) {
+    multiStep.dualPartitionMatchCount = 0;
+    const brokenSum = summarizeExp13(brokenMatch, rep.recipe);
+    eq(brokenSum.invariants.allNonBacktrackingPolicyValid, false,
+      "B31(e2): broken completed-walk dualPartitionMatchCount fails allNonBacktrackingPolicyValid");
+    eq(evaluateExp13Status(brokenSum).status, "FAIL",
+      "B31(e3): broken completed-walk invariant evaluates to FAIL");
+  }
+
+  // Refinement A: seedExceedsThreshold reported as deterministic per-(prime, seedCurve) without Wilson 95% CI
+  for (const cell of rep.summary.stratified) {
+    eq(cell.seedExceedsThreshold.deterministic, true, "Refinement A: seedExceedsThreshold marked deterministic=true");
+    eq(typeof cell.seedExceedsThreshold.value, "boolean", "Refinement A: seedExceedsThreshold.value is boolean");
+    eq(cell.seedExceedsThreshold.wilson95, undefined, "Refinement A: no Wilson 95% CI on deterministic seedExceedsThreshold");
+  }
 
   // B32: exact BigInt splitThreshold comparison (4/15 = 0.266666... >= 0.25 -> true; 0/15 >= 0.25 -> false)
   const p11Sample = rep.results.find((r) => r.prime === 11);

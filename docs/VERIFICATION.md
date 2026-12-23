@@ -1,0 +1,135 @@
+# Verification, Reproducibility, and Audit Guide
+
+Inventory of the automated verification in this repository, the scope and limits of each check, and clean-checkout reproduction commands. Companion documents: [ARCHITECTURE.md](ARCHITECTURE.md), [EXPERIMENTS.md](EXPERIMENTS.md), [EXPERIMENT-METHODS.md](EXPERIMENT-METHODS.md), and [ROADMAP.md](ROADMAP.md).
+
+A passing check means the stated property held for the tested inputs. It is not a proof of correctness outside that scope, and a green aggregate does not cover a skipped check.
+
+All text is plain ASCII.
+
+## 1. Automated suites
+
+### 1.1 Node suites (`work/test_*.mjs`, 22 files)
+
+`.github/workflows/ci.yml` runs every `work/test_*.mjs` file with Node 20.
+
+| Suite | Scope |
+|---|---|
+| `work/test_benchmarks.mjs` | `site/fractals/benchmarks.js`: recipe schemas, presets, timing statistics, timer-query filtering, structured frame clock resolution (B11) |
+| `work/test_build_meta.mjs` | Build-meta, asset version, and commit-bound exact-version DOI manifest (B12) |
+| `work/test_camera_inertia.mjs` | Camera inertia across display rates |
+| `work/test_citation_export.mjs` | Single-pass LaTeX escaping, commit-pinned URLs, honest BibTeX DOI handling |
+| `work/test_cli.mjs` | Graphics-free CLI behavior |
+| `work/test_compare_mode.mjs` | Compare Mode wipe, A/B snapshot pairs for all 14 entries, teardown |
+| `work/test_experiment_core.mjs` | Experiment registry, schema, PRNG, provenance, stats, and core hardening acceptance tests |
+| `work/test_experiment_runner.mjs` | Experiment runner, worker client, exporters, CLI experiment subcommands, and runner hardening acceptance tests |
+| `work/test_fri_folding.mjs` | Entry 12 FRI polynomial folding math |
+| `work/test_genus2_richelot.mjs` | Entry 13 genus-2 Richelot / Humbert math |
+| `work/test_gpu_verify.mjs` | GPU verification module checks that do not need a browser |
+| `work/test_hqc_syndrome.mjs` | Entry 11 syndrome decoding math |
+| `work/test_invariants.mjs` | Shared invariant suite from `site/fractals/invariants.js` |
+| `work/test_js_syntax.mjs` | JS syntax gate across every `.js` file under `site/` |
+| `work/test_lab_csv.mjs` | Deterministic lab CSV exports (Entries 09, 12, 14) |
+| `work/test_mutations.mjs` | Dependency-injected mutation tests against the production `runInvariant()` runner (7 / 7 caught) |
+| `work/test_notebooks.mjs` | Notebook files are plain ASCII, valid JSON, nbformat >= 4 |
+| `work/test_perf_hud.mjs` | Performance HUD idle snap regression |
+| `work/test_property_sweeps.mjs` | Seeded property and edge-case sweeps |
+| `work/test_recipe_tour.mjs` | Settled tour recipes keep math parameters and drop tour metadata |
+| `work/test_uov_mayo_quadric.mjs` | Entry 14 UOV / MAYO quadric math |
+| `work/test_v13_scientific.mjs` | v1.3 scientific engine features (Kahan summation, safeguarded bisection, double-float emulation) |
+
+### 1.2 Python suites and reference verifiers
+
+| Suite | Scope |
+|---|---|
+| `work/test_browser_acceptance.py` | Playwright software-WebGL acceptance: live GPU differential verification (5/5 kernels), 5/5 GPU fault-injection mutations, all 182 directed navigation transitions, recipe round-trip; also runs the three suites below |
+| `work/test_deployed_acceptance.py` | Deployed-artifact gate: `/build-meta.json`, `/benchmarks`, `/verify`, commit-pinned Lean links; runs against a local server or a preview URL |
+| `work/test_webgl_lifecycle.py` | 8-step WebGL2 lifecycle stress test (Section 4) |
+| `work/test_experiment_browser.py` | Experiment UI: `/research`, drawer vs CLI `resultHash` equality, cancel to `INCOMPLETE`, exports, no worker leaks, browser provenance, and all 14 viewers' research presets returning `NOT_IMPLEMENTED` with 0 samples |
+| `work/test_seo.py` | Technical SEO checks and 0 non-ASCII bytes in `site/`, `work/`, `notebooks/`, `cli/`, `README.md`, `CITATION.cff`, and `ADDING-FRACTALS.md` (it does not scan `docs/` or root `SECURITY.md`, which are checked separately) |
+| `notebooks/verify_reference.py` | Independent Python reference (NumPy when installed, pure-Python fallback) cross-checking Entries 07, 09, 10, 11, 12, 13, and 14 without importing browser JS |
+| `notebooks/fp2_isogeny_crosscheck.py` | Independent F_p^2 cross-check for Entries 09 and 13 |
+| `work/run_notebooks.py` | Executes every code cell of every notebook in `notebooks/` |
+| `work/build_offline_bundle.py --check` | Offline classroom bundle matches `site/` |
+
+## 2. Lean 4 formal proof scope
+
+- Files: `lean/FractalsProofs.lean`, `lean/AxiomAudit.lean`, `lean/lakefile.toml`, `lean/lean-toolchain` (Lean `leanprover/lean4:v4.14.0`). Pure Lean 4 core, no Mathlib.
+- Scope: 12 principal theorems and 18 theorem declarations in total (16 public, 2 private), covering Entries 07 (unimodular shear determinants over `Int`), 10 (Vieta involution and Fricke polynomial preservation over `Int`), 11 (GF(2) XOR and syndrome linearity over `Bool` / `List Bool`), and 14 (UOV Oil-space vanishing and linearity over `Int`).
+- `.github/workflows/verify-lean.yml` fails if any `.lean` file contains `sorry`, `admit`, or a custom `axiom`, checks plain ASCII in `lean/`, builds with `lake build` and fails on warnings, and runs the `#print axioms` audit. Every audited theorem must depend only on `propext`, `Quot.sound`, `Classical.choice`, or no axioms.
+- Limits: the proofs establish the stated algebraic identities over their declared domains. They do not prove shader correctness, floating-point behavior, graph completeness, or any cryptographic security claim.
+
+## 3. SageMath cross-check scope and caveats
+
+- `.github/workflows/verify-sagemath.yml` runs `sage notebooks/verify_isogenies.sage` in the pinned container `sagemath/sagemath:10.10`.
+- Entry 09: regenerates the directed supersingular 2-isogeny multigraph over F_p^2 for the live primes, counting Phi_2 roots with multiplicity.
+- Entry 13: checks selected discrete Richelot (2,2) kernel fixtures, codomain classifications, and delta = 0 splitting. It does not regenerate the full live Richelot graph, and the 3D Humbert embedding remains schematic.
+- `notebooks/verify_isogenies_output.txt` records a previous run's output; CI reruns the script itself.
+
+## 4. GPU verification, mutation testing, and lifecycle
+
+- GPU differential verification (`site/fractals/gpu-verify.js`, `/verify`): the production GLSL kernels for Entries 03, 04, 05, 07, and 10 are compiled into WebGL2 float render targets and their readback is compared with the CPU reference. `work/test_browser_acceptance.py` requires 5/5 kernels to pass with none skipped.
+- GPU fault injection: 5 targeted mutations are injected into the GPU verification path in real WebGL2; each mutant must fail while the baseline passes (5/5 killed).
+- CPU mutation testing: `work/test_mutations.mjs` injects faults into the production `runInvariant()` runner (7 / 7 caught).
+- 8-step WebGL2 lifecycle stress test (`work/test_webgl_lifecycle.py`):
+  1. Repeated `/verify` GPU differential and readback runs.
+  2. `/benchmarks` Quick and Scientific runs.
+  3. Navigate to Entry 07 (`/lwe-lattice-horizon`).
+  4. Switch across heavy 3D viewers (03, 04, 05, 07, 10).
+  5. Open and exit Snapshot A / Live B Compare Mode.
+  6. Synthetic `WEBGL_lose_context` loss and restore recovery.
+  7. Mid-benchmark route navigation and abort cleanup.
+  8. Repeated Compare Mode (2x) and rapid viewer switches.
+
+## 5. Timing resolution and censoring (P29, B11)
+
+`estimateFrameClockResolution(samples, opts)` in `site/fractals/benchmarks.js` returns `{ resolutionMs, source, observedTicks, discardedObservations }` with one of four sources (`CLOCK_RESOLUTION_SOURCES`):
+
+| Source | Meaning |
+|---|---|
+| `MEASURED` | Smallest positive observed clock tick or sample, with the count of observed ticks |
+| `EXPLICIT_OVERRIDE` | A caller supplied `explicitResolutionMs` (or `frameClockResMs`) |
+| `ASSUMED_FALLBACK` | Nothing measurable; the assumed default 0.005 ms (or a supplied fallback) is used |
+| `UNRESOLVED` | Nothing measurable and fallback disabled (`allowFallback: false`); `resolutionMs` is null |
+
+Invalid or discarded timing observations (non-finite, negative, or clock going backwards) are counted in `discardedObservations`. Timing values below the effective resolution are censored as `< timer res` in the UI and `\textless{} timer res` in LaTeX, and omitted from PGFPlots coordinates; raw values stay in JSON. A valid resolved value below 0.005 ms is shown with more decimals (or `<0.0001`) instead of being rounded to `0.00`.
+
+## 6. Commit-bound DOI manifest (P31, B12)
+
+- `work/release-dois.json` lists the concept DOI `10.5281/zenodo.25496500` and confirmed archived versions with their version DOI and archived commit (v1.3.0 and v1.3.1).
+- `work/stamp_build_meta.mjs` stamps `site/build-meta.json` at deploy. With `--version-doi manifest`, a version DOI is attached only for a release build whose current commit equals the manifest record's commit; on mismatch it returns null (citations fall back to the concept DOI), or fails with `--strict-doi`. Preview builds always keep `versionDoi` null.
+- `--check` verifies the committed build-meta: placeholder commit `stamped-at-deploy`, preview builds without a version DOI, and any version DOI matching the manifest DOI with commit agreement.
+
+## 7. Experiment engine verification
+
+The experiment engine adds recipe validation, report integrity verification (`verifyExperimentReportIntegrity`, eight invariants), versioned result hashing, and hardening acceptance tests. See [EXPERIMENTS.md](EXPERIMENTS.md) Sections 3.2.1, 5.3, and 10. Integrity checks detect corruption and inconsistency; they are not signatures.
+
+## 8. Clean-checkout reproduction
+
+```bash
+git clone https://github.com/desynced/fractals-desync-us.git
+cd fractals-desync-us
+
+# Tier 1: Node suites and Python reference checks
+for f in work/test_*.mjs; do node "$f"; done
+node cli/fractals-cli.mjs verify --profile quick --json
+python3 -m pip install numpy matplotlib playwright
+python3 notebooks/verify_reference.py
+python3 notebooks/fp2_isogeny_crosscheck.py
+MPLBACKEND=Agg python3 work/run_notebooks.py
+python3 work/test_seo.py
+python3 work/build_offline_bundle.py --check
+
+# Tier 2: Playwright WebGL2 (installs Chromium)
+python3 -m playwright install --with-deps chromium
+python3 -u work/test_browser_acceptance.py
+
+# Tier 3: Lean 4 (requires elan) and SageMath
+cd lean && lake build && lake env lean AxiomAudit.lean && cd ..
+sage notebooks/verify_isogenies.sage
+
+# Experiment engine (v1.4 branch)
+node work/test_experiment_core.mjs
+node work/test_experiment_runner.mjs
+```
+
+The repository is private, so cloning requires access. Experiment commands apply only to branches that contain `site/fractals/experiments/`.

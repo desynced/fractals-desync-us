@@ -1071,7 +1071,7 @@ export async function runBenchmarkSuite(opts = {}) {
     preset: preset.id,
     timestamp: new Date().toISOString(),
     provenance: {
-      assetVersion: meta.assetVersion || "v50",
+      assetVersion: meta.assetVersion || "v51",
       commit: meta.commit || meta.gitCommit || "stamped-at-deploy",
       branch: meta.branch || null,
       url: (typeof location !== "undefined" && location.href) ? location.href : "https://fractals.desync.us/benchmarks",
@@ -1097,13 +1097,22 @@ function fmtNum(v, digits = 3) {
   return v.toFixed(digits);
 }
 
+function isBelowTimerResFrame(v, gpuMedianMs) {
+  return typeof v === "number" && v === 0 && typeof gpuMedianMs === "number" && gpuMedianMs > 0;
+}
+
+function fmtLatexFrameMs(v, gpuMedianMs) {
+  if (isBelowTimerResFrame(v, gpuMedianMs)) return "\\textless{} timer res";
+  return fmtNum(v, 2);
+}
+
 export function buildBenchmarkLatex(report) {
   const rows = (report && Array.isArray(report.results)) ? report.results : [];
   const prov = (report && report.provenance) || {};
   const hw = (report && report.hardware) || {};
   const lines = [
     "% fractals.desync.us Hardware Benchmark Report (LaTeX + PGFPlots)",
-    "% Commit: " + (prov.commit || "stamped-at-deploy") + " | Asset: " + (prov.assetVersion || "v50"),
+    "% Commit: " + (prov.commit || "stamped-at-deploy") + " | Asset: " + (prov.assetVersion || "v51"),
     "% Renderer: " + (hw.renderer || "unknown") + " | Timing: " + (hw.timingSource || "unknown"),
     "% Scope: Representative mathematical kernels (not full raymarched viewer scenes)",
     "% Packages: \\usepackage{booktabs,pgfplots} \\pgfplotsset{compat=1.18}",
@@ -1119,30 +1128,42 @@ export function buildBenchmarkLatex(report) {
   ];
   const medCoords = [];
   const p95Coords = [];
+  const omittedBelowRes = [];
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
-    const kops = typeof r.cpuOpsPerSec === "number" ? (r.cpuOpsPerSec / 1000).toFixed(1) : "--";
+    const kops = (r.cpuTimingStatus === "BELOW_TIMER_RESOLUTION" || r.cpuOpsPerSec === null)
+      ? "\\textless{} timer res"
+      : (typeof r.cpuOpsPerSec === "number" && Number.isFinite(r.cpuOpsPerSec)
+        ? (r.cpuOpsPerSec / 1000).toFixed(1)
+        : "--");
     const res = typeof r.gpuCpuAgreementResidual === "number" ? r.gpuCpuAgreementResidual.toExponential(2) : "--";
     lines.push(
       texEscape(r.entry) + " & " +
       texEscape(r.title) + " & " +
-      fmtNum(r.medianFrameMs, 2) + " & " +
-      fmtNum(r.p95FrameMs, 2) + " & " +
-      fmtNum(r.p99FrameMs, 2) + " & " +
+      fmtLatexFrameMs(r.medianFrameMs, r.gpuTimerMedianMs) + " & " +
+      fmtLatexFrameMs(r.p95FrameMs, r.gpuTimerMedianMs) + " & " +
+      fmtLatexFrameMs(r.p99FrameMs, r.gpuTimerMedianMs) + " & " +
       fmtNum(r.gpuTimerMedianMs, 2) + " & " +
       kops + " & " +
       res + " & " +
       texEscape(r.gpuVerificationStatus || (r.ok ? "PASS" : "FAIL")) + " \\\\"
     );
-    if (typeof r.medianFrameMs === "number" && Number.isFinite(r.medianFrameMs)) {
+    if (isBelowTimerResFrame(r.medianFrameMs, r.gpuTimerMedianMs)) {
+      omittedBelowRes.push("Entry " + r.entry + " P50 (< timer res)");
+    } else if (typeof r.medianFrameMs === "number" && Number.isFinite(r.medianFrameMs)) {
       medCoords.push("(" + (i + 1) + "," + r.medianFrameMs.toFixed(3) + ")");
     }
-    if (typeof r.p95FrameMs === "number" && Number.isFinite(r.p95FrameMs)) {
+    if (isBelowTimerResFrame(r.p95FrameMs, r.gpuTimerMedianMs)) {
+      omittedBelowRes.push("Entry " + r.entry + " P95 (< timer res)");
+    } else if (typeof r.p95FrameMs === "number" && Number.isFinite(r.p95FrameMs)) {
       p95Coords.push("(" + (i + 1) + "," + r.p95FrameMs.toFixed(3) + ")");
     }
   }
   lines.push("\\bottomrule", "\\end{tabular}", "\\end{table}", "");
-  if (medCoords.length > 0) {
+  if (omittedBelowRes.length > 0) {
+    lines.push("% Omitted below-timer-resolution frame-clock points (not plotted as 0.00): " + omittedBelowRes.join(", "));
+  }
+  if (medCoords.length > 0 || p95Coords.length > 0) {
     lines.push(
       "\\begin{figure}[htbp]",
       "\\centering",
@@ -1155,11 +1176,21 @@ export function buildBenchmarkLatex(report) {
       "  ylabel={Frame time (ms)},",
       "  legend pos=north west,",
       "  grid=major",
-      "]",
-      "\\addplot coordinates { " + medCoords.join(" ") + " };",
-      "\\addlegendentry{P50 (ms)}",
-      "\\addplot coordinates { " + p95Coords.join(" ") + " };",
-      "\\addlegendentry{P95 (ms)}",
+      "]"
+    );
+    if (medCoords.length > 0) {
+      lines.push(
+        "\\addplot coordinates { " + medCoords.join(" ") + " };",
+        "\\addlegendentry{P50 (ms)}"
+      );
+    }
+    if (p95Coords.length > 0) {
+      lines.push(
+        "\\addplot coordinates { " + p95Coords.join(" ") + " };",
+        "\\addlegendentry{P95 (ms)}"
+      );
+    }
+    lines.push(
       "\\end{axis}",
       "\\end{tikzpicture}",
       "\\caption{P50 and P95 WebGL2 pass frame times across deterministic benchmark recipes.}",

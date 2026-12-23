@@ -64,6 +64,7 @@ def main():
     parser = argparse.ArgumentParser(description="Deployed-artifact Playwright acceptance gate")
     parser.add_argument("--base-url", default="", help="Base URL of deployed preview (omit for local site/)")
     parser.add_argument("--expected-commit", default="", help="Expected git commit SHA in /build-meta.json and Lean links")
+    parser.add_argument("--include-scientific", action="store_true", help="Also execute and validate the Scientific (200-pass) benchmark preset")
     args = parser.parse_args()
 
     httpd = None
@@ -172,6 +173,40 @@ def main():
             assert dl_json["kind"] == "fractals-hardware-benchmark"
             assert len(dl_json["results"]) == 5
             print("  PASS /benchmarks: 5/5 PASS, P50/P95/P99 populated, JSON download valid")
+
+            if args.include_scientific:
+                print("Step 1b/3: /benchmarks Scientific preset (200 GPU passes + adaptive CPU check)...")
+                page.evaluate("() => { window.benchmarkReport = null; }")
+                page.select_option("#benchPreset", "scientific")
+                page.click("#runBenchBtn")
+                page.wait_for_function(
+                    "() => !!window.benchmarkReport && window.benchmarkReport.preset === 'scientific' && !document.getElementById('downloadBenchBtn').disabled",
+                    timeout=180000,
+                )
+                sci_report = page.evaluate("() => window.benchmarkReport")
+                sci_summary = sci_report["summary"]
+                assert sci_summary["totalRecipes"] == 5, f"Scientific totalRecipes: {sci_summary}"
+                assert sci_summary["completed"] == 5 and sci_summary["gpuPassed"] == 5, f"Scientific summary: {sci_summary}"
+                assert sci_summary["gpuFailed"] == 0 and sci_summary["cpuOnly"] == 0 and sci_summary["unverified"] == 0 and sci_summary["errors"] == 0, f"Scientific unexpected summary: {sci_summary}"
+                for r in sci_report["results"]:
+                    assert r["sampleCount"] == 200 and r["recipe"]["gpuPasses"] == 200, (
+                        f"Scientific expected 200 measured GPU passes for {r['id']}: sampleCount={r['sampleCount']} gpuPasses={r['recipe']['gpuPasses']}"
+                    )
+                    assert r["cpuTotalOps"] == r["cpuBaseOps"] * r["cpuBatches"], (
+                        f"Scientific cpuTotalOps mismatch for {r['id']}: {r['cpuTotalOps']} != {r['cpuBaseOps']} * {r['cpuBatches']}"
+                    )
+                    if r["cpuOpsPerSec"] is not None and r["cpuTimingStatus"] != "BELOW_TIMER_RESOLUTION":
+                        expected_ops = r["cpuTotalOps"] / (r["cpuElapsedMs"] / 1000.0)
+                        rel_diff = abs(r["cpuOpsPerSec"] - expected_ops) / max(expected_ops, 1.0)
+                        assert rel_diff <= 1e-6, (
+                            f"Scientific cpuOpsPerSec mismatch for {r['id']}: got {r['cpuOpsPerSec']}, expected {expected_ops} (rel={rel_diff})"
+                        )
+                    q_sum = int(r["validTimerQueries"]) + int(r["disjointQueries"]) + int(r["unavailableQueries"])
+                    if r["timerExtensionAvailable"] and not r["usedFrameClockFallback"]:
+                        assert q_sum == 200, f"Scientific timer queries must sum to 200 for {r['id']}: {q_sum}"
+                    else:
+                        assert r["usedFrameClockFallback"] is True, f"Expected frame-clock fallback flag for {r['id']}"
+                print("  PASS /benchmarks (Scientific): 5/5 GPU PASS, 200 passes/recipe, adaptive CPU & timer query counts reconciled")
 
             # 3. /verify acceptance (7/7 CPU invariants, 5/5 GPU kernels, maxNormalizedRatio <= 1.0, pinned Lean links)
             print("Step 2/3: /verify RUN ALL + GPU verify + commit-pinned Lean links...")

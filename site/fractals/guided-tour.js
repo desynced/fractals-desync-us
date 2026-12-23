@@ -5,8 +5,8 @@
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { TOURS, tourFor, stepsFor } from "./tours-data.js?v=50";
-import { createTourEngine, getTourEngine } from "./tour-engine.js?v=50";
+import { TOURS, tourFor, stepsFor } from "./tours-data.js?v=51";
+import { createTourEngine, getTourEngine } from "./tour-engine.js?v=51";
 
 export { TOURS, tourFor, stepsFor };
 

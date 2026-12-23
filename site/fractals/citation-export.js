@@ -17,6 +17,7 @@ export const CITATION_META = Object.freeze({
   doi: "10.5281/zenodo.25496500",
   url: "https://fractals.desync.us",
   repository: "https://github.com/desynced/fractals-desync-us",
+  version: "1.3.0",
 });
 
 export function isPinnedCommit(commit) {
@@ -34,9 +35,11 @@ export function buildBibtex(overrides = {}) {
   const m = Object.assign({}, CITATION_META, o);
   const commit = isPinnedCommit(o.commit) ? o.commit.trim() : null;
   const shortSha = commit ? commit.slice(0, 7) : null;
-  const isArchivedRelease = o.isRelease === true && !!o.releaseVersion;
+  const isPreview = o.isRelease === false;
+  const releaseVer = o.releaseVersion || m.version;
+  const isArchivedRelease = !isPreview && !!releaseVer;
   const versionStr = isArchivedRelease
-    ? String(o.releaseVersion)
+    ? String(releaseVer)
     : (shortSha ? "unreleased-preview (commit " + shortSha + ")" : "unreleased-preview");
   const noteParts = [
     "ORCID: " + m.orcid,
@@ -95,7 +98,7 @@ function fmtSci(val) {
 
 export function buildLatexResidualTable(results, meta = {}) {
   const rows = Array.isArray(results) ? results : [];
-  const asset = escapeLatex(meta.assetVersion || "v48");
+  const asset = escapeLatex(meta.assetVersion || "v51");
   const commitStr = isPinnedCommit(meta.commit) ? meta.commit.trim().slice(0, 12) : "local-unpinned";
   const commit = escapeLatex(commitStr);
   const lines = [
@@ -167,7 +170,7 @@ export function buildPgfplotsSnippet(results, meta = {}) {
 
   const xticks = rows.map((_, idx) => String(idx)).join(",");
   const xlabels = labels.join(",");
-  const asset = escapeLatex(meta.assetVersion || "v48");
+  const asset = escapeLatex(meta.assetVersion || "v51");
   const commitStr = isPinnedCommit(meta.commit) ? meta.commit.trim().slice(0, 12) : "local-unpinned";
   const commit = escapeLatex(commitStr);
 

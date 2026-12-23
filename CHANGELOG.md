@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.3.0] - 2026-12-22
+
+Scientific Verification & Reproducibility Engine release on top of v1.2.0.
+
+- Formal verification (Lean 4): 12 principal theorems (18 declarations total) in `lean/FractalsProofs.lean` covering Mandelbox scale identity, quaternion norm multiplicativity, LWE unimodular determinant and dual orthogonality, Fricke-Vogt cubic involution/Vieta invariance, GF(2) HQC syndrome linearity, FRI folding degree bound, and UOV isotropic Oil-Oil vanishing, paired with an automated `#print axioms` allowlist audit (`lean/AxiomAudit.lean`) in `verify-lean.yml`.
+- Production CPU/GLSL GPU differential verification: 5 shared production GLSL math kernels in `site/fractals/glsl-kernels.js` (Entries 03, 04, 05, 07, 10) executed into WebGL2 `RGBA32F` render targets (`EXT_color_buffer_float`), compared against Float64 CPU references with strict dimension checks, Kahan-summed RMSE, `maxNormalizedRatio <= 1.0`, and 5 live GPU fault-injection mutation tests in CI.
+- Numerical accuracy and conditioning: exact Frobenius condition number `kappa_F(B)` on Entry 07, explicit heuristic sensitivity labeling elsewhere, strict Kahan summation (`kahanSum`), and `Math.sign`-safe bisection.
+- Strict scientific recipe import/export: versioned JSON recipes with strict schema validation and verified Browser -> CLI -> Browser round-trip reproducibility.
+- Executable Jupyter notebooks verified in CI: `notebooks/01_cli_sweeps_and_residuals.ipynb`, `notebooks/02_post_quantum_verification.ipynb`, and `notebooks/verify_reference.ipynb` executed end-to-end in `ci.yml`.
+- Hardware benchmark lab (`/benchmarks`): Quick (10 warmup / 30 measured) and Scientific (30 warmup / 200 measured) presets, asynchronous `EXT_disjoint_timer_query_webgl2` collection with disjoint filtering and frame-clock fallback, adaptive CPU workload calibration (`BELOW_TIMER_RESOLUTION` guard), P50/P95/P99 frame metrics, separate workload completion vs GPU verification summary, and JSON + LaTeX/PGFPlots export.
+- Snapshot A / Live B Compare Mode: frozen 2D Snapshot A paired with live WebGL2 Side B across 14 curated scientific A/B comparison presets.
+- Scientific citation and publication exports: commit-pinned BibTeX (Concept DOI `10.5281/zenodo.25496500` + deployed commit provenance) and single-pass escaped LaTeX/PGFPlots tables and figures.
+- Acceptance gates: 182-transition Playwright navigation suite and deployed-artifact browser acceptance gate (`work/test_deployed_acceptance.py`) verifying `/build-meta.json`, `/benchmarks` (Quick and Scientific), `/verify` (7/7 CPU invariants, 5/5 GPU differential kernels, commit-pinned Lean links), and Viewer + Compare Mode with zero console/page errors.
+- Known limitations: WebGL2 shaders run in IEEE-754 Float32 (bounded against Float64 references via combined abs/rel tolerances); software WebGL renderers lack hardware GPU timer queries and may hit coarse frame-clock resolution (`< timer res`); Entry 14 visualizes an R^3/R^4 fixed-Vinegar affine slice rather than finite-field F_q UOV/MAYO signing.
+- Asset query strings bumped to `?v=51`. Service worker cache key `desync-v52`.
+
 ## v1.2.0 - 2026-12-22
 
 Interactive engine, viewer, CLI, and verification release on top of v1.1.1.

@@ -31,8 +31,13 @@ assert.equal(
   "https://github.com/desynced/fractals-desync-us/blob/1234567890abcdef/lean/FractalsProofs.lean"
 );
 
-// 3. Honest BibTeX (unreleased preview never claims archived v1.3.0 DOI)
-const bibPreview = buildBibtex({ commit: "deadbeef1234" });
+// 3. Honest BibTeX (default emits v1.3.0 with Concept DOI + commit; isRelease: false emits preview)
+const bibDefault = buildBibtex({ commit: "deadbeef1234" });
+assert.ok(bibDefault.includes("version      = {1.3.0}"), "default BibTeX should reflect v1.3.0 release");
+assert.ok(bibDefault.includes(CITATION_META.conceptDoi));
+assert.ok(bibDefault.includes("Source commit: deadbeef1234"));
+
+const bibPreview = buildBibtex({ isRelease: false, commit: "deadbeef1234" });
 assert.ok(bibPreview.includes("unreleased-preview (commit deadbee)"));
 assert.ok(bibPreview.includes(CITATION_META.conceptDoi));
 assert.ok(!bibPreview.includes("version      = {1.3.0}"), "unreleased preview must not claim archived 1.3.0 version");

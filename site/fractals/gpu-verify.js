@@ -15,8 +15,8 @@ import {
   GLSL_KERNEL_FRICKE_VOGT,
   GLSL_KERNELS_SOURCE_HASH,
   hashGlslSource,
-} from "./glsl-kernels.js?v=50";
-import { kahanSum } from "./numerical.js?v=50";
+} from "./glsl-kernels.js?v=51";
+import { kahanSum } from "./numerical.js?v=51";
 
 export const GPU_VERIFY_SCHEMA_VERSION = 2;
 

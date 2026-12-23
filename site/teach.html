@@ -27,8 +27,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=50">
-<link rel="stylesheet" href="/doc-theme.css?v=50">
+<link rel="stylesheet" href="/styles.css?v=51">
+<link rel="stylesheet" href="/doc-theme.css?v=51">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -386,7 +386,7 @@ format: revealjs
     <h3>07 LWE Lattice Horizon</h3>
     <p><strong>Subject:</strong> Linear Algebra. <span class="teach-cross">Also: Post-Quantum Cryptography.</span> <strong>Level:</strong> undergrad. <strong>Prerequisites:</strong> Matrices, determinants, and dual bases. Lattice cryptography is helpful.</p>
     <p>5-minute demo: <a href="/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0">/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0</a></p>
-    <p>20-minute exercise: Start from the clean-rhythm preset with sigma=0. Raise Basis Skew toward the Bad Basis preset and compare Babai-style lattice-coordinate rounding with nearest-site. Derive B^T B* = I from B* = B^{-T} and check det(B)=1 on /verify.</p>
+    <p>20-minute exercise: Start from the clean-rhythm preset with sigma=0. Raise Basis Skew toward the Bad Basis preset and compare basis-coordinate rounding with nearest-site. Derive B^T B* = I from B* = B^{-T} and check det(B)=1 on /verify.</p>
     <p>
       <button type="button" data-copy="q07">[ copy Quarto / Reveal.js ]</button>
       <button type="button" data-copy="b07">[ copy LaTeX Beamer ]</button>
@@ -402,8 +402,8 @@ format: revealjs
 
 ::: {.notes}
 - Start from the clean-rhythm preset with sigma=0 and read det(B)=1 with the dual overlay.
-- Raise Basis Skew toward the Bad Basis preset and compare Babai-style lattice-coordinate rounding with nearest-site.
-- Conclude that B^T B* = I is the exact dual identity, Babai-style rounding is not exact Euclidean CVP on a skewed basis, and hashed error is a numerical teaching model of LWE.
+- Raise Basis Skew toward the Bad Basis preset and compare basis-coordinate rounding with nearest-site.
+- Conclude that B^T B* = I is the exact dual identity, basis-coordinate rounding is not exact Euclidean CVP on a skewed basis, and hashed error is a numerical teaching model of LWE.
 :::
 </pre>
     <pre id="b07" class="snippet">\begin{frame}{07 LWE Lattice Horizon}
@@ -412,8 +412,8 @@ format: revealjs
   Demo preset: \url{https://fractals.desync.us/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0}
   \note{
     Start from the clean-rhythm preset with sigma=0 and read det(B)=1 with the dual overlay.
-    Raise Basis Skew toward the Bad Basis preset and compare Babai-style lattice-coordinate rounding with nearest-site.
-    Conclude that B^T B* = I is the exact dual identity, Babai-style rounding is not exact Euclidean CVP on a skewed basis, and hashed error is a numerical teaching model of LWE.
+    Raise Basis Skew toward the Bad Basis preset and compare basis-coordinate rounding with nearest-site.
+    Conclude that B^T B* = I is the exact dual identity, basis-coordinate rounding is not exact Euclidean CVP on a skewed basis, and hashed error is a numerical teaching model of LWE.
   }
 \end{frame}
 </pre>

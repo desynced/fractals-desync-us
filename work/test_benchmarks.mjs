@@ -93,13 +93,13 @@ const cpuOnlyReport = await runBenchmarkSuite({
   mode: "cpu-only",
   preset: "quick",
   cpuIters: 256,
-  buildMeta: { assetVersion: "v50", commit: "testsha123", branch: "v1.3-scientific-engine" },
+  buildMeta: { assetVersion: "v51", commit: "testsha123", branch: "v1.3-scientific-engine" },
 });
 assert.equal(cpuOnlyReport.schemaVersion, 2);
 assert.equal(cpuOnlyReport.kind, "fractals-hardware-benchmark");
 assert.equal(cpuOnlyReport.workloadScope, "representative-math-kernels");
 assert.equal(cpuOnlyReport.preset, "quick");
-assert.equal(cpuOnlyReport.provenance.assetVersion, "v50");
+assert.equal(cpuOnlyReport.provenance.assetVersion, "v51");
 assert.equal(cpuOnlyReport.provenance.commit, "testsha123");
 assert.equal(cpuOnlyReport.summary.totalRecipes, BENCHMARK_RECIPES.length);
 assert.equal(cpuOnlyReport.summary.failed, 0);
@@ -304,5 +304,43 @@ for (const row of cpuOnlyReport.results) {
 const e07 = BENCHMARK_RECIPES.find((r) => r.entry === "07");
 assert.equal(e07.title, "Unimodular Shear Lattice - Basis-Coordinate Rounding Residual");
 assert.ok(!/Babai/.test(e07.title + " " + e07.description), "Entry 07 benchmark must not claim Babai nearest-plane");
+
+// 12. LaTeX < timer res consistency for frame-clock and CPU timings
+const belowResLatex = buildBenchmarkLatex({
+  provenance: { assetVersion: "v51", commit: "deadbeef1234" },
+  hardware: { renderer: "Mock RTX", timingSource: "EXT_disjoint_timer_query_webgl2" },
+  results: [
+    {
+      entry: "03",
+      title: "Mandelbox",
+      medianFrameMs: 0,
+      p95FrameMs: 0,
+      p99FrameMs: 0.1,
+      gpuTimerMedianMs: 0.42,
+      cpuOpsPerSec: null,
+      cpuTimingStatus: "BELOW_TIMER_RESOLUTION",
+      gpuCpuAgreementResidual: 1.2e-6,
+      gpuVerificationStatus: "PASS",
+      ok: true,
+    },
+    {
+      entry: "04",
+      title: "Quaternion",
+      medianFrameMs: 0.35,
+      p95FrameMs: 0.50,
+      p99FrameMs: 0.65,
+      gpuTimerMedianMs: 0.25,
+      cpuOpsPerSec: 125000,
+      cpuTimingStatus: "OK",
+      gpuCpuAgreementResidual: 2.0e-7,
+      gpuVerificationStatus: "PASS",
+      ok: true,
+    },
+  ],
+});
+assert.ok(belowResLatex.includes("\\textless{} timer res"), "LaTeX table must display \\textless{} timer res for 0 ms frame-clock with positive GPU time and BELOW_TIMER_RESOLUTION CPU");
+assert.ok(!belowResLatex.includes("(1,0.000)"), "PGFPlots must omit below-timer-resolution 0.000 points");
+assert.ok(belowResLatex.includes("(2,0.350)"), "PGFPlots must still plot valid positive frame-clock points");
+assert.ok(belowResLatex.includes("% Omitted below-timer-resolution frame-clock points"), "PGFPlots must annotate omitted below-timer-resolution points");
 
 console.log("PASS test_benchmarks.mjs: presets, P50/P95/P99, timer query telemetry, CPU_ONLY/ERROR/PASS paths, distinct residuals, LaTeX, P25 summary separation, P26 adaptive calibration, Entry 07 label verified");

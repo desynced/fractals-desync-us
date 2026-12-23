@@ -7,18 +7,18 @@ import {
   runBenchmarkSuite,
   buildBenchmarkLatex,
   formatBenchmarkSummary,
-} from "/fractals/benchmarks.js?v=50";
+} from "/fractals/benchmarks.js?v=51";
 import {
   buildBibtex,
   copyTextToClipboard,
   downloadTextFile,
   isPinnedCommit,
-} from "/fractals/citation-export.js?v=50";
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=50";
+} from "/fractals/citation-export.js?v=51";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=51";
 
 registerServiceWorker();
 
-const ASSET_VERSION = "v50";
+const ASSET_VERSION = "v51";
 let buildMeta = {
   verificationSchemaVersion: 1,
   assetVersion: ASSET_VERSION,

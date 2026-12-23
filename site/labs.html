@@ -42,8 +42,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=50">
-<link rel="stylesheet" href="/doc-theme.css?v=50">
+<link rel="stylesheet" href="/styles.css?v=51">
+<link rel="stylesheet" href="/doc-theme.css?v=51">
 <style>
   body.labs-page { overflow: auto; }
   .labs-wrap { max-width: 980px; margin: 0 auto; padding: calc(var(--topbar-h) + 24px) 20px 40px; }
@@ -149,27 +149,27 @@
     <div class="lab-meta">
       <p>Estimated completion time: 15-25 minutes</p>
       <p>Prerequisites: Finite fields, elliptic curves over F_p^2, random walks, and total variation distance.</p>
-      <p>Learning objective: After this lab you should be able to read TV(t) against the mixing threshold TV(t) = 0.01, compare two supersingular graphs, and distinguish a computational observation from a general mathematical law.</p>
+      <p>Learning objective: After this lab you should be able to read TV(t) against the mixing threshold t_0.01 = min { t >= 0 : TV(t) <= 0.01 }, compare two supersingular graphs, and distinguish a computational observation from a general mathematical law.</p>
       <p>Version: v1.1.1 (?v=37)</p>
     </div>
     <p>Load preset: <a href="/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=0">/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=0</a></p>
-    <p>Mixing threshold used in this lab: TV(t) = 0.01. Record the first step t at which TV(t) falls to 0.01 or below. The telemetry bar shows step t and TV(t). Keep Auto-Impulse Loop off so the walk is not reset after mixing.</p>
+    <p>Mixing threshold used in this lab: t_0.01 = min { t >= 0 : TV(t) <= 0.01 }. Record the first step t at which TV(t) falls to 0.01 or below. The telemetry bar shows step t and TV(t). Keep Auto-Impulse Loop off so the walk is not reset after mixing.</p>
     <ol>
       <li>Open the preset link. Confirm the prime index is p = 1019, laziness is 0.18, and Auto-Impulse Loop is off. These live primes satisfy p == 11 (mod 12), so |V| = floor(p/12)+2. The general supersingular count is floor(p/12)+e_2+e_3. Read step t and TV(t) on the telemetry bar.</li>
-      <li>Let the walk run until TV(t) reaches the threshold TV(t) = 0.01, then click <code>[ csv ]</code> to export TV(t). The CSV has exactly one row per walk iteration t = 0, 1, 2, ... and notes the automorphism-weighted stationary distribution pi used for TV(t).</li>
-      <li>Repeat with prime index p = 0 (p = 419) using <a href="/supersingular-isogeny-expander#p=0&amp;lz=0.18&amp;ai=0">#p=0&amp;lz=0.18&amp;ai=0</a> and export a second CSV. Use the same threshold TV(t) = 0.01.</li>
+      <li>Let the walk run until TV(t) reaches the threshold t_0.01 = min { t >= 0 : TV(t) <= 0.01 }, then click <code>[ csv ]</code> to export TV(t). The CSV has exactly one row per walk iteration t = 0, 1, 2, ... and notes the automorphism-weighted stationary distribution pi used for TV(t).</li>
+      <li>Repeat with prime index p = 0 (p = 419) using <a href="/supersingular-isogeny-expander#p=0&amp;lz=0.18&amp;ai=0">#p=0&amp;lz=0.18&amp;ai=0</a> and export a second CSV. Use the same threshold t_0.01 = min { t >= 0 : TV(t) <= 0.01 }.</li>
     </ol>
     <p>Questions:</p>
     <ol>
       <li>Compute log2(p) for p = 419 and p = 1019. Which graph is larger?</li>
-      <li>From the two CSV files, which walk first reaches TV(t) = 0.01?</li>
+      <li>From the two CSV files, which walk first reaches t_0.01 = min { t >= 0 : TV(t) <= 0.01 }?</li>
       <li>Does the larger log2(p) graph mix slower, faster, or about the same in your traces? Give one sentence of empirical evidence from the CSV files.</li>
       <li>Is comparing these two supersingular graphs sufficient to establish a general law relating graph size to mixing time? Separate the computational evidence you collected from what a mathematical proof would still need.</li>
     </ol>
     <p class="lab-extend">Extension question: For a family of expander graphs, the mixing time is controlled by the spectral gap. Using the Ramanujan bound for a 3-regular graph, estimate how TV(t) should decay, and explain why two primes cannot by themselves prove that estimate.</p>
     <details class="instructor-key">
       <summary>[ instructor key &amp; notes ]</summary>
-      <p>Expected trend: both live primes satisfy p == 11 (mod 12), so |V| = floor(p/12)+2. Then p=1019 has more vertices than p=419. Using TV(t) = 0.01 as the mixing threshold, the larger graph typically needs at least as many steps. Grade on a correct log2(p) comparison, one CSV citation at the threshold, and an explicit statement that two graphs give computational evidence rather than a general law. Discussion: expander mixing vs cryptographic path-finding hardness.</p>
+      <p>Expected trend: both live primes satisfy p == 11 (mod 12), so |V| = floor(p/12)+2. Then p=1019 has more vertices than p=419. Using t_0.01 = min { t >= 0 : TV(t) <= 0.01 } as the mixing threshold, the larger graph typically needs at least as many steps. Grade on a correct log2(p) comparison, one CSV citation at the threshold, and an explicit statement that two graphs give computational evidence rather than a general law. Discussion: expander mixing vs cryptographic path-finding hardness.</p>
     </details>
   </section>
 
@@ -260,7 +260,7 @@
 
   <p class="labs-license">These worksheets are licensed CC BY 4.0. Faculty may remix and distribute them with attribution to Joseph Ball. See LICENSE-CONTENT. Viewer code is MIT. See LICENSE.</p>
 </main>
-<script type="module" src="/doc-theme.js?v=50"></script>
-<script type="module" src="/labs.js?v=50"></script>
+<script type="module" src="/doc-theme.js?v=51"></script>
+<script type="module" src="/labs.js?v=51"></script>
 </body>
 </html>

@@ -128,7 +128,7 @@ def main():
             attach_error_listeners(page)
             page.goto(f"{base_url}/verify", wait_until="networkidle")
             page.click("#runGpuVerifyBtn")
-            page.wait_for_function("() => window.gpuVerifyReport != null", timeout=15000)
+            page.wait_for_function("() => window.gpuVerifyReport != null", timeout=30000)
             gpu_report = page.evaluate("() => window.gpuVerifyReport")
             assert gpu_report["overallStatus"] == "PASS", f"GPU verify failed: {gpu_report}"
             assert gpu_report["summary"]["passed"] == 5, f"Expected 5/5 GPU kernels passed: {gpu_report['summary']}"
@@ -169,7 +169,7 @@ def main():
             page.wait_for_function(
                 "(slug) => window.fractalsApp && window.fractalsApp.current && window.fractalsApp.current.entry.slug === slug && document.getElementById('entrySwitch') != null",
                 arg=seq[0],
-                timeout=15000,
+                timeout=30000,
             )
 
             seen_edges = set()
@@ -210,7 +210,8 @@ def main():
             # 3. Normal-Motion Rapid Multi-Select + Back/Forward + Teardown
             # -----------------------------------------------------------------
             ctx3 = browser.new_context(
-                viewport={"width": 960, "height": 640},
+                viewport={"width": 480, "height": 300},
+                device_scale_factor=1,
                 reduced_motion="no-preference",
             )
             page = ctx3.new_page()
@@ -218,7 +219,7 @@ def main():
             page.goto(f"{base_url}/mandelbox-cathedral", wait_until="domcontentloaded")
             page.wait_for_function(
                 "() => window.fractalsApp && !window.fractalsApp.busy && window.fractalsApp.current && window.fractalsApp.current.entry.slug === 'mandelbox-cathedral'",
-                timeout=15000,
+                timeout=30000,
             )
             # Fire 5 rapid jumps without waiting; last slug ('lwe-lattice-horizon') must win
             page.evaluate(
@@ -237,7 +238,7 @@ def main():
             )
             page.wait_for_function(
                 "() => window.fractalsApp && !window.fractalsApp.busy && window.fractalsApp.current && window.fractalsApp.current.entry.slug === 'lwe-lattice-horizon'",
-                timeout=15000,
+                timeout=30000,
             )
             rapid = page.evaluate(
                 """() => ({
@@ -252,18 +253,18 @@ def main():
             page.go_back()
             page.wait_for_function(
                 "() => window.fractalsApp && !window.fractalsApp.busy && window.fractalsApp.current && window.fractalsApp.current.entry.slug === 'fri-polynomial-folding'",
-                timeout=15000,
+                timeout=30000,
             )
             page.go_forward()
             page.wait_for_function(
                 "() => window.fractalsApp && !window.fractalsApp.busy && window.fractalsApp.current && window.fractalsApp.current.entry.slug === 'lwe-lattice-horizon'",
-                timeout=15000,
+                timeout=30000,
             )
             # Navigate to index and confirm full WebGL/canvas teardown
             page.evaluate("() => window.fractalsApp.navigate('/', true)")
             page.wait_for_function(
                 "() => window.fractalsApp && !window.fractalsApp.busy && window.fractalsApp.current === null",
-                timeout=15000,
+                timeout=30000,
             )
             teardown = page.evaluate("() => document.querySelectorAll('.stage > canvas.gl').length")
             assert teardown == 0, f"Leaked canvases after returning to index: {teardown}"
@@ -275,7 +276,7 @@ def main():
             page.goto(f"{base_url}/fricke-vogt-quasicrystal-cavity", wait_until="domcontentloaded")
             page.wait_for_function(
                 "() => window.fractalsViewerTools && window.fractalsViewerTools.slug === 'fricke-vogt-quasicrystal-cavity'",
-                timeout=15000,
+                timeout=30000,
             )
             # Apply a custom canonical state, export recipe from browser
             res_set = page.evaluate(

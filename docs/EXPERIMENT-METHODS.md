@@ -101,7 +101,7 @@ Evidence taxonomy from the roadmap (Section 2.1), kept separate from run status:
 | `EXP-10-001` | 10 Fricke-Vogt / KKT Quasicrystal Cavity | `fricke-vogt-quasicrystal-cavity` | `trace-map-surface` | P2 | `NOT_IMPLEMENTED` |
 | `EXP-11-001` | 11 HQC / Quasi-Cyclic Syndrome Decoding | `hqc-syndrome-decoding` | `syndrome-decoding` | P3 | `IMPLEMENTED` |
 | `EXP-12-001` | 12 ZK-STARK / FRI Polynomial Folding | `fri-polynomial-folding` | `polynomial-folding` | P2 | `IMPLEMENTED` |
-| `EXP-13-001` | 13 Genus-2 / Superspecial Richelot Isogenies and Humbert Slice | `genus2-richelot-humbert` | `genus2-isogeny-graph` | P3 | `NOT_IMPLEMENTED` |
+| `EXP-13-001` | 13 Genus-2 / Superspecial Richelot Isogenies and Humbert Slice | `genus2-richelot-humbert` | `genus2-isogeny-graph` | P3 | `IMPLEMENTED` |
 | `EXP-14-001` | 14 Multivariate Quadratic Trapdoor (UOV / MAYO) | `multivariate-quadric-trapdoor` | `multivariate-quadric` | P3 | `NOT_IMPLEMENTED` |
 
 Questions below are quoted from the implementation plan where Section 4 states a "Question". Where it does not, the question is phrased from the experiment title and marked "(phrased from title)". Scope tags are the registry values. References and negative controls are the planned ones from Sections 4 and 5 of the plan.
@@ -248,11 +248,22 @@ Questions below are quoted from the implementation plan where Section 4 states a
 
 ### EXP-13-001: Exact small-graph topology and decomposable-locus probability flow
 
-- Status: `NOT_IMPLEMENTED` (planned in P3).
-- Question (phrased from title): what exact small-graph topology and decomposable-locus probability flow do genus-2 Richelot isogenies produce?
-- Scope tag: `genus2-isogeny-graph`.
-- Planned independent reference: independent SageMath (pinned tested version) checks of kernel partitions, Richelot target type, canonical classes, and outgoing mass; analytic absorbing chain fixture separating first-hit from endpoint.
-- Negative controls: missing edge, duplicate class, forced uniform stationary weights, absorbing-accounting mutation.
+- Status: `IMPLEMENTED` (Packet P3, `site/fractals/experiments/entries/exp13_richelot.js`, version `1.0.0`).
+- **1. What is being measured:** Exact `F_{p^2}` superspecial genus-2 Richelot `(2,2)`-isogeny partition structure (all 15 unordered partitions of the 6 Weierstrass points), exact Humbert split-Jacobian (`H_1: E_1 x E_2`) detection via vanishing Richelot determinant `delta == 0`, Cartier-Manin superspeciality preservation `M_p(C') == 0`, and absorbing Humbert-hitting rates comparing paired `uniform15` vs `nonBacktracking14` walks across primes `p in {11, 19, 23, 31, 47, 59, 71}` and horizons `walkSteps in [1, 12]`. Explicitly contrasts with Entry 13's WebGL2 viewer, whose translucent Humbert membrane is a schematic 3D embedding rather than a Euclidean realization of the genus-2 moduli space. Separates stratified per-cell statistics (`summary.stratified` with per-cell Wilson 95% CIs and directional paired discordance `uniformVsNonBacktracking` and `step1VsWalk`) from descriptive-only `summary.pooledDescriptive` counts.
+- **2. Model equation and scope:** Exact `BigInt` arithmetic over `F_{p^2} = F_p[i]/(i^2 + 1)` (`p = 3 mod 4`). Seed superspecial curves (`y^2 = x^6 + 1`, `y^2 = x^5 - x`, `y^2 = x^5 + 1`) are verified algebraically via exact Cartier-Manin matrix `M_p(f) = 0` from `f(x)^{(p-1)/2}`. Each of the 15 `(2,2)`-partitions `{G_1, G_2, G_3}` computes `delta = det([G_1, G_2, G_3])`; `delta == 0` lands on `H_1`, while `delta != 0` yields smooth codomain `y^2 = H_1 H_2 H_3` with `H_k = delta^{-1}(G'_{k+1} G_{k+2} - G_{k+1} G'_{k+2})`. `splitThreshold` enforces strict canonical 6-decimal validation; Float64 probability diagnostic preserves `f64ProbExecutionStatus` independently of `f64ProbDisagrees`. Scope tags: `EXACT ALGEBRA` (`cpu-exact`), `NUMERICAL MODEL` (Float64 diagnostic).
+- **3. Independent baseline and reference:** Two independent layers: (a) algorithmically independent in-engine oracles: (i) **exact `F_{p^2}` Gaussian elimination linear-dependence oracle** on `{G_1, G_2, G_3}` independently confirming `rank < 3` iff `delta == 0` (`allLinDepOracleMatch`), and (ii) **dual-Richelot round-trip `Phi_hat(Phi(C))`** verifying that applying Richelot to `{H_1, H_2, H_3}` recovers `C`'s exact 6 Weierstrass points while preserving `M_p(C') == 0` (`allDualRoundTripMatch`, `allCodomainsSuperspecial`); and (b) first-principles Python cross-check in `work/test_exp13_cross_check.py` independently verifying `F_{p^2}`, Cartier-Manin, all 15 partitions, dual round-trips, and stratified Wilson 95% CIs across `p in {11, 19, 23, 31}`.
+- **4. Recipe and stopping rule:** Default reviewed recipe `work/fixtures/exp13-reference-recipe.json`: `backend: "cpu-exact"`, `precision: "exact"`, `seed: 12345`, `replicates: 4`, `sweep: [{name: "prime", values: [11, 19, 23]}, {name: "walkSteps", values: [1, 3, 6]}]`, `parameters: {splitThreshold: 0.25}` (36 samples across 9 stratified cells).
+- **5. Verified reference result (36 samples, 9 stratified cells, default recipe):** `status: PASS`, `recipeHash: f16b4a9175ae91da094c447f6bd1e965229a0594c62ffad3e352692c063be564`, `resultHash: 47a2dfccd7e6f3b3208a8d2e37af5685d44f8035ee588d4fbc700757a84fc049` (browser Web Worker == Node CLI bit-for-bit). Seed split counts: `p=11: 4/15`, `p=19: 0/15` (splits reached at multi-step neighbors), `p=23: 4/15`. Descriptive pooled tallies: `uniformStep1HitCount: 9/36`, `uniformHitCount: 11/36`, `nonBacktrackingHitCount: 14/36`, `f64ProbDisagreeCount: 0`.
+- **6. Controls and limitations:** Positive controls: `p = 11, 19, 23, 31` covering all 3 superspecial seed families. Negative controls / adversarial mutation tests in `work/test_exp13_richelot.mjs`: (a) corrupted dual quadratic `H_3` rejected by dual round-trip oracle, (b) linear-dependence oracle confirming `rank < 3` on Humbert splits, (c) ordinary curve `y^2 = x^6 + x + 1` over `F_{11^2}` rejected by Cartier-Manin `M_p != 0`, (d) tampered partition-count invariant returning `FAIL`, plus N03 `OUT_OF_UNIT_INTERVAL` / `NONFINITE_VALUE` checks and B24 strict 6-decimal `splitThreshold` / prime rejections.
+- **7. Artifacts and provenance:** Source `site/fractals/experiments/entries/exp13_richelot.js`, fixture `work/fixtures/exp13-reference-recipe.json`, Node tests `work/test_exp13_richelot.mjs`, Python cross-check `work/test_exp13_cross_check.py`.
+- **8. Reproduce this experiment:**
+  ```bash
+  node cli/fractals-cli.mjs experiment run --recipe work/fixtures/exp13-reference-recipe.json --out exp13-report.json
+  node cli/fractals-cli.mjs experiment validate exp13-report.json
+  node cli/fractals-cli.mjs experiment export exp13-report.json --format tex --out exp13-report.tex
+  node work/test_exp13_richelot.mjs
+  python3 work/test_exp13_cross_check.py
+  ```
 
 ### EXP-14-001: Finite-field Oil-system rank and solvability
 
@@ -284,6 +295,7 @@ The roadmap (Section 3.1) lists the planned baseline artifact per instrument. No
 | 14 UOV / MAYO | Exact toy quadratic forms, Oil linear-system rank and solvability |
 
 If exact local structure is the only defensible scope (especially 13), that is released rather than a false claim of a complete graph.
+
 
 
 

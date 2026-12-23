@@ -102,6 +102,14 @@ function formatExpSummary(rep) {
       " BP:" + d.minSumBp.mlFailCount + " ML:" + d.exactMl.mlFailCount +
       " | synFail Gal:" + d.gallager.syndromeFailCount + " BP:" + d.minSumBp.syndromeFailCount;
   }
+  if (s.invariants && s.invariants.allPartitionCounts15 !== undefined) {
+    const cells = Array.isArray(s.stratified) ? s.stratified.length : 0;
+    return "recipeHash " + (rep.recipeHash || "-").slice(0, 12) +
+      " | cells:" + cells +
+      " | primes:[" + s.primes.join(",") + "]" +
+      " | pooled descriptive humbertHit unif:" + pooled.uniformHitCount +
+      " nb14:" + pooled.nonBacktrackingHitCount + " step1:" + pooled.uniformStep1HitCount;
+  }
   if (s.invariants && Array.isArray(s.primes)) {
     const cells = Array.isArray(s.stratified) ? s.stratified.length : 0;
     const inv = s.invariants;
@@ -652,5 +660,6 @@ function mountPortal() {
 renderResearchGrid();
 mountPortal();
 stampBuild();
+
 
 

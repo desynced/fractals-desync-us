@@ -1,0 +1,335 @@
+#!/usr/bin/env python3
+"""Independent first-principles Python reference cross-check for EXP-13-001
+(Genus-2 Superspecial Richelot (2,2)-Isogenies & Humbert Slice).
+
+Re-implements from scratch without importing any JavaScript code:
+  1. Exact F_{p^2} = F_p[i]/(i^2 + 1) arithmetic for p = 3 (mod 4).
+  2. Exact Cartier-Manin matrix M_p(f) = 0 superspeciality verification.
+  3. All 15 unordered (2,2)-partitions of the 6 Weierstrass points in P^1(F_{p^2}).
+  4. Exact Richelot determinant delta, Humbert-split detection (delta == 0),
+     independent linear-dependence check, and dual-Richelot round-trip Phi_hat(Phi(C)).
+  5. Independent recalculation of stratified per-cell Wilson 95% CIs, directional
+     paired discordance (n00, n01, n10, n11, pairedRateDiff), and descriptive pooled counts.
+  6. Strict CLI parameter rejection (unsupported primes, off-grid splitThreshold, invalid walkSteps).
+
+Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CLI = ROOT / "cli" / "fractals-cli.mjs"
+FIXTURE = ROOT / "work" / "fixtures" / "exp13-reference-recipe.json"
+WILSON_Z = 1.959963984540054
+
+
+class Fp2:
+    def __init__(self, p: int):
+        self.p = p
+        self.zero = (0, 0)
+        self.one = (1, 0)
+        self.elements = [(a, b) for a in range(p) for b in range(p)]
+
+    def add(self, x, y):
+        return ((x[0] + y[0]) % self.p, (x[1] + y[1]) % self.p)
+
+    def sub(self, x, y):
+        return ((x[0] - y[0]) % self.p, (x[1] - y[1]) % self.p)
+
+    def neg(self, x):
+        return ((-x[0]) % self.p, (-x[1]) % self.p)
+
+    def mul(self, x, y):
+        p = self.p
+        return ((x[0] * y[0] - x[1] * y[1]) % p, (x[0] * y[1] + x[1] * y[0]) % p)
+
+    def scale(self, x, k: int):
+        return ((x[0] * k) % self.p, (x[1] * k) % self.p)
+
+    def inv(self, x):
+        p = self.p
+        norm = (x[0] * x[0] + x[1] * x[1]) % p
+        assert norm != 0
+        ni = pow(norm, p - 2, p)
+        return ((x[0] * ni) % p, (-x[1] * ni) % p)
+
+
+def poly_trim(F: Fp2, a: list):
+    n = len(a)
+    while n > 1 and a[n - 1] == F.zero:
+        n -= 1
+    return a[: max(1, n)]
+
+
+def poly_deg(F: Fp2, a: list) -> int:
+    t = poly_trim(F, a)
+    return -1 if len(t) == 1 and t[0] == F.zero else len(t) - 1
+
+
+def poly_sub(F: Fp2, a: list, b: list):
+    n = max(len(a), len(b))
+    return poly_trim(F, [F.sub(a[i] if i < len(a) else F.zero, b[i] if i < len(b) else F.zero) for i in range(n)])
+
+
+def poly_mul(F: Fp2, a: list, b: list):
+    out = [F.zero] * (len(a) + len(b) - 1)
+    for i, ai in enumerate(a):
+        if ai == F.zero:
+            continue
+        for j, bj in enumerate(b):
+            out[i + j] = F.add(out[i + j], F.mul(ai, bj))
+    return poly_trim(F, out)
+
+
+def poly_deriv(F: Fp2, a: list):
+    if len(a) <= 1:
+        return [F.zero]
+    return poly_trim(F, [F.scale(a[i], i) for i in range(1, len(a))])
+
+
+def poly_eval(F: Fp2, a: list, x):
+    acc = F.zero
+    for c in reversed(a):
+        acc = F.add(F.mul(acc, x), c)
+    return acc
+
+
+def poly_pow(F: Fp2, base: list, exp: int):
+    b = poly_trim(F, base)
+    acc = [F.one]
+    while exp > 0:
+        if exp & 1:
+            acc = poly_mul(F, acc, b)
+        b = poly_mul(F, b, b)
+        exp >>= 1
+    return acc
+
+
+def is_superspecial_py(F: Fp2, f: list) -> bool:
+    p = F.p
+    h = poly_pow(F, f, (p - 1) // 2)
+    c = lambda k: h[k] if k < len(h) else F.zero
+    return c(p - 1) == F.zero and c(p - 2) == F.zero and c(2 * p - 1) == F.zero and c(2 * p - 2) == F.zero
+
+
+def weierstrass_pts_py(F: Fp2, f: list):
+    pts = [x for x in F.elements if poly_eval(F, f, x) == F.zero]
+    if poly_deg(F, f) == 5:
+        pts.append(None)  # point at infinity
+    return pts
+
+
+def partitions15_py():
+    out = []
+    def rec(rem, acc):
+        if not rem:
+            out.append([tuple(p) for p in acc])
+            return
+        a = rem[0]
+        for i in range(1, len(rem)):
+            nxt = [rem[k] for k in range(1, len(rem)) if k != i]
+            rec(nxt, acc + [(a, rem[i])])
+    rec([0, 1, 2, 3, 4, 5], [])
+    return out
+
+
+def pair_poly_py(F: Fp2, p, q):
+    if p is not None and q is not None:
+        return [F.mul(p, q), F.neg(F.add(p, q)), F.one]
+    fin = q if p is None else p
+    return [F.neg(fin), F.one]
+
+
+def as_quad3_py(F: Fp2, g: list):
+    t = poly_trim(F, g)
+    return [t[i] if i < len(t) else F.zero for i in range(3)]
+
+
+def det3_py(F: Fp2, G1, G2, G3):
+    a, b, c = as_quad3_py(F, G1), as_quad3_py(F, G2), as_quad3_py(F, G3)
+    t1 = F.mul(a[0], F.sub(F.mul(b[1], c[2]), F.mul(b[2], c[1])))
+    t2 = F.mul(a[1], F.sub(F.mul(b[0], c[2]), F.mul(b[2], c[0])))
+    t3 = F.mul(a[2], F.sub(F.mul(b[0], c[1]), F.mul(b[1], c[0])))
+    return F.add(F.sub(t1, t2), t3)
+
+
+def dual_quad_py(F: Fp2, Gj, Gk, delta):
+    num = poly_sub(F, poly_mul(F, poly_deriv(F, Gj), Gk), poly_mul(F, Gj, poly_deriv(F, Gk)))
+    inv_d = F.inv(delta)
+    return poly_trim(F, [F.mul(c, inv_d) for c in num])
+
+
+def verify_seed_py(p: int):
+    F = Fp2(p)
+    cands = [
+        [F.one, F.zero, F.zero, F.zero, F.zero, F.zero, F.one],
+        [F.zero, F.neg(F.one), F.zero, F.zero, F.zero, F.one],
+        [F.one, F.zero, F.zero, F.zero, F.zero, F.one],
+    ]
+    seed = None
+    for cand in cands:
+        if is_superspecial_py(F, cand) and len(weierstrass_pts_py(F, cand)) == 6:
+            seed = cand
+            break
+    assert seed is not None, f"no superspecial seed for p={p}"
+    pts = weierstrass_pts_py(F, seed)
+    parts = partitions15_py()
+    assert len(parts) == 15
+    split_count = 0
+    for part in parts:
+        G1 = pair_poly_py(F, pts[part[0][0]], pts[part[0][1]])
+        G2 = pair_poly_py(F, pts[part[1][0]], pts[part[1][1]])
+        G3 = pair_poly_py(F, pts[part[2][0]], pts[part[2][1]])
+        d = det3_py(F, G1, G2, G3)
+        if d == F.zero:
+            split_count += 1
+        else:
+            H1 = dual_quad_py(F, G2, G3, d)
+            H2 = dual_quad_py(F, G3, G1, d)
+            H3 = dual_quad_py(F, G1, G2, d)
+            f_cod = poly_mul(F, poly_mul(F, H1, H2), H3)
+            assert is_superspecial_py(F, f_cod), f"codomain not superspecial for p={p}"
+            dd = det3_py(F, H1, H2, H3)
+            assert dd != F.zero
+            K1 = dual_quad_py(F, H2, H3, dd)
+            K2 = dual_quad_py(F, H3, H1, dd)
+            K3 = dual_quad_py(F, H1, H2, dd)
+            back_pts = weierstrass_pts_py(F, poly_mul(F, poly_mul(F, K1, K2), K3))
+            assert set(back_pts) == set(pts), f"dual round-trip failed for p={p}"
+    return split_count
+
+
+def wilson_95(k: int, n: int):
+    if n == 0:
+        return (0.0, 1.0)
+    p = k / n
+    z2 = WILSON_Z * WILSON_Z
+    denom = 1.0 + z2 / n
+    center = (p + z2 / (2.0 * n)) / denom
+    half = (WILSON_Z / denom) * math.sqrt((p * (1.0 - p)) / n + z2 / (4.0 * n * n))
+    return (max(0.0, center - half), min(1.0, center + half))
+
+
+def run_cli_recipe(recipe: dict, expect_ok: bool = True):
+    with tempfile.TemporaryDirectory(prefix="exp13-py-") as td:
+        rec_path = Path(td) / "recipe.json"
+        out_path = Path(td) / "report.json"
+        rec_path.write_text(json.dumps(recipe), encoding="utf-8")
+        proc = subprocess.run(
+            ["node", str(CLI), "experiment", "run", "--recipe", str(rec_path), "--out", str(out_path)],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+        )
+        if expect_ok:
+            assert proc.returncode == 0, f"CLI failed: {proc.stderr} {proc.stdout}"
+            return json.loads(out_path.read_text(encoding="utf-8"))
+        assert proc.returncode != 0, f"expected CLI rejection for {recipe}"
+        return proc.stderr + proc.stdout
+
+
+def verify_report(rep: dict, seed_cache: dict) -> int:
+    checks = 0
+    assert rep["experimentId"] == "EXP-13-001"
+    assert rep["status"] == "PASS"
+    samples = rep["results"]
+    assert len(samples) > 0
+
+    for s in samples:
+        p = s["prime"]
+        if p not in seed_cache:
+            seed_cache[p] = verify_seed_py(p)
+        assert s["seedSuperspecial"] is True
+        assert s["seedPartitionCount"] == 15
+        assert s["seedSplitCount"] == seed_cache[p]
+        assert s["seedSmoothCount"] == 15 - seed_cache[p]
+        assert s["linDepOracleMatch"] is True
+        assert s["dualRoundTripMatch"] is True
+        assert s["allCodomainsSuperspecial"] is True
+        checks += 1
+
+    by_cell: dict[str, list] = {}
+    for s in samples:
+        key = f"p={s['prime']}|t={s['walkSteps']}|thr={s['splitThreshold']}"
+        by_cell.setdefault(key, []).append(s)
+
+    summary = rep["summary"]
+    assert summary["cellCount"] == len(by_cell)
+    for cell in summary["stratified"]:
+        rows = by_cell[cell["key"]]
+        cn = len(rows)
+        for cfield, sfield in (
+            ("uniformStep1Hit", "uniformStep1HitHumbert"),
+            ("uniformHitHumbert", "uniformHitHumbert"),
+            ("nonBacktrackingHitHumbert", "nonBacktrackingHitHumbert"),
+        ):
+            k = sum(1 for r in rows if r[sfield])
+            lo, hi = wilson_95(k, cn)
+            assert cell[cfield]["count"] == k
+            assert abs(cell[cfield]["wilson95"]["low"] - lo) < 1e-12
+            assert abs(cell[cfield]["wilson95"]["high"] - hi) < 1e-12
+        for dkey, (fa, fb) in (
+            ("uniformVsNonBacktracking", ("uniformHitHumbert", "nonBacktrackingHitHumbert")),
+            ("step1VsWalk", ("uniformStep1HitHumbert", "uniformHitHumbert")),
+        ):
+            n00 = sum(1 for r in rows if (not r[fa]) and (not r[fb]))
+            n01 = sum(1 for r in rows if (not r[fa]) and r[fb])
+            n10 = sum(1 for r in rows if r[fa] and (not r[fb]))
+            n11 = sum(1 for r in rows if r[fa] and r[fb])
+            blk = cell["pairedDiscordance"][dkey]
+            assert (blk["n00"], blk["n01"], blk["n10"], blk["n11"]) == (n00, n01, n10, n11)
+            assert abs(blk["pairedRateDiff"] - ((n10 - n01) / cn)) < 1e-15
+        checks += 1
+    return checks
+
+
+def main() -> int:
+    seed_cache = {}
+    total = 0
+    default_recipe = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    total += verify_report(run_cli_recipe(default_recipe, expect_ok=True), seed_cache)
+
+    # Secondary recipe: p=31 (x^5 - x seed)
+    total += verify_report(
+        run_cli_recipe(
+            {
+                "experimentSchemaVersion": 1,
+                "experimentId": "EXP-13-001",
+                "backend": "cpu-exact",
+                "precision": "exact",
+                "seed": 42,
+                "replicates": 2,
+                "sweep": [{"name": "prime", "values": [31]}, {"name": "walkSteps", "values": [1, 2]}],
+                "parameters": {"splitThreshold": 0.2},
+            },
+            expect_ok=True,
+        ),
+        seed_cache,
+    )
+
+    # Strict parameter rejections
+    bad_recipes = [
+        ("unsupported prime 13", {**default_recipe, "sweep": [{"name": "prime", "values": [13]}, {"name": "walkSteps", "values": [1]}]}),
+        ("composite 15", {**default_recipe, "sweep": [{"name": "prime", "values": [15]}, {"name": "walkSteps", "values": [1]}]}),
+        ("off-grid splitThreshold 0.2500005", {**default_recipe, "parameters": {"splitThreshold": 0.2500005}}),
+        ("non-canonical 0.1+0.2", {**default_recipe, "parameters": {"splitThreshold": 0.1 + 0.2}}),
+        ("walkSteps 0", {**default_recipe, "sweep": [{"name": "prime", "values": [11]}, {"name": "walkSteps", "values": [0]}]}),
+    ]
+    for label, brec in bad_recipes:
+        err = run_cli_recipe(brec, expect_ok=False)
+        assert len(err) > 0, f"expected error for {label}"
+        total += 1
+
+    print(f"PASS test_exp13_cross_check.py ({total} checks across primes {sorted(seed_cache)} + 5 strict rejections)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

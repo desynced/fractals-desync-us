@@ -135,7 +135,7 @@ ok(DEFAULT_SMOKE_RECIPE.experimentId === "EXP-00-SMOKE", "canonical smoke recipe
 // ------------------------------------------------------------ EXP-07-001 IMPLEMENTED; other 13 NOT_IMPLEMENTED
 for (const e of listResearchExperiments()) {
   const rep = await runExperiment({ experimentSchemaVersion: 1, experimentId: e.id, backend: e.backends[0] });
-  if (e.id === "EXP-07-001" || e.id === "EXP-09-001" || e.id === "EXP-11-001") {
+  if (e.id === "EXP-07-001" || e.id === "EXP-09-001" || e.id === "EXP-11-001" || e.id === "EXP-12-001") {
     eq(rep.status, "PASS", e.id + " is PASS");
     ok(rep.completedSamples > 0, e.id + " computed samples");
   } else {
@@ -643,9 +643,9 @@ console.log("H3a acceptance 8 superseded inline settlement: ok");
   eq(m.backend, "cpu-f64", "H3a CLI backend");
   eq(m.precision, "float64", "H3a CLI precision");
   const niPath = join(TMP, "h3a-prov-ni.json");
-  writeFileSync(niPath, JSON.stringify(createDefaultRecipe("EXP-12-001")));
+  writeFileSync(niPath, JSON.stringify(createDefaultRecipe("EXP-10-001")));
   const niRep = JSON.parse(cli(["experiment", "run", "--recipe", niPath]).stdout);
-  eq(niRep.status, "NOT_IMPLEMENTED", "H3a CLI FRI default NOT_IMPLEMENTED");
+  eq(niRep.status, "NOT_IMPLEMENTED", "H3a CLI unimplemented default NOT_IMPLEMENTED");
   eq(niRep.manifest.commit, head, "H3a CLI NOT_IMPLEMENTED report carries real commit");
   eq(niRep.manifest.executionMode, "cli", "H3a CLI NOT_IMPLEMENTED executionMode cli");
 }
@@ -1067,5 +1067,7 @@ console.log("H6 B19/B20/B21 recipe snapshot, post-validation deadline & provenan
 
 rmSync(TMP, { recursive: true, force: true });
 console.log("test_experiment_runner: " + checks + " checks passed");
+
+
 
 

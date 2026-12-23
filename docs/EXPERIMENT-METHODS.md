@@ -100,7 +100,7 @@ Evidence taxonomy from the roadmap (Section 2.1), kept separate from run status:
 | `EXP-09-001` | 09 Supersingular Isogeny Expander | `supersingular-isogeny-expander` | `isogeny-graph` | P3 | `IMPLEMENTED` |
 | `EXP-10-001` | 10 Fricke-Vogt / KKT Quasicrystal Cavity | `fricke-vogt-quasicrystal-cavity` | `trace-map-surface` | P2 | `NOT_IMPLEMENTED` |
 | `EXP-11-001` | 11 HQC / Quasi-Cyclic Syndrome Decoding | `hqc-syndrome-decoding` | `syndrome-decoding` | P3 | `IMPLEMENTED` |
-| `EXP-12-001` | 12 ZK-STARK / FRI Polynomial Folding | `fri-polynomial-folding` | `polynomial-folding` | P2 | `NOT_IMPLEMENTED` |
+| `EXP-12-001` | 12 ZK-STARK / FRI Polynomial Folding | `fri-polynomial-folding` | `polynomial-folding` | P2 | `IMPLEMENTED` |
 | `EXP-13-001` | 13 Genus-2 / Superspecial Richelot Isogenies and Humbert Slice | `genus2-richelot-humbert` | `genus2-isogeny-graph` | P3 | `NOT_IMPLEMENTED` |
 | `EXP-14-001` | 14 Multivariate Quadratic Trapdoor (UOV / MAYO) | `multivariate-quadric-trapdoor` | `multivariate-quadric` | P3 | `NOT_IMPLEMENTED` |
 
@@ -229,11 +229,22 @@ Questions below are quoted from the implementation plan where Section 4 states a
 
 ### EXP-12-001: Exact finite-field folds and RS proximity
 
-- Status: `NOT_IMPLEMENTED` (planned in P2).
-- Question (phrased from title): how do exact finite-field FRI folds change Reed-Solomon proximity distances on small enumerated codebooks?
-- Scope tag: `polynomial-folding`.
-- Planned independent reference: independent Python / Sage polynomial evaluation and division, and brute codebook enumeration. Literature references Ben-Sasson et al. (FRI) and later proximity analyses.
-- Negative controls: wrong `2x` normalization, wrong pair, wrong root, inconsistent terminal or out-of-field value.
+- Status: `IMPLEMENTED` (Packet P2, `site/fractals/experiments/entries/exp12_fri.js`, version `1.0.0`).
+- **1. What is being measured:** Exact finite-field `F_p` Reed-Solomon FRI 2-to-1 butterfly folding, terminal constant-layer verification, low-degree membership, and single-query (`Q = 1`) vs multi-query (`Q = queryCount`) proximity rejection rates across valid codewords (`corruptionCount = 0`), sparse point-corrupted vectors, and high-degree (`deg >= d`) perturbations. Explicitly contrasts with Entry 12's WebGL2 viewer, which renders polynomial folding over complex roots of unity in `C` for 3D visual intuition, whereas `EXP-12-001` executes exact `BigInt` modular arithmetic over a 2-adic prime field `F_p`. Separates stratified per-cell statistics (`summary.stratified` with per-cell Wilson 95% CIs and directional paired discordance `singleQueryVsMultiQuery` and `exactDegreeVsMultiQuery`) from descriptive-only `summary.pooledDescriptive` counts.
+- **2. Model equation and scope:** Multiplicative 2-adic subgroup `D_0 = {1, omega, ..., omega^{N-1}}` in `F_p^*` (`p = 65537` default, `N in {16, 32, 64, 128}`, `N | (p - 1)`, blowup `rateDenom in {4, 8}`, degree bound `d = N / rateDenom`, `R = log2(d)` rounds). Exact `F_p` butterfly fold `f_{r+1}(x^2) = (f_r(x) + f_r(-x))/2 + beta_r * (f_r(x) - f_r(-x))/(2x) mod p`. Compares exact rational soundness bound `(1 - min(delta, (1 - rho)/2))^Q` against Float64 `soundnessBoundF64`, preserving `f64BoundExecutionStatus` (`OK`, `NONFINITE_VALUE`, `OUT_OF_UNIT_INTERVAL`) independently of `f64BoundDisagrees`. Scope tags: `EXACT ALGEBRA` (`cpu-exact`), `NUMERICAL MODEL` (Float64 bound diagnostic).
+- **3. Independent baseline and reference:** Two independent layers: (a) algorithmically independent in-engine oracles: (i) **coefficient-domain polynomial folding** `c_{r+1}[j] = c_r[2j] + beta_r * c_r[2j+1] mod p` evaluated via Horner's method on `D_r` (zero butterfly `2x` division), verified bit-exact against evaluation-domain butterfly folding (`allCoeffOracleMatch`), and (ii) **exact inverse DFT** over `F_p` independently recovering all `N` coefficients to verify `deg < d` (`allInverseNttConsistent`); and (b) first-principles Python cross-check in `work/test_exp12_cross_check.py` independently verifying primitive root order, coefficient vs butterfly folding, inverse DFT, query rejections, `fractions.Fraction` soundness bounds, and stratified Wilson 95% CIs across `p = 65537` and `p = 257`.
+- **4. Recipe and stopping rule:** Default reviewed recipe `work/fixtures/exp12-reference-recipe.json`: `backend: "cpu-exact"`, `precision: "exact"`, `seed: 12345`, `replicates: 4`, `sweep: [{name: "domainSize", values: [32, 64]}, {name: "corruptionCount", values: [0, 4, 12]}]`, `parameters: {prime: 65537, rateDenom: 4, queryCount: 4, mode: "point-corrupt"}` (24 samples across 6 stratified cells).
+- **5. Verified reference result (24 samples, 6 stratified cells, default recipe):** `status: PASS`, `recipeHash: 776890ae63d2491ce54d6bdd05d527c2efd66f3eb12886a627d9ef40c427da3e`, `resultHash: 073232e6f43923cee0e5f95789592e7dfbded913af7914bf0173bb57c3b88ed6` (browser Web Worker == Node CLI bit-for-bit). Zero false rejects on valid codewords (`k = 0`). Descriptive pooled tallies: `singleQueryRejectCount: 6/24`, `multiQueryRejectCount: 13/24`, `exactDegreeRejectCount: 16/24`, `f64BoundDisagreeCount: 0`.
+- **6. Controls and limitations:** Positive controls: `k = 0` valid RS codewords accepted by all verifiers, `p = 257` and `mode: "high-degree"` secondary recipe. Negative controls / adversarial mutation tests in `work/test_exp12_fri.mjs`: (a) omitting `x^{-1}` in butterfly `2x` denominator caught by coefficient oracle, (b) single-point leaf corruption caught by inverse DFT and terminal constant check, (c) order-`N/2` fake root rejected by primitive root order check, (d) tampered summary invariant returning `FAIL`, plus N03 `OUT_OF_UNIT_INTERVAL` / `NONFINITE_VALUE` checks and strict prime / power-of-2 / rateDenom rejections.
+- **7. Artifacts and provenance:** Source `site/fractals/experiments/entries/exp12_fri.js`, fixture `work/fixtures/exp12-reference-recipe.json`, Node tests `work/test_exp12_fri.mjs`, Python cross-check `work/test_exp12_cross_check.py`.
+- **8. Reproduce this experiment:**
+  ```bash
+  node cli/fractals-cli.mjs experiment run --recipe work/fixtures/exp12-reference-recipe.json --out exp12-report.json
+  node cli/fractals-cli.mjs experiment validate exp12-report.json
+  node cli/fractals-cli.mjs experiment export exp12-report.json --format tex --out exp12-report.tex
+  node work/test_exp12_fri.mjs
+  python3 work/test_exp12_cross_check.py
+  ```
 
 ### EXP-13-001: Exact small-graph topology and decomposable-locus probability flow
 
@@ -273,5 +284,6 @@ The roadmap (Section 3.1) lists the planned baseline artifact per instrument. No
 | 14 UOV / MAYO | Exact toy quadratic forms, Oil linear-system rank and solvability |
 
 If exact local structure is the only defensible scope (especially 13), that is released rather than a false claim of a complete graph.
+
 
 

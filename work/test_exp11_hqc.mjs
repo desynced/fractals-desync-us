@@ -42,7 +42,7 @@ function eq(a, b, msg) {
 {
   const exp11 = getExperimentById(EXP11_ID);
   ok(exp11 && exp11.implemented === true && exp11.status === "IMPLEMENTED", "EXP-11-001 is IMPLEMENTED in registry");
-  const implementedIds = new Set(["EXP-07-001", "EXP-09-001", "EXP-11-001"]);
+  const implementedIds = new Set(["EXP-07-001", "EXP-09-001", "EXP-11-001", "EXP-12-001"]);
   for (const e of listResearchExperiments()) {
     if (implementedIds.has(e.id)) eq(e.status, "IMPLEMENTED", e.id + " is IMPLEMENTED");
     else eq(e.status, "NOT_IMPLEMENTED", e.id + " remains NOT_IMPLEMENTED");
@@ -230,3 +230,4 @@ function eq(a, b, msg) {
 }
 
 console.log("PASS test_exp11_hqc.mjs (" + checks + " checks)");
+

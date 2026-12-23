@@ -84,6 +84,14 @@ function formatExpSummary(rep) {
   const s = rep && rep.summary;
   const pooled = s && s.pooledDescriptive;
   if (!s || !pooled) return "";
+  if (Array.isArray(s.domainSizes) && Array.isArray(s.corruptionCounts)) {
+    const cells = Array.isArray(s.stratified) ? s.stratified.length : 0;
+    return "recipeHash " + (rep.recipeHash || "-").slice(0, 12) +
+      " | cells:" + cells +
+      " | N:[" + s.domainSizes.join(",") + "]" +
+      " | pooled descriptive reject Q1:" + pooled.singleQueryRejectCount +
+      " Qm:" + pooled.multiQueryRejectCount + " exactDeg:" + pooled.exactDegreeRejectCount;
+  }
   if (Array.isArray(s.blockLengths) && pooled.decoders && pooled.decoders.gallager) {
     const cells = Array.isArray(s.stratified) ? s.stratified.length : 0;
     const d = pooled.decoders;
@@ -644,4 +652,5 @@ function mountPortal() {
 renderResearchGrid();
 mountPortal();
 stampBuild();
+
 

@@ -1,0 +1,37 @@
+{
+  "experimentSchemaVersion": 1,
+  "experimentId": "EXP-12-001",
+  "backend": "cpu-exact",
+  "precision": "exact",
+  "seed": 12345,
+  "replicates": 4,
+  "sweep": [
+    {
+      "name": "domainSize",
+      "values": [
+        32,
+        64
+      ]
+    },
+    {
+      "name": "corruptionCount",
+      "values": [
+        0,
+        4,
+        12
+      ]
+    }
+  ],
+  "parameters": {
+    "prime": 65537,
+    "rateDenom": 4,
+    "queryCount": 4,
+    "mode": "point-corrupt"
+  },
+  "budget": {
+    "maxSweepPoints": 10000,
+    "maxSamples": 20000,
+    "maxReplicates": 1000,
+    "maxWallMs": 120000
+  }
+}

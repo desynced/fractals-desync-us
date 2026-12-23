@@ -352,9 +352,10 @@ function gcdBig12(a, b) {
 }
 
 function bigRatToFloat64(num, den) {
-  const shift = 64n;
-  const scaled = (num << shift) / den;
-  return Number(scaled) * (1 / 18446744073709551616);
+  if (den <= 0n || num < 0n || num > den) {
+    throw new RangeError("Invalid probability fraction");
+  }
+  return Number(num) / Number(den);
 }
 
 /* B28: Exact rational conditional acceptance/rejection probability for Q independent
@@ -397,7 +398,9 @@ export function classifyF64BoundDiagnostics(f64Val, exactVal, tol = 1e-12) {
     executionStatus = "OUT_OF_UNIT_INTERVAL";
   }
   const absDiff = Number.isFinite(f64Val) ? Math.abs(f64Val - exactVal) : 1;
-  const disagrees = !Number.isFinite(f64Val) || absDiff > tol;
+  const zeroMismatch = Number.isFinite(f64Val) && ((f64Val === 0) !== (exactVal === 0));
+  const scale = Number.isFinite(f64Val) ? Math.max(Math.abs(f64Val), Math.abs(exactVal)) : 1;
+  const disagrees = !Number.isFinite(f64Val) || zeroMismatch || absDiff > tol * scale;
   return { executionStatus, disagrees, absDiff };
 }
 

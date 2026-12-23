@@ -199,6 +199,21 @@ function eq(a, b, msg) {
     eq(probs.rejectionProbability, 0, "B28 counterexample: numeric conditional rejection is 0.0");
   }
 
+  // B35 regression test: tiny positive probability 2^-80 must NOT underflow to 0 and zero vs nonzero must be distinguished
+  {
+    const tiny = exactConditionalQueryProbabilities(31, 32, 16);
+    eq(tiny.accNum, 1n, "B35: exactConditionalQueryProbabilities(31, 32, 16) accNum === 1n");
+    eq(tiny.accDen, 1208925819614629174706176n, "B35: exactConditionalQueryProbabilities(31, 32, 16) accDen === 2^80");
+    eq(tiny.acceptanceRational, "1/1208925819614629174706176", "B35: exact rational string 1/2^80");
+    ok(tiny.acceptanceProbability > 0, "B35: acceptanceProbability > 0 (no 64-bit shift underflow to 0)");
+    eq(tiny.acceptanceProbability, 2 ** -80, "B35: acceptanceProbability === 2 ** -80");
+    eq(classifyF64BoundDiagnostics(0, 2 ** -80).disagrees, true, "B35: zero vs 2^-80 must disagree");
+    eq(classifyF64BoundDiagnostics(2 ** -80, 0).disagrees, true, "B35: 2^-80 vs zero must disagree");
+    eq(classifyF64BoundDiagnostics(2 ** -80, 2 ** -80).disagrees, false, "B35: identical 2^-80 agrees");
+    eq(classifyF64BoundDiagnostics(2 ** -80, 2 ** -79).disagrees, true, "B35: 2^-80 vs 2^-79 disagrees under relative tolerance");
+    eq(classifyF64BoundDiagnostics(0, 0).disagrees, false, "B35: 0 vs 0 agrees");
+  }
+
   // B29 regression test: F_257, N=16, d=4, g(x) = (x-1)(x-2)(x-4) has 13 corruptions from f=0 and lands on an alternate valid RS codeword
   {
     const p257 = 257n;

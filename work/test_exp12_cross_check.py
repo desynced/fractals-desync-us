@@ -253,8 +253,8 @@ def verify_report(rep: dict) -> int:
         cond_rej = Fraction(1) - cond_acc
         assert s["conditionalAcceptanceRational"] == f"{cond_acc.numerator}/{cond_acc.denominator}"
         assert s["conditionalRejectionRational"] == f"{cond_rej.numerator}/{cond_rej.denominator}"
-        assert abs(s["conditionalAcceptanceProbability"] - float(cond_acc)) < 1e-15
-        assert abs(s["conditionalRejectionProbability"] - float(cond_rej)) < 1e-15
+        assert prob_close(s["conditionalAcceptanceProbability"], float(cond_acc))
+        assert prob_close(s["conditionalRejectionProbability"], float(cond_rej))
 
         indep_rows.append({
             "key": f"N={N}|rhoInv={rate_denom}|k={k}|Q={s['queryCount']}|mode={s['mode']}|p={p}",
@@ -304,7 +304,24 @@ def verify_report(rep: dict) -> int:
     return checks
 
 
+def prob_close(a: float, b: float, rel_tol: float = 1e-12) -> bool:
+    if (a == 0.0) != (b == 0.0):
+        return False
+    if a == b:
+        return True
+    return abs(a - b) <= rel_tol * max(abs(a), abs(b))
+
+
 def verify_counterexamples_py() -> int:
+    # B35: tiny positive probability 2^-80 vs 0 distinction
+    tiny_acc = Fraction(32 - 31, 32) ** 16
+    assert tiny_acc.numerator == 1 and tiny_acc.denominator == 1208925819614629174706176
+    assert float(tiny_acc) == 2.0 ** -80 and float(tiny_acc) > 0.0
+    assert not prob_close(0.0, float(tiny_acc))
+    assert prob_close(float(tiny_acc), 2.0 ** -80)
+    assert not prob_close(2.0 ** -80, 2.0 ** -79)
+    assert prob_close(0.0, 0.0)
+
     # B28 counterexample: F_257, N=16, f=0, beta=1, corruption at x=-1 -> M=0, conditional acceptance = 1
     p, N, H = 257, 16, 8
     om = 2  # primitive 16th root of unity in F_257 (2^8 = 256 = -1 mod 257)

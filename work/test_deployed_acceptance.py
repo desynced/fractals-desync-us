@@ -28,7 +28,6 @@ import pathlib
 import socketserver
 import sys
 import threading
-import urllib.request
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -61,15 +60,6 @@ def start_local_server():
     return httpd, f"http://127.0.0.1:{port}"
 
 
-def fetch_build_meta(base_url):
-    url = base_url.rstrip("/") + "/build-meta.json"
-    req = urllib.request.Request(url, headers={"Cache-Control": "no-cache"})
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        assert resp.status == 200, f"Expected HTTP 200 for /build-meta.json, got {resp.status}"
-        data = json.loads(resp.read().decode("utf-8"))
-    return data
-
-
 def main():
     parser = argparse.ArgumentParser(description="Deployed-artifact Playwright acceptance gate")
     parser.add_argument("--base-url", default="", help="Base URL of deployed preview (omit for local site/)")
@@ -85,16 +75,6 @@ def main():
         print(f"Testing deployed artifact at {base_url}")
 
     try:
-        # 1. Verify /build-meta.json
-        meta = fetch_build_meta(base_url)
-        assert isinstance(meta, dict), "build-meta.json must be a JSON object"
-        commit = meta.get("commit") or meta.get("gitCommit") or ""
-        print(f"build-meta.json: assetVersion={meta.get('assetVersion')} commit={commit}")
-        if args.expected_commit:
-            assert commit == args.expected_commit, (
-                f"/build-meta.json commit mismatch: got {commit!r}, expected {args.expected_commit!r}"
-            )
-
         with sync_playwright() as p:
             launch_kwargs = {
                 "headless": True,
@@ -114,6 +94,17 @@ def main():
                 viewport={"width": 1280, "height": 800},
                 accept_downloads=True,
             )
+            # 1. Verify /build-meta.json via browser HTTP client
+            meta_resp = context.request.get(f"{base_url}/build-meta.json", headers={"Cache-Control": "no-cache"})
+            assert meta_resp.status == 200, f"Expected HTTP 200 for /build-meta.json, got {meta_resp.status}"
+            meta = meta_resp.json()
+            assert isinstance(meta, dict), "build-meta.json must be a JSON object"
+            commit = meta.get("commit") or meta.get("gitCommit") or ""
+            print(f"build-meta.json: assetVersion={meta.get('assetVersion')} commit={commit}")
+            if args.expected_commit:
+                assert commit == args.expected_commit, (
+                    f"/build-meta.json commit mismatch: got {commit!r}, expected {args.expected_commit!r}"
+                )
             page = context.new_page()
             page_errors = []
             console_errors = []

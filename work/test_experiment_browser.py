@@ -261,7 +261,7 @@ def run_all_viewer_presets(browser, base, tmpdir, build_meta, page_errors, conso
                 arg=slug, timeout=60000)
             opts = page.evaluate("""() => Array.from(document.querySelectorAll('#experimentPreset option')).map(o => o.value + '|' + o.textContent)""")
             assert len(opts) == 2 and opts[0].startswith("smoke|"), (slug, opts)
-            is_impl = exp_id in ("EXP-01-001", "EXP-02-001", "EXP-03-001", "EXP-04-001", "EXP-05-001", "EXP-06-001", "EXP-07-001", "EXP-09-001", "EXP-11-001", "EXP-12-001", "EXP-13-001", "EXP-14-001")
+            is_impl = exp_id in ("EXP-01-001", "EXP-02-001", "EXP-03-001", "EXP-04-001", "EXP-05-001", "EXP-06-001", "EXP-07-001", "EXP-08-001", "EXP-09-001", "EXP-11-001", "EXP-12-001", "EXP-13-001", "EXP-14-001")
             expected_label = "IMPLEMENTED" if is_impl else "NOT_IMPLEMENTED"
             assert opts[1].startswith("research|") and exp_id in opts[1] and expected_label in opts[1], (slug, opts)
             page.evaluate("""() => {
@@ -277,7 +277,7 @@ def run_all_viewer_presets(browser, base, tmpdir, build_meta, page_errors, conso
             assert rep and "error" not in rep, (slug, rep)
             assert rep["experimentId"] == exp_id, (slug, rep["experimentId"], exp_id)
             if is_impl:
-                expected_n = {"EXP-01-001": 24, "EXP-02-001": 24, "EXP-03-001": 24, "EXP-04-001": 24, "EXP-05-001": 24, "EXP-06-001": 24, "EXP-07-001": 48, "EXP-09-001": 36, "EXP-11-001": 24, "EXP-12-001": 24, "EXP-13-001": 36, "EXP-14-001": 24}[exp_id]
+                expected_n = {"EXP-01-001": 24, "EXP-02-001": 24, "EXP-03-001": 24, "EXP-04-001": 24, "EXP-05-001": 24, "EXP-06-001": 24, "EXP-07-001": 48, "EXP-08-001": 24, "EXP-09-001": 36, "EXP-11-001": 24, "EXP-12-001": 24, "EXP-13-001": 36, "EXP-14-001": 24}[exp_id]
                 assert rep["status"] == "PASS", (slug, rep["status"])
                 assert rep["completedSamples"] == expected_n and len(rep["results"]) == expected_n, (slug, rep["completedSamples"])
                 assert page.evaluate("() => document.getElementById('experimentDrawer').getAttribute('data-status')") == "PASS", slug
@@ -285,7 +285,7 @@ def run_all_viewer_presets(browser, base, tmpdir, build_meta, page_errors, conso
                 d_csv = page.evaluate("() => window.fractalsExperimentDrawer.getLastExport('csv')")
                 d_tex = page.evaluate("() => window.fractalsExperimentDrawer.getLastExport('tex')")
                 assert json.loads(d_json)["resultHash"] == rep["resultHash"], (slug, "drawer json export hash mismatch")
-                expected_col = {"EXP-01-001": "exactPslEquiv", "EXP-02-001": "intrinsicDiscontinuity", "EXP-03-001": "pointDeOvershoot", "EXP-04-001": "anisotropyRatio", "EXP-05-001": "exactSoddyResidualZero", "EXP-06-001": "exactRelatorIdentity", "EXP-07-001": "kappaF", "EXP-09-001": "lambdaStar", "EXP-11-001": "gallagerMlFail", "EXP-12-001": "multiQueryReject", "EXP-13-001": "seedSplitCount", "EXP-14-001": "publicVerifyPass"}[exp_id]
+                expected_col = {"EXP-01-001": "exactPslEquiv", "EXP-02-001": "intrinsicDiscontinuity", "EXP-03-001": "pointDeOvershoot", "EXP-04-001": "anisotropyRatio", "EXP-05-001": "exactSoddyResidualZero", "EXP-06-001": "exactRelatorIdentity", "EXP-07-001": "kappaF", "EXP-08-001": "exactLinearHopfConsistent", "EXP-09-001": "lambdaStar", "EXP-11-001": "gallagerMlFail", "EXP-12-001": "multiQueryReject", "EXP-13-001": "seedSplitCount", "EXP-14-001": "publicVerifyPass"}[exp_id]
                 assert expected_col in d_csv and "\r\n" in d_csv, (slug, "drawer csv export invalid")
                 assert "\\begin{tikzpicture}" in d_tex, (slug, "drawer tex export invalid")
             else:
@@ -358,7 +358,7 @@ def run(base_url):
             ids = [c["id"] for c in cards]
             assert ids == ["EXP-%02d-001" % i for i in range(1, 15)], ids
             for c in cards:
-                exp_status = "IMPLEMENTED" if c["id"] in ("EXP-01-001", "EXP-02-001", "EXP-03-001", "EXP-04-001", "EXP-05-001", "EXP-06-001", "EXP-07-001", "EXP-09-001", "EXP-11-001", "EXP-12-001", "EXP-13-001", "EXP-14-001") else "NOT_IMPLEMENTED"
+                exp_status = "IMPLEMENTED" if c["id"] in ("EXP-01-001", "EXP-02-001", "EXP-03-001", "EXP-04-001", "EXP-05-001", "EXP-06-001", "EXP-07-001", "EXP-08-001", "EXP-09-001", "EXP-11-001", "EXP-12-001", "EXP-13-001", "EXP-14-001") else "NOT_IMPLEMENTED"
                 assert c["status"] == exp_status and c["badge"] == exp_status, c
                 assert c["href"] and c["href"].startswith("/"), c
                 assert "Scope" in c["text"] and "Backends" in c["text"] and "Budget" in c["text"], c

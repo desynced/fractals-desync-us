@@ -135,7 +135,7 @@ ok(DEFAULT_SMOKE_RECIPE.experimentId === "EXP-00-SMOKE", "canonical smoke recipe
 // ------------------------------------------------------------ EXP-07-001 IMPLEMENTED; other 13 NOT_IMPLEMENTED
 for (const e of listResearchExperiments()) {
   const rep = await runExperiment({ experimentSchemaVersion: 1, experimentId: e.id, backend: e.backends[0] });
-  if (e.id === "EXP-01-001" || e.id === "EXP-02-001" || e.id === "EXP-03-001" || e.id === "EXP-04-001" || e.id === "EXP-05-001" || e.id === "EXP-06-001" || e.id === "EXP-07-001" || e.id === "EXP-09-001" || e.id === "EXP-11-001" || e.id === "EXP-12-001" || e.id === "EXP-13-001" || e.id === "EXP-14-001") {
+  if (e.id === "EXP-01-001" || e.id === "EXP-02-001" || e.id === "EXP-03-001" || e.id === "EXP-04-001" || e.id === "EXP-05-001" || e.id === "EXP-06-001" || e.id === "EXP-07-001" || e.id === "EXP-08-001" || e.id === "EXP-09-001" || e.id === "EXP-11-001" || e.id === "EXP-12-001" || e.id === "EXP-13-001" || e.id === "EXP-14-001") {
     eq(rep.status, "PASS", e.id + " is PASS");
     ok(rep.completedSamples > 0, e.id + " computed samples");
   } else {
@@ -338,7 +338,7 @@ function cli(args) {
   writeFileSync(badRecipe, JSON.stringify({ experimentSchemaVersion: 1, experimentId: "EXP-00-SMOKE", bogus: 1 }));
   ok(cli(["experiment", "run", "--recipe", badRecipe]).status !== 0, "invalid recipe non-zero");
   const ni = join(TMP, "ni.json");
-  writeFileSync(ni, JSON.stringify({ experimentSchemaVersion: 1, experimentId: "EXP-08-001" }));
+  writeFileSync(ni, JSON.stringify({ experimentSchemaVersion: 1, experimentId: "EXP-10-001" }));
   const niRun = cli(["experiment", "run", "--recipe", ni]);
   eq(niRun.status, 0, "not implemented recipe runs");
   eq(JSON.parse(niRun.stdout).status, "NOT_IMPLEMENTED", "cli reports NOT_IMPLEMENTED");

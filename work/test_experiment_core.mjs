@@ -44,7 +44,7 @@ RESEARCH_EXPERIMENTS.forEach((e, i) => {
   eq(e.slug, entry.slug, "slug matches directory " + n);
   eq(e.title, entry.title, "title matches directory " + n);
   eq(e.entryUrl, "/" + entry.slug, "entryUrl " + n);
-  eq(e.status, (n === "01" || n === "02" || n === "03" || n === "04" || n === "05" || n === "06" || n === "07" || n === "09" || n === "11" || n === "12" || n === "13" || n === "14") ? "IMPLEMENTED" : "NOT_IMPLEMENTED", "research status " + n);
+  eq(e.status, (n === "01" || n === "02" || n === "03" || n === "04" || n === "05" || n === "06" || n === "07" || n === "08" || n === "09" || n === "11" || n === "12" || n === "13" || n === "14") ? "IMPLEMENTED" : "NOT_IMPLEMENTED", "research status " + n);
   ok(typeof e.scopeTag === "string" && e.scopeTag.length > 0, "scopeTag " + n);
   ok(Array.isArray(e.backends) && e.backends.length > 0, "backends " + n);
   for (const b of e.backends) ok(SUPPORTED_BACKENDS.includes(b), "backend known " + b);
@@ -214,8 +214,8 @@ rejectsReport(Object.assign({}, report, { recipe: undefined }), "NON_JSON_VALUE"
 const incomplete = Object.assign({}, report, { status: "INCOMPLETE", completedSamples: 5, resultHash: null });
 ok(validateExperimentReport(incomplete).ok, "INCOMPLETE partial report accepted without resultHash");
 const notImpl = {
-  experimentSchemaVersion: 1, experimentId: "EXP-08-001", status: "NOT_IMPLEMENTED",
-  recipe: { experimentSchemaVersion: 1, experimentId: "EXP-08-001" },
+  experimentSchemaVersion: 1, experimentId: "EXP-10-001", status: "NOT_IMPLEMENTED",
+  recipe: { experimentSchemaVersion: 1, experimentId: "EXP-10-001" },
 };
 ok(validateExperimentReport(notImpl).ok, "NOT_IMPLEMENTED report accepted");
 ok(validateExperimentReport(Object.assign({}, report, { manifest: { runId: "x" }, extensions: {}, adaptive: { enabled: false } })).ok,
@@ -503,7 +503,7 @@ ok(validateExperimentReportStructure(smokeRep).ok, "structure ok for smoke repor
 ok(verifyExperimentReportIntegrity(smokeRep).ok, "integrity ok for smoke report: " + JSON.stringify(verifyExperimentReportIntegrity(smokeRep).errors || []));
 ok(verifyExperimentReportIntegrity(JSON.stringify(smokeRep)).ok, "integrity ok for JSON string report");
 {
-  const ni = await runExperiment({ experimentSchemaVersion: 1, experimentId: "EXP-08-001" });
+  const ni = await runExperiment({ experimentSchemaVersion: 1, experimentId: "EXP-10-001" });
   eq(ni.status, "NOT_IMPLEMENTED", "research NOT_IMPLEMENTED");
   ok(verifyExperimentReportIntegrity(ni).ok, "integrity ok for NOT_IMPLEMENTED report: " + JSON.stringify(verifyExperimentReportIntegrity(ni).errors || []));
   const nip = clone(ni);
@@ -986,7 +986,7 @@ console.log("H4 B13 deterministic reconstruction & sweep tuple: ok");
   }
 
   // Unimplemented experiments strictly constrained to NOT_IMPLEMENTED with no fabricated summary metrics
-  const niBase = await runExperiment(createDefaultRecipe("EXP-08-001"));
+  const niBase = await runExperiment(createDefaultRecipe("EXP-10-001"));
   ok(verifyExperimentReportIntegrity(niBase).ok, "H4 B14 EXP-08-001 NOT_IMPLEMENTED valid");
   for (const badStatus of ["FAIL", "SKIPPED", "UNSUPPORTED", "INCONCLUSIVE", "INCOMPLETE"]) {
     const ns = h4Clone(niBase);
@@ -1131,7 +1131,7 @@ console.log("H5 B10 provenance incompleteReason & trust: ok");
 // Reverse-mutation check: every targeted defect must be actively caught by validators
 {
   const baseSmoke = await runExperiment(getDefaultSmokeRecipe());
-  const baseNi = await runExperiment(createDefaultRecipe("EXP-08-001"));
+  const baseNi = await runExperiment(createDefaultRecipe("EXP-10-001"));
   const cl = (o) => JSON.parse(JSON.stringify(o));
   const rh = (rep) => { rep.resultHash = computeDeterministicResultHash(rep); return rep; };
   const mutations = [

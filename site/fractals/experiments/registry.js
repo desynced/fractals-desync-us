@@ -131,6 +131,23 @@ import {
   verifyExp07Summary,
 } from "./entries/exp07_lwe.js";
 import {
+  EXP08_ID,
+  EXP08_IMPLEMENTATION_VERSION,
+  EXP08_DEFAULT_BUDGET,
+  EXP08_PARAMETER_SCHEMA,
+  EXP08_SWEEP_SCHEMA,
+  EXP08_METRIC_SCHEMA,
+  buildDefaultExp08Recipe,
+  estimateExp08Workload,
+  validateExp08Params,
+  validateExp08Sweep,
+  executeExp08Sample,
+  summarizeExp08,
+  evaluateExp08Status,
+  verifyExp08Sample,
+  verifyExp08Summary,
+} from "./entries/exp08_dde_silk.js";
+import {
   EXP09_ID,
   EXP09_IMPLEMENTATION_VERSION,
   EXP09_PARAMETER_SCHEMA,
@@ -702,6 +719,11 @@ function exp07ParamsValidator(params, path, report) {
   return validateParamsAgainstSchema(EXP07_PARAMETER_SCHEMA, params, path, report);
 }
 
+function exp08ParamsValidator(params, path, report) {
+  return validateParamsAgainstSchema(EXP08_PARAMETER_SCHEMA, params, path, report) +
+    validateExp08Params(params, path, report);
+}
+
 function exp09ParamsValidator(params, path, report) {
   return validateParamsAgainstSchema(EXP09_PARAMETER_SCHEMA, params, path, report) +
     validateExp09Params(params, path, report);
@@ -867,6 +889,26 @@ const IMPLEMENTED_RESEARCH_ENTRIES = Object.assign(Object.create(null), {
     evaluateStatus: evaluateExp07Status,
     verifySample: verifyExp07Sample,
     verifySummary: verifyExp07Summary,
+  }),
+  [EXP08_ID]: Object.freeze({
+    status: "IMPLEMENTED",
+    implemented: true,
+    allowedStatuses: SMOKE_ALLOWED_STATUSES,
+    implementationVersion: EXP08_IMPLEMENTATION_VERSION,
+    defaultBudget: EXP08_DEFAULT_BUDGET,
+    defaultRecipe: buildDefaultExp08Recipe,
+    estimateWorkload: estimateExp08Workload,
+    parameterSchema: EXP08_PARAMETER_SCHEMA,
+    paramsSchema: EXP08_PARAMETER_SCHEMA,
+    sweepSchema: EXP08_SWEEP_SCHEMA,
+    metricSchema: EXP08_METRIC_SCHEMA,
+    validateParams: exp08ParamsValidator,
+    validateSweep: validateExp08Sweep,
+    executeSample: executeExp08Sample,
+    summarize: summarizeExp08,
+    evaluateStatus: evaluateExp08Status,
+    verifySample: verifyExp08Sample,
+    verifySummary: verifyExp08Summary,
   }),
   [EXP09_ID]: Object.freeze({
     status: "IMPLEMENTED",

@@ -9,7 +9,7 @@ import {
   LINEAGE_NODE,
   LINEAGE_NODES,
   LINEAGE_VIEW,
-} from "./registry.js?v=46";
+} from "./registry.js?v=47";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const DEFAULT_LEGEND = "Hover or focus a node to read why connected entries relate.";

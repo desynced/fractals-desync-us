@@ -27,8 +27,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=46">
-<link rel="stylesheet" href="/doc-theme.css?v=46">
+<link rel="stylesheet" href="/styles.css?v=47">
+<link rel="stylesheet" href="/doc-theme.css?v=47">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -93,7 +93,7 @@
   <section class="teach-card">
     <h1>teach / educator portal</h1>
     <p>All 14 instruments, grouped by academic subject. Each card has a level, prerequisites, a 5-minute demo preset, a 20-minute exercise, and copyable 1-slide Quarto / Reveal.js and LaTeX Beamer snippets.</p>
-    <p class="teach-nav"><a href="/">index</a> <a href="/labs">/labs</a> <a href="/verify">/verify</a> <a href="/notebooks/verify_reference.ipynb">verify_reference.ipynb</a> <a href="https://github.com/desynced/fractals-desync-us/issues/new?template=mathematical-issue.yml">[ report mathematical issue ]</a></p>
+    <p class="teach-nav"><a href="/">index</a> <a href="/labs">/labs</a> <a href="/verify">/verify</a> <a href="/benchmarks">/benchmarks</a> <a href="/notebooks/verify_reference.ipynb">verify_reference.ipynb</a> <a href="https://github.com/desynced/fractals-desync-us/issues/new?template=mathematical-issue.yml">[ report mathematical issue ]</a></p>
   </section>
   <section class="teach-card quickstart-card" id="quickstart">
     <h2>Educator Quick-Start</h2>
@@ -498,158 +498,3 @@ format: revealjs
   <article class="teach-card" id="e10" data-subject="Dynamical Systems">
     <h3>10 Fricke-Vogt / KKT Quasicrystal Cavity</h3>
     <p><strong>Subject:</strong> Dynamical Systems. <span class="teach-cross">Also: Algebraic Geometry.</span> <strong>Level:</strong> grad. <strong>Prerequisites:</strong> Trace maps, polynomials in three variables, and level sets.</p>
-    <p>5-minute demo: <a href="/fricke-vogt-quasicrystal-cavity#c=0.20">/fricke-vogt-quasicrystal-cavity#c=0.20</a></p>
-    <p>20-minute exercise: Scrub C through the Cayley pinch at C=0. Open [ math &amp; scope ] and follow the 5-line derivation of I(T(x))=I(x). Distinguish the polynomial identity from the float32 raymarch of the level set.</p>
-    <p>
-      <button type="button" data-copy="q10">[ copy Quarto / Reveal.js ]</button>
-      <button type="button" data-copy="b10">[ copy LaTeX Beamer ]</button>
-    </p>
-    <pre id="q10" class="snippet">---
-title: &quot;10 Fricke-Vogt / KKT Quasicrystal Cavity&quot;
-format: revealjs
----
-
-## Fricke-Vogt / KKT Quasicrystal Cavity
-
-&lt;iframe src=&quot;https://fractals.desync.us/fricke-vogt-quasicrystal-cavity?embed=1#c=0.20&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
-
-::: {.notes}
-- Scrub C through the Cayley pinch at C=0 and name the four cone points.
-- Open [ math &amp; scope ] and follow the derivation of I(T(x))=I(x).
-- Conclude that the polynomial identity is exact, while the float32 raymarch of the level set I=C is numerical.
-:::
-</pre>
-    <pre id="b10" class="snippet">\begin{frame}{10 Fricke-Vogt / KKT Quasicrystal Cavity}
-  Live instrument: \href{https://fractals.desync.us/fricke-vogt-quasicrystal-cavity#c=0.20}{https://fractals.desync.us/fricke-vogt-quasicrystal-cavity}
-  Paper-Mode PNG: export from the viewer with P then S.
-  Demo preset: \url{https://fractals.desync.us/fricke-vogt-quasicrystal-cavity#c=0.20}
-  \note{
-    Scrub C through the Cayley pinch at C=0 and name the four cone points.
-    Open [ math &amp; scope ] and follow the derivation of I(T(x))=I(x).
-    Conclude that the polynomial identity is exact, while the float32 raymarch of the level set I=C is numerical.
-  }
-\end{frame}
-</pre>
-  </article>
-  </section>
-  <section class="teach-card" id="numerical-methods">
-    <h2>Numerical Methods</h2>
-  <article class="teach-card" id="e03" data-subject="Numerical Methods">
-    <h3>03 3D Mandelbox Cathedral</h3>
-    <p><strong>Subject:</strong> Numerical Methods. <strong>Level:</strong> undergrad. <strong>Prerequisites:</strong> 3D coordinates, iteration, and a first look at raymarching.</p>
-    <p>5-minute demo: <a href="/mandelbox-cathedral#v=1&amp;mt=1">/mandelbox-cathedral#v=1&amp;mt=1</a></p>
-    <p>20-minute exercise: Load the matte-obsidian nave preset. Increase Fold Twist and watch whether thin walls stay intact. Explain why the raymarcher clamps the step when twist is nonzero, and why that clamp mitigates numerical overshoot without automatically establishing a globally conservative distance estimator.</p>
-    <p>
-      <button type="button" data-copy="q03">[ copy Quarto / Reveal.js ]</button>
-      <button type="button" data-copy="b03">[ copy LaTeX Beamer ]</button>
-    </p>
-    <pre id="q03" class="snippet">---
-title: &quot;03 3D Mandelbox Cathedral&quot;
-format: revealjs
----
-
-## 3D Mandelbox Cathedral
-
-&lt;iframe src=&quot;https://fractals.desync.us/mandelbox-cathedral?embed=1#v=1&amp;mt=1&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
-
-::: {.notes}
-- Load the matte-obsidian nave and identify the box-fold and sphere-fold architecture.
-- Raise Fold Twist and watch whether thin walls stay intact under the raymarch step clamp.
-- Conclude that step clamping mitigates numerical overshoot and does not automatically establish a globally conservative distance estimator.
-:::
-</pre>
-    <pre id="b03" class="snippet">\begin{frame}{03 3D Mandelbox Cathedral}
-  Live instrument: \href{https://fractals.desync.us/mandelbox-cathedral#v=1&amp;mt=1}{https://fractals.desync.us/mandelbox-cathedral}
-  Paper-Mode PNG: export from the viewer with P then S.
-  Demo preset: \url{https://fractals.desync.us/mandelbox-cathedral#v=1&amp;mt=1}
-  \note{
-    Load the matte-obsidian nave and identify the box-fold and sphere-fold architecture.
-    Raise Fold Twist and watch whether thin walls stay intact under the raymarch step clamp.
-    Conclude that step clamping mitigates numerical overshoot and does not automatically establish a globally conservative distance estimator.
-  }
-\end{frame}
-</pre>
-  </article>
-  </section>
-  <section class="teach-card" id="computational-graphics">
-    <h2>Computational Graphics</h2>
-  <article class="teach-card" id="e04" data-subject="Computational Graphics">
-    <h3>04 4D Quaternion Julia Sculpture</h3>
-    <p><strong>Subject:</strong> Computational Graphics. <strong>Level:</strong> undergrad. <strong>Prerequisites:</strong> Complex iteration, and willingness to treat a 4D slice.</p>
-    <p>5-minute demo: <a href="/quaternion-julia-4d#v=1">/quaternion-julia-4d#v=1</a></p>
-    <p>20-minute exercise: Scrub the W-slice, then apply a small XW rotation. Describe how the sculpture changes. Write the recurrence q &lt;- q^2 + c and state that a 3D hyperplane slice is one way to visualize a 4D set. Note that dq = 2.0 * qMul(q, dq) is a scalar derivative-growth bound, not the exact noncommutative derivative Df_q[h] = qh + hq.</p>
-    <p>
-      <button type="button" data-copy="q04">[ copy Quarto / Reveal.js ]</button>
-      <button type="button" data-copy="b04">[ copy LaTeX Beamer ]</button>
-    </p>
-    <pre id="q04" class="snippet">---
-title: &quot;04 4D Quaternion Julia Sculpture&quot;
-format: revealjs
----
-
-## 4D Quaternion Julia Sculpture
-
-&lt;iframe src=&quot;https://fractals.desync.us/quaternion-julia-4d?embed=1#v=1&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
-
-::: {.notes}
-- Scrub the W-slice of the 4D quaternion Julia set and name the recurrence q &lt;- q^2 + c.
-- Apply a small XW rotation and describe how the sculpture changes.
-- Conclude that a 3D hyperplane slice is one way to visualize a 4D set, and that dq = 2.0 * qMul(q, dq) is a scalar derivative-growth bound, not Df_q[h] = qh + hq.
-:::
-</pre>
-    <pre id="b04" class="snippet">\begin{frame}{04 4D Quaternion Julia Sculpture}
-  Live instrument: \href{https://fractals.desync.us/quaternion-julia-4d#v=1}{https://fractals.desync.us/quaternion-julia-4d}
-  Paper-Mode PNG: export from the viewer with P then S.
-  Demo preset: \url{https://fractals.desync.us/quaternion-julia-4d#v=1}
-  \note{
-    Scrub the W-slice of the 4D quaternion Julia set and name the recurrence q &lt;- q^2 + c.
-    Apply a small XW rotation and describe how the sculpture changes.
-    Conclude that a 3D hyperplane slice is one way to visualize a 4D set, and that dq = 2.0 * qMul(q, dq) is a scalar derivative-growth bound, not Df_q[h] = qh + hq.
-  }
-\end{frame}
-</pre>
-  </article>
-  <article class="teach-card" id="e05" data-subject="Computational Graphics">
-    <h3>05 Apollonian Crystal Tunnel</h3>
-    <p><strong>Subject:</strong> Computational Graphics. <strong>Level:</strong> undergrad. <strong>Prerequisites:</strong> Sphere geometry and a first look at inversion.</p>
-    <p>5-minute demo: <a href="/apollonian-crystal-tunnel#v=1">/apollonian-crystal-tunnel#v=1</a></p>
-    <p>20-minute exercise: Pause autopilot and compare Dispersion against Depth of Field. Write the sphere inversion formula and explain why accumulated inversion scale tracks the local Lipschitz factor.</p>
-    <p>
-      <button type="button" data-copy="q05">[ copy Quarto / Reveal.js ]</button>
-      <button type="button" data-copy="b05">[ copy LaTeX Beamer ]</button>
-    </p>
-    <pre id="q05" class="snippet">---
-title: &quot;05 Apollonian Crystal Tunnel&quot;
-format: revealjs
----
-
-## Apollonian Crystal Tunnel
-
-&lt;iframe src=&quot;https://fractals.desync.us/apollonian-crystal-tunnel?embed=1#v=1&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
-
-::: {.notes}
-- Pause autopilot and compare Dispersion against Depth of Field.
-- Trace one sphere inversion x &lt;- c + r^2 (x-c)/|x-c|^2 and the accumulated inversion scale.
-- Conclude that the local Lipschitz factor is r^2 / |x-c|^2, which the viewer tracks as inversion scale.
-:::
-</pre>
-    <pre id="b05" class="snippet">\begin{frame}{05 Apollonian Crystal Tunnel}
-  Live instrument: \href{https://fractals.desync.us/apollonian-crystal-tunnel#v=1}{https://fractals.desync.us/apollonian-crystal-tunnel}
-  Paper-Mode PNG: export from the viewer with P then S.
-  Demo preset: \url{https://fractals.desync.us/apollonian-crystal-tunnel#v=1}
-  \note{
-    Pause autopilot and compare Dispersion against Depth of Field.
-    Trace one sphere inversion x &lt;- c + r^2 (x-c)/|x-c|^2 and the accumulated inversion scale.
-    Conclude that the local Lipschitz factor is r^2 / |x-c|^2, which the viewer tracks as inversion scale.
-  }
-\end{frame}
-</pre>
-  </article>
-  </section>
-
-  <p class="teach-license">Educational content on this page is licensed CC BY 4.0. Faculty may remix and distribute it with attribution to Joseph Ball. See LICENSE-CONTENT. Viewer code is MIT. See LICENSE.</p>
-</main>
-<script type="module" src="/doc-theme.js?v=46"></script>
-<script type="module" src="/teach.js?v=46"></script>
-</body>
-</html>

@@ -73,7 +73,8 @@ html[data-theme="terminal"] {
 
 html[data-theme] body.teach-page,
 html[data-theme] body.labs-page,
-html[data-theme] body.verify-page {
+html[data-theme] body.verify-page,
+html[data-theme] body.bench-page {
   background: var(--bg);
   color: var(--fg);
 }
@@ -108,6 +109,7 @@ html[data-theme="terminal"] .topbar-route a:hover { text-shadow: 0 0 8px rgba(0,
 html[data-theme] .teach-card,
 html[data-theme] .labs-card,
 html[data-theme] .verify-card,
+html[data-theme] .bench-card,
 html[data-theme] .teach-subjects {
   background: var(--card);
   border: var(--frame);
@@ -116,15 +118,19 @@ html[data-theme] .teach-subjects {
 }
 html[data-theme] .teach-card button,
 html[data-theme] .verify-actions button,
+html[data-theme] .bench-actions button,
 html[data-theme] .verify-table button {
   color: var(--btn-fg); background: var(--btn-bg); border: 1px solid var(--btn-border);
 }
 html[data-theme] .verify-actions button:hover,
+html[data-theme] .bench-actions button:hover,
 html[data-theme] .verify-table button:hover {
   background: var(--btn-fg); color: var(--bg);
 }
 html[data-theme] .verify-table th,
 html[data-theme] .verify-table td,
+html[data-theme] .bench-table th,
+html[data-theme] .bench-table td,
 html[data-theme] .scope-sum th,
 html[data-theme] .scope-sum td,
 html[data-theme] .course-table th,
@@ -133,6 +139,7 @@ html[data-theme] details.instructor-key {
   border-color: var(--line);
 }
 html[data-theme] .verify-table th,
+html[data-theme] .bench-table th,
 html[data-theme] .course-table th { background: var(--chrome); }
 html[data-theme] .status-pass { color: var(--pass); }
 html[data-theme] .status-fail { color: var(--fail); }

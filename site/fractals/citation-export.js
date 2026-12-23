@@ -59,7 +59,7 @@ function fmtSci(val) {
 
 export function buildLatexResidualTable(results, meta = {}) {
   const rows = Array.isArray(results) ? results : [];
-  const asset = escapeLatex(meta.assetVersion || "v46");
+  const asset = escapeLatex(meta.assetVersion || "v47");
   const commit = escapeLatex(meta.commit || "stamped-at-deploy");
   const lines = [
     "% Requires: \\usepackage{booktabs}",
@@ -102,7 +102,7 @@ export function buildPgfplotsSnippet(results, meta = {}) {
   });
   const xticks = rows.map((_, idx) => String(idx)).join(",");
   const xlabels = labels.join(",");
-  const asset = escapeLatex(meta.assetVersion || "v46");
+  const asset = escapeLatex(meta.assetVersion || "v47");
 
   return [
     "% Requires: \\usepackage{pgfplots} and \\pgfplotsset{compat=1.18}",

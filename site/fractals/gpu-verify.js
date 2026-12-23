@@ -591,7 +591,7 @@ function buildSkippedReport(reason, hardware, meta) {
 export function runGpuVerification(options = {}) {
   const buildMeta = options.buildMeta || {};
   const meta = {
-    assetVersion: options.assetVersion || buildMeta.assetVersion || "v46",
+    assetVersion: options.assetVersion || buildMeta.assetVersion || "v47",
     commit: buildMeta.commit || buildMeta.gitCommit || "stamped-at-deploy",
     branch: buildMeta.branch || null,
   };

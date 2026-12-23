@@ -1,14 +1,14 @@
 /* Public /verify page for fractals.desync.us. Plain ASCII. */
-import { INVARIANTS, runInvariant, runAllInvariants, gpuSanityCheck } from "/fractals/invariants.js?v=46";
-import { allScopeEntries } from "/fractals/math-scope.js?v=46";
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=46";
-import { GPU_KERNELS, runGpuVerification } from "/fractals/gpu-verify.js?v=46";
-import { buildBibtex, buildLatexBundle, copyTextToClipboard, downloadTextFile } from "/fractals/citation-export.js?v=46";
+import { INVARIANTS, runInvariant, runAllInvariants, gpuSanityCheck } from "/fractals/invariants.js?v=47";
+import { allScopeEntries } from "/fractals/math-scope.js?v=47";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=47";
+import { GPU_KERNELS, runGpuVerification } from "/fractals/gpu-verify.js?v=47";
+import { buildBibtex, buildLatexBundle, copyTextToClipboard, downloadTextFile } from "/fractals/citation-export.js?v=47";
 
 registerServiceWorker();
 
 const VERIFICATION_SCHEMA_VERSION = 1;
-const ASSET_VERSION = "v46";
+const ASSET_VERSION = "v47";
 
 let buildMeta = {
   verificationSchemaVersion: VERIFICATION_SCHEMA_VERSION,
@@ -61,7 +61,7 @@ INVARIANTS.forEach((inv) => {
     "<td>" + inv.precision + "</td>" +
     "<td>" + (inv.evaluation || "") + "</td>" +
     "<td>" + inv.paramRange + "</td>" +
-    "<td>?v=46</td>" +
+    "<td>?v=47</td>" +
     "<td class=\"resid\" data-resid=\"" + inv.id + "\">-</td>" +
     "<td class=\"status-idle\" data-status=\"" + inv.id + "\">idle</td>" +
     "<td><button type=\"button\" data-test=\"" + inv.id + "\">[ TEST ]</button></td>";
@@ -80,7 +80,7 @@ gpuRow.innerHTML =
   "<td>GPU RGBA8</td>" +
   "<td>finite-precision GPU render smoke check</td>" +
   "<td>8x8 canvas</td>" +
-  "<td>?v=46</td>" +
+  "<td>?v=47</td>" +
   "<td class=\"resid\" data-resid=\"gpu-webgl2-readback\">-</td>" +
   "<td class=\"status-idle\" data-status=\"gpu-webgl2-readback\">idle</td>" +
   "<td><button type=\"button\" data-test=\"gpu-webgl2-readback\">[ TEST ]</button></td>";

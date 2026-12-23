@@ -1,7 +1,7 @@
 /* Printable labs page for fractals.desync.us. Plain ASCII. */
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=46";
-import { INVARIANTS, runAllInvariants } from "/fractals/invariants.js?v=46";
-import { buildBibtex, buildLatexBundle, copyTextToClipboard, downloadTextFile } from "/fractals/citation-export.js?v=46";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=47";
+import { INVARIANTS, runAllInvariants } from "/fractals/invariants.js?v=47";
+import { buildBibtex, buildLatexBundle, copyTextToClipboard, downloadTextFile } from "/fractals/citation-export.js?v=47";
 
 registerServiceWorker();
 
@@ -62,7 +62,7 @@ function currentLabsLatex() {
   const invById = {};
   INVARIANTS.forEach((inv) => { invById[inv.id] = inv; });
   const enriched = results.map((r) => Object.assign({}, invById[r.id] || {}, r));
-  return buildLatexBundle(enriched, { assetVersion: "v46", commit: "stamped-at-deploy" });
+  return buildLatexBundle(enriched, { assetVersion: "v47", commit: "stamped-at-deploy" });
 }
 
 const btn = document.getElementById("labsRunBtn");

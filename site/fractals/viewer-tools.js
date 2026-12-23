@@ -5,11 +5,12 @@
  * Zero storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { fractals } from "./registry.js?v=46";
-import { getActiveHashState } from "./hash-state.js?v=46";
-import { snapshotsFor } from "./snapshots.js?v=46";
-import { assessParameterReliability, unitForParam } from "./numerical.js?v=46";
-import { buildRecipeObject, parseRecipeJson } from "./recipe.js?v=46";
+import { fractals } from "./registry.js?v=47";
+import { getActiveHashState } from "./hash-state.js?v=47";
+import { snapshotsFor } from "./snapshots.js?v=47";
+import { assessParameterReliability, unitForParam } from "./numerical.js?v=47";
+import { buildRecipeObject, parseRecipeJson } from "./recipe.js?v=47";
+import { mountCompareMode } from "./compare-mode.js?v=47";
 
 function prefersReducedMotion() {
   try {
@@ -97,6 +98,16 @@ function cancelGlide() {
     cancelAnimationFrame(glideRaf);
     glideRaf = 0;
   }
+}
+
+function applyStateNow(target) {
+  const hs = getActiveHashState();
+  if (!hs || !target) return;
+  cancelGlide();
+  const dest = Object.assign({}, readMath(), target);
+  if (hs.applyLive) hs.applyLive(dest);
+  if (hs.flush) hs.flush();
+  try { window.dispatchEvent(new Event("fractals-live-apply")); } catch (_) {}
 }
 
 export function glideToState(target) {
@@ -393,6 +404,14 @@ function injectPanel(host) {
   hudBtn.title = "Toggle performance HUD (P)";
   hudBtn.setAttribute("aria-pressed", "false");
   hudRow.appendChild(hudBtn);
+  const cmpBtn = document.createElement("button");
+  cmpBtn.type = "button";
+  cmpBtn.id = "compareModeBtn";
+  cmpBtn.className = "btn";
+  cmpBtn.textContent = "[ compare ]";
+  cmpBtn.title = "Toggle live split-screen A/B wipe compare mode";
+  cmpBtn.setAttribute("aria-pressed", "false");
+  hudRow.appendChild(cmpBtn);
   section.appendChild(hudRow);
   body.insertBefore(section, body.firstChild);
 }
@@ -607,6 +626,15 @@ export function mountViewerTools(host, opts) {
   on(host.querySelector("#perfHudBtn"), "click", () => { togglePerfHud(host); });
 
   const syncAll = pairNumericInputs(host, slug, on);
+  mountCompareMode(host, {
+    slug,
+    signal,
+    readMath,
+    applyState: (st) => {
+      applyStateNow(st);
+      if (syncAll) syncAll();
+    },
+  });
 
   const exportBtn = host.querySelector("#exportRecipeBtn");
   on(exportBtn, "click", () => {

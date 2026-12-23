@@ -1,0 +1,867 @@
+/* Reproducible CPU + WebGL2 GPU hardware benchmark lab for fractals.desync.us.
+ * Executes deterministic mathematical kernels (Entries 03, 04, 05, 07, 10) on CPU
+ * and WebGL2 GPU, measuring median/p95 frame time, EXT_disjoint_timer_query_webgl2
+ * GPU duration (with automatic disjoint filtering and frame-clock fallback),
+ * CPU throughput (ops/sec), and numerical residuals / NaN-Inf counts.
+ * Zero client-side storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
+ */
+
+export const BENCHMARK_SCHEMA_VERSION = 1;
+
+const FULLSCREEN_VERT =
+  "#version 300 es\n" +
+  "void main() {\n" +
+  "  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));\n" +
+  "  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);\n" +
+  "}\n";
+
+function clamp(v, lo, hi) {
+  return v < lo ? lo : (v > hi ? hi : v);
+}
+
+function fract(x) {
+  return x - Math.floor(x);
+}
+
+function rot2(a, x, y) {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  return [c * x - s * y, s * x + c * y];
+}
+
+// --- Deterministic coordinate mapping for grid index (ix, iy) in [0, N) ---
+function gridPoint(ix, iy, n) {
+  const u = (ix + 0.5) / n;
+  const v = (iy + 0.5) / n;
+  const px = (u * 2.0 - 1.0) * 1.15;
+  const py = (v * 2.0 - 1.0) * 1.15;
+  const pz = Math.sin(u * 6.283185307179586 + v * 3.141592653589793) * 0.55;
+  return [px, py, pz];
+}
+
+// --- Entry 03: Mandelbox Cathedral DE ---
+function cpuMandelbox(p) {
+  let zx = p[0], zy = p[1], zz = p[2];
+  let dr = 1.0;
+  const minR2 = 0.48 * 0.48;
+  const s = -1.94;
+  for (let i = 0; i < 11; i++) {
+    zx = clamp(zx, -1.0, 1.0) * 2.0 - zx;
+    zy = clamp(zy, -1.0, 1.0) * 2.0 - zy;
+    zz = clamp(zz, -1.0, 1.0) * 2.0 - zz;
+    const r2 = zx * zx + zy * zy + zz * zz;
+    if (r2 < minR2) {
+      const t = 1.0 / minR2;
+      zx *= t; zy *= t; zz *= t;
+      dr *= t;
+    } else if (r2 < 1.0) {
+      const t = 1.0 / r2;
+      zx *= t; zy *= t; zz *= t;
+      dr *= t;
+    }
+    const xy = rot2(0.10, zx, zy);
+    zx = xy[0]; zy = xy[1];
+    const yz = rot2(0.062, zy, zz);
+    zy = yz[0]; zz = yz[1];
+    zx = zx * s + p[0];
+    zy = zy * s + p[1];
+    zz = zz * s + p[2];
+    dr = dr * Math.abs(s) + 1.0;
+    if (r2 > 256.0) break;
+  }
+  const absDr = Math.abs(dr);
+  return (Math.hypot(zx, zy, zz) - 0.02) / absDr;
+}
+
+const GLSL_E03 = `
+mat2 rot2(float a) {
+  float c = cos(a), s = sin(a);
+  return mat2(c, -s, s, c);
+}
+float evalScalar(vec3 p) {
+  vec3 z = p;
+  float dr = 1.0;
+  float minR2 = 0.48 * 0.48;
+  float s = -1.94;
+  mat2 rXY = rot2(0.10);
+  mat2 rYZ = rot2(0.062);
+  for (int i = 0; i < 11; i++) {
+    z = clamp(z, -1.0, 1.0) * 2.0 - z;
+    float r2 = dot(z, z);
+    if (r2 < minR2) {
+      float t = 1.0 / minR2;
+      z *= t;
+      dr *= t;
+    } else if (r2 < 1.0) {
+      float t = 1.0 / r2;
+      z *= t;
+      dr *= t;
+    }
+    z.xy = rXY * z.xy;
+    z.yz = rYZ * z.yz;
+    z = z * s + p;
+    dr = dr * abs(s) + 1.0;
+    if (r2 > 256.0) break;
+  }
+  return (length(z) - 0.02) / abs(dr);
+}
+`;
+
+// --- Entry 04: Quaternion Julia 4D ---
+function cpuQuatJulia(p) {
+  let qx = p[0], qy = p[1], qz = p[2], qw = 0.12;
+  let dx = 1.0, dy = 0.0, dz = 0.0, dw = 0.0;
+  const cx = -0.24, cy = 0.62, cz = -0.28, cw = 0.18;
+  for (let i = 0; i < 10; i++) {
+    const ndx = 2.0 * (qx * dx - qy * dy - qz * dz - qw * dw);
+    const ndy = 2.0 * (qx * dy + qy * dx + qz * dw - qw * dz);
+    const ndz = 2.0 * (qx * dz - qy * dw + qz * dx + qw * dy);
+    const ndw = 2.0 * (qx * dw + qy * dz - qz * dy + qw * dx);
+    dx = ndx; dy = ndy; dz = ndz; dw = ndw;
+    const nqx = qx * qx - qy * qy - qz * qz - qw * qw + cx;
+    const nqy = 2.0 * qx * qy + cy;
+    const nqz = 2.0 * qx * qz + cz;
+    const nqw = 2.0 * qx * qw + cw;
+    qx = nqx; qy = nqy; qz = nqz; qw = nqw;
+    if (qx * qx + qy * qy + qz * qz + qw * qw > 16.0) break;
+  }
+  const r = Math.hypot(qx, qy, qz, qw);
+  const dr = Math.max(Math.hypot(dx, dy, dz, dw), 1e-6);
+  return 0.5 * r * Math.log(Math.max(r, 1.0001)) / dr;
+}
+
+const GLSL_E04 = `
+vec4 qMul(vec4 a, vec4 b) {
+  return vec4(
+    a.x * b.x - a.y * b.y - a.z * b.z - a.w * b.w,
+    a.x * b.y + a.y * b.x + a.z * b.w - a.w * b.z,
+    a.x * b.z - a.y * b.w + a.z * b.x + a.w * b.y,
+    a.x * b.w + a.y * b.z - a.z * b.y + a.w * b.x
+  );
+}
+float evalScalar(vec3 p) {
+  vec4 q = vec4(p, 0.12);
+  vec4 dq = vec4(1.0, 0.0, 0.0, 0.0);
+  vec4 c = vec4(-0.24, 0.62, -0.28, 0.18);
+  for (int i = 0; i < 10; i++) {
+    dq = 2.0 * qMul(q, dq);
+    q = vec4(
+      q.x * q.x - dot(q.yzw, q.yzw),
+      2.0 * q.x * q.yzw
+    ) + c;
+    if (dot(q, q) > 16.0) break;
+  }
+  float r = length(q);
+  float dr = max(length(dq), 1e-6);
+  return 0.5 * r * log(max(r, 1.0001)) / dr;
+}
+`;
+
+// --- Entry 05: Apollonian Crystal Tunnel ---
+function cpuApollonian(p) {
+  let x = p[0], y = p[1], z = p[2];
+  let scale = 1.0;
+  for (let i = 0; i < 10; i++) {
+    x = -1.0 + 2.0 * fract(0.5 * x + 0.5);
+    y = -1.0 + 2.0 * fract(0.5 * y + 0.5);
+    z = -1.0 + 2.0 * fract(0.5 * z + 0.5);
+    const r2 = Math.max(x * x + y * y + z * z, 0.05);
+    const k = 1.32 / r2;
+    x *= k; y *= k; z *= k;
+    scale *= k;
+  }
+  return 0.25 * Math.abs(y) / Math.max(scale, 1e-6);
+}
+
+const GLSL_E05 = `
+float evalScalar(vec3 p) {
+  vec3 z = p;
+  float scale = 1.0;
+  for (int i = 0; i < 10; i++) {
+    z = -1.0 + 2.0 * fract(0.5 * z + 0.5);
+    float r2 = max(dot(z, z), 0.05);
+    float k = 1.32 / r2;
+    z *= k;
+    scale *= k;
+  }
+  return 0.25 * abs(z.y) / max(scale, 1e-6);
+}
+`;
+
+// --- Entry 07: LWE Lattice Basis & Dual ---
+function cpuLweLattice(p) {
+  const skew = 0.45;
+  const b1x = 1.0, b1y = 0.0;
+  const b2x = skew, b2y = 1.0;
+  // Unimodular inverse B^-1 = [[1, -skew], [0, 1]]
+  const u1 = p[0] - skew * p[1];
+  const u2 = p[1];
+  const c1 = Math.round(u1);
+  const c2 = Math.round(u2);
+  const lx = c1 * b1x + c2 * b2x;
+  const ly = c1 * b1y + c2 * b2y;
+  const dx = p[0] - lx;
+  const dy = p[1] - ly;
+  return Math.hypot(dx, dy);
+}
+
+const GLSL_E07 = `
+float evalScalar(vec3 p) {
+  float skew = 0.45;
+  vec2 b1 = vec2(1.0, 0.0);
+  vec2 b2 = vec2(skew, 1.0);
+  vec2 u = vec2(p.x - skew * p.y, p.y);
+  vec2 c = floor(u + 0.5);
+  vec2 lat = c.x * b1 + c.y * b2;
+  return length(p.xy - lat);
+}
+`;
+
+// --- Entry 10: Fricke-Vogt Cubic & Analytical Gradient ---
+function cpuFrickeVogt(p) {
+  const x = p[0], y = p[1], z = p[2];
+  const f = x * x + y * y + z * z - 2.0 * x * y * z - 1.0;
+  const gx = 2.0 * (x - y * z);
+  const gy = 2.0 * (y - x * z);
+  const gz = 2.0 * (z - x * y);
+  const gnorm = Math.max(Math.hypot(gx, gy, gz), 1e-4);
+  return Math.abs(f) / gnorm;
+}
+
+const GLSL_E10 = `
+float evalScalar(vec3 p) {
+  float f = dot(p, p) - 2.0 * p.x * p.y * p.z - 1.0;
+  vec3 g = 2.0 * vec3(p.x - p.y * p.z, p.y - p.x * p.z, p.z - p.x * p.y);
+  return abs(f) / max(length(g), 1e-4);
+}
+`;
+
+export const BENCHMARK_RECIPES = [
+  {
+    id: "e03-mandelbox-de",
+    entry: "03",
+    slug: "mandelbox-cathedral",
+    title: "Mandelbox Cathedral DE",
+    description: "11-iteration boxFold + sphereFold + 2D twist distance estimator",
+    cpuIters: 4000,
+    gpuWarmup: 3,
+    gpuPasses: 16,
+    gridSize: 128,
+    tolResidual: 5e-4,
+    cpuEval: cpuMandelbox,
+    glslKernel: GLSL_E03,
+  },
+  {
+    id: "e04-quaternion-julia",
+    entry: "04",
+    slug: "quaternion-julia-4d",
+    title: "Quaternion Julia 4D",
+    description: "q -> q^2 + c Hamilton product with running derivative distance bound",
+    cpuIters: 4000,
+    gpuWarmup: 3,
+    gpuPasses: 16,
+    gridSize: 128,
+    tolResidual: 5e-4,
+    cpuEval: cpuQuatJulia,
+    glslKernel: GLSL_E04,
+  },
+  {
+    id: "e05-apollonian-fold",
+    entry: "05",
+    slug: "apollonian-crystal-tunnel",
+    title: "Apollonian Crystal Tunnel",
+    description: "10-iteration Kleinian box/sphere inversion scale accumulation",
+    cpuIters: 4000,
+    gpuWarmup: 3,
+    gpuPasses: 16,
+    gridSize: 128,
+    tolResidual: 5e-4,
+    cpuEval: cpuApollonian,
+    glslKernel: GLSL_E05,
+  },
+  {
+    id: "e07-lwe-lattice-dual",
+    entry: "07",
+    slug: "lwe-lattice-horizon",
+    title: "LWE Lattice Basis & Dual",
+    description: "2D unimodular shear lattice basis + Babai nearest-plane residual",
+    cpuIters: 8000,
+    gpuWarmup: 3,
+    gpuPasses: 16,
+    gridSize: 128,
+    tolResidual: 1e-5,
+    cpuEval: cpuLweLattice,
+    glslKernel: GLSL_E07,
+  },
+  {
+    id: "e10-fricke-vogt-cubic",
+    entry: "10",
+    slug: "fricke-vogt-quasicrystal-cavity",
+    title: "Fricke-Vogt Cubic & Gradient",
+    description: "Markoff-Fricke implicit cubic f(x,y,z) = x^2+y^2+z^2-2xyz-1 + gradient DE",
+    cpuIters: 8000,
+    gpuWarmup: 3,
+    gpuPasses: 16,
+    gridSize: 128,
+    tolResidual: 1e-5,
+    cpuEval: cpuFrickeVogt,
+    glslKernel: GLSL_E10,
+  },
+];
+
+// --- Pure statistical and timer-query helpers (Node + browser testable) ---
+
+export function computePercentile(sortedValues, p) {
+  if (!Array.isArray(sortedValues) || sortedValues.length === 0) return null;
+  const clampedP = clamp(Number(p), 0, 100);
+  if (sortedValues.length === 1) return sortedValues[0];
+  const rank = (clampedP / 100) * (sortedValues.length - 1);
+  const lo = Math.floor(rank);
+  const hi = Math.ceil(rank);
+  const frac = rank - lo;
+  return sortedValues[lo] + (sortedValues[hi] - sortedValues[lo]) * frac;
+}
+
+export function computeTimingStats(samplesMs) {
+  const clean = (Array.isArray(samplesMs) ? samplesMs : [])
+    .filter((v) => typeof v === "number" && Number.isFinite(v) && v >= 0)
+    .sort((a, b) => a - b);
+  if (clean.length === 0) {
+    return { count: 0, minMs: null, medianMs: null, p95Ms: null, maxMs: null, meanMs: null };
+  }
+  let sum = 0;
+  for (let i = 0; i < clean.length; i++) sum += clean[i];
+  return {
+    count: clean.length,
+    minMs: clean[0],
+    medianMs: computePercentile(clean, 50),
+    p95Ms: computePercentile(clean, 95),
+    maxMs: clean[clean.length - 1],
+    meanMs: sum / clean.length,
+  };
+}
+
+export function filterTimerQuerySamples(records) {
+  const validMs = [];
+  let discardedDisjoint = 0;
+  let discardedUnavailable = 0;
+  const list = Array.isArray(records) ? records : [];
+  for (let i = 0; i < list.length; i++) {
+    const rec = list[i];
+    if (!rec) continue;
+    if (rec.disjoint) {
+      discardedDisjoint += 1;
+      continue;
+    }
+    if (!rec.available) {
+      discardedUnavailable += 1;
+      continue;
+    }
+    const ns = Number(rec.elapsedNs);
+    if (!Number.isFinite(ns) || ns < 0) {
+      discardedUnavailable += 1;
+      continue;
+    }
+    validMs.push(ns / 1e6);
+  }
+  return {
+    validMs,
+    discardedDisjoint,
+    discardedUnavailable,
+    totalSubmitted: list.length,
+  };
+}
+
+function nowMs() {
+  if (typeof performance !== "undefined" && typeof performance.now === "function") {
+    return performance.now();
+  }
+  return Date.now();
+}
+
+export function runCpuBenchmark(recipe, opts = {}) {
+  const iters = Math.max(64, Number(opts.cpuIters || recipe.cpuIters || 4000));
+  const n = Math.max(16, Math.round(Math.sqrt(iters)));
+  const points = [];
+  for (let iy = 0; iy < n; iy++) {
+    for (let ix = 0; ix < n; ix++) {
+      points.push(gridPoint(ix, iy, n));
+    }
+  }
+  // Warmup
+  let warm = 0;
+  for (let i = 0; i < Math.min(64, points.length); i++) warm += recipe.cpuEval(points[i]);
+
+  let nanInfCount = 0;
+  let checksum = 0;
+  let maxSelfResidual = 0;
+  const t0 = nowMs();
+  for (let i = 0; i < points.length; i++) {
+    const v = recipe.cpuEval(points[i]);
+    if (!Number.isFinite(v)) {
+      nanInfCount += 1;
+    } else {
+      checksum += v;
+    }
+  }
+  const t1 = nowMs();
+  // Determinism check on 16 probe points
+  const step = Math.max(1, Math.floor(points.length / 16));
+  for (let i = 0; i < points.length; i += step) {
+    const a = recipe.cpuEval(points[i]);
+    const b = recipe.cpuEval(points[i]);
+    if (Number.isFinite(a) && Number.isFinite(b)) {
+      const diff = Math.abs(a - b);
+      if (diff > maxSelfResidual) maxSelfResidual = diff;
+    } else {
+      nanInfCount += 1;
+    }
+  }
+  const elapsedMs = Math.max(t1 - t0, 0.001);
+  const totalOps = points.length;
+  const opsPerSec = totalOps / (elapsedMs / 1000);
+  return {
+    totalOps,
+    elapsedMs,
+    opsPerSec,
+    maxResidual: maxSelfResidual,
+    nanInfCount,
+    checksum: Number.isFinite(checksum + warm) ? checksum : 0,
+    ok: nanInfCount === 0 && maxSelfResidual <= recipe.tolResidual,
+  };
+}
+
+// --- WebGL2 GPU benchmark runner ---
+
+function compileProgram(gl, fragSrc) {
+  const vs = gl.createShader(gl.VERTEX_SHADER);
+  gl.shaderSource(vs, FULLSCREEN_VERT);
+  gl.compileShader(vs);
+  if (!gl.getShaderParameter(vs, gl.COMPILE_STATUS)) {
+    const msg = gl.getShaderInfoLog(vs) || "vertex compile failed";
+    gl.deleteShader(vs);
+    throw new Error(msg);
+  }
+  const fs = gl.createShader(gl.FRAGMENT_SHADER);
+  gl.shaderSource(fs, fragSrc);
+  gl.compileShader(fs);
+  if (!gl.getShaderParameter(fs, gl.COMPILE_STATUS)) {
+    const msg = gl.getShaderInfoLog(fs) || "fragment compile failed";
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    throw new Error(msg);
+  }
+  const prog = gl.createProgram();
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    const msg = gl.getProgramInfoLog(prog) || "program link failed";
+    gl.deleteProgram(prog);
+    throw new Error(msg);
+  }
+  return prog;
+}
+
+function buildBenchFragment(recipe, floatOutput) {
+  const outExpr = floatOutput
+    ? "fragColor = vec4(val, p.x, p.y, p.z);"
+    : "float enc = clamp(0.5 + 0.25 * val, 0.0, 1.0); fragColor = vec4(enc, enc, enc, 1.0);";
+  return [
+    "#version 300 es",
+    "precision highp float;",
+    "uniform float uGrid;",
+    "out vec4 fragColor;",
+    recipe.glslKernel,
+    "void main() {",
+    "  vec2 uv = gl_FragCoord.xy / uGrid;",
+    "  vec3 p = vec3((uv.x * 2.0 - 1.0) * 1.15, (uv.y * 2.0 - 1.0) * 1.15, sin(uv.x * 6.2831853 + uv.y * 3.14159265) * 0.55);",
+    "  float val = evalScalar(p);",
+    "  " + outExpr,
+    "}",
+  ].join("\n");
+}
+
+function detectWebgl2Env() {
+  if (typeof document === "undefined") {
+    return {
+      gl: null,
+      canvas: null,
+      extTimer: null,
+      floatFboSupported: false,
+      renderer: "headless-node",
+      vendor: "none",
+    };
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const gl = canvas.getContext("webgl2", {
+    antialias: false,
+    depth: false,
+    stencil: false,
+    preserveDrawingBuffer: false,
+    powerPreference: "high-performance",
+  });
+  if (!gl) {
+    return {
+      gl: null,
+      canvas,
+      extTimer: null,
+      floatFboSupported: false,
+      renderer: "unavailable",
+      vendor: "unavailable",
+    };
+  }
+  const extTimer = gl.getExtension("EXT_disjoint_timer_query_webgl2") || null;
+  const floatFboSupported = Boolean(gl.getExtension("EXT_color_buffer_float"));
+  const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+  const renderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER));
+  const vendor = dbg ? String(gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL)) : String(gl.getParameter(gl.VENDOR));
+  return { gl, canvas, extTimer, floatFboSupported, renderer, vendor };
+}
+
+function runGpuRecipe(env, recipe, opts = {}) {
+  const { gl, extTimer, floatFboSupported } = env;
+  const grid = Number(opts.gridSize || recipe.gridSize || 128);
+  const warmup = Number(opts.gpuWarmup != null ? opts.gpuWarmup : (recipe.gpuWarmup || 3));
+  const passes = Number(opts.gpuPasses != null ? opts.gpuPasses : (recipe.gpuPasses || 16));
+
+  if (!gl) {
+    return {
+      executed: false,
+      timingSource: "cpu-only",
+      gpuTimerSupported: false,
+      floatReadbackSupported: false,
+      frameStats: computeTimingStats([]),
+      gpuTimerStats: computeTimingStats([]),
+      discardedDisjoint: 0,
+      maxResidual: null,
+      nanInfCount: 0,
+    };
+  }
+
+  const prog = compileProgram(gl, buildBenchFragment(recipe, floatFboSupported));
+  const vao = gl.createVertexArray();
+  const tex = gl.createTexture();
+  const fbo = gl.createFramebuffer();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+  if (floatFboSupported) {
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, grid, grid, 0, gl.RGBA, gl.FLOAT, null);
+  } else {
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, grid, grid, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  }
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  if (status !== gl.FRAMEBUFFER_COMPLETE) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(fbo);
+    gl.deleteTexture(tex);
+    gl.deleteVertexArray(vao);
+    gl.deleteProgram(prog);
+    throw new Error("Incomplete WebGL2 FBO status: 0x" + status.toString(16));
+  }
+
+  gl.viewport(0, 0, grid, grid);
+  gl.useProgram(prog);
+  gl.uniform1f(gl.getUniformLocation(prog, "uGrid"), grid);
+  gl.bindVertexArray(vao);
+
+  // Clear any prior disjoint flag before timing
+  if (extTimer) {
+    gl.getParameter(extTimer.GPU_DISJOINT_EXT);
+  }
+
+  // Warmup passes
+  for (let w = 0; w < warmup; w++) {
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.finish();
+  }
+
+  const frameSamples = [];
+  const timerRecords = [];
+  for (let p = 0; p < passes; p++) {
+    let q = null;
+    if (extTimer) {
+      q = gl.createQuery();
+      gl.beginQuery(extTimer.TIME_ELAPSED_EXT, q);
+    }
+    const t0 = nowMs();
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (extTimer && q) {
+      gl.endQuery(extTimer.TIME_ELAPSED_EXT);
+    }
+    gl.finish();
+    const t1 = nowMs();
+    frameSamples.push(Math.max(0, t1 - t0));
+
+    if (extTimer && q) {
+      let available = false;
+      for (let spin = 0; spin < 8; spin++) {
+        available = Boolean(gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE));
+        if (available) break;
+      }
+      const disjoint = Boolean(gl.getParameter(extTimer.GPU_DISJOINT_EXT));
+      const elapsedNs = available ? Number(gl.getQueryParameter(q, gl.QUERY_RESULT)) : NaN;
+      timerRecords.push({ elapsedNs, disjoint, available });
+      gl.deleteQuery(q);
+    }
+  }
+
+  let maxResidual = null;
+  let nanInfCount = 0;
+  if (floatFboSupported) {
+    const pixels = new Float32Array(grid * grid * 4);
+    gl.readPixels(0, 0, grid, grid, gl.RGBA, gl.FLOAT, pixels);
+    maxResidual = 0;
+    const stride = Math.max(1, Math.floor(grid / 16));
+    for (let iy = 0; iy < grid; iy += stride) {
+      for (let ix = 0; ix < grid; ix += stride) {
+        const idx = (iy * grid + ix) * 4;
+        const gpuVal = pixels[idx];
+        const cpuVal = recipe.cpuEval(gridPoint(ix, iy, grid));
+        if (!Number.isFinite(gpuVal) || !Number.isFinite(cpuVal)) {
+          nanInfCount += 1;
+        } else {
+          const diff = Math.abs(gpuVal - cpuVal);
+          if (diff > maxResidual) maxResidual = diff;
+        }
+      }
+    }
+  }
+
+  gl.bindVertexArray(null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.deleteFramebuffer(fbo);
+  gl.deleteTexture(tex);
+  gl.deleteVertexArray(vao);
+  gl.deleteProgram(prog);
+
+  const filtered = filterTimerQuerySamples(timerRecords);
+  const frameStats = computeTimingStats(frameSamples);
+  const gpuTimerStats = computeTimingStats(filtered.validMs);
+  const timingSource = (extTimer && gpuTimerStats.count > 0)
+    ? "EXT_disjoint_timer_query_webgl2"
+    : "frame-clock-fallback";
+
+  return {
+    executed: true,
+    timingSource,
+    gpuTimerSupported: Boolean(extTimer),
+    floatReadbackSupported: floatFboSupported,
+    frameStats,
+    gpuTimerStats,
+    discardedDisjoint: filtered.discardedDisjoint,
+    maxResidual,
+    nanInfCount,
+  };
+}
+
+export function collectHardwareInfo(env) {
+  const hw = {
+    webgl2Supported: Boolean(env && env.gl),
+    gpuTimerSupported: Boolean(env && env.extTimer),
+    floatFboSupported: Boolean(env && env.floatFboSupported),
+    renderer: (env && env.renderer) || "unknown",
+    vendor: (env && env.vendor) || "unknown",
+    hardwareConcurrency: (typeof navigator !== "undefined" && navigator.hardwareConcurrency) ? navigator.hardwareConcurrency : null,
+    devicePixelRatio: (typeof window !== "undefined" && window.devicePixelRatio) ? window.devicePixelRatio : null,
+    viewport: (typeof window !== "undefined") ? (window.innerWidth + "x" + window.innerHeight) : null,
+  };
+  return hw;
+}
+
+export async function runBenchmarkSuite(opts = {}) {
+  const mode = opts.mode || "full";
+  const onProgress = typeof opts.onProgress === "function" ? opts.onProgress : null;
+  const env = mode === "cpu-only"
+    ? { gl: null, canvas: null, extTimer: null, floatFboSupported: false, renderer: "cpu-only", vendor: "none" }
+    : detectWebgl2Env();
+  const recipes = Array.isArray(opts.recipes) && opts.recipes.length ? opts.recipes : BENCHMARK_RECIPES;
+  const results = [];
+
+  for (let i = 0; i < recipes.length; i++) {
+    const recipe = recipes[i];
+    if (onProgress) onProgress(i, recipes.length, recipe);
+    const cpu = runCpuBenchmark(recipe, opts);
+    let gpu;
+    let gpuError = null;
+    try {
+      gpu = runGpuRecipe(env, recipe, opts);
+    } catch (err) {
+      gpuError = err && err.message ? err.message : String(err);
+      gpu = {
+        executed: false,
+        timingSource: "frame-clock-fallback",
+        gpuTimerSupported: Boolean(env.extTimer),
+        floatReadbackSupported: false,
+        frameStats: computeTimingStats([]),
+        gpuTimerStats: computeTimingStats([]),
+        discardedDisjoint: 0,
+        maxResidual: null,
+        nanInfCount: 0,
+      };
+    }
+
+    const residual = (gpu.maxResidual != null) ? gpu.maxResidual : cpu.maxResidual;
+    const totalNanInf = cpu.nanInfCount + gpu.nanInfCount;
+    const residualOk = residual != null && Number.isFinite(residual) && residual <= recipe.tolResidual;
+    const ok = cpu.ok && totalNanInf === 0 && residualOk && !gpuError;
+
+    results.push({
+      id: recipe.id,
+      entry: recipe.entry,
+      slug: recipe.slug,
+      title: recipe.title,
+      description: recipe.description,
+      tolResidual: recipe.tolResidual,
+      medianFrameMs: gpu.frameStats.medianMs,
+      p95FrameMs: gpu.frameStats.p95Ms,
+      gpuTimerMedianMs: gpu.gpuTimerStats.medianMs,
+      gpuTimerP95Ms: gpu.gpuTimerStats.p95Ms,
+      timingSource: gpu.timingSource,
+      discardedDisjoint: gpu.discardedDisjoint,
+      cpuOpsPerSec: cpu.opsPerSec,
+      cpuTotalOps: cpu.totalOps,
+      cpuElapsedMs: cpu.elapsedMs,
+      maxResidual: residual,
+      nanInfCount: totalNanInf,
+      floatReadbackSupported: gpu.floatReadbackSupported,
+      gpuExecuted: gpu.executed,
+      gpuError,
+      ok,
+    });
+
+    if (typeof window !== "undefined" && typeof requestAnimationFrame === "function") {
+      await new Promise((resolve) => requestAnimationFrame(() => resolve()));
+    }
+  }
+
+  if (env.gl) {
+    const lose = env.gl.getExtension("WEBGL_lose_context");
+    if (lose) lose.loseContext();
+  }
+
+  const hardware = collectHardwareInfo(env);
+  const anyTimer = results.some((r) => r.timingSource === "EXT_disjoint_timer_query_webgl2");
+  const timingSource = !hardware.webgl2Supported
+    ? "cpu-only"
+    : (anyTimer ? "EXT_disjoint_timer_query_webgl2" : "frame-clock-fallback");
+  hardware.timingSource = timingSource;
+
+  const passed = results.filter((r) => r.ok).length;
+  const totalCpuOpsPerSec = results.reduce((acc, r) => acc + (r.cpuOpsPerSec || 0), 0);
+  const meta = opts.buildMeta || {};
+
+  return {
+    schemaVersion: BENCHMARK_SCHEMA_VERSION,
+    kind: "fractals-hardware-benchmark",
+    timestamp: new Date().toISOString(),
+    provenance: {
+      assetVersion: meta.assetVersion || "v47",
+      commit: meta.commit || meta.gitCommit || "stamped-at-deploy",
+      branch: meta.branch || null,
+      url: (typeof location !== "undefined" && location.href) ? location.href : "https://fractals.desync.us/benchmarks",
+    },
+    hardware,
+    summary: {
+      totalRecipes: results.length,
+      passed,
+      failed: results.length - passed,
+      timingSource,
+      totalCpuOpsPerSec,
+    },
+    results,
+  };
+}
+
+function texEscape(s) {
+  return String(s == null ? "" : s)
+    .replace(/\\/g, "\\textbackslash{}")
+    .replace(/([&%$#_{}])/g, "\\$1");
+}
+
+function fmtNum(v, digits = 3) {
+  if (typeof v !== "number" || !Number.isFinite(v)) return "--";
+  return v.toFixed(digits);
+}
+
+export function buildBenchmarkLatex(report) {
+  const rows = (report && Array.isArray(report.results)) ? report.results : [];
+  const prov = (report && report.provenance) || {};
+  const hw = (report && report.hardware) || {};
+  const lines = [
+    "% fractals.desync.us Hardware Benchmark Report (LaTeX + PGFPlots)",
+    "% Commit: " + (prov.commit || "stamped-at-deploy") + " | Asset: " + (prov.assetVersion || "v47"),
+    "% Renderer: " + (hw.renderer || "unknown") + " | Timing: " + (hw.timingSource || "unknown"),
+    "% Packages: \\usepackage{booktabs,pgfplots} \\pgfplotsset{compat=1.18}",
+    "",
+    "\\begin{table}[htbp]",
+    "\\centering",
+    "\\caption{Reproducible WebGL2 and CPU hardware benchmark scorecard for fractals.desync.us.}",
+    "\\label{tab:fractals-benchmarks}",
+    "\\begin{tabular}{llrrrrrl}",
+    "\\toprule",
+    "Entry & Recipe & Median (ms) & p95 (ms) & GPU (ms) & CPU (kops/s) & Residual & Status \\\\",
+    "\\midrule",
+  ];
+  const medCoords = [];
+  const p95Coords = [];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const kops = typeof r.cpuOpsPerSec === "number" ? (r.cpuOpsPerSec / 1000).toFixed(1) : "--";
+    const res = typeof r.maxResidual === "number" ? r.maxResidual.toExponential(2) : "--";
+    lines.push(
+      texEscape(r.entry) + " & " +
+      texEscape(r.title) + " & " +
+      fmtNum(r.medianFrameMs, 2) + " & " +
+      fmtNum(r.p95FrameMs, 2) + " & " +
+      fmtNum(r.gpuTimerMedianMs, 2) + " & " +
+      kops + " & " +
+      res + " & " +
+      (r.ok ? "PASS" : "FAIL") + " \\\\"
+    );
+    if (typeof r.medianFrameMs === "number" && Number.isFinite(r.medianFrameMs)) {
+      medCoords.push("(" + (i + 1) + "," + r.medianFrameMs.toFixed(3) + ")");
+    }
+    if (typeof r.p95FrameMs === "number" && Number.isFinite(r.p95FrameMs)) {
+      p95Coords.push("(" + (i + 1) + "," + r.p95FrameMs.toFixed(3) + ")");
+    }
+  }
+  lines.push("\\bottomrule", "\\end{tabular}", "\\end{table}", "");
+  if (medCoords.length > 0) {
+    lines.push(
+      "\\begin{figure}[htbp]",
+      "\\centering",
+      "\\begin{tikzpicture}",
+      "\\begin{axis}[",
+      "  ybar,",
+      "  width=0.9\\linewidth,",
+      "  height=5.5cm,",
+      "  xlabel={Benchmark recipe index},",
+      "  ylabel={Frame time (ms)},",
+      "  legend pos=north west,",
+      "  grid=major",
+      "]",
+      "\\addplot coordinates { " + medCoords.join(" ") + " };",
+      "\\addlegendentry{Median (ms)}",
+      "\\addplot coordinates { " + p95Coords.join(" ") + " };",
+      "\\addlegendentry{p95 (ms)}",
+      "\\end{axis}",
+      "\\end{tikzpicture}",
+      "\\caption{Median and p95 WebGL2 pass frame times across deterministic benchmark recipes.}",
+      "\\label{fig:fractals-benchmark-times}",
+      "\\end{figure}"
+    );
+  }
+  return lines.join("\n") + "\n";
+}

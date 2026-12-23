@@ -349,6 +349,63 @@ export function decodeBoundedMlOracle(code, targetSyndrome, maxWeight) {
   };
 }
 
+/* ---- B30: Independent systematic-split optimality & tie-count oracle ----
+ * Structurally independent of primary full-column DFS: exploits H = [rot(h) | I_n]
+ * by enumerating left-half subsets A subset {0..n-1} of weight wL <= maxWeight and
+ * computing the unique identity-block completion B = support(colXor(A) ^ s) of weight
+ * wR = popcount(colXor(A) ^ s). Verifies exact minimum weight and exact tie count.
+ */
+export function verifyMlOptimalityMitm(code, targetSyndrome, maxWeight, candidate) {
+  const n = code.n;
+  const colMasks = code.colMasks;
+  let exactMinWeight = maxWeight + 1;
+  let exactTieCount = 0;
+
+  function enumLeft(startIdx, wL, leftMask) {
+    const rightMask = leftMask ^ targetSyndrome;
+    const wR = popcountBig(rightMask);
+    const totalW = wL + wR;
+    if (totalW <= maxWeight) {
+      if (totalW < exactMinWeight) {
+        exactMinWeight = totalW;
+        exactTieCount = 1;
+      } else if (totalW === exactMinWeight) {
+        exactTieCount++;
+      }
+    }
+    if (wL >= maxWeight) return;
+    for (let i = startIdx; i < n; i++) {
+      enumLeft(i + 1, wL + 1, leftMask ^ colMasks[i]);
+    }
+  }
+  enumLeft(0, 0, 0n);
+
+  const exactFound = exactMinWeight <= maxWeight && exactTieCount > 0;
+  if (!candidate || typeof candidate !== "object") {
+    return { ok: false, exactFound, exactMinWeight, exactTieCount, reason: "MISSING_CANDIDATE" };
+  }
+  if (candidate.found !== exactFound) {
+    return { ok: false, exactFound, exactMinWeight, exactTieCount, reason: "FOUND_MISMATCH" };
+  }
+  if (!exactFound) {
+    return { ok: candidate.mlTieCount === 0, exactFound, exactMinWeight, exactTieCount, reason: candidate.mlTieCount === 0 ? "OK" : "TIE_COUNT_MISMATCH" };
+  }
+  if (!candidate.bestBits || computeSyndromeMask(code, candidate.bestBits) !== targetSyndrome) {
+    return { ok: false, exactFound, exactMinWeight, exactTieCount, reason: "SYNDROME_MISMATCH" };
+  }
+  const candWeight = bitWeight(candidate.bestBits);
+  if (candWeight !== candidate.minWeightFound) {
+    return { ok: false, exactFound, exactMinWeight, exactTieCount, reason: "WEIGHT_FIELD_MISMATCH" };
+  }
+  if (candidate.minWeightFound !== exactMinWeight) {
+    return { ok: false, exactFound, exactMinWeight, exactTieCount, reason: "NONMINIMAL_WEIGHT" };
+  }
+  if (candidate.mlTieCount !== exactTieCount) {
+    return { ok: false, exactFound, exactMinWeight, exactTieCount, reason: "TIE_COUNT_MISMATCH" };
+  }
+  return { ok: true, exactFound, exactMinWeight, exactTieCount, reason: "OK" };
+}
+
 /* ---- Paired Decoder 1: Exact Integer Gallager Bit-Flipping ----
  * Strict monotone syndrome-weight descent: flips the single variable node v
  * maximizing exact integer margin 2*upc(v) - deg(v) > 0 (tie-break: larger upc,
@@ -622,10 +679,16 @@ export function estimateExp11Workload(recipe) {
   }
   const replicates = (recipe && Number.isSafeInteger(recipe.replicates) && recipe.replicates > 0)
     ? recipe.replicates : 1;
+  const params = (recipe && recipe.parameters) || {};
+  const maxIter = Number.isSafeInteger(params.maxIter) && params.maxIter > 0 ? params.maxIter : 24;
+  const hWeight = Number.isSafeInteger(params.hWeight) && params.hWeight > 0 ? params.hWeight : 5;
   const samples = sweepPoints * replicates;
-  const mlCombos = nChooseK(2 * maxN, maxW);
+  // N10: cumulative sum_{k=0..w} C(2n, k) + Gallager and BP iterative decoder work.
+  let mlCombos = 0;
+  for (let k = 0; k <= maxW; k++) mlCombos += nChooseK(2 * maxN, k);
+  const decoderWork = 2 * maxIter * maxN * (hWeight + 1);
   const estimatedBytes = samples * 1024;
-  const estimatedWorkUnits = samples * (mlCombos + maxN * 64);
+  const estimatedWorkUnits = samples * (mlCombos + decoderWork);
   return { sweepPoints, replicates, samples, estimatedBytes, estimatedWorkUnits };
 }
 
@@ -649,11 +712,13 @@ export function executeExp11Sample(ctx) {
   const syndromeExact = verifySyndromeRowByRow(code, planted, sMask);
   const syndromeWeight = popcountBig(sMask);
 
-  // Independent exact bounded-weight ML oracle
+  // Independent exact bounded-weight ML oracle + B30 systematic-split optimality/tie verification
   const ml = decodeBoundedMlOracle(code, sMask, errorWeight);
+  const mlMitm = verifyMlOptimalityMitm(code, sMask, errorWeight, ml);
   const mlOracleValid = ml.found &&
     ml.minWeightFound <= errorWeight &&
     ml.mlTieCount >= 1 &&
+    mlMitm.ok &&
     computeSyndromeMask(code, ml.bestBits) === sMask &&
     bitWeight(ml.bestBits) === ml.minWeightFound;
   const plantedIsMlOptimal = (errorWeight === ml.minWeightFound);
@@ -964,11 +1029,15 @@ export function verifyExp11Sample(s, ctx, reportError) {
   if (!EXP11_BP_EXECUTION_STATUS_CODES.includes(s.bpExecutionStatus)) {
     reportError(sp + ".bpExecutionStatus", "INVALID_STATUS_CODE", "unknown bpExecutionStatus");
   }
-  if (ctx && ctx.recipe && ctx.point && ctx.expectedSeed) {
+  if (ctx && ctx.identityValid && ctx.recipe && ctx.expectedSweepValues && ctx.expectedSeed) {
     const expected = executeExp11Sample({
       recipe: ctx.recipe,
-      point: ctx.point,
-      replicateIndex: ctx.replicateIndex,
+      point: {
+        sweepIndex: ctx.expectedSweepIndex,
+        indexTuple: ctx.expectedSweepTuple,
+        values: ctx.expectedSweepValues,
+      },
+      replicateIndex: ctx.expectedReplicateIndex,
       sampleIndex: ctx.expectedSampleIndex,
       replicates: ctx.recipe.replicates,
       sampleSeed: ctx.expectedSeed,

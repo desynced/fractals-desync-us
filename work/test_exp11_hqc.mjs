@@ -10,9 +10,12 @@ import {
   computeSyndromeMask,
   verifySyndromeRowByRow,
   decodeBoundedMlOracle,
+  verifyMlOptimalityMitm,
   decodeGallagerExact,
   decodeMinSumBp,
   classifyBpDiagnostics,
+  estimateExp11Workload,
+  summarizeExp11,
   evaluateExp11Status,
 } from "../site/fractals/experiments/entries/exp11_hqc.js";
 import {
@@ -156,6 +159,78 @@ function eq(a, b, msg) {
   badSum.invariants.allMlOracleOptimal = false;
   eq(evaluateExp11Status(badSum).status, "FAIL",
     "Mutation (d): failed ML optimality invariant evaluates to FAIL");
+
+  // B30 mutation tests (a, b, c) against independent systematic-split optimality & tie oracle
+  // Construct a weight-1 syndrome on code (taps=[0,1,4], n=11): e_min has weight 1 at col 0,
+  // while e_nonmin = e_min + (col 0 + parity bits of col 0) = parity bits of col 0 has weight 3 and same syndrome!
+  const b30Code = buildQcCodeExact(11, [0, 1, 4]);
+  const eMin = new Uint8Array(22);
+  eMin[0] = 1;
+  const sMin = computeSyndromeMask(b30Code, eMin);
+  const mlExact = decodeBoundedMlOracle(b30Code, sMin, 3);
+  ok(verifyMlOptimalityMitm(b30Code, sMin, 3, mlExact).ok, "B30 baseline: exact ML passes independent MITM oracle");
+
+  // B30(a): valid nonminimal syndrome solution (weight 3 > minWeight 1, H e^T = s)
+  const eNonMin = new Uint8Array(22);
+  eNonMin[11 + 0] = 1;
+  eNonMin[11 + 1] = 1;
+  eNonMin[11 + 4] = 1;
+  eq(computeSyndromeMask(b30Code, eNonMin), sMin, "B30(a) setup: nonminimal vector has exact target syndrome");
+  const badNonMin = { found: true, minWeightFound: 3, mlTieCount: 1, mlUnique: true, bestBits: eNonMin };
+  const chkA = verifyMlOptimalityMitm(b30Code, sMin, 3, badNonMin);
+  eq(chkA.ok, false, "B30(a): valid nonminimal syndrome solution rejected by independent oracle");
+  eq(chkA.reason, "NONMINIMAL_WEIGHT", "B30(a): rejection reason is NONMINIMAL_WEIGHT");
+
+  // Construct a genuine multi-tie instance (mlTieCount >= 2): taps=[0,1,4] has weight-3 col 0,
+  // so e1 = {col 0, col 11+0} (weight 2) and e2 = {col 11+1, col 11+4} (weight 2) share the exact same syndrome!
+  const eTie1 = new Uint8Array(22);
+  eTie1[0] = 1;
+  eTie1[11 + 0] = 1;
+  const sTie = computeSyndromeMask(b30Code, eTie1);
+  const mlTie = decodeBoundedMlOracle(b30Code, sTie, 2);
+  ok(mlTie.mlTieCount >= 2, "B30(b/c) setup: constructed multi-tie instance with mlTieCount >= 2");
+  ok(verifyMlOptimalityMitm(b30Code, sTie, 2, mlTie).ok, "B30(b/c) setup: true multi-tie ML passes MITM oracle");
+
+  // B30(b): minimum-weight result with undercounted tie multiplicity
+  const badUndercount = Object.assign({}, mlTie, { mlTieCount: mlTie.mlTieCount - 1 });
+  const chkB = verifyMlOptimalityMitm(b30Code, sTie, 2, badUndercount);
+  eq(chkB.ok, false, "B30(b): undercounted tie multiplicity rejected by independent oracle");
+  eq(chkB.reason, "TIE_COUNT_MISMATCH", "B30(b): rejection reason is TIE_COUNT_MISMATCH");
+
+  // B30(c): premature termination within the first successful weight level (stops at first min-weight hit)
+  function buggyPrematureMl(c, targetS, maxW) {
+    for (let w = 1; w <= maxW; w++) {
+      let foundBits = null;
+      const combo = new Int32Array(w);
+      function dfs(startIdx, depth, curMask) {
+        if (foundBits) return;
+        if (depth === w) {
+          if (curMask === targetS) {
+            foundBits = new Uint8Array(c.cols);
+            for (let i = 0; i < w; i++) foundBits[combo[i]] = 1;
+          }
+          return;
+        }
+        for (let i = startIdx; i <= c.cols - (w - depth); i++) {
+          combo[depth] = i;
+          dfs(i + 1, depth + 1, curMask ^ c.colMasks[i]);
+          if (foundBits) return;
+        }
+      }
+      dfs(0, 0, 0n);
+      if (foundBits) return { found: true, minWeightFound: w, mlTieCount: 1, mlUnique: true, bestBits: foundBits };
+    }
+    return { found: false, minWeightFound: maxW + 1, mlTieCount: 0, mlUnique: false, bestBits: new Uint8Array(c.cols) };
+  }
+  const prematureRes = buggyPrematureMl(b30Code, sTie, 2);
+  const chkC = verifyMlOptimalityMitm(b30Code, sTie, 2, prematureRes);
+  eq(chkC.ok, false, "B30(c): premature termination at first min-weight hit rejected by independent oracle");
+  eq(chkC.reason, "TIE_COUNT_MISMATCH", "B30(c): premature termination fails with TIE_COUNT_MISMATCH");
+
+  // N10: workload estimate reflects cumulative sum_{k=0..w} C(2n,k), replicates, and decoder iterations
+  const wl1 = estimateExp11Workload({ replicates: 1, sweep: [{ name: "n", values: [13] }, { name: "errorWeight", values: [2] }], parameters: { maxIter: 10, hWeight: 5 } });
+  const wl2 = estimateExp11Workload({ replicates: 2, sweep: [{ name: "n", values: [13] }, { name: "errorWeight", values: [2] }], parameters: { maxIter: 40, hWeight: 5 } });
+  ok(wl2.estimatedWorkUnits > 2 * wl1.estimatedWorkUnits, "N10: workload scales with replicates and decoder maxIter");
 }
 
 // ------------------------------------------------------------ 6. Full runner, determinism, stratified summaries & integrity fault injection
@@ -173,11 +248,24 @@ function eq(a, b, msg) {
   ok(rep1.summary.pooledDescriptive.decoders.gallager.mlFailCount > 0, "Gallager exhibits real mlFail cases");
   ok(rep1.summary.pooledDescriptive.decoders.minSumBp.syndromeFailCount > 0, "BP exhibits real syndromeFail cases");
 
-  // Tampered sample rejected
-  const tampered = structuredClone(rep1);
-  tampered.results[0].gallagerIters += 1;
-  tampered.resultHash = computeDeterministicResultHash(tampered);
-  ok(!verifyExperimentReportIntegrity(tampered).ok, "tampered sample rejected by integrity verifier");
+  // B26 adversarial test (a): modify a scientific sample -> recalculate summary -> recalculate resultHash -> must reject with SAMPLE_INCONSISTENT
+  const tamperedFull = structuredClone(rep1);
+  tamperedFull.results[0].gallagerIters += 1;
+  tamperedFull.summary = summarizeExp11(tamperedFull.results, tamperedFull.recipe);
+  tamperedFull.resultHash = computeDeterministicResultHash(tamperedFull);
+  const tamperedCheck = verifyExperimentReportIntegrity(tamperedFull);
+  ok(!tamperedCheck.ok, "B26(a): tampered sample with recomputed summary and resultHash rejected");
+  ok(tamperedCheck.errors.some((e) => e.code === "SAMPLE_INCONSISTENT"),
+    "B26(a): rejection specifically reports SAMPLE_INCONSISTENT");
+
+  // B26 adversarial test (b): separately forge sampleSeed -> recalculate summary and resultHash -> must reject
+  const forgedSeed = structuredClone(rep1);
+  const origSeed = forgedSeed.results[0].seed;
+  forgedSeed.results[0].seed = (origSeed.startsWith("0") ? "1" : "0") + origSeed.slice(1);
+  forgedSeed.summary = summarizeExp11(forgedSeed.results, forgedSeed.recipe);
+  forgedSeed.resultHash = computeDeterministicResultHash(forgedSeed);
+  const seedCheck = verifyExperimentReportIntegrity(forgedSeed);
+  ok(!seedCheck.ok, "B26(b): forged sampleSeed with recomputed summary and resultHash rejected");
 
   // Oversized workload rejected
   const huge = createDefaultRecipe(EXP11_ID);

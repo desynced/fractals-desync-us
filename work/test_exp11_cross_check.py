@@ -18,6 +18,7 @@ Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
 
 from __future__ import annotations
 
+import hashlib
 import itertools
 import json
 import math
@@ -135,6 +136,107 @@ def gallager_py(col_masks: list[int], n: int, h_w: int, target: int, max_iter: i
     return e_hat, iters, ok, ("OK" if ok else "MAX_ITERATIONS")
 
 
+def splitmix64_next(state: int) -> int:
+    s = (state + 0x9E3779B97F4A7C15) & MASK64
+    z = s
+    z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & MASK64
+    z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & MASK64
+    z = z ^ (z >> 31)
+    return z & MASK64
+
+
+def derive_sample_seed_py(recipe_hash: str, sweep_tuple: list[int], rep: int) -> str:
+    msg = (
+        f"fractals-exp-sample-v1|recipe={recipe_hash}"
+        f"|sweep={','.join(str(x) for x in sweep_tuple)}|rep={rep}"
+    )
+    digest = hashlib.sha256(msg.encode("utf-8")).hexdigest()
+    mixed = splitmix64_next(int(digest[:16], 16))
+    return f"{mixed:016x}"
+
+
+def bp_min_sum_py(cols: list[int], n: int, syn: int, bp_alpha: float, llr_scale: float, max_iter: int):
+    num_cols = 2 * n
+    s_bits = [(syn >> c) & 1 for c in range(n)]
+    edges_by_c = [[] for _ in range(n)]
+    edges_by_v = [[] for _ in range(num_cols)]
+    num_edges = 0
+    for c in range(n):
+        for v in range(num_cols):
+            if (cols[v] >> c) & 1:
+                ei = num_edges
+                num_edges += 1
+                edges_by_c[c].append(ei)
+                edges_by_v[v].append(ei)
+
+    q_msg = [float(llr_scale)] * num_edges
+    r_msg = [0.0] * num_edges
+    e_hat = [0] * num_cols
+    if syn == 0:
+        return e_hat, 0, True, "OK"
+
+    iters = 0
+    non_finite = False
+    syn_ok = False
+    for it in range(1, max_iter + 1):
+        iters = it
+        for c in range(n):
+            es = edges_by_c[c]
+            syn_sign = -1.0 if s_bits[c] else 1.0
+            for i in range(len(es)):
+                sign = syn_sign
+                min_mag = float("inf")
+                for j in range(len(es)):
+                    if i == j:
+                        continue
+                    q = q_msg[es[j]]
+                    if not math.isfinite(q):
+                        non_finite = True
+                        break
+                    if q < 0.0:
+                        sign = -sign
+                    mag = abs(q)
+                    if mag < min_mag:
+                        min_mag = mag
+                if non_finite:
+                    break
+                val = bp_alpha * sign * min_mag
+                if not math.isfinite(val):
+                    non_finite = True
+                r_msg[es[i]] = val
+            if non_finite:
+                break
+        if non_finite:
+            break
+
+        for v in range(num_cols):
+            es = edges_by_v[v]
+            total = float(llr_scale)
+            for ei in es:
+                total += r_msg[ei]
+            if not math.isfinite(total):
+                non_finite = True
+                break
+            e_hat[v] = 1 if total < 0.0 else 0
+            for ei in es:
+                q = total - r_msg[ei]
+                q_msg[ei] = max(-64.0, min(64.0, q))
+        if non_finite:
+            break
+
+        if syndrome_py(cols, e_hat) == syn:
+            syn_ok = True
+            break
+
+    if non_finite:
+        status = "NONFINITE_LLR"
+    elif not syn_ok:
+        status = "MAX_ITERATIONS" if iters >= max_iter else "SYNDROME_MISMATCH"
+    else:
+        status = "OK"
+    return e_hat, iters, syn_ok, status
+
+
 def wilson_95(k: int, n: int):
     if n == 0:
         return (0.0, 1.0)
@@ -171,8 +273,12 @@ def verify_report(rep: dict) -> int:
     samples = rep["results"]
     assert len(samples) > 0
 
+    recipe_hash = rep["recipeHash"]
+    indep_rows = []
     for s in samples:
-        prng = Pcg32(s["seed"])
+        expected_seed = derive_sample_seed_py(recipe_hash, s["sweepIndexTuple"], s["replicateIndex"])
+        assert s["seed"] == expected_seed, (s["seed"], expected_seed)
+        prng = Pcg32(expected_seed)
         n = s["n"]
         hw = s["hWeight"]
         w = s["errorWeight"]
@@ -215,14 +321,38 @@ def verify_report(rep: dict) -> int:
         assert s["gallagerMlFail"] == ((not g_ok) or (sum(g_bits) > min_w))
         assert s["gallagerExecutionStatus"] == g_status
         assert s["gallagerOutputDisagreesWithMl"] == (g_bits != ml_best)
+
+        b_bits, b_iters, b_ok, b_status = bp_min_sum_py(cols, n, syn, s["bpAlpha"], s["llrScale"], s["maxIter"])
+        b_weight = sum(b_bits)
+        b_syn_fail = not b_ok
+        b_planted_fail = b_bits != planted
+        b_ml_fail = b_syn_fail or (b_weight > min_w)
+        assert s["bpIters"] == b_iters, (s["bpIters"], b_iters)
+        assert s["bpWeight"] == b_weight
+        assert s["bpSyndromeFail"] == b_syn_fail
+        assert s["bpPlantedFail"] == b_planted_fail
+        assert s["bpMlFail"] == b_ml_fail
+        assert s["bpExecutionStatus"] == b_status
+        assert s["bpOutputDisagreesWithMl"] == (b_bits != ml_best)
         assert s["decodersBoundedByMlWeight"] is True
+
+        indep_rows.append({
+            "key": f"n={n}|hW={hw}|w={w}|alpha={s['bpAlpha']}|llr={s['llrScale']}|iter={s['maxIter']}",
+            "mlPlantedFail": ml_best != planted,
+            "mlMlFail": False,
+            "gallagerSyndromeFail": not g_ok,
+            "gallagerPlantedFail": g_bits != planted,
+            "gallagerMlFail": (not g_ok) or (sum(g_bits) > min_w),
+            "bpSyndromeFail": b_syn_fail,
+            "bpPlantedFail": b_planted_fail,
+            "bpMlFail": b_ml_fail,
+        })
         checks += 1
 
-    # Independently verify stratified Wilson 95% CIs & directional paired discordance
+    # Independently verify stratified Wilson 95% CIs & directional paired discordance from indep_rows
     by_cell: dict[str, list] = {}
-    for s in samples:
-        key = f"n={s['n']}|hW={s['hWeight']}|w={s['errorWeight']}|alpha={s['bpAlpha']}|llr={s['llrScale']}|iter={s['maxIter']}"
-        by_cell.setdefault(key, []).append(s)
+    for r in indep_rows:
+        by_cell.setdefault(r["key"], []).append(r)
 
     summary = rep["summary"]
     assert summary["count"] == len(samples)
@@ -255,6 +385,18 @@ def verify_report(rep: dict) -> int:
                 assert (blk["n00"], blk["n01"], blk["n10"], blk["n11"]) == (n00, n01, n10, n11)
                 assert abs(blk["pairedFailureRateDiff"] - ((n10 - n01) / cn)) < 1e-15
         checks += 1
+
+    # Independently verify pooled descriptive counts from indep_rows
+    pd = summary["pooledDescriptive"]["decoders"]
+    assert pd["exactMl"]["plantedFailCount"] == sum(1 for r in indep_rows if r["mlPlantedFail"])
+    assert pd["exactMl"]["mlFailCount"] == sum(1 for r in indep_rows if r["mlMlFail"])
+    assert pd["gallager"]["syndromeFailCount"] == sum(1 for r in indep_rows if r["gallagerSyndromeFail"])
+    assert pd["gallager"]["plantedFailCount"] == sum(1 for r in indep_rows if r["gallagerPlantedFail"])
+    assert pd["gallager"]["mlFailCount"] == sum(1 for r in indep_rows if r["gallagerMlFail"])
+    assert pd["minSumBp"]["syndromeFailCount"] == sum(1 for r in indep_rows if r["bpSyndromeFail"])
+    assert pd["minSumBp"]["plantedFailCount"] == sum(1 for r in indep_rows if r["bpPlantedFail"])
+    assert pd["minSumBp"]["mlFailCount"] == sum(1 for r in indep_rows if r["bpMlFail"])
+    checks += 1
 
     return checks
 

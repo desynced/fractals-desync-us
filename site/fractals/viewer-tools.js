@@ -11,6 +11,7 @@ import { snapshotsFor } from "./snapshots.js?v=53";
 import { assessParameterReliability, unitForParam } from "./numerical.js?v=53";
 import { buildRecipeObject, parseRecipeJson, applyRecipeToState } from "./recipe.js?v=53";
 import { mountCompareMode } from "./compare-mode.js?v=53";
+import { mountExperimentDrawer } from "./experiments/drawer.js";
 
 function prefersReducedMotion() {
   try {
@@ -689,6 +690,10 @@ export function mountViewerTools(host, opts) {
       if (syncAll) syncAll();
     },
   });
+
+  // Collapsible [ experiment ] drawer (P1c): independent of viewer state and
+  // Compare A/B snapshot; disposes its worker on navigation abort / pagehide.
+  mountExperimentDrawer(host, { slug, signal });
 
   // Warm build-meta cache in background (zero storage)
   fetchBuildMetaOnce();

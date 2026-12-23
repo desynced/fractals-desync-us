@@ -1,0 +1,217 @@
+/* /research portal scaffold for fractals.desync.us v1.4 (Packet P1c).
+ * Renders the 14 registered research experiments from listResearchExperiments()
+ * with honest NOT_IMPLEMENTED status badges, and runs the deterministic smoke
+ * fixture EXP-00-SMOKE in a module Web Worker via createExperimentWorkerClient.
+ * Directly routable only: no top navigation links point here in P1.
+ * Zero storage: no localStorage, sessionStorage, or cookies. Plain ASCII.
+ * MIT, Copyright (c) 2026 Joseph Daniel Ball.
+ */
+
+import { listResearchExperiments, SMOKE_EXPERIMENT } from "./fractals/experiments/registry.js";
+import { getDefaultSmokeRecipe } from "./fractals/experiments/runner.js";
+import { createExperimentWorkerClient } from "./fractals/experiments/worker.js";
+import { exportReportJson, exportReportCsv } from "./fractals/experiments/export.js";
+
+const $ = (id) => document.getElementById(id);
+
+function el(tag, attrs, text) {
+  const node = document.createElement(tag);
+  if (attrs) {
+    for (const k of Object.keys(attrs)) {
+      if (k === "className") node.className = attrs[k];
+      else node.setAttribute(k, attrs[k]);
+    }
+  }
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function downloadText(text, filename, mime) {
+  const blob = new Blob([text], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+function renderResearchGrid() {
+  const grid = $("researchGrid");
+  if (!grid) return;
+  grid.replaceChildren();
+  const list = listResearchExperiments();
+  for (let i = 0; i < list.length; i++) {
+    const e = list[i];
+    const card = el("article", { className: "research-exp", "data-experiment-id": e.id, "data-status": e.status });
+    const top = el("div", { className: "research-exp-top" });
+    top.appendChild(el("span", { className: "research-exp-id" }, e.id));
+    top.appendChild(el("span", {
+      className: "research-badge research-badge-" + e.status.toLowerCase().replace(/_/g, "-"),
+      "data-badge": e.status,
+    }, e.status));
+    card.appendChild(top);
+    const h = el("h3", { className: "research-exp-title" });
+    const a = el("a", { href: e.entryUrl }, "Entry " + e.entryNumber + ": " + e.title);
+    h.appendChild(a);
+    card.appendChild(h);
+    const dl = el("dl", { className: "research-exp-meta" });
+    const rows = [
+      ["Entry route", e.entryUrl],
+      ["Scope", e.scopeTag],
+      ["Backends", e.backends.join(", ")],
+      ["Budget", "sweep points <= " + e.defaultBudget.maxSweepPoints + ", samples <= " + e.defaultBudget.maxSamples +
+        ", replicates <= " + e.defaultBudget.maxReplicates + ", wall <= " + e.defaultBudget.maxWallMs + " ms"],
+      ["Planned packet", e.extensions && e.extensions.plannedPacket ? e.extensions.plannedPacket : "later"],
+    ];
+    for (let j = 0; j < rows.length; j++) {
+      dl.appendChild(el("dt", null, rows[j][0]));
+      dl.appendChild(el("dd", null, rows[j][1]));
+    }
+    card.appendChild(dl);
+    grid.appendChild(card);
+  }
+  grid.setAttribute("data-count", String(list.length));
+}
+
+function stampBuild() {
+  const out = $("buildStamp");
+  if (!out || typeof fetch !== "function") return;
+  fetch("/build-meta.json", { cache: "no-store" })
+    .then((r) => (r && r.ok ? r.json() : null))
+    .then((j) => {
+      if (!j) { out.textContent = "build-meta.json unavailable"; return; }
+      out.textContent = "version " + (j.version || "?") + " | asset " + (j.assetVersion || "?") +
+        " | commit " + (j.commit || "?") + " | " + (j.releaseStatus || "?");
+    })
+    .catch(() => { out.textContent = "build-meta.json unavailable"; });
+}
+
+function mountSmokePanel() {
+  const panel = $("smokePanel");
+  if (!panel) return;
+  const runBtn = $("smokeRunBtn");
+  const cancelBtn = $("smokeCancelBtn");
+  const jsonBtn = $("smokeJsonBtn");
+  const csvBtn = $("smokeCsvBtn");
+  const prog = $("smokeProgress");
+  const badge = $("smokeStatus");
+  const hashEl = $("smokeResultHash");
+  const detail = $("smokeDetail");
+
+  let client = null;
+  let running = false;
+  let seq = 0;
+  let lastReport = null;
+  let status = "IDLE";
+
+  function activeWorkers() { return client && client.hasWorker ? 1 : 0; }
+  function syncAttrs() {
+    panel.setAttribute("data-status", status);
+    panel.setAttribute("data-result-hash", lastReport && lastReport.resultHash ? lastReport.resultHash : "");
+    panel.setAttribute("data-active-workers", String(activeWorkers()));
+  }
+  function setStatus(next) {
+    status = next;
+    badge.textContent = next;
+    badge.className = "research-badge research-badge-" + next.toLowerCase().replace(/_/g, "-");
+    syncAttrs();
+  }
+  function setRunning(on) {
+    running = on;
+    runBtn.disabled = on;
+    cancelBtn.disabled = !on;
+  }
+  function ensureClient() {
+    if (!client || client.disposed) client = createExperimentWorkerClient();
+    return client;
+  }
+  function showReport(rep) {
+    lastReport = rep;
+    const st = rep && rep.status ? rep.status : "FAIL";
+    setStatus(st);
+    hashEl.textContent = rep && rep.resultHash ? rep.resultHash : "-";
+    const parts = [];
+    if (rep) {
+      parts.push(rep.experimentId + ": completed " + (rep.completedSamples || 0) + " / " + (rep.sampleCount || 0) + " samples");
+      if (rep.warnings && rep.warnings.length) parts.push(rep.warnings.join(" | "));
+    }
+    detail.textContent = parts.join(". ");
+    jsonBtn.disabled = !rep;
+    csvBtn.disabled = !rep;
+    prog.value = rep && rep.sampleCount ? (rep.completedSamples || 0) / rep.sampleCount : 0;
+    syncAttrs();
+  }
+  function runRecipe(recipe) {
+    const my = ++seq;
+    const c = ensureClient();
+    lastReport = null;
+    hashEl.textContent = "-";
+    jsonBtn.disabled = true;
+    csvBtn.disabled = true;
+    detail.textContent = "";
+    prog.value = 0;
+    setRunning(true);
+    setStatus("RUNNING");
+    return c.run(recipe, {
+      onProgress: (p) => { if (my === seq && running && p && typeof p.fraction === "number") prog.value = p.fraction; },
+    }).then((rep) => {
+      if (my !== seq) return rep;
+      setRunning(false);
+      showReport(rep);
+      return rep;
+    }, (err) => {
+      if (my !== seq) throw err;
+      setRunning(false);
+      lastReport = null;
+      setStatus("FAIL");
+      detail.textContent = String(err && err.message ? err.message : err);
+      throw err;
+    });
+  }
+  function cancelRun() {
+    if (!running || !client) return false;
+    return client.cancel();
+  }
+
+  runBtn.addEventListener("click", () => { runRecipe(getDefaultSmokeRecipe()).catch(() => {}); });
+  cancelBtn.addEventListener("click", () => { cancelRun(); });
+  jsonBtn.addEventListener("click", () => {
+    if (lastReport) downloadText(exportReportJson(lastReport), lastReport.experimentId + "-report.json", "application/json");
+  });
+  csvBtn.addEventListener("click", () => {
+    if (lastReport) downloadText(exportReportCsv(lastReport), lastReport.experimentId + "-results.csv", "text/csv");
+  });
+
+  function teardown() {
+    seq++;
+    running = false;
+    if (client) {
+      try { client.dispose(); } catch (_) { /* ignore */ }
+    }
+    syncAttrs();
+  }
+  window.addEventListener("pagehide", teardown);
+
+  window.fractalsResearch = {
+    smokeExperimentId: SMOKE_EXPERIMENT.id,
+    getStatus: () => status,
+    getActiveWorkerCount: () => activeWorkers(),
+    getLastReport: () => (lastReport ? JSON.parse(JSON.stringify(lastReport)) : null),
+    getLastExport: (format) => {
+      if (!lastReport) return null;
+      return format === "csv" ? exportReportCsv(lastReport) : exportReportJson(lastReport);
+    },
+    runSmoke: (o) => runRecipe(o && o.recipe ? JSON.parse(JSON.stringify(o.recipe)) : getDefaultSmokeRecipe()),
+    cancel: () => cancelRun(),
+    teardown,
+    researchCount: () => listResearchExperiments().length,
+  };
+  syncAttrs();
+}
+
+renderResearchGrid();
+mountSmokePanel();
+stampBuild();

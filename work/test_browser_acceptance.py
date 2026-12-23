@@ -350,6 +350,8 @@ def main():
     subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_deployed_acceptance.py")], check=True)
     # P30/P0: Also execute the WebGL2 lifecycle, recovery, and context teardown stress suite
     subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_webgl_lifecycle.py")], check=True)
+    # P1c: Also execute the experiment drawer + /research browser suite
+    subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_experiment_browser.py")], check=True)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,370 @@
+#!/usr/bin/env python3
+"""Playwright browser test for the v1.4 Packet P1c experiment UI.
+
+Covers:
+  1. /research loads with 0 console/page errors, renders all 14 research
+     experiments (EXP-01-001 .. EXP-14-001) with honest NOT_IMPLEMENTED
+     badges, and runs the EXP-00-SMOKE smoke panel.
+  2. Viewer [ experiment ] drawer runs EXP-00-SMOKE and its deterministic
+     resultHash matches the CLI (node cli/fractals-cli.mjs experiment run)
+     bit-for-bit.
+  3. Mid-run Cancel on a larger smoke recipe settles promptly as INCOMPLETE
+     (never PASS) and the active worker count returns to 0.
+  4. JSON and CSV exports are non-empty valid JSON and RFC 4180 CSV.
+  5. Opening / running the drawer does not alter viewer state (hash, recipe
+     state) or the Compare Mode A/B snapshot.
+  6. Route switches (viewer -> viewer -> /research) leave 0 leaked workers
+     and 0 console/page errors.
+
+Invoked by work/test_browser_acceptance.py. Plain ASCII.
+MIT, Copyright (c) 2026 Joseph Daniel Ball.
+"""
+import csv
+import functools
+import http.server
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+SITE = ROOT / "site"
+CLI = ROOT / "cli" / "fractals-cli.mjs"
+
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass
+
+    def do_GET(self):
+        clean = self.path.split("?", 1)[0]
+        if clean != "/" and not clean.endswith(".html") and "." not in clean.rsplit("/", 1)[-1]:
+            candidate = SITE / (clean.lstrip("/") + ".html")
+            if candidate.is_file():
+                qs = ("?" + self.path.split("?", 1)[1]) if "?" in self.path else ""
+                self.path = clean + ".html" + qs
+        return super().do_GET()
+
+
+def start_local_server():
+    handler = functools.partial(QuietHandler, directory=str(SITE))
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    return httpd, "http://127.0.0.1:%d" % httpd.server_address[1]
+
+
+def default_smoke_recipe():
+    return {
+        "experimentSchemaVersion": 1,
+        "experimentId": "EXP-00-SMOKE",
+        "backend": "cpu-f64",
+        "precision": "float64",
+        "seed": 12345,
+        "replicates": 4,
+        "sweep": [{"name": "x", "values": [0, 0.25, 0.5, 0.75, 1]}],
+        "parameters": {"residualAtol": 1e-12, "residualRtol": 0},
+    }
+
+
+def large_smoke_recipe():
+    r = default_smoke_recipe()
+    r["sweep"] = [{"name": "x", "values": [i / 1999.0 for i in range(2000)]}]
+    r["replicates"] = 50  # 100000 samples, about 2.6 s, long enough to cancel mid-run
+    return r
+
+
+def cli_run(recipe, tmpdir, name):
+    rp = Path(tmpdir) / (name + "-recipe.json")
+    op = Path(tmpdir) / (name + "-report.json")
+    rp.write_text(json.dumps(recipe), encoding="ascii")
+    subprocess.run(["node", str(CLI), "experiment", "run", "--recipe", str(rp), "--out", str(op)],
+                   check=True, cwd=str(ROOT))
+    return json.loads(op.read_text(encoding="ascii"))
+
+
+def click_cancel(page):
+    """Click the drawer Cancel button as a real user click would.
+    Playwright's actionability check waits for "stable", and the perpetual
+    background-color/box-shadow CSS transitions on viewer buttons can keep it
+    retrying until the run finishes and the button becomes disabled. So assert
+    the button is visible and enabled, then dispatch a bubbling click."""
+    state = page.evaluate("""() => {
+      const b = document.getElementById('experimentCancelBtn');
+      if (!b) return null;
+      const r = b.getBoundingClientRect();
+      return { disabled: b.disabled, visible: r.width > 0 && r.height > 0 && !b.closest('[hidden]') };
+    }""")
+    assert state and state["visible"] and not state["disabled"], "Cancel button not clickable: %r" % (state,)
+    page.eval_on_selector("#experimentCancelBtn", "(b) => b.click()")
+
+
+def wait_compare_settled(page, timeout_s=40.0):
+    """Wait until Compare Mode has frozen Snapshot A (tag A carries the
+    captured camera brief) and the frozen canvas holds real pixels."""
+    deadline = time.time() + timeout_s
+    cur = None
+    while time.time() < deadline:
+        cur = page.evaluate(VIEWER_SNAPSHOT_JS)
+        frozen = any("cam:" in t for t in cur.get("tags", []))
+        big_canvas = int(str(cur.get("snapshotA") or "0:0").split(":")[-1]) > 10000
+        if frozen and big_canvas:
+            page.wait_for_timeout(500)
+            return page.evaluate(VIEWER_SNAPSHOT_JS)
+        page.wait_for_timeout(250)
+    raise AssertionError("Compare Mode did not freeze Snapshot A: %r" % (cur,))
+
+
+def wait_status_settled(page, selector, timeout=30000):
+    page.wait_for_function(
+        "(sel) => { const el = document.querySelector(sel); return el && !['IDLE', 'RUNNING'].includes(el.getAttribute('data-status')); }",
+        arg=selector, timeout=timeout)
+
+
+VIEWER_SNAPSHOT_JS = """async () => {
+  const tools = window.fractalsViewerTools;
+  const recipe = tools && tools.exportRecipe ? await tools.exportRecipe() : null;
+  const overlay = document.querySelector('.compare-overlay');
+  const canvasA = overlay ? overlay.querySelector('canvas') : null;
+  let aHash = null;
+  if (canvasA) {
+    const url = canvasA.toDataURL('image/png');
+    let h = 2166136261;
+    for (let i = 0; i < url.length; i++) { h ^= url.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    aHash = h.toString(16) + ':' + url.length;
+  }
+  const tags = overlay ? Array.from(overlay.querySelectorAll('.compare-tag-a, .compare-tag-b')).map(t => t.textContent) : [];
+  const tagA = overlay ? overlay.querySelector('.compare-tag-a') : null;
+  const capturedA = tagA ? [tagA.getAttribute('data-captured-params'), tagA.getAttribute('data-captured-camera'), canvasA ? canvasA.width + 'x' + canvasA.height : null] : null;
+  return {
+    capturedA: capturedA,
+    href: location.pathname + location.search + location.hash,
+    math: tools && tools.readMath ? tools.readMath() : null,
+    recipe: recipe ? Object.assign({}, recipe, { timestamp: undefined }) : recipe,
+    compareActive: !!overlay,
+    snapshotA: aHash,
+    tags: tags,
+  };
+}"""
+
+
+def run(base_url):
+    base = base_url.rstrip("/")
+    page_errors = []
+    console_errors = []
+    tmpdir = tempfile.mkdtemp(prefix="p1c-browser-")
+    smoke = default_smoke_recipe()
+    cli_smoke = cli_run(smoke, tmpdir, "smoke")
+    assert cli_smoke["status"] == "PASS", cli_smoke["status"]
+    cli_hash = cli_smoke["resultHash"]
+    print("CLI EXP-00-SMOKE resultHash: " + cli_hash)
+
+    research_recipe = default_smoke_recipe()
+    research_recipe["experimentId"] = "EXP-07-001"
+    cli_research = cli_run(research_recipe, tmpdir, "research07")
+
+    with sync_playwright() as p:
+        launch_kwargs = {
+            "headless": True,
+            "args": ["--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl",
+                     "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--disable-gpu-sandbox"],
+        }
+        if not os.path.exists(p.chromium.executable_path) and os.path.exists("/usr/bin/google-chrome"):
+            launch_kwargs["executable_path"] = "/usr/bin/google-chrome"
+        browser = p.chromium.launch(**launch_kwargs)
+        context = browser.new_context(viewport={"width": 1280, "height": 800}, accept_downloads=True)
+        page = context.new_page()
+        page.on("pageerror", lambda err: page_errors.append(str(err)))
+        page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
+        workers_created = []
+        page.on("worker", lambda w: workers_created.append(w.url))
+
+        try:
+            # 1. /research scaffold
+            print("1/6 /research scaffold + smoke panel...")
+            page.goto(base + "/research", wait_until="load")
+            page.wait_for_function("() => window.fractalsResearch && document.querySelectorAll('#researchGrid .research-exp').length === 14", timeout=15000)
+            cards = page.evaluate("""() => Array.from(document.querySelectorAll('#researchGrid .research-exp')).map(c => ({
+                id: c.getAttribute('data-experiment-id'), status: c.getAttribute('data-status'),
+                badge: c.querySelector('[data-badge]') ? c.querySelector('[data-badge]').textContent : null,
+                href: c.querySelector('a') ? c.querySelector('a').getAttribute('href') : null,
+                text: c.textContent }))""")
+            ids = [c["id"] for c in cards]
+            assert ids == ["EXP-%02d-001" % i for i in range(1, 15)], ids
+            for c in cards:
+                assert c["status"] == "NOT_IMPLEMENTED" and c["badge"] == "NOT_IMPLEMENTED", c
+                assert c["href"] and c["href"].startswith("/"), c
+                assert "Scope" in c["text"] and "Backends" in c["text"] and "Budget" in c["text"], c
+            assert page.title().startswith("Research Portal"), page.title()
+            page.click("#smokeRunBtn")
+            wait_status_settled(page, "#smokePanel")
+            smoke_state = page.evaluate("() => ({ status: window.fractalsResearch.getStatus(), rep: window.fractalsResearch.getLastReport(), workers: window.fractalsResearch.getActiveWorkerCount(), attr: document.getElementById('smokePanel').getAttribute('data-result-hash') })")
+            assert smoke_state["status"] == "PASS", smoke_state["status"]
+            assert smoke_state["rep"]["resultHash"] == cli_hash, "research smoke hash %s != CLI %s" % (smoke_state["rep"]["resultHash"], cli_hash)
+            assert smoke_state["attr"] == cli_hash
+            assert any("experiments/worker.js" in u for u in workers_created), "smoke panel did not use a Web Worker: %r" % workers_created
+            print("    PASS /research: 14 cards NOT_IMPLEMENTED, smoke panel PASS, resultHash == CLI")
+
+            # 2. Viewer drawer + browser vs CLI hash parity
+            print("2/6 Viewer [ experiment ] drawer + browser/CLI resultHash parity...")
+            page.goto(base + "/lwe-lattice-horizon", wait_until="load")
+            page.wait_for_selector("#experimentDrawerBtn", timeout=30000)
+            page.wait_for_function("() => !!window.fractalsExperimentDrawer", timeout=15000)
+            assert page.get_attribute("#experimentDrawerBtn", "aria-expanded") == "false"
+            page.click("#experimentDrawerBtn")
+            assert page.get_attribute("#experimentDrawerBtn", "aria-expanded") == "true"
+            assert page.is_visible("#experimentDrawer")
+            opts = page.evaluate("() => Array.from(document.querySelectorAll('#experimentPreset option')).map(o => o.value + '|' + o.textContent)")
+            assert opts[0].startswith("smoke|EXP-00-SMOKE"), opts
+            assert len(opts) == 2 and "EXP-07-001" in opts[1] and "NOT_IMPLEMENTED" in opts[1], opts
+            before_workers = len(workers_created)
+            page.click("#experimentRunBtn")
+            wait_status_settled(page, "#experimentDrawer")
+            st = page.evaluate("() => ({ status: window.fractalsExperimentDrawer.getStatus(), rep: window.fractalsExperimentDrawer.getLastReport(), workers: window.fractalsExperimentDrawer.getActiveWorkerCount(), attrStatus: document.getElementById('experimentDrawer').getAttribute('data-status'), attrHash: document.getElementById('experimentDrawer').getAttribute('data-result-hash') })")
+            assert st["status"] == "PASS" and st["attrStatus"] == "PASS", st["status"]
+            assert st["rep"]["resultHash"] == cli_hash, "drawer hash %s != CLI %s" % (st["rep"]["resultHash"], cli_hash)
+            assert st["attrHash"] == cli_hash
+            assert st["rep"]["recipeHash"] == cli_smoke["recipeHash"]
+            assert len(workers_created) > before_workers, "drawer run did not start a Web Worker"
+            assert st["workers"] == 1
+            print("    PASS drawer EXP-00-SMOKE PASS, browser resultHash == CLI resultHash (" + cli_hash[:16] + "...)")
+
+            # Research preset reports honest NOT_IMPLEMENTED
+            page.select_option("#experimentPreset", "research")
+            page.click("#experimentRunBtn")
+            page.wait_for_function("() => document.getElementById('experimentDrawer').getAttribute('data-status') === 'NOT_IMPLEMENTED'", timeout=15000)
+            rrep = page.evaluate("() => window.fractalsExperimentDrawer.getLastReport()")
+            assert rrep["experimentId"] == "EXP-07-001" and rrep["status"] == "NOT_IMPLEMENTED"
+            assert rrep["resultHash"] == cli_research["resultHash"], "research preset hash differs from CLI"
+            page.select_option("#experimentPreset", "smoke")
+            print("    PASS research preset EXP-07-001 reports NOT_IMPLEMENTED (hash matches CLI)")
+
+            # 4. JSON / CSV export
+            print("3/6 JSON + CSV export...")
+            page.click("#experimentRunBtn")
+            page.wait_for_function("() => document.getElementById('experimentDrawer').getAttribute('data-status') === 'PASS'", timeout=15000)
+            with page.expect_download() as dl_json:
+                page.click("#experimentJsonBtn")
+            jpath = Path(tmpdir) / "download.json"
+            dl_json.value.save_as(str(jpath))
+            jtext = jpath.read_text(encoding="ascii")
+            jrep = json.loads(jtext)
+            assert jrep["resultHash"] == cli_hash and jrep["status"] == "PASS"
+            with page.expect_download() as dl_csv:
+                page.click("#experimentCsvBtn")
+            cpath = Path(tmpdir) / "download.csv"
+            dl_csv.value.save_as(str(cpath))
+            craw = cpath.read_bytes()
+            assert craw, "empty CSV download"
+            ctext = craw.decode("ascii")
+            assert "\r\n" in ctext, "CSV is not CRLF (RFC 4180)"
+            rows = list(csv.reader(io.StringIO(ctext, newline="")))
+            assert rows[0][:2] == ["experimentId", "status"], rows[0]
+            assert len(rows) == 1 + cli_smoke["completedSamples"], (len(rows), cli_smoke["completedSamples"])
+            hook_csv = page.evaluate("() => window.fractalsExperimentDrawer.getLastExport('csv')")
+            assert hook_csv == ctext, "downloaded CSV differs from exportReportCsv"
+            print("    PASS JSON download valid (resultHash matches) and CSV download is RFC 4180 with %d sample rows" % (len(rows) - 1))
+
+            # 5. Compare A/B + viewer state independence
+            print("4/6 Compare A/B snapshot + viewer state independence...")
+            page.keyboard.press("Escape")
+            assert page.get_attribute("#experimentDrawerBtn", "aria-expanded") == "false", "Escape did not close drawer"
+            assert "/lwe-lattice-horizon" in page.url, "Escape closed the viewer instead of the drawer: " + page.url
+            page.click("#compareModeBtn")
+            page.wait_for_selector(".compare-overlay", timeout=15000)
+            # Compare Mode applies State A, freezes Snapshot A after 3 frames,
+            # then applies State B; wait until that settles (stable for 1.5 s).
+            wait_compare_settled(page)
+            snap_before = page.evaluate(VIEWER_SNAPSHOT_JS)
+            assert snap_before["compareActive"] and snap_before["snapshotA"], snap_before
+            page.click("#experimentDrawerBtn")
+            page.click("#experimentRunBtn")
+            page.wait_for_function("() => document.getElementById('experimentDrawer').getAttribute('data-status') === 'PASS'", timeout=15000)
+            big = large_smoke_recipe()
+            page.evaluate("(r) => { window.__cancelP = window.fractalsExperimentDrawer.runPreset({ recipe: r }).catch(() => null); }", big)
+            page.wait_for_function("() => document.getElementById('experimentDrawer').getAttribute('data-status') === 'RUNNING'", timeout=5000)
+            click_cancel(page)
+            wait_status_settled(page, "#experimentDrawer")
+            page.click("#experimentCloseBtn")
+            page.wait_for_timeout(300)
+            snap_after = page.evaluate(VIEWER_SNAPSHOT_JS)
+            assert snap_before == snap_after, "viewer/compare state changed:\n before=%s\n after=%s" % (json.dumps(snap_before, sort_keys=True), json.dumps(snap_after, sort_keys=True))
+            print("    PASS drawer open/run/cancel/close left URL+hash, recipe state, and Compare A snapshot unchanged")
+            exit_btn = page.locator(".compare-bar [data-cmp='exit']")
+            if exit_btn.count() > 0:
+                exit_btn.first.click()
+            else:
+                page.click("#compareModeBtn")
+            page.wait_for_function("() => !document.querySelector('.compare-overlay')", timeout=10000)
+
+            # 3. Mid-run cancellation
+            print("5/6 Mid-run cancellation -> INCOMPLETE...")
+            page.click("#experimentDrawerBtn")
+            page.evaluate("(r) => { window.__cancelP = window.fractalsExperimentDrawer.runPreset({ recipe: r }); }", big)
+            page.wait_for_function("() => document.getElementById('experimentDrawer').getAttribute('data-status') === 'RUNNING'", timeout=5000)
+            page.wait_for_timeout(30)
+            t0 = time.perf_counter()
+            click_cancel(page)
+            page.wait_for_function("() => document.getElementById('experimentDrawer').getAttribute('data-status') !== 'RUNNING'", timeout=5000)
+            settle_ms = (time.perf_counter() - t0) * 1000.0
+            cst = page.evaluate("async () => ({ rep: await window.__cancelP, status: window.fractalsExperimentDrawer.getStatus(), workers: window.fractalsExperimentDrawer.getActiveWorkerCount(), attrWorkers: document.getElementById('experimentDrawer').getAttribute('data-active-workers') })")
+            assert cst["status"] == "INCOMPLETE", "cancel status " + str(cst["status"])
+            assert cst["rep"]["status"] == "INCOMPLETE" and cst["rep"]["status"] != "PASS"
+            assert cst["workers"] == 0 and cst["attrWorkers"] == "0", cst
+            assert settle_ms < 400, "cancel settle %.1f ms too slow" % settle_ms
+            print("    PASS cancel settled INCOMPLETE in %.1f ms (incl. driver overhead), active workers 0" % settle_ms)
+            # Drawer still usable after cancel
+            page.click("#experimentRunBtn")
+            page.wait_for_function("() => document.getElementById('experimentDrawer').getAttribute('data-status') === 'PASS'", timeout=15000)
+
+            # 6. Route switches tear down workers
+            print("6/6 Route switch worker teardown...")
+            page.evaluate("(r) => { window.__leakP = window.fractalsExperimentDrawer.runPreset({ recipe: r }).catch(() => null); }", big)
+            page.wait_for_function("() => window.fractalsExperimentDrawer.getActiveWorkerCount() === 1", timeout=5000)
+            page.evaluate("() => window.fractalsApp.navigate('/mandelbox-cathedral')")
+            page.wait_for_function("() => location.pathname === '/mandelbox-cathedral' && window.fractalsExperimentDrawer && window.fractalsExperimentDrawer.slug === 'mandelbox-cathedral'", timeout=30000)
+            torn = page.evaluate("() => ({ workers: window.fractalsExperimentDrawer.getActiveWorkerCount(), drawers: document.querySelectorAll('#experimentDrawer').length, toggles: document.querySelectorAll('#experimentDrawerBtn').length })")
+            assert torn["workers"] == 0 and torn["drawers"] == 1 and torn["toggles"] == 1, torn
+            opts2 = page.evaluate("() => Array.from(document.querySelectorAll('#experimentPreset option')).map(o => o.textContent)")
+            assert "EXP-03-001" in opts2[1] and "NOT_IMPLEMENTED" in opts2[1], opts2
+            page.click("#experimentDrawerBtn")
+            page.click("#experimentRunBtn")
+            page.wait_for_function("() => document.getElementById('experimentDrawer').getAttribute('data-status') === 'PASS'", timeout=15000)
+            h2 = page.evaluate("() => window.fractalsExperimentDrawer.getLastReport().resultHash")
+            assert h2 == cli_hash, "mandelbox drawer hash differs from CLI"
+            page.evaluate("(r) => { window.__leakP = window.fractalsExperimentDrawer.runPreset({ recipe: r }).catch(() => null); }", big)
+            page.wait_for_function("() => window.fractalsExperimentDrawer.getActiveWorkerCount() === 1", timeout=5000)
+            page.goto(base + "/research", wait_until="load")
+            page.wait_for_function("() => !!window.fractalsResearch", timeout=15000)
+            live = list(page.workers)
+            assert live == [], "leaked workers after navigation to /research: %r" % [w.url for w in live]
+            assert page.evaluate("() => window.fractalsResearch.getActiveWorkerCount()") == 0
+            print("    PASS viewer -> viewer remounts one drawer with 0 workers; viewer -> /research leaves 0 workers")
+        finally:
+            context.close()
+            browser.close()
+
+    assert not page_errors, "Uncaught page errors: %r" % page_errors
+    assert not console_errors, "Console errors: %r" % console_errors
+    print("PASS zero console errors and zero uncaught page errors")
+    print("PASS experiment browser suite (P1c)")
+
+
+def main():
+    httpd, base = start_local_server()
+    try:
+        run(base)
+    finally:
+        httpd.shutdown()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

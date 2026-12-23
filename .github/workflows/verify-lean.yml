@@ -17,19 +17,25 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Check zero sorry and zero custom axioms in lean/
+      - name: Check zero sorry, admit, or custom axiom recursively in lean/
         run: |
-          if grep -rnE '\bsorry\b|\badmit\b|^\s*axiom\b' lean/*.lean; then
-            echo "FAIL: forbidden sorry, admit, or axiom found in lean/"
+          LEAN_FILES=$(find lean -type f -name '*.lean' | sort)
+          if [ -z "$LEAN_FILES" ]; then
+            echo "FAIL: no .lean files found under lean/"
             exit 1
           fi
-          echo "PASS: zero sorry, admit, or custom axiom in lean/"
-      - name: Check plain ASCII in lean/
+          if grep -rnE '\bsorry\b|\badmit\b|^\s*axiom\b' $LEAN_FILES; then
+            echo "FAIL: forbidden sorry, admit, or custom axiom found in lean/"
+            exit 1
+          fi
+          echo "PASS: zero sorry, admit, or custom axiom across all .lean files:"
+          echo "$LEAN_FILES"
+      - name: Check plain ASCII recursively in lean/
         run: |
           python3 -c '
           import pathlib, sys
           bad = []
-          for p in pathlib.Path("lean").rglob("*"):
+          for p in sorted(pathlib.Path("lean").rglob("*")):
               if p.is_file():
                   b = p.read_bytes()
                   for i, ch in enumerate(b):
@@ -39,16 +45,87 @@ jobs:
           if bad:
               print("FAIL non-ASCII in lean/:", bad)
               sys.exit(1)
-          print("PASS plain ASCII in lean/")
+          print("PASS plain ASCII across all files in lean/")
           '
       - name: Install elan and Lean 4 core toolchain
         run: |
           curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - name: Build and formally verify lean/ (pure Lean 4 core, no Mathlib)
+      - name: Build lean/ and fail on warnings
         working-directory: lean
         run: |
           T0=$(date +%s)
-          lake build
+          lake build 2>&1 | tee build.log
+          if grep -iE 'warning:' build.log; then
+            echo "FAIL: compiler warnings detected in lean/ build"
+            exit 1
+          fi
           T1=$(date +%s)
-          echo "PASS Lean 4 formal proofs compiled cleanly in $((T1 - T0))s"
+          echo "PASS Lean 4 formal proofs compiled cleanly with zero warnings in $((T1 - T0))s"
+      - name: Run #print axioms audit and emit theorem manifest
+        working-directory: lean
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          lake env lean AxiomAudit.lean 2>&1 | tee axioms.log
+          python3 - <<'PY'
+          import json, os, pathlib, re, sys
+
+          log = pathlib.Path("axioms.log").read_text(encoding="utf-8")
+          if re.search(r"warning:|error:", log, re.IGNORECASE):
+              print("FAIL: warnings or errors in AxiomAudit.lean output")
+              sys.exit(1)
+
+          ALLOW = {"propext", "Quot.sound", "Classical.choice"}
+          PRINCIPAL = [
+              "FractalsProofs.unimodular_shear2_det_one",
+              "FractalsProofs.unimodular_shear2_preserves_det",
+              "FractalsProofs.unimodular_shear3_preserves_det",
+              "FractalsProofs.vieta_involution",
+              "FractalsProofs.vieta_preserves_fricke",
+              "FractalsProofs.trace_map_preserves_fricke",
+              "FractalsProofs.gf2_xor_involution",
+              "FractalsProofs.vecXor_involution",
+              "FractalsProofs.gf2_dot_xor_linear",
+              "FractalsProofs.gf2_syndrome_linear",
+              "FractalsProofs.uov_oil_vanishes",
+              "FractalsProofs.uov_oil_linear_in_oil",
+          ]
+
+          parsed = {}
+          for line in log.splitlines():
+              line = line.strip()
+              m_none = re.match(r"^'([^']+)' does not depend on any axioms$", line)
+              if m_none:
+                  parsed[m_none.group(1)] = []
+                  continue
+              m_dep = re.match(r"^'([^']+)' depends on axioms: \[(.*)\]$", line)
+              if m_dep:
+                  axs = [a.strip() for a in m_dep.group(2).split(",") if a.strip()]
+                  parsed[m_dep.group(1)] = axs
+                  bad = [a for a in axs if a not in ALLOW]
+                  if bad:
+                      print(f"FAIL: {m_dep.group(1)} uses disallowed axioms: {bad}")
+                      sys.exit(1)
+
+          missing = [t for t in PRINCIPAL if t not in parsed]
+          if missing:
+              print("FAIL: missing principal theorems in AxiomAudit output:", missing)
+              sys.exit(1)
+
+          src = pathlib.Path("FractalsProofs.lean").read_text(encoding="utf-8")
+          total_decls = len(re.findall(r"^\s*(?:private\s+)?theorem\s+", src, re.MULTILINE))
+          toolchain = pathlib.Path("lean-toolchain").read_text(encoding="utf-8").strip()
+
+          manifest = {
+              "commit": os.environ.get("COMMIT_SHA", "local"),
+              "toolchain": toolchain,
+              "principalTheoremCount": len(PRINCIPAL),
+              "totalTheoremDeclarations": total_decls,
+              "allowedAxioms": sorted(ALLOW),
+              "auditedTheorems": parsed,
+          }
+          pathlib.Path("theorem-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          print("PASS #print axioms audit:", len(parsed), "audited theorems,", total_decls, "total declarations")
+          print(json.dumps(manifest, indent=2))
+          PY

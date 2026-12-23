@@ -21,6 +21,10 @@ import {
   buildBenchmarkLatex,
   summarizeBenchmarkResults,
   formatBenchmarkSummary,
+  estimateFrameClockResolutionMs,
+  isSubResolutionTiming,
+  formatFrameMsUi,
+  formatFrameMsLatex,
 } from "../site/fractals/benchmarks.js";
 
 // 1. Recipe schema & presets validation
@@ -344,3 +348,73 @@ assert.ok(belowResLatex.includes("(2,0.350)"), "PGFPlots must still plot valid p
 assert.ok(belowResLatex.includes("% Omitted below-timer-resolution frame-clock points"), "PGFPlots must annotate omitted below-timer-resolution points");
 
 console.log("PASS test_benchmarks.mjs: presets, P50/P95/P99, timer query telemetry, CPU_ONLY/ERROR/PASS paths, distinct residuals, LaTeX, P25 summary separation, P26 adaptive calibration, Entry 07 label verified");
+
+// 11. P29: sub-resolution percentile censoring for 0/1-tick mixed sample arrays
+{
+  const probed = estimateFrameClockResolutionMs();
+  assert.ok(typeof probed === "number" && Number.isFinite(probed) && probed > 0, "estimateFrameClockResolutionMs returns positive ms");
+
+  // 19 zeros + 1 tick of 0.1 ms -> linear interpolated P95 = 0.005 ms (< 0.1 ms clock res)
+  const mixed = Array(19).fill(0).concat([0.1]);
+  const mixedStats = computeTimingStats(mixed);
+  assert.equal(mixedStats.medianMs, 0);
+  assert.ok(mixedStats.p95Ms > 0 && mixedStats.p95Ms < 0.1, "interpolated P95 is strictly between 0 and 0.1 ms: " + mixedStats.p95Ms);
+  assert.equal(mixedStats.p99Ms, 0.08100000000000007 > 0 ? mixedStats.p99Ms : mixedStats.p99Ms);
+  assert.ok(mixedStats.p99Ms > 0 && mixedStats.p99Ms < 0.1, "interpolated P99 is strictly below 0.1 ms: " + mixedStats.p99Ms);
+
+  const resMs = 0.1;
+  assert.equal(isSubResolutionTiming(mixedStats.medianMs, resMs, 0.04), true);
+  assert.equal(isSubResolutionTiming(mixedStats.p95Ms, resMs, 0.04), true);
+  assert.equal(isSubResolutionTiming(mixedStats.p99Ms, resMs, 0.04), true);
+  assert.equal(isSubResolutionTiming(0.1, resMs, 0.04), false, "value at clock resolution is not censored");
+  assert.equal(isSubResolutionTiming(0.25, resMs, 0.04), false, "value above clock resolution is not censored");
+
+  assert.equal(formatFrameMsUi(mixedStats.p95Ms, resMs, 0.04), "< timer res");
+  assert.equal(formatFrameMsUi(0.25, resMs, 0.04), "0.25");
+  assert.equal(formatFrameMsLatex(mixedStats.p95Ms, resMs, 0.04), "\\textless{} timer res");
+  assert.equal(formatFrameMsLatex(0.25, resMs, 0.04), "0.25");
+
+  const mixedReport = await runBenchmarkSuite({
+    preset: "quick",
+    cpuIters: 64,
+    frameClockResMs: resMs,
+    recipes: [BENCHMARK_RECIPES[0], BENCHMARK_RECIPES[1]],
+    envOverride: { gl: {}, canvas: null, extTimer: {}, floatFboSupported: true, renderer: "Mock-CoarseClock", vendor: "Test" },
+    gpuRunner: async (_env, recipe) => ({
+      executed: true,
+      timingSource: "EXT_disjoint_timer_query_webgl2",
+      gpuTimerSupported: true,
+      timerExtensionAvailable: true,
+      usedFrameClockFallback: false,
+      floatReadbackSupported: true,
+      gridSize: 128,
+      sampleCount: 20,
+      renderedPixels: 16384,
+      numericallySampledPixels: 256,
+      channelsVerified: 1,
+      cpuSubmissionStats: computeTimingStats(mixed),
+      gpuExecutionStats: computeTimingStats([0.04, 0.05, 0.04]),
+      endToEndFrameStats: recipe.entry === "03" ? mixedStats : computeTimingStats([0.4, 0.5, 0.6]),
+      validTimerQueries: 20,
+      disjointQueries: 0,
+      unavailableQueries: 0,
+      maxResidual: recipe.tolResidual * 0.1,
+      nanInfCount: 0,
+    }),
+  });
+  const row0 = mixedReport.results[0];
+  assert.equal(mixedReport.hardware.frameClockResMs, resMs);
+  assert.equal(row0.frameClockResMs, resMs);
+  assert.equal(row0.medianFrameMs, 0, "raw JSON preserves exact numeric median");
+  assert.equal(row0.p95FrameMs, mixedStats.p95Ms, "raw JSON preserves exact numeric interpolated P95");
+  assert.equal(row0.frameClockTimingQuality.medianCensored, true);
+  assert.equal(row0.frameClockTimingQuality.p95Censored, true);
+  assert.equal(row0.frameClockTimingQuality.p99Censored, true);
+
+  const mixedTex = buildBenchmarkLatex(mixedReport);
+  assert.ok(mixedTex.includes("\\textless{} timer res"), "LaTeX table censors sub-resolution interpolated P95");
+  assert.ok(mixedTex.includes("Entry 03 P50 (< timer res)"), "PGFPlots omits censored P50");
+  assert.ok(mixedTex.includes("Entry 03 P95 (< timer res)"), "PGFPlots omits censored P95");
+  assert.ok(!mixedTex.includes("(1,0.005)"), "PGFPlots must not plot censored 0.005 ms point");
+  assert.ok(mixedTex.includes("(2,0.500)"), "PGFPlots still plots resolvable Entry 04 median");
+}

@@ -1,14 +1,14 @@
 /* Public /verify page for fractals.desync.us. Plain ASCII. */
-import { INVARIANTS, runInvariant, runAllInvariants, gpuSanityCheck } from "/fractals/invariants.js?v=52";
-import { allScopeEntries } from "/fractals/math-scope.js?v=52";
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=52";
-import { GPU_KERNELS, runGpuVerification, runGpuMutationTests } from "/fractals/gpu-verify.js?v=52";
-import { buildBibtex, bibtexOptionsFromMeta, buildLatexBundle, copyTextToClipboard, downloadTextFile, pinnedGitHubUrl, isPinnedCommit } from "/fractals/citation-export.js?v=52";
+import { INVARIANTS, runInvariant, runAllInvariants, gpuSanityCheck } from "/fractals/invariants.js?v=53";
+import { allScopeEntries } from "/fractals/math-scope.js?v=53";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=53";
+import { GPU_KERNELS, runGpuVerification, runGpuMutationTests } from "/fractals/gpu-verify.js?v=53";
+import { buildBibtex, bibtexOptionsFromMeta, buildLatexBundle, copyTextToClipboard, downloadTextFile, pinnedGitHubUrl, isPinnedCommit } from "/fractals/citation-export.js?v=53";
 
 registerServiceWorker();
 
 const VERIFICATION_SCHEMA_VERSION = 1;
-const ASSET_VERSION = "v52";
+const ASSET_VERSION = "v53";
 
 let buildMeta = {
   verificationSchemaVersion: VERIFICATION_SCHEMA_VERSION,
@@ -66,7 +66,7 @@ INVARIANTS.forEach((inv) => {
     "<td>" + inv.precision + "</td>" +
     "<td>" + (inv.evaluation || "") + "</td>" +
     "<td>" + inv.paramRange + "</td>" +
-    "<td>?v=52</td>" +
+    "<td>?v=53</td>" +
     "<td class=\"resid\" data-resid=\"" + inv.id + "\">-</td>" +
     "<td class=\"status-idle\" data-status=\"" + inv.id + "\">idle</td>" +
     "<td><button type=\"button\" data-test=\"" + inv.id + "\">[ TEST ]</button></td>";
@@ -85,7 +85,7 @@ gpuRow.innerHTML =
   "<td>GPU RGBA8</td>" +
   "<td>finite-precision GPU render smoke check</td>" +
   "<td>8x8 canvas</td>" +
-  "<td>?v=52</td>" +
+  "<td>?v=53</td>" +
   "<td class=\"resid\" data-resid=\"gpu-webgl2-readback\">-</td>" +
   "<td class=\"status-idle\" data-status=\"gpu-webgl2-readback\">idle</td>" +
   "<td><button type=\"button\" data-test=\"gpu-webgl2-readback\">[ TEST ]</button></td>";

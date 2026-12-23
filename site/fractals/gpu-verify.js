@@ -15,8 +15,8 @@ import {
   GLSL_KERNEL_FRICKE_VOGT,
   GLSL_KERNELS_SOURCE_HASH,
   hashGlslSource,
-} from "./glsl-kernels.js?v=52";
-import { kahanSum } from "./numerical.js?v=52";
+} from "./glsl-kernels.js?v=53";
+import { kahanSum } from "./numerical.js?v=53";
 
 export const GPU_VERIFY_SCHEMA_VERSION = 2;
 
@@ -787,11 +787,14 @@ function executeKernelOnGl(gl, kernel, glslBodyOverride) {
       glError: "EXCEPTION",
     };
   } finally {
-    if (prog) gl.deleteProgram(prog);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.bindTexture(gl.TEXTURE_2D, null);
-    if (fbo) gl.deleteFramebuffer(fbo);
-    if (tex) gl.deleteTexture(tex);
+    try {
+      gl.useProgram(null);
+      if (prog) gl.deleteProgram(prog);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      if (fbo) gl.deleteFramebuffer(fbo);
+      if (tex) gl.deleteTexture(tex);
+    } catch (_) {}
   }
 }
 
@@ -861,6 +864,23 @@ function createVerificationGlContext() {
   return { canvas, gl };
 }
 
+function releaseVerificationGlContext(gl, canvas) {
+  try {
+    if (gl && !gl.isContextLost()) {
+      gl.flush();
+      if (gl && !gl.isContextLost()) {
+        const lose = gl.getExtension("WEBGL_lose_context");
+        if (lose) lose.loseContext();
+      }
+      if (canvas) { canvas.width = 0; canvas.height = 0; }
+    }
+  } catch (_) {}
+  if (canvas) {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
 function readHardwareInfo(gl) {
   const hardware = {
     webgl2: !!gl,
@@ -908,15 +928,19 @@ export function runGpuVerification(options = {}) {
     return buildSkippedReport("No DOM / WebGL2 context available in this environment", hardware, meta);
   }
 
-  const { gl } = createVerificationGlContext();
+  const { canvas, gl } = createVerificationGlContext();
   if (!gl) {
+    releaseVerificationGlContext(null, canvas);
     return buildSkippedReport("WebGL2 is not supported or disabled on this device", hardware, meta);
   }
 
+  const onPageHide = () => releaseVerificationGlContext(gl, canvas);
+  if (typeof window !== "undefined") window.addEventListener("pagehide", onPageHide);
+
   const hw = readHardwareInfo(gl);
   if (!hw.floatColorBuffer) {
-    const lose = gl.getExtension("WEBGL_lose_context");
-    if (lose) lose.loseContext();
+    if (typeof window !== "undefined") window.removeEventListener("pagehide", onPageHide);
+    releaseVerificationGlContext(gl, canvas);
     return buildSkippedReport(
       "EXT_color_buffer_float is unsupported on this device (RGBA32F readback unavailable)",
       hw,
@@ -986,8 +1010,8 @@ export function runGpuVerification(options = {}) {
       });
     }
   } finally {
-    const lose = gl.getExtension("WEBGL_lose_context");
-    if (lose) lose.loseContext();
+    if (typeof window !== "undefined") window.removeEventListener("pagehide", onPageHide);
+    releaseVerificationGlContext(gl, canvas);
   }
 
   const overallStatus = classifyOverallStatus({
@@ -1040,14 +1064,17 @@ export function runGpuMutationTests() {
   if (typeof document === "undefined") {
     return { overallStatus: "SKIPPED", killed: 0, total: GPU_MUTATIONS.length, results: [] };
   }
-  const { gl } = createVerificationGlContext();
+  const { canvas, gl } = createVerificationGlContext();
   if (!gl) {
+    releaseVerificationGlContext(null, canvas);
     return { overallStatus: "SKIPPED", killed: 0, total: GPU_MUTATIONS.length, results: [] };
   }
+  const onPageHide = () => releaseVerificationGlContext(gl, canvas);
+  if (typeof window !== "undefined") window.addEventListener("pagehide", onPageHide);
   const hw = readHardwareInfo(gl);
   if (!hw.floatColorBuffer) {
-    const lose = gl.getExtension("WEBGL_lose_context");
-    if (lose) lose.loseContext();
+    if (typeof window !== "undefined") window.removeEventListener("pagehide", onPageHide);
+    releaseVerificationGlContext(gl, canvas);
     return { overallStatus: "SKIPPED", killed: 0, total: GPU_MUTATIONS.length, results: [] };
   }
 
@@ -1086,8 +1113,8 @@ export function runGpuMutationTests() {
       });
     }
   } finally {
-    const lose = gl.getExtension("WEBGL_lose_context");
-    if (lose) lose.loseContext();
+    if (typeof window !== "undefined") window.removeEventListener("pagehide", onPageHide);
+    releaseVerificationGlContext(gl, canvas);
   }
 
   return {

@@ -7,19 +7,20 @@ import {
   runBenchmarkSuite,
   buildBenchmarkLatex,
   formatBenchmarkSummary,
-} from "/fractals/benchmarks.js?v=52";
+  formatFrameMsUi,
+} from "/fractals/benchmarks.js?v=53";
 import {
   buildBibtex,
   bibtexOptionsFromMeta,
   copyTextToClipboard,
   downloadTextFile,
   isPinnedCommit,
-} from "/fractals/citation-export.js?v=52";
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=52";
+} from "/fractals/citation-export.js?v=53";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=53";
 
 registerServiceWorker();
 
-const ASSET_VERSION = "v52";
+const ASSET_VERSION = "v53";
 let buildMeta = {
   verificationSchemaVersion: 1,
   assetVersion: ASSET_VERSION,
@@ -53,13 +54,9 @@ function fmtMs(v) {
   return (typeof v === "number" && Number.isFinite(v)) ? v.toFixed(2) : "-";
 }
 
-// P26: frame-clock medians of exactly 0 ms while GPU execution time is positive
-// mean the frame clock resolution was too coarse, not that the pass was free.
-function fmtFrameMs(v, gpuMedianMs) {
-  if (typeof v === "number" && v === 0 && typeof gpuMedianMs === "number" && gpuMedianMs > 0) {
-    return "< timer res";
-  }
-  return fmtMs(v);
+// P29: Unified sub-resolution percentile censoring using effective frameClockResMs.
+function fmtFrameMs(v, frameClockResMs, gpuMedianMs) {
+  return formatFrameMsUi(v, frameClockResMs, gpuMedianMs);
 }
 
 function fmtOps(v, timingStatus) {
@@ -144,9 +141,12 @@ function renderReport(report) {
       if (cls) td.className = cls;
     };
     const gpuMed = r.gpuExecutionMedianMs;
-    setCol("p50", fmtFrameMs(r.medianFrameMs, gpuMed));
-    setCol("p95", fmtFrameMs(r.p95FrameMs, gpuMed));
-    setCol("p99", fmtFrameMs(r.p99FrameMs, gpuMed));
+    const resMs = (typeof r.frameClockResMs === "number" && r.frameClockResMs > 0)
+      ? r.frameClockResMs
+      : ((typeof hw.frameClockResMs === "number" && hw.frameClockResMs > 0) ? hw.frameClockResMs : 0);
+    setCol("p50", fmtFrameMs(r.medianFrameMs, resMs, gpuMed));
+    setCol("p95", fmtFrameMs(r.p95FrameMs, resMs, gpuMed));
+    setCol("p99", fmtFrameMs(r.p99FrameMs, resMs, gpuMed));
     setCol("samples", String(r.sampleCount != null ? r.sampleCount : 0));
 
     let gpuTxt = "fallback";
@@ -190,10 +190,14 @@ if (runBtn) {
       progressEl.className = "status-idle";
       progressEl.textContent = "running " + preset.id + " preset...";
     }
+    const ac = new AbortController();
+    const onHide = () => ac.abort();
+    window.addEventListener("pagehide", onHide);
     try {
       const report = await runBenchmarkSuite({
         preset: preset.id,
         buildMeta,
+        signal: ac.signal,
         onProgress: (idx, total, recipe) => {
           if (progressEl) {
             progressEl.textContent = "running " + (idx + 1) + "/" + total + ": Entry " + recipe.entry + " (" + recipe.title + ")...";
@@ -218,6 +222,7 @@ if (runBtn) {
         progressEl.textContent = "error: " + (err && err.message ? err.message : String(err));
       }
     } finally {
+      window.removeEventListener("pagehide", onHide);
       runBtn.disabled = false;
       if (presetSel) presetSel.disabled = false;
     }

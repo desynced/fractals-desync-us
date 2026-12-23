@@ -3,7 +3,7 @@
  */
 
 export const ASSET_V = "44";
-export const SW_URL = "/sw.js?v=52";
+export const SW_URL = "/sw.js?v=53";
 
 let cbPaletteOn = false;
 let paperModeOn = false;
@@ -293,7 +293,7 @@ export function bindWebGLContextRecovery(host, canvas, signal) {
     announce("WebGL context restored");
     const app = window.fractalsApp;
     if (app && typeof app.remount === "function") {
-      Promise.resolve(app.remount()).catch(() => {
+      Promise.resolve(app.remount()).catch(() => {}).finally(() => {
         showGlNotice(host, "");
       });
     } else {

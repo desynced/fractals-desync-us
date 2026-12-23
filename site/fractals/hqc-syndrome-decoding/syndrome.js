@@ -3,19 +3,19 @@
  * message-passing chords, and a central Hamming error ball.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=52";
-import { createHashState } from "../hash-state.js?v=52";
+import { PANEL_HTML } from "./panel.js?v=53";
+import { createHashState } from "../hash-state.js?v=53";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=52";
+} from "../engine.js?v=53";
 import {
   BLOCK_LENGTHS, TAP_WEIGHT, DEFAULT_N, DEFAULT_T, DEFAULT_SEED, CHAOS_SEED, EDGE_SEED,
   nFromIndex, blockIndex, buildCode, randomError, createDecoder, stepDecoder,
   flipErrorBit, setAlpha, setDecoderKind, resetDecoderMessages, telemetry,
   hammingWeight, xorWeight,
-} from "./code.js?v=52";
+} from "./code.js?v=53";
 
 export const VIEW_PRESETS = [
   { name: "Clean Decode (t=6)", t: 6, decoder: 0, seed: DEFAULT_SEED, cam: 0 },
@@ -1313,8 +1313,11 @@ ${PANEL_HTML}
         dropMesh(nodeMesh); dropMesh(ballMesh); dropMesh(edgeMesh);
         dropMesh(ringV); dropMesh(ringC); dropMesh(ringP);
         gl.deleteVertexArray(blitVao);
-        const lose = gl.getExtension("WEBGL_lose_context");
-        if (lose) lose.loseContext();
+        if (gl && !gl.isContextLost()) {
+          const lose = gl.getExtension("WEBGL_lose_context");
+          if (lose) lose.loseContext();
+        }
+        if (canvas) { canvas.width = 0; canvas.height = 0; }
       } catch (_) {}
       els.forEach((e) => e.remove());
       host.classList.remove("ui-hidden");

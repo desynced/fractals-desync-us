@@ -2,19 +2,19 @@
  * cascade. Exact roots-of-unity evaluations and FRI butterfly folds from fri.js.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=52";
-import { createHashState } from "../hash-state.js?v=52";
+import { PANEL_HTML } from "./panel.js?v=53";
+import { createHashState } from "../hash-state.js?v=53";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=52";
+} from "../engine.js?v=53";
 import {
   DOMAIN_SIZES, BLOWUPS, DEFAULT_N, DEFAULT_B, DEFAULT_SEED, DEFAULT_QUERY_SEED,
   DEFAULT_FRAUD_INDEX, DEFAULT_ALPHA_PHASE, DEFAULT_FRAUD_AMP, QUERY_COUNT,
   nFromIndex, bFromIndex, foldRounds, buildInstance, queryPath,
   telemetry, cAbs, complexMean, friCsv,
-} from "./fri.js?v=52";
+} from "./fri.js?v=53";
 
 export const VIEW_PRESETS = [
   { name: "Honest Codeword", nIdx: 1, bIdx: 1, highDegree: false, fraudOn: false, cam: 0, foldFocus: 0 },
@@ -1502,8 +1502,11 @@ ${PANEL_HTML}
         dropMesh(nodeMesh); dropMesh(edgeMesh);
         dropMesh(ribbonMeshHi); dropMesh(ribbonMeshLo); dropMesh(barGpu);
         gl.deleteVertexArray(blitVao);
-        const lose = gl.getExtension("WEBGL_lose_context");
-        if (lose) lose.loseContext();
+        if (gl && !gl.isContextLost()) {
+          const lose = gl.getExtension("WEBGL_lose_context");
+          if (lose) lose.loseContext();
+        }
+        if (canvas) { canvas.width = 0; canvas.height = 0; }
       } catch (_) {}
       els.forEach((e) => e.remove());
       host.classList.remove("ui-hidden");

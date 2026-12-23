@@ -32,20 +32,20 @@ assert.equal(
   "https://github.com/desynced/fractals-desync-us/blob/1234567890abcdef/lean/FractalsProofs.lean"
 );
 
-// 3. Honest BibTeX (default emits v1.3.0 with Concept DOI + commit; isRelease: false emits preview)
+// 3. Honest BibTeX (default emits v1.3.1 with Concept DOI + commit; isRelease: false emits preview)
 const bibDefault = buildBibtex({ commit: "deadbeef1234" });
 assert.ok(bibDefault.includes("unreleased-preview (commit deadbee)"), "default BibTeX without explicit isRelease must be unreleased preview (P28)");
-assert.ok(!bibDefault.includes("version      = {1.3.0}"), "default BibTeX must not claim archived 1.3.0");
+assert.ok(!bibDefault.includes("version      = {1.3.1}"), "default BibTeX must not claim archived 1.3.1");
 assert.ok(bibDefault.includes(CITATION_META.conceptDoi));
 assert.ok(bibDefault.includes("Source commit: deadbeef1234"));
 
 const bibPreview = buildBibtex({ isRelease: false, commit: "deadbeef1234" });
 assert.ok(bibPreview.includes("unreleased-preview (commit deadbee)"));
 assert.ok(bibPreview.includes(CITATION_META.conceptDoi));
-assert.ok(!bibPreview.includes("version      = {1.3.0}"), "unreleased preview must not claim archived 1.3.0 version");
+assert.ok(!bibPreview.includes("version      = {1.3.1}"), "unreleased preview must not claim archived 1.3.1 version");
 
-const bibRelease = buildBibtex({ isRelease: true, releaseVersion: "1.3.0", commit: "deadbeef1234" });
-assert.ok(bibRelease.includes("version      = {1.3.0}"));
+const bibRelease = buildBibtex({ isRelease: true, releaseVersion: "1.3.1", commit: "deadbeef1234" });
+assert.ok(bibRelease.includes("version      = {1.3.1}"));
 
 // 4. Honest PGFPlots (omits missing/non-finite residuals, dynamic y-axis bounds, valid LaTeX syntax)
 const sampleResults = [
@@ -74,12 +74,12 @@ console.log("PASS citation-export: single-pass LaTeX escape, commit pinning, hon
 {
   const previewMeta = {
     assetVersion: "v52", commit: "deadbeef1234", gitCommit: "deadbeef1234", branch: "v1.3-scientific-engine",
-    releaseStatus: "preview", version: "1.3.0", conceptDoi: "10.5281/zenodo.25496500", versionDoi: null,
+    releaseStatus: "preview", version: "1.3.1", conceptDoi: "10.5281/zenodo.25496500", versionDoi: null,
   };
   const po = bibtexOptionsFromMeta(previewMeta);
   assert.equal(po.isRelease, false);
   assert.equal(po.versionDoi, null);
-  assert.equal(po.version, "1.3.0");
+  assert.equal(po.version, "1.3.1");
   assert.equal(po.conceptDoi, "10.5281/zenodo.25496500");
   const bp = buildBibtex(po);
   assert.ok(bp.includes("version      = {unreleased-preview (commit deadbee)}"), bp);
@@ -97,12 +97,12 @@ console.log("PASS citation-export: single-pass LaTeX escape, commit pinning, hon
   const ro = bibtexOptionsFromMeta(releaseMeta);
   assert.equal(ro.isRelease, true);
   const br = buildBibtex(ro);
-  assert.ok(br.includes("version      = {1.3.0}"), br);
+  assert.ok(br.includes("version      = {1.3.1}"), br);
   assert.ok(br.includes("doi          = {10.5281/zenodo.99999999}"), "release with versionDoi cites the version DOI");
   assert.ok(!br.includes("unreleased"));
 
   const brNoDoi = buildBibtex(bibtexOptionsFromMeta(Object.assign({}, releaseMeta, { versionDoi: null })));
-  assert.ok(brNoDoi.includes("version      = {1.3.0}"));
+  assert.ok(brNoDoi.includes("version      = {1.3.1}"));
   assert.ok(brNoDoi.includes("doi          = {10.5281/zenodo.25496500}"));
 
   // Call sites must route through bibtexOptionsFromMeta.
@@ -113,5 +113,6 @@ console.log("PASS citation-export: single-pass LaTeX escape, commit pinning, hon
   }
   const labs = readFileSync(new URL("../site/labs.js", import.meta.url), "utf8");
   assert.ok(labs.includes("releaseStatus:"), "labs.js must keep releaseStatus from build-meta.json");
-  console.log("PASS P28 preview vs release BibTeX provenance");
+  assert.ok(br.includes("author       = {Ball, Joseph Daniel}"), "author standardized to Joseph Daniel Ball");
+  console.log("PASS P28/P31/P32 preview vs release BibTeX provenance & author");
 }

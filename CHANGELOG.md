@@ -1,6 +1,19 @@
 # Changelog
 
+## [1.3.1] - 2026-12-22
+
+WebGL2 lifecycle hardening, sub-resolution timing censoring, and provenance metadata consistency patch on top of v1.3.0.
+
+- WebGL2 context teardown and recovery (P30): audited every WebGL2 context across `site/fractals/invariants.js`, `site/fractals/gpu-verify.js`, `site/fractals/benchmarks.js`, `site/benchmarks.js`, `site/fractals/engine.js`, `site/fractals/a11y.js`, `site/app.js`, and all 14 entry renderers. Added explicit `try ... finally` GPU resource deletion, safe `WEBGL_lose_context?.loseContext()` release (guarded by `!gl.isContextLost()`), canvas backing-store zeroing, `pagehide` / `AbortSignal` cleanup, and rAF pause + remount recovery on `webglcontextlost` / `webglcontextrestored`. Added Playwright regression stress test `work/test_webgl_lifecycle.py`.
+- Sub-resolution percentile censoring (P29): added `estimateFrameClockResolutionMs()` and unified `isSubResolutionTiming()` / `formatFrameMsUi()` / `formatFrameMsLatex()` helpers so both exact zero and interpolated quantiles below effective clock resolution (e.g. `0.005 ms` from a 0/1-tick sample mix) are censored consistently across the `/benchmarks` UI table (`< timer res`), LaTeX table (`\textless{} timer res`), and PGFPlots coordinate omission while preserving raw values and `frameClockResMs` / `frameClockTimingQuality` metadata in JSON.
+- Version-specific DOI provenance (P31): recorded v1.3.0 Zenodo Version DOI `10.5281/zenodo.25550548` in `CHANGELOG.md`; added validated `--version-doi` support to `work/stamp_build_meta.mjs` while keeping `versionDoi: null` at v1.3.1 build time so BibTeX falls back cleanly to Concept DOI `10.5281/zenodo.25496500` until v1.3.1 mints on Zenodo.
+- Author and licensing metadata consistency (P32): standardized author metadata to `Joseph Daniel Ball` (ORCID `0009-0007-3980-6895`) across `CITATION.cff`, `site/fractals/citation-export.js`, `site/app.js`, and release notes, and documented dual licensing (`MIT` for code in `LICENSE`, `CC BY 4.0` for educational and documentation content in `LICENSE-CONTENT`).
+- Asset query strings bumped to `?v=53`. Service worker cache key `desync-v54`.
+
 ## [1.3.0] - 2026-12-22
+
+- Concept DOI: `10.5281/zenodo.25496500`
+- Version DOI: `10.5281/zenodo.25550548` (`https://doi.org/10.5281/zenodo.25550548`)
 
 Scientific Verification & Reproducibility Engine release on top of v1.2.0.
 

@@ -9,13 +9,13 @@
  * and a DEBUG density heatmap complete the viewer.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=52";
-import { createHashState } from "../hash-state.js?v=52";
+import { PANEL_HTML } from "./panel.js?v=53";
+import { createHashState } from "../hash-state.js?v=53";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=52";
+} from "../engine.js?v=53";
 
 export const ATTRACTOR_PRESETS = [
   { name: "Mackey-Glass Silk",       kind: 0, tau: 1.85, gain: 1.00, damp: 1.00, yaw: 0.42, pitch: 0.28, dist: 3.35 },
@@ -1366,8 +1366,11 @@ ${PANEL_HTML}
         if (capVao) gl.deleteVertexArray(capVao);
         if (blitVao) gl.deleteVertexArray(blitVao);
         if (triadCtx && triadCanvas) triadCtx.clearRect(0, 0, triadCanvas.width, triadCanvas.height);
-        const lose = gl && gl.getExtension("WEBGL_lose_context");
-        if (lose) lose.loseContext();
+        if (gl && !gl.isContextLost()) {
+          const lose = gl.getExtension("WEBGL_lose_context");
+          if (lose) lose.loseContext();
+        }
+        if (canvas) { canvas.width = 0; canvas.height = 0; }
       } catch (_) {}
       els.forEach((e) => e.remove());
       host.classList.remove("ui-hidden");

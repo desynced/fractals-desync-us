@@ -1,16 +1,16 @@
-/* Headless experiment batch runner for fractals.desync.us v1.4 (Packet P1b).
+/* Headless experiment batch runner for fractals.desync.us v1.4 (Packet P1b + H2).
  * Runs identically in Node, the browser main thread, and a module Worker.
  *
- * Pipeline: validate recipe (schema.js) -> budget preflight -> deterministic
- * Cartesian sweep expansion -> per-sample kernel with domain-separated seeds
- * (deriveSampleSeed) -> canonical-order assembly -> summary statistics ->
- * validated report with recipeHash, deterministic resultHash, and a separate
- * run manifest.
+ * Pipeline: validate recipe (schema.js) -> budget + memory/workload preflight ->
+ * lazy Cartesian sweep indexing (no eager full-product allocation) -> per-sample
+ * kernel with domain-separated seeds (deriveSampleSeed) -> time-bounded
+ * cooperative slicing (~12 ms slice deadline) -> canonical-order assembly ->
+ * summary statistics -> validated report with recipeHash, deterministic
+ * resultHash, and an authoritative run manifest separated from caller annotations.
  *
- * Cancellation: options.signal (AbortSignal) is checked between chunks and
- * the loop yields cooperatively with setTimeout(0), so an abort settles well
- * under 250 ms and returns a schema-valid report with status INCOMPLETE and
- * the partial samples (never PASS).
+ * Cancellation & deadlines: options.signal (AbortSignal) and budget.maxWallMs
+ * are checked before execution, during execution, and before assigning final
+ * PASS status so a late final chunk or abort never returns PASS.
  *
  * Research experiments EXP-01-001 .. EXP-14-001 are registered but not yet
  * implemented; running them returns an honest NOT_IMPLEMENTED report.
@@ -19,14 +19,19 @@
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
 
-import { getExperimentById, SMOKE_EXPERIMENT } from "./registry.js";
+import { getExperimentById, SMOKE_EXPERIMENT, createDefaultRecipe, DEFAULT_ESTIMATED_BYTES_PER_SAMPLE } from "./registry.js";
 import { EXPERIMENT_SCHEMA_VERSION, validateExperimentRecipe, validateExperimentReport } from "./schema.js";
-import { createPrng, deriveSampleSeed } from "./prng.js";
-import { computeRecipeHash, computeDeterministicResultHash, createRunManifest } from "./provenance.js";
+import { createPrng, deriveSampleSeed, PRNG_VERSION } from "./prng.js";
+import { computeRecipeHash, computeDeterministicResultHash, createRunManifest, HASH_SCHEMA_VERSION } from "./provenance.js";
 import { welfordSummary, kahanSumValues, quantileR7, compareResiduals } from "./stats.js";
 
 export const RUNNER_VERSION = 1;
 export const DEFAULT_CHUNK_SIZE = 256;
+export const DEFAULT_SLICE_BUDGET_MS = 12;
+export const DEFAULT_MAX_ESTIMATED_MEMORY_BYTES =
+  (typeof window !== "undefined" || typeof WorkerGlobalScope !== "undefined")
+    ? 64 * 1024 * 1024
+    : 128 * 1024 * 1024;
 export const SMOKE_DEFAULT_TOLERANCE = Object.freeze({ atol: 1e-12, rtol: 0 });
 
 /* Canonical smoke recipe shared by the CLI, the browser drawer, /research,
@@ -44,7 +49,7 @@ export const DEFAULT_SMOKE_RECIPE = Object.freeze({
 });
 
 export function getDefaultSmokeRecipe() {
-  return JSON.parse(JSON.stringify(DEFAULT_SMOKE_RECIPE));
+  return createDefaultRecipe(SMOKE_EXPERIMENT.id);
 }
 
 function nowMs() {
@@ -54,6 +59,12 @@ function nowMs() {
 
 function yieldToEventLoop() {
   return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function isPlainObject(v) {
+  if (v === null || typeof v !== "object") return false;
+  const proto = Object.getPrototypeOf(v);
+  return proto === Object.prototype || proto === null;
 }
 
 function recipeForHash(normalized) {
@@ -67,36 +78,75 @@ function recipeForHash(normalized) {
   return out;
 }
 
-/* Deterministic Cartesian expansion. The last axis varies fastest.
- * Returns an array of points { sweepIndex, indexTuple, values } where values
- * maps axis name -> axis value.
+/* Lazy O(axes.length) Cartesian sweep indexer (B04). The last axis varies
+ * fastest. Computes each sweep point on demand without materializing the full
+ * Cartesian product array in memory.
+ */
+export function createSweepIndexer(sweep) {
+  const axes = Array.isArray(sweep) ? sweep : [];
+  if (axes.length === 0) {
+    return {
+      count: 1,
+      axisCount: 0,
+      at(sweepIndex) {
+        if (!Number.isSafeInteger(sweepIndex) || sweepIndex !== 0) {
+          throw new RangeError("sweepIndex out of range: " + sweepIndex);
+        }
+        return { sweepIndex: 0, indexTuple: [], values: {} };
+      },
+    };
+  }
+  const lengths = new Array(axes.length);
+  const strides = new Array(axes.length);
+  let total = 1;
+  for (let a = axes.length - 1; a >= 0; a--) {
+    const len = Array.isArray(axes[a].values) ? axes[a].values.length : 0;
+    lengths[a] = len;
+    strides[a] = total;
+    total *= len;
+  }
+  return {
+    count: total,
+    axisCount: axes.length,
+    at(sweepIndex) {
+      if (!Number.isSafeInteger(sweepIndex) || sweepIndex < 0 || sweepIndex >= total) {
+        throw new RangeError("sweepIndex out of range: " + sweepIndex);
+      }
+      const indexTuple = new Array(axes.length);
+      const values = {};
+      let rem = sweepIndex;
+      for (let a = 0; a < axes.length; a++) {
+        const stride = strides[a];
+        const idx = Math.floor(rem / stride);
+        rem -= idx * stride;
+        indexTuple[a] = idx;
+        values[axes[a].name] = axes[a].values[idx];
+      }
+      return { sweepIndex, indexTuple, values };
+    },
+  };
+}
+
+/* Lazy generator over sweep points (last axis varies fastest). */
+export function* iterateSweep(sweep) {
+  const indexer = createSweepIndexer(sweep);
+  for (let i = 0; i < indexer.count; i++) {
+    yield indexer.at(i);
+  }
+}
+
+/* Deterministic Cartesian expansion kept for callers and tests that want an
+ * explicit array of small sweeps. Built on top of createSweepIndexer.
  */
 export function expandSweep(sweep) {
-  const axes = Array.isArray(sweep) ? sweep : [];
-  if (axes.length === 0) return [{ sweepIndex: 0, indexTuple: [], values: {} }];
-  let points = [{ indexTuple: [], values: {} }];
-  for (let a = 0; a < axes.length; a++) {
-    const axis = axes[a];
-    const next = [];
-    for (let p = 0; p < points.length; p++) {
-      for (let j = 0; j < axis.values.length; j++) {
-        const vals = Object.assign({}, points[p].values);
-        vals[axis.name] = axis.values[j];
-        next.push({ indexTuple: points[p].indexTuple.concat([j]), values: vals });
-      }
-    }
-    points = next;
-  }
-  return points.map((pt, i) => ({ sweepIndex: i, indexTuple: pt.indexTuple, values: pt.values }));
+  const indexer = createSweepIndexer(sweep);
+  const out = new Array(indexer.count);
+  for (let i = 0; i < indexer.count; i++) out[i] = indexer.at(i);
+  return out;
 }
 
 /* Validate an optional evaluation order: a permutation of [0, total). */
 function validateSampleOrder(order, total) {
-  if (order == null) {
-    const out = new Array(total);
-    for (let i = 0; i < total; i++) out[i] = i;
-    return out;
-  }
   if (!Array.isArray(order) || order.length !== total) {
     throw new RangeError("sampleOrder must be a permutation array of length " + total);
   }
@@ -126,8 +176,6 @@ function smokeSample(recipe, recipeHash, point, replicateIndex, linearIndex, rep
   const seedHex = deriveSampleSeed(recipeHash, point.indexTuple, replicateIndex);
   const prng = createPrng(seedHex);
   const u = prng.nextFloat();
-  // No fallback x value: schema validation rejects smoke recipes without a
-  // finite numeric x axis, and an invalid value reaching execution fails.
   const x = point.values.x;
   if (!isFiniteNumber(x)) {
     throw new ExperimentRecipeError([{
@@ -138,9 +186,7 @@ function smokeSample(recipe, recipeHash, point, replicateIndex, linearIndex, rep
   const k = point.sweepIndex + replicateIndex;
   const harmonic = 1 / (k + 1);
   const y = x * x + 0.5 * u;
-  // Lattice residual: distance from the deterministic lattice value x * x.
   const latticeResidual = y - x * x;
-  // Harmonic residual: lattice residual minus the harmonic term 1 / (k + 1).
   const harmonicResidual = latticeResidual - harmonic;
   return {
     sampleIndex: linearIndex,
@@ -166,9 +212,6 @@ function summarizeSmoke(samples, recipe) {
   const ks = kahanSumValues(ys);
   const q = (p) => quantileR7(ys, p).value;
   const p = recipe.parameters || {};
-  // Defaults apply only when a tolerance is omitted. Invalid tolerances are
-  // rejected by schema validation; if one reaches execution, fail cleanly
-  // instead of silently substituting the default.
   const tol = (name, dflt) => {
     if (!Object.hasOwn(p, name) || p[name] === undefined) return dflt;
     const v = p[name];
@@ -224,22 +267,66 @@ function baseReport(recipe, recipeHash) {
   };
 }
 
-function finalize(report, manifestMeta, t0, startedAt) {
+function detectDefaultExecutionMode() {
+  if (typeof WorkerGlobalScope !== "undefined" && typeof self !== "undefined" && self instanceof WorkerGlobalScope) {
+    return "worker";
+  }
+  return "inline";
+}
+
+function buildAuthoritativeManifest(report, options, exp, t0, startedAt, finishedAt, elapsedMs) {
+  const manifestMeta = options.manifest && isPlainObject(options.manifest) ? options.manifest : {};
+  const runtimeProv = options.runtimeProvenance && isPlainObject(options.runtimeProvenance) ? options.runtimeProvenance : {};
+  const callerAnnotations = options.annotations && isPlainObject(options.annotations)
+    ? options.annotations
+    : (manifestMeta.annotations && isPlainObject(manifestMeta.annotations) ? manifestMeta.annotations : null);
+
+  const executionMode = options.executionMode || runtimeProv.executionMode || manifestMeta.executionMode || detectDefaultExecutionMode();
+  const commit = runtimeProv.commit !== undefined ? runtimeProv.commit : (manifestMeta.commit !== undefined ? manifestMeta.commit : null);
+  const dirty = runtimeProv.dirty !== undefined ? runtimeProv.dirty : (manifestMeta.dirty !== undefined ? manifestMeta.dirty : null);
+  const assetVersion = runtimeProv.assetVersion !== undefined ? runtimeProv.assetVersion : (manifestMeta.assetVersion !== undefined ? manifestMeta.assetVersion : null);
+  const releaseStatus = runtimeProv.releaseStatus !== undefined ? runtimeProv.releaseStatus : (manifestMeta.releaseStatus !== undefined ? manifestMeta.releaseStatus : null);
+  const build = runtimeProv.build !== undefined ? runtimeProv.build : (manifestMeta.build !== undefined ? manifestMeta.build : null);
+  const userAgent = runtimeProv.userAgent !== undefined
+    ? runtimeProv.userAgent
+    : (manifestMeta.userAgent !== undefined ? manifestMeta.userAgent : (typeof navigator !== "undefined" && navigator && navigator.userAgent ? navigator.userAgent : null));
+
+  const payload = {
+    runId: manifestMeta.runId !== undefined ? manifestMeta.runId : (runtimeProv.runId !== undefined ? runtimeProv.runId : null),
+    startedAt,
+    finishedAt,
+    elapsedMs,
+    // Authoritative execution facts (cannot be overwritten by caller annotations)
+    engine: "fractals-experiments",
+    engineVersion: "runner-" + RUNNER_VERSION,
+    experimentImplementationVersion: exp && exp.implementationVersion ? exp.implementationVersion : "0.0.0-not-implemented",
+    commit,
+    dirty,
+    build,
+    assetVersion,
+    releaseStatus,
+    backend: report.recipe.backend || null,
+    precision: report.recipe.precision || null,
+    executionMode,
+    prngVersion: PRNG_VERSION,
+    hashSchemaVersion: HASH_SCHEMA_VERSION,
+    userAgent,
+    device: runtimeProv.device !== undefined ? runtimeProv.device : (manifestMeta.device !== undefined ? manifestMeta.device : null),
+    cancelled: report.status === "INCOMPLETE",
+    annotations: callerAnnotations,
+    notes: manifestMeta.notes !== undefined ? manifestMeta.notes : null,
+  };
+  if (manifestMeta.extensions !== undefined) payload.extensions = manifestMeta.extensions;
+  return createRunManifest(payload);
+}
+
+function finalize(report, options, exp, t0, startedAt) {
   const finishedAt = new Date().toISOString();
   const elapsedMs = Math.max(0, nowMs() - t0);
   report.generatedAt = finishedAt;
   report.elapsedMs = elapsedMs;
   report.resultHash = computeDeterministicResultHash(report);
-  report.manifest = createRunManifest(Object.assign({
-    startedAt,
-    finishedAt,
-    elapsedMs,
-    engine: "fractals-experiments",
-    engineVersion: "runner-" + RUNNER_VERSION,
-    backend: report.recipe.backend || null,
-    precision: report.recipe.precision || null,
-    cancelled: report.status === "INCOMPLETE",
-  }, manifestMeta || {}));
+  report.manifest = buildAuthoritativeManifest(report, options, exp, t0, startedAt, finishedAt, elapsedMs);
   const v = validateExperimentReport(report);
   if (!v.ok) {
     throw new Error("runner produced an invalid report: " + JSON.stringify(v.errors));
@@ -255,15 +342,55 @@ export class ExperimentRecipeError extends Error {
   }
 }
 
+/* Preflight memory & workload estimation (B04). Checks the experiment's
+ * optional estimateWorkload(recipe) hook and estimated sample footprint
+ * against maxEstimatedMemoryBytes before allocating sample slots.
+ */
+export function preflightExperimentWorkload(recipe, exp, options = {}) {
+  const maxBytes = Number.isSafeInteger(options.maxEstimatedMemoryBytes) && options.maxEstimatedMemoryBytes >= 1
+    ? options.maxEstimatedMemoryBytes
+    : DEFAULT_MAX_ESTIMATED_MEMORY_BYTES;
+  const totalSamples = recipe.sweepPointCount * recipe.replicates;
+  const defaultEst = {
+    ok: true,
+    estimatedSamples: totalSamples,
+    estimatedBytes: totalSamples * DEFAULT_ESTIMATED_BYTES_PER_SAMPLE,
+  };
+  const est = exp && typeof exp.estimateWorkload === "function"
+    ? Object.assign({}, defaultEst, exp.estimateWorkload(recipe) || {})
+    : defaultEst;
+  if (est.ok === false) {
+    return {
+      ok: false,
+      code: est.code || "WORKLOAD_BUDGET_EXCEEDED",
+      message: est.reason || "experiment workload estimate exceeds operational ceiling",
+      estimate: est,
+    };
+  }
+  if (typeof est.estimatedBytes === "number" && Number.isFinite(est.estimatedBytes) && est.estimatedBytes > maxBytes) {
+    return {
+      ok: false,
+      code: "MEMORY_BUDGET_EXCEEDED",
+      message: "estimated workload footprint " + est.estimatedBytes + " bytes exceeds ceiling " + maxBytes + " bytes",
+      estimate: est,
+    };
+  }
+  return { ok: true, estimate: est };
+}
+
 /* Run an experiment recipe. Returns a Promise of a schema-valid report.
  * options:
- *   signal       AbortSignal; abort -> status INCOMPLETE with partial samples
- *   onProgress   ({ completedSamples, sampleCount, fraction }) callback
- *   chunkSize    samples per cooperative chunk (default 256)
- *   sampleOrder  permutation of linear sample indices (testing only; never
- *                changes results because seeds derive from sample identity)
- *   manifest     extra manifest metadata (runId, commit, build, notes, ...)
- *   throwOnInvalidRecipe  default true; false returns { ok: false, errors }
+ *   signal                    AbortSignal; abort -> status INCOMPLETE with partial samples
+ *   onProgress                ({ completedSamples, sampleCount, fraction }) callback
+ *   chunkSize                 max samples per cooperative slice (default 256)
+ *   sliceBudgetMs             time budget per cooperative slice in ms (default 12)
+ *   maxEstimatedMemoryBytes   preflight memory ceiling in bytes
+ *   sampleOrder               permutation of linear sample indices (testing only)
+ *   executionMode             authoritative mode ("worker" | "inline" | "cli")
+ *   runtimeProvenance         authoritative build/git facts ({ commit, dirty, assetVersion, releaseStatus, build })
+ *   annotations               caller-supplied annotations (never overwrite authoritative facts)
+ *   manifest                  extra manifest metadata (runId, notes, ...)
+ *   throwOnInvalidRecipe      default true; false returns { ok: false, errors }
  */
 export async function runExperiment(recipeInput, options = {}) {
   const t0 = nowMs();
@@ -276,7 +403,6 @@ export async function runExperiment(recipeInput, options = {}) {
   const recipe = v.value;
   const recipeHash = computeRecipeHash(recipeForHash(recipe));
   const exp = getExperimentById(recipe.experimentId);
-  const manifestMeta = options.manifest && typeof options.manifest === "object" ? options.manifest : {};
   const report = baseReport(recipe, recipeHash);
 
   // Budget preflight (counts are enforced by schema validation; re-check
@@ -284,6 +410,9 @@ export async function runExperiment(recipeInput, options = {}) {
   const budget = recipe.budget || {};
   if (budget.maxSweepPoints !== undefined && recipe.sweepPointCount > budget.maxSweepPoints) {
     throw new ExperimentRecipeError([{ path: "$.sweep", code: "SWEEP_BUDGET_EXCEEDED", message: "sweep exceeds budget" }]);
+  }
+  if (budget.maxReplicates !== undefined && recipe.replicates > budget.maxReplicates) {
+    throw new ExperimentRecipeError([{ path: "$.replicates", code: "REPLICATE_BUDGET_EXCEEDED", message: "replicates exceed budget" }]);
   }
   if (budget.maxSamples !== undefined && report.sampleCount > budget.maxSamples) {
     throw new ExperimentRecipeError([{ path: "$.replicates", code: "SAMPLE_BUDGET_EXCEEDED", message: "samples exceed budget" }]);
@@ -293,22 +422,34 @@ export async function runExperiment(recipeInput, options = {}) {
     report.status = "NOT_IMPLEMENTED";
     report.warnings.push(recipe.experimentId + " is registered but not implemented in this build; no samples were computed.");
     report.summary = { implemented: false, plannedPacket: exp && exp.extensions ? exp.extensions.plannedPacket : null };
-    return finalize(report, manifestMeta, t0, startedAt);
+    return finalize(report, options, exp, t0, startedAt);
   }
   if (recipe.backend !== "cpu-f64") {
     report.status = "UNSUPPORTED";
     report.warnings.push("backend " + recipe.backend + " is not supported by the smoke fixture");
-    return finalize(report, manifestMeta, t0, startedAt);
+    return finalize(report, options, exp, t0, startedAt);
   }
 
-  const points = expandSweep(recipe.sweep);
+  // Preflight memory & experiment-specific workload check before allocating slots.
+  const preflight = preflightExperimentWorkload(recipe, exp, options);
+  if (!preflight.ok) {
+    const errList = [{ path: "$.budget", code: preflight.code, message: preflight.message }];
+    if (options.throwOnInvalidRecipe === false) return { ok: false, errors: errList };
+    throw new ExperimentRecipeError(errList);
+  }
+
+  const indexer = createSweepIndexer(recipe.sweep);
   const replicates = recipe.replicates;
-  const total = points.length * replicates;
-  const order = validateSampleOrder(options.sampleOrder, total);
-  let chunkSize = Number.isSafeInteger(options.chunkSize) && options.chunkSize >= 1 ? options.chunkSize : DEFAULT_CHUNK_SIZE;
+  const total = indexer.count * replicates;
+  const customOrder = options.sampleOrder != null ? validateSampleOrder(options.sampleOrder, total) : null;
+  const chunkSize = Number.isSafeInteger(options.chunkSize) && options.chunkSize >= 1 ? options.chunkSize : DEFAULT_CHUNK_SIZE;
+  const sliceBudgetMs = typeof options.sliceBudgetMs === "number" && Number.isFinite(options.sliceBudgetMs) && options.sliceBudgetMs > 0
+    ? options.sliceBudgetMs
+    : DEFAULT_SLICE_BUDGET_MS;
   const signal = options.signal || null;
   const onProgress = typeof options.onProgress === "function" ? options.onProgress : null;
   const maxWallMs = budget.maxWallMs;
+  const runDeadline = maxWallMs !== undefined ? t0 + maxWallMs : Infinity;
 
   const slots = new Array(total);
   let completed = 0;
@@ -316,27 +457,47 @@ export async function runExperiment(recipeInput, options = {}) {
   let timedOut = false;
   let pos = 0;
 
+  // Check abort and wall-clock deadline BEFORE execution starts (B05).
   if (signal && signal.aborted) cancelled = true;
-  while (!cancelled && pos < total) {
+  else if (maxWallMs !== undefined && nowMs() >= runDeadline) timedOut = true;
+
+  while (!cancelled && !timedOut && pos < total) {
+    const sliceStart = nowMs();
     const end = Math.min(total, pos + chunkSize);
+    let inSlice = 0;
     for (; pos < end; pos++) {
-      const linear = order[pos];
+      // Check abort / wall-clock / slice budget inside the loop.
+      if (inSlice > 0 && (inSlice & 15) === 0) {
+        if (signal && signal.aborted) { cancelled = true; break; }
+        const cur = nowMs();
+        if (maxWallMs !== undefined && cur > runDeadline) { timedOut = true; break; }
+        if (cur - sliceStart >= sliceBudgetMs) break;
+      }
+      const linear = customOrder ? customOrder[pos] : pos;
       const sweepIndex = Math.floor(linear / replicates);
       const rep = linear % replicates;
-      slots[linear] = smokeSample(recipe, recipeHash, points[sweepIndex], rep, linear, replicates);
+      const point = indexer.at(sweepIndex);
+      slots[linear] = smokeSample(recipe, recipeHash, point, rep, linear, replicates);
       completed++;
+      inSlice++;
     }
     if (onProgress) {
       try { onProgress({ completedSamples: completed, sampleCount: total, fraction: total ? completed / total : 1 }); } catch (_) { /* ignore callback errors */ }
     }
+    if (cancelled || timedOut) break;
     if (pos < total) {
       await yieldToEventLoop();
       if (signal && signal.aborted) cancelled = true;
-      else if (maxWallMs !== undefined && nowMs() - t0 > maxWallMs) timedOut = true;
-      if (timedOut) break;
+      else if (maxWallMs !== undefined && nowMs() > runDeadline) timedOut = true;
     }
   }
-  if (!cancelled && !timedOut && signal && signal.aborted && completed < total) cancelled = true;
+
+  // Final check BEFORE assigning PASS (B05): a final chunk that finishes after
+  // maxWallMs or after an abort signal MUST return INCOMPLETE, never PASS.
+  if (!cancelled && !timedOut) {
+    if (signal && signal.aborted) cancelled = true;
+    else if (maxWallMs !== undefined && nowMs() > runDeadline) timedOut = true;
+  }
 
   const samples = [];
   for (let i = 0; i < total; i++) if (slots[i] !== undefined) samples.push(slots[i]);
@@ -357,7 +518,7 @@ export async function runExperiment(recipeInput, options = {}) {
     report.status = rc && rc.pass ? "PASS" : "FAIL";
     if (report.status === "FAIL") report.errors.push("smoke residual check failed");
   }
-  return finalize(report, manifestMeta, t0, startedAt);
+  return finalize(report, options, exp, t0, startedAt);
 }
 
 /* Synchronous convenience wrapper is intentionally not provided: the runner

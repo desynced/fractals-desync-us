@@ -1,4 +1,4 @@
-/* Build-meta, asset-version, and exact-version DOI manifest checks. Plain ASCII.
+/* Build-meta, asset-version, and commit-bound exact-version DOI manifest checks. Plain ASCII.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
 import assert from "node:assert/strict";
@@ -8,6 +8,8 @@ import { dirname, join } from "path";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const script = join(root, "work", "stamp_build_meta.mjs");
+const ARCHIVED_V131_COMMIT = "ba2ec9b6cd28ba417e722370ceaef58c1b2487c5";
+const MISMATCHED_COMMIT = "1111111111111111111111111111111111111111";
 
 function run(args) {
   return spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
@@ -30,17 +32,46 @@ assert.equal(prevMeta.versionDoi, null, "preview build must never stamp a versio
 const prevReject = run(["--stamp", "--dry-run", "--release-status", "preview", "--version-doi", "10.5281/zenodo.25551215"]);
 assert.notEqual(prevReject.status, 0, "preview build must reject explicit version DOI");
 
-// 4. Release build with --version-doi manifest resolves exact archived v1.3.1 DOI
-const rel131 = run(["--stamp", "--dry-run", "--release-status", "release", "--version", "1.3.1", "--version-doi", "manifest"]);
-assert.equal(rel131.status, 0, "release 1.3.1 manifest dry-run failed");
-const rel131Meta = JSON.parse(rel131.stdout.trim());
-assert.equal(rel131Meta.releaseStatus, "release");
-assert.equal(rel131Meta.versionDoi, "10.5281/zenodo.25551215");
+// 4. Positive control (B12): release build with --version-doi manifest and matching archived commit resolves v1.3.1 DOI
+const rel131Match = run([
+  "--stamp", "--dry-run", "--release-status", "release",
+  "--version", "1.3.1", "--version-doi", "manifest", "--commit", ARCHIVED_V131_COMMIT,
+]);
+assert.equal(rel131Match.status, 0, "release 1.3.1 manifest dry-run with matching commit failed: " + rel131Match.stdout + rel131Match.stderr);
+const rel131MatchMeta = JSON.parse(rel131Match.stdout.trim());
+assert.equal(rel131MatchMeta.releaseStatus, "release");
+assert.equal(rel131MatchMeta.commit, ARCHIVED_V131_COMMIT);
+assert.equal(rel131MatchMeta.versionDoi, "10.5281/zenodo.25551215");
+assert.equal(rel131MatchMeta.conceptDoi, "10.5281/zenodo.25496500");
 
-// 5. Negative control: unarchived future version MUST NOT inherit previous version DOI
+// 5. Negative control (B12): release build with --version-doi manifest on mismatched commit MUST NOT attach archived DOI
+const rel131Mismatch = run([
+  "--stamp", "--dry-run", "--release-status", "release",
+  "--version", "1.3.1", "--version-doi", "manifest", "--commit", MISMATCHED_COMMIT,
+]);
+assert.equal(rel131Mismatch.status, 0, "release 1.3.1 manifest dry-run with mismatched commit failed");
+const rel131MismatchMeta = JSON.parse(rel131Mismatch.stdout.trim());
+assert.equal(rel131MismatchMeta.versionDoi, null, "mismatched commit must fall back to null versionDoi (concept DOI only)");
+assert.equal(rel131MismatchMeta.conceptDoi, "10.5281/zenodo.25496500");
+
+// 6. Negative control (B12): --strict-doi fails on commit mismatch
+const strictMismatch = run([
+  "--stamp", "--dry-run", "--release-status", "release",
+  "--version", "1.3.1", "--version-doi", "manifest", "--strict-doi", "--commit", MISMATCHED_COMMIT,
+]);
+assert.notEqual(strictMismatch.status, 0, "--strict-doi must fail on version DOI commit mismatch");
+
+// 7. Negative control (B12): explicit --version-doi fails on commit mismatch against manifest record
+const explicitMismatch = run([
+  "--stamp", "--dry-run", "--release-status", "release",
+  "--version", "1.3.1", "--version-doi", "10.5281/zenodo.25551215", "--commit", MISMATCHED_COMMIT,
+]);
+assert.notEqual(explicitMismatch.status, 0, "explicit --version-doi must fail when commit disagrees with manifest record");
+
+// 8. Negative control: unarchived future version MUST NOT inherit previous version DOI
 const rel140 = run(["--stamp", "--dry-run", "--release-status", "release", "--version", "1.4.0", "--version-doi", "manifest"]);
 assert.equal(rel140.status, 0, "release 1.4.0 manifest dry-run failed");
 const rel140Meta = JSON.parse(rel140.stdout.trim());
 assert.equal(rel140Meta.versionDoi, null, "unarchived 1.4.0 must keep versionDoi null");
 
-console.log("PASS build-meta DOI manifest & preview-vs-release provenance checks");
+console.log("PASS build-meta DOI manifest, commit-bound provenance & preview-vs-release checks");

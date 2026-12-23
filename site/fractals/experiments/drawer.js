@@ -18,8 +18,7 @@
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
 
-import { listResearchExperiments, SMOKE_EXPERIMENT } from "./registry.js";
-import { getDefaultSmokeRecipe } from "./runner.js";
+import { listResearchExperiments, SMOKE_EXPERIMENT, createDefaultRecipe } from "./registry.js";
 import { createExperimentWorkerClient } from "./worker.js";
 import { exportReportJson, exportReportCsv } from "./export.js";
 
@@ -40,13 +39,31 @@ function researchForSlug(slug) {
   return null;
 }
 
+let cachedBuildMetaPromise = null;
+
+/* Load /build-meta.json once in memory (zero persistent storage) so browser
+ * reports carry authoritative build provenance. Falls back cleanly if absent.
+ */
+function loadBuildProvenance() {
+  if (cachedBuildMetaPromise) return cachedBuildMetaPromise;
+  if (typeof fetch !== "function") {
+    cachedBuildMetaPromise = Promise.resolve({ commit: null, assetVersion: null, releaseStatus: null, build: null });
+    return cachedBuildMetaPromise;
+  }
+  cachedBuildMetaPromise = fetch("/build-meta.json", { cache: "no-store" })
+    .then((r) => (r && r.ok ? r.json() : null))
+    .then((j) => ({
+      commit: j && typeof j.commit === "string" ? j.commit : null,
+      assetVersion: j && typeof j.assetVersion === "string" ? j.assetVersion : null,
+      releaseStatus: j && typeof j.releaseStatus === "string" ? j.releaseStatus : null,
+      build: j && typeof j.version === "string" ? j.version : null,
+    }))
+    .catch(() => ({ commit: null, assetVersion: null, releaseStatus: null, build: null }));
+  return cachedBuildMetaPromise;
+}
+
 function recipeForResearch(exp) {
-  const r = getDefaultSmokeRecipe();
-  r.experimentId = exp.id;
-  // Smoke-only tolerances are not research parameters; research entries
-  // reject unknown parameters.
-  delete r.parameters;
-  return r;
+  return createDefaultRecipe(exp.id);
 }
 
 function downloadText(text, filename, mime) {
@@ -216,7 +233,7 @@ export function mountExperimentDrawer(host, opts) {
 
   function selectedRecipe() {
     if (presetSel.value === RESEARCH_PRESET && research) return recipeForResearch(research);
-    return getDefaultSmokeRecipe();
+    return createDefaultRecipe(SMOKE_EXPERIMENT.id);
   }
 
   function setRunningUi(on) {
@@ -256,11 +273,15 @@ export function mountExperimentDrawer(host, opts) {
     prog.value = 0;
     setRunningUi(true);
     setStatus("RUNNING");
-    return c.run(recipe, {
-      onProgress: (p) => {
-        if (seq !== runSeq || !running) return;
-        if (p && typeof p.fraction === "number") prog.value = p.fraction;
-      },
+    return loadBuildProvenance().then((runtimeProvenance) => {
+      if (disposed || seq !== runSeq) return null;
+      return c.run(recipe, {
+        runtimeProvenance,
+        onProgress: (p) => {
+          if (seq !== runSeq || !running) return;
+          if (p && typeof p.fraction === "number") prog.value = p.fraction;
+        },
+      });
     }).then((rep) => {
       if (seq !== runSeq) return rep;
       setRunningUi(false);

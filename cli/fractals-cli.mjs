@@ -12,7 +12,7 @@ import { INVARIANTS, runAllInvariants, runInvariant } from "../site/fractals/inv
 import { runPropertySweeps } from "../site/fractals/property-sweeps.js";
 import { catalogRows, resolveEntry, runKernel, flattenRow } from "./kernels.mjs";
 import { buildRecipeObject, parseRecipeJson, recipeToCliParams } from "../site/fractals/recipe.js";
-import { listAllExperiments, getExperimentById } from "../site/fractals/experiments/registry.js";
+import { listAllExperiments, getExperimentById, createDefaultRecipe } from "../site/fractals/experiments/registry.js";
 import { validateExperimentReportStructure, verifyExperimentReportIntegrity } from "../site/fractals/experiments/schema.js";
 import { runExperiment } from "../site/fractals/experiments/runner.js";
 import { exportReportCsv, exportReportLatex, exportReportJson } from "../site/fractals/experiments/export.js";
@@ -209,6 +209,27 @@ function gitCommit() {
   return null;
 }
 
+function gitCommitFull() {
+  try {
+    const out = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" });
+    if (out.status === 0) {
+      const hash = String(out.stdout || "").trim();
+      return hash || null;
+    }
+  } catch (_) {}
+  return null;
+}
+
+function gitDirty() {
+  try {
+    const out = spawnSync("git", ["status", "--porcelain"], { cwd: ROOT, encoding: "utf8" });
+    if (out.status === 0) {
+      return String(out.stdout || "").trim().length > 0;
+    }
+  } catch (_) {}
+  return null;
+}
+
 function jsonSafe(v) {
   if (v == null) return null;
   if (typeof v === "number") return Number.isFinite(v) ? v : null;
@@ -338,6 +359,7 @@ function cmdExperiments(opts) {
     }
     const row = experimentSummary(e);
     if (e.definition) row.definition = JSON.parse(JSON.stringify(e.definition));
+    row.defaultRecipe = createDefaultRecipe(e.id);
     writeOut(JSON.stringify(row, null, 2) + "\n");
     return 0;
   }
@@ -359,7 +381,18 @@ async function cmdExperiment(opts) {
   if (sub === "run") {
     if (!opts.recipe) throw new Error("experiment run needs --recipe <file>");
     const raw = readJsonFile(opts.recipe, "recipe");
-    const res = await runExperiment(raw, { throwOnInvalidRecipe: false });
+    const meta = readBuildMeta();
+    const res = await runExperiment(raw, {
+      throwOnInvalidRecipe: false,
+      executionMode: "cli",
+      runtimeProvenance: {
+        commit: gitCommitFull(),
+        dirty: gitDirty(),
+        assetVersion: meta && typeof meta.assetVersion === "string" ? meta.assetVersion : null,
+        releaseStatus: meta && typeof meta.releaseStatus === "string" ? meta.releaseStatus : null,
+        build: meta && typeof meta.version === "string" ? meta.version : null,
+      },
+    });
     if (res && res.ok === false) {
       process.stderr.write("invalid experiment recipe: " + JSON.stringify(res.errors) + "\n");
       return 1;

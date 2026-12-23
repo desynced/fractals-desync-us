@@ -7,8 +7,7 @@
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
 
-import { listResearchExperiments, SMOKE_EXPERIMENT } from "./fractals/experiments/registry.js";
-import { getDefaultSmokeRecipe } from "./fractals/experiments/runner.js";
+import { listResearchExperiments, SMOKE_EXPERIMENT, createDefaultRecipe } from "./fractals/experiments/registry.js";
 import { createExperimentWorkerClient } from "./fractals/experiments/worker.js";
 import { exportReportJson, exportReportCsv } from "./fractals/experiments/export.js";
 
@@ -76,17 +75,37 @@ function renderResearchGrid() {
   grid.setAttribute("data-count", String(list.length));
 }
 
+let cachedBuildMetaPromise = null;
+
+function fetchBuildMetaOnce() {
+  if (cachedBuildMetaPromise) return cachedBuildMetaPromise;
+  if (typeof fetch !== "function") {
+    cachedBuildMetaPromise = Promise.resolve(null);
+    return cachedBuildMetaPromise;
+  }
+  cachedBuildMetaPromise = fetch("/build-meta.json", { cache: "no-store" })
+    .then((r) => (r && r.ok ? r.json() : null))
+    .catch(() => null);
+  return cachedBuildMetaPromise;
+}
+
+function loadBuildProvenance() {
+  return fetchBuildMetaOnce().then((j) => ({
+    commit: j && typeof j.commit === "string" ? j.commit : null,
+    assetVersion: j && typeof j.assetVersion === "string" ? j.assetVersion : null,
+    releaseStatus: j && typeof j.releaseStatus === "string" ? j.releaseStatus : null,
+    build: j && typeof j.version === "string" ? j.version : null,
+  }));
+}
+
 function stampBuild() {
   const out = $("buildStamp");
-  if (!out || typeof fetch !== "function") return;
-  fetch("/build-meta.json", { cache: "no-store" })
-    .then((r) => (r && r.ok ? r.json() : null))
-    .then((j) => {
-      if (!j) { out.textContent = "build-meta.json unavailable"; return; }
-      out.textContent = "version " + (j.version || "?") + " | asset " + (j.assetVersion || "?") +
-        " | commit " + (j.commit || "?") + " | " + (j.releaseStatus || "?");
-    })
-    .catch(() => { out.textContent = "build-meta.json unavailable"; });
+  if (!out) return;
+  fetchBuildMetaOnce().then((j) => {
+    if (!j) { out.textContent = "build-meta.json unavailable"; return; }
+    out.textContent = "version " + (j.version || "?") + " | asset " + (j.assetVersion || "?") +
+      " | commit " + (j.commit || "?") + " | " + (j.releaseStatus || "?");
+  });
 }
 
 function mountSmokePanel() {
@@ -155,8 +174,12 @@ function mountSmokePanel() {
     prog.value = 0;
     setRunning(true);
     setStatus("RUNNING");
-    return c.run(recipe, {
-      onProgress: (p) => { if (my === seq && running && p && typeof p.fraction === "number") prog.value = p.fraction; },
+    return loadBuildProvenance().then((runtimeProvenance) => {
+      if (my !== seq) return null;
+      return c.run(recipe, {
+        runtimeProvenance,
+        onProgress: (p) => { if (my === seq && running && p && typeof p.fraction === "number") prog.value = p.fraction; },
+      });
     }).then((rep) => {
       if (my !== seq) return rep;
       setRunning(false);
@@ -176,7 +199,7 @@ function mountSmokePanel() {
     return client.cancel();
   }
 
-  runBtn.addEventListener("click", () => { runRecipe(getDefaultSmokeRecipe()).catch(() => {}); });
+  runBtn.addEventListener("click", () => { runRecipe(createDefaultRecipe(SMOKE_EXPERIMENT.id)).catch(() => {}); });
   cancelBtn.addEventListener("click", () => { cancelRun(); });
   jsonBtn.addEventListener("click", () => {
     if (lastReport) downloadText(exportReportJson(lastReport), lastReport.experimentId + "-report.json", "application/json");
@@ -204,7 +227,7 @@ function mountSmokePanel() {
       if (!lastReport) return null;
       return format === "csv" ? exportReportCsv(lastReport) : exportReportJson(lastReport);
     },
-    runSmoke: (o) => runRecipe(o && o.recipe ? JSON.parse(JSON.stringify(o.recipe)) : getDefaultSmokeRecipe()),
+    runSmoke: (o) => runRecipe(o && o.recipe ? JSON.parse(JSON.stringify(o.recipe)) : createDefaultRecipe(SMOKE_EXPERIMENT.id)),
     cancel: () => cancelRun(),
     teardown,
     researchCount: () => listResearchExperiments().length,

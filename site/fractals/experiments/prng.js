@@ -8,6 +8,8 @@
 
 import { sha256Hex } from "./provenance.js";
 
+export const PRNG_VERSION = "splitmix64-pcg32-v1";
+
 const MASK64 = (1n << 64n) - 1n;
 const SPLITMIX_GAMMA = 0x9e3779b97f4a7c15n;
 const PCG_MULT = 6364136223846793005n;

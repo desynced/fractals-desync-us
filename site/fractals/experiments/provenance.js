@@ -256,6 +256,8 @@ export function computeDeterministicResultHash(report) {
   return sha256Hex(canonicalJson(scientificHashPayload(report)));
 }
 
+const EXECUTION_MODES = Object.freeze(["worker", "inline", "cli"]);
+
 const MANIFEST_KEYS = [
   "runId",
   "startedAt",
@@ -263,25 +265,51 @@ const MANIFEST_KEYS = [
   "elapsedMs",
   "engine",
   "engineVersion",
+  "experimentImplementationVersion",
   "commit",
+  "dirty",
   "build",
+  "assetVersion",
+  "releaseStatus",
   "backend",
   "precision",
+  "executionMode",
+  "prngVersion",
+  "hashSchemaVersion",
   "userAgent",
   "device",
   "cancelled",
+  "annotations",
   "notes",
   "extensions",
 ];
 
-/* Separate run manifest object (volatile provenance). It records when and
- * where a run happened and is never part of the deterministic result hash.
+/* Separate run manifest object (volatile provenance). It records authoritative
+ * execution facts alongside optional caller annotations and is never part of
+ * the deterministic result hash.
  */
 export function createRunManifest(meta) {
   const m = meta == null ? {} : meta;
   if (!isPlainObject(m)) throw new TypeError("createRunManifest: meta must be a plain object");
   for (const k of Object.keys(m)) {
     if (!MANIFEST_KEYS.includes(k)) throw new TypeError("createRunManifest: unknown manifest key " + k);
+  }
+  if (m.dirty !== undefined && m.dirty !== null && typeof m.dirty !== "boolean") {
+    throw new TypeError("createRunManifest: dirty must be a boolean or null");
+  }
+  if (m.executionMode !== undefined && m.executionMode !== null) {
+    if (typeof m.executionMode !== "string" || !EXECUTION_MODES.includes(m.executionMode)) {
+      throw new RangeError("createRunManifest: executionMode must be worker, inline, cli, or null");
+    }
+  }
+  if (m.annotations !== undefined && m.annotations !== null && !isPlainObject(m.annotations)) {
+    throw new TypeError("createRunManifest: annotations must be a plain object or null");
+  }
+  const hashVer = m.hashSchemaVersion === undefined || m.hashSchemaVersion === null
+    ? HASH_SCHEMA_VERSION
+    : Number(m.hashSchemaVersion);
+  if (!Number.isSafeInteger(hashVer) || hashVer < 1) {
+    throw new RangeError("createRunManifest: hashSchemaVersion must be a positive safe integer");
   }
   const out = {
     manifestVersion: PROVENANCE_VERSION,
@@ -291,13 +319,21 @@ export function createRunManifest(meta) {
     elapsedMs: m.elapsedMs == null ? null : Number(m.elapsedMs),
     engine: m.engine == null ? "fractals-experiments" : String(m.engine),
     engineVersion: m.engineVersion == null ? null : String(m.engineVersion),
+    experimentImplementationVersion: m.experimentImplementationVersion == null ? null : String(m.experimentImplementationVersion),
     commit: m.commit == null ? null : String(m.commit),
+    dirty: m.dirty === undefined ? null : m.dirty,
     build: m.build == null ? null : String(m.build),
+    assetVersion: m.assetVersion == null ? null : String(m.assetVersion),
+    releaseStatus: m.releaseStatus == null ? null : String(m.releaseStatus),
     backend: m.backend == null ? null : String(m.backend),
     precision: m.precision == null ? null : String(m.precision),
+    executionMode: m.executionMode == null ? null : m.executionMode,
+    prngVersion: m.prngVersion == null ? null : String(m.prngVersion),
+    hashSchemaVersion: hashVer,
     userAgent: m.userAgent == null ? null : String(m.userAgent),
     device: m.device == null ? null : m.device,
     cancelled: m.cancelled === true,
+    annotations: m.annotations == null ? null : m.annotations,
     notes: m.notes == null ? null : String(m.notes),
   };
   if (m.extensions !== undefined) out.extensions = m.extensions;

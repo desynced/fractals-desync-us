@@ -21,6 +21,8 @@ import {
   buildBenchmarkLatex,
   summarizeBenchmarkResults,
   formatBenchmarkSummary,
+  CLOCK_RESOLUTION_SOURCES,
+  estimateFrameClockResolution,
   estimateFrameClockResolutionMs,
   isSubResolutionTiming,
   formatFrameMsUi,
@@ -489,4 +491,54 @@ console.log("PASS test_benchmarks.mjs: presets, P50/P95/P99, timer query telemet
   assert.equal(r1.resolvedMedianFrameMs, 0.5, "resolvable median stays numeric");
   assert.equal(r1.frameClockTimingQuality.medianStatus, "OK");
   console.log("PASS P0 timing provenance: quantileMethod, clockSource, rawSamples, resolved-vs-raw censoring verified");
+}
+
+// B11: Structured frame clock resolution (4 sources), discarded observations, and sub-0.005 ms formatting
+{
+  assert.deepEqual(
+    CLOCK_RESOLUTION_SOURCES,
+    ["MEASURED", "EXPLICIT_OVERRIDE", "ASSUMED_FALLBACK", "UNRESOLVED"]
+  );
+
+  // EXPLICIT_OVERRIDE
+  const expRes = estimateFrameClockResolution([0.1, 0.2], { explicitResolutionMs: 0.05 });
+  assert.equal(expRes.source, "EXPLICIT_OVERRIDE");
+  assert.equal(expRes.resolutionMs, 0.05);
+  assert.equal(expRes.observedTicks, 0);
+
+  // MEASURED from samples + discarded invalid observations
+  const measRes = estimateFrameClockResolution([NaN, -1, Infinity, "bad", 0, 0.02, 0.05], { probeClock: false });
+  assert.equal(measRes.source, "MEASURED");
+  assert.equal(measRes.resolutionMs, 0.02);
+  assert.equal(measRes.observedTicks, 2);
+  assert.equal(measRes.discardedObservations, 4);
+
+  // ASSUMED_FALLBACK when no positive ticks observed and fallback allowed
+  const fbRes = estimateFrameClockResolution([0, 0, NaN], { probeClock: false });
+  assert.equal(fbRes.source, "ASSUMED_FALLBACK");
+  assert.equal(fbRes.resolutionMs, 0.005);
+  assert.equal(fbRes.observedTicks, 0);
+  assert.equal(fbRes.discardedObservations, 1);
+
+  // UNRESOLVED when no positive ticks observed and allowFallback is false
+  const unres = estimateFrameClockResolution([0, -2], { probeClock: false, allowFallback: false });
+  assert.equal(unres.source, "UNRESOLVED");
+  assert.equal(unres.resolutionMs, null);
+  assert.equal(unres.observedTicks, 0);
+  assert.equal(unres.discardedObservations, 1);
+
+  // computeTimingStats tracks discardedSamples / invalidObservations
+  const statsWithBad = computeTimingStats([1.0, NaN, -0.5, Infinity, "x", 2.0]);
+  assert.equal(statsWithBad.count, 2);
+  assert.equal(statsWithBad.discardedSamples, 4);
+  assert.equal(statsWithBad.invalidObservations, 4);
+
+  // Valid resolved sub-0.005 ms value NEVER rounds to "0.00" in UI or LaTeX
+  assert.equal(formatFrameMsUi(0.0025, 0.001, 0.002), "0.0025");
+  assert.equal(formatFrameMsLatex(0.0025, 0.001, 0.002), "0.0025");
+  assert.notEqual(formatFrameMsUi(0.0025, 0.001, 0.002), "0.00");
+  assert.equal(formatFrameMsUi(0.00005, 0.00001, 0.00005), "<0.0001");
+  assert.equal(formatFrameMsLatex(0.00005, 0.00001, 0.00005), "\\textless{}0.0001");
+
+  console.log("PASS B11 structured frame clock resolution, discarded observations & sub-0.005 ms formatting verified");
 }

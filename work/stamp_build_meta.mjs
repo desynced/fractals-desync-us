@@ -101,22 +101,34 @@ function resolveReleaseStatus(branch) {
   return branch === "main" ? "release" : "preview";
 }
 
-function resolveVersionDoi(releaseStatus, version, manifest) {
+function resolveVersionDoi(releaseStatus, version, manifest, currentCommit) {
   const explicit = readArgValue("--version-doi");
   if (explicit === undefined) return null;
   const trimmed = String(explicit || "").trim();
   if (!trimmed || trimmed.toLowerCase() === "null") return null;
+  const rec = manifest && manifest.versions ? manifest.versions[version] : null;
+  const normalizedCommit = typeof currentCommit === "string" ? currentCommit.trim().toLowerCase() : "";
   if (trimmed.toLowerCase() === "manifest") {
     // Preview builds never masquerade as archived releases.
     if (releaseStatus !== "release") return null;
-    const rec = manifest && manifest.versions ? manifest.versions[version] : null;
-    return rec && typeof rec.versionDoi === "string" ? rec.versionDoi : null;
+    if (!rec || typeof rec.versionDoi !== "string" || typeof rec.commit !== "string") return null;
+    // B12: Bind archived version DOI strictly to commit agreement.
+    if (!normalizedCommit || rec.commit.toLowerCase() !== normalizedCommit) {
+      if (hasFlag("--strict-doi")) {
+        fail("version DOI commit mismatch for " + version + ": manifest has " + rec.commit + ", current commit is " + (currentCommit || "null"));
+      }
+      return null;
+    }
+    return rec.versionDoi;
   }
   if (!DOI_RE.test(trimmed)) {
     fail("--version-doi must be a valid DOI (10.xxxx/...), manifest, or null, got " + trimmed);
   }
   if (releaseStatus !== "release") {
     fail("--version-doi cannot be set on a preview build; preview must keep versionDoi null");
+  }
+  if (rec && typeof rec.commit === "string" && normalizedCommit && rec.commit.toLowerCase() !== normalizedCommit) {
+    fail("explicit --version-doi commit mismatch for " + version + ": manifest has " + rec.commit + ", current commit is " + currentCommit);
   }
   return trimmed;
 }
@@ -152,18 +164,39 @@ function check() {
   if (meta.version !== RELEASE_VERSION) fail("build-meta version must be " + RELEASE_VERSION + ", got " + meta.version);
   if (meta.conceptDoi !== CONCEPT_DOI) fail("build-meta conceptDoi must be " + CONCEPT_DOI + ", got " + meta.conceptDoi);
   if (!("versionDoi" in meta)) fail("build-meta versionDoi field missing");
+  if (meta.versionDoi !== null) {
+    if (typeof meta.versionDoi !== "string" || !DOI_RE.test(meta.versionDoi)) {
+      fail("build-meta versionDoi must be null or a valid DOI, got " + String(meta.versionDoi));
+    }
+    if (meta.releaseStatus !== "release") {
+      fail("build-meta versionDoi requires releaseStatus release");
+    }
+    const rec = manifest.versions[meta.version];
+    if (!rec || rec.versionDoi !== meta.versionDoi) {
+      fail("build-meta versionDoi does not match manifest record for version " + meta.version);
+    }
+    if (typeof commit !== "string" || rec.commit.toLowerCase() !== commit.toLowerCase()) {
+      fail("build-meta versionDoi requires commit agreement with manifest commit " + rec.commit);
+    }
+  }
   console.log("PASS stamp check asset " + expect + " commit " + String(commit) + " manifestVersions " + Object.keys(manifest.versions).length);
 }
 
 function stamp() {
   const meta = JSON.parse(readFileSync(META, "utf8"));
   const manifest = loadDoiManifest();
-  const sha = git(["rev-parse", "HEAD"]);
+  const dryRun = hasFlag("--dry-run");
+  const commitOverride = readArgValue("--commit");
+  if (commitOverride !== undefined) {
+    if (!dryRun) fail("--commit override is only permitted with --dry-run");
+    if (!/^[0-9a-f]{40}$/i.test(commitOverride)) fail("--commit must be a 40-char hex SHA, got " + commitOverride);
+  }
+  const sha = commitOverride || git(["rev-parse", "HEAD"]);
   const branch = git(["rev-parse", "--abbrev-ref", "HEAD"]);
   if (!sha) fail("git rev-parse HEAD unavailable");
   const version = readArgValue("--version") || RELEASE_VERSION;
   const releaseStatus = resolveReleaseStatus(branch);
-  const versionDoi = resolveVersionDoi(releaseStatus, version, manifest);
+  const versionDoi = resolveVersionDoi(releaseStatus, version, manifest, sha);
   meta.commit = sha;
   meta.gitCommit = sha;
   meta.branch = branch;
@@ -173,7 +206,7 @@ function stamp() {
   meta.version = version;
   meta.conceptDoi = CONCEPT_DOI;
   meta.versionDoi = versionDoi;
-  if (hasFlag("--dry-run")) {
+  if (dryRun) {
     console.log(JSON.stringify(meta));
     return;
   }
@@ -184,4 +217,4 @@ function stamp() {
 const arg = process.argv[2] || "--check";
 if (arg === "--check") check();
 else if (arg === "--stamp") stamp();
-else fail("usage: node work/stamp_build_meta.mjs --check|--stamp [--release-status preview|release] [--version-doi <doi|manifest|null>] [--version <semver>] [--dry-run]");
+else fail("usage: node work/stamp_build_meta.mjs --check|--stamp [--release-status preview|release] [--version-doi <doi|manifest|null>] [--version <semver>] [--strict-doi] [--commit <sha> --dry-run] [--dry-run]");

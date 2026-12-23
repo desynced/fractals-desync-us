@@ -1,5 +1,5 @@
 /* Browser ES module Web Worker entrypoint and main-thread client for
- * experiment runs (Packet P1b).
+ * experiment runs (Packet P1b + H2).
  *
  * Worker side (only active inside a WorkerGlobalScope):
  *   in:  { type: "run", runId, recipe, options }
@@ -10,10 +10,10 @@
  *
  * Client side: createExperimentWorkerClient() wraps a module Worker with a
  * monotonically increasing runId generation guard (messages from any runId
- * other than the active one are ignored), AbortSignal support, and explicit
- * Worker termination on cancel / dispose so no worker leaks. When Worker is
- * unavailable (Node, or blocked by CSP) and fallbackInline is true, runs
- * execute inline on the calling thread with the same Promise contract.
+ * other than the active one are ignored), independent settle-once completion
+ * records per run, clean superseded inline run settlement, AbortSignal
+ * cleanup regardless of generation, guarded postMessage(), and explicit Worker
+ * termination on cancel / dispose so no worker leaks.
  * Pure ES module. Bare relative imports only. Plain ASCII.
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
@@ -23,10 +23,18 @@ import { computeDeterministicResultHash } from "./provenance.js";
 
 /* INCOMPLETE report for a run whose worker was terminated by cancel(). The
  * terminated worker cannot return its partial samples, so the report carries
- * zero samples and an explanatory warning; resultHash is recomputed.
+ * zero samples and an explanatory warning while preserving the run's
+ * authoritative provenance fields; resultHash is recomputed.
  */
-async function buildCancelledReport(recipe) {
-  const rep = await runExperiment(recipe, { signal: abortedSignalStatic(), throwOnInvalidRecipe: false });
+async function buildCancelledReport(recipe, provenanceOpts = {}) {
+  const rep = await runExperiment(recipe, {
+    signal: abortedSignalStatic(),
+    throwOnInvalidRecipe: false,
+    executionMode: provenanceOpts.executionMode || "worker",
+    runtimeProvenance: provenanceOpts.runtimeProvenance,
+    annotations: provenanceOpts.annotations,
+    manifest: provenanceOpts.manifest,
+  });
   if (rep && rep.ok === false) {
     const e = new Error("invalid experiment recipe");
     e.errors = rep.errors;
@@ -68,13 +76,24 @@ if (IN_WORKER) {
     const controller = new AbortController();
     controllers.set(runId, controller);
     const opts = Object.assign({}, msg.options || {}, {
+      executionMode: "worker",
       signal: controller.signal,
-      onProgress: (progress) => self.postMessage({ type: "progress", runId, progress }),
+      onProgress: (progress) => {
+        try { self.postMessage({ type: "progress", runId, progress }); } catch (_) { /* ignore */ }
+      },
     });
     runExperiment(msg.recipe, opts).then(
       (report) => {
         controllers.delete(runId);
-        self.postMessage({ type: "result", runId, report });
+        try {
+          self.postMessage({ type: "result", runId, report });
+        } catch (err) {
+          self.postMessage({
+            type: "error",
+            runId,
+            message: "worker result serialization failed: " + String(err && err.message ? err.message : err),
+          });
+        }
       },
       (err) => {
         controllers.delete(runId);
@@ -93,6 +112,15 @@ export function isWorkerScope() {
   return IN_WORKER;
 }
 
+function extractProvenanceOptions(runOptions, mode) {
+  const opts = runOptions && typeof runOptions === "object" ? runOptions : {};
+  const out = { executionMode: mode };
+  if (opts.runtimeProvenance !== undefined) out.runtimeProvenance = opts.runtimeProvenance;
+  if (opts.annotations !== undefined) out.annotations = opts.annotations;
+  if (opts.manifest !== undefined) out.manifest = opts.manifest;
+  return out;
+}
+
 /* Create a client. Options:
  *   workerUrl       URL of this module (default: ./worker.js next to this file)
  *   fallbackInline  run inline when Worker cannot be constructed (default true)
@@ -103,7 +131,7 @@ export function createExperimentWorkerClient(options = {}) {
   const workerUrl = options.workerUrl || new URL("./worker.js", import.meta.url).href;
   let worker = null;
   let nextRunId = 0;
-  let active = null; // { runId, resolve, reject, onProgress, detachAbort, inlineController, mode }
+  let active = null; // independent completion record for the current generation
   let disposed = false;
   let staleMessages = 0;
 
@@ -114,13 +142,34 @@ export function createExperimentWorkerClient(options = {}) {
     }
   }
 
-  function settleActive(kind, value) {
-    const a = active;
-    if (!a) return;
-    active = null;
-    if (a.detachAbort) a.detachAbort();
-    if (kind === "resolve") a.resolve(value);
-    else a.reject(value);
+  /* Create an independent completion record settled at most once. Always
+   * cleans up its abort listener regardless of whether it is still the active
+   * generation, and clears active only if it owns active.
+   */
+  function createRunRecord(runId, resolve, reject, mode, recipe, runOptions) {
+    const rec = {
+      runId,
+      mode,
+      recipe,
+      provenanceOpts: extractProvenanceOptions(runOptions, mode),
+      onProgress: typeof runOptions.onProgress === "function" ? runOptions.onProgress : null,
+      detachAbort: null,
+      inlineController: null,
+      settled: false,
+      settle(kind, value) {
+        if (rec.settled) return;
+        rec.settled = true;
+        if (rec.detachAbort) {
+          const detach = rec.detachAbort;
+          rec.detachAbort = null;
+          try { detach(); } catch (_) { /* ignore */ }
+        }
+        if (active === rec) active = null;
+        if (kind === "resolve") resolve(value);
+        else reject(value);
+      },
+    };
+    return rec;
   }
 
   function handleMessage(data) {
@@ -129,21 +178,21 @@ export function createExperimentWorkerClient(options = {}) {
       staleMessages++;
       return;
     }
+    const rec = active;
     if (data.type === "progress") {
-      if (active.onProgress) {
-        try { active.onProgress(data.progress); } catch (_) { /* ignore */ }
+      if (rec.onProgress) {
+        try { rec.onProgress(data.progress); } catch (_) { /* ignore */ }
       }
       return;
     }
     if (data.type === "result") {
-      const rep = data.report;
-      settleActive("resolve", rep);
+      rec.settle("resolve", data.report);
       return;
     }
     if (data.type === "error") {
       const e = new Error(data.message || "experiment worker error");
       if (data.errors) e.errors = data.errors;
-      settleActive("reject", e);
+      rec.settle("reject", e);
     }
   }
 
@@ -162,7 +211,7 @@ export function createExperimentWorkerClient(options = {}) {
       worker.onmessage = (ev) => handleMessage(ev && ev.data);
       worker.onerror = (ev) => {
         if (active && active.mode === "worker") {
-          settleActive("reject", new Error("experiment worker failed: " + String((ev && ev.message) || "unknown")));
+          active.settle("reject", new Error("experiment worker failed: " + String((ev && ev.message) || "unknown")));
         }
         terminateWorker();
       };
@@ -170,79 +219,104 @@ export function createExperimentWorkerClient(options = {}) {
     return worker;
   }
 
+  /* Cancel a specific run record. In worker mode the worker is terminated and
+   * the record settles with a provenance-preserving INCOMPLETE report. In
+   * inline mode the record's AbortController is aborted and active is detached
+   * if it matches, letting the inline runExperiment() Promise settle the
+   * record cleanly without hanging.
+   */
+  function cancelRecord(rec) {
+    if (!rec || rec.settled) return false;
+    if (rec.mode === "worker") {
+      try { worker && worker.postMessage({ type: "cancel", runId: rec.runId }); } catch (_) { /* ignore */ }
+      terminateWorker();
+      if (active === rec) active = null;
+      if (rec.detachAbort) {
+        const detach = rec.detachAbort;
+        rec.detachAbort = null;
+        try { detach(); } catch (_) { /* ignore */ }
+      }
+      buildCancelledReport(rec.recipe, rec.provenanceOpts).then(
+        (rep) => rec.settle("resolve", rep),
+        (err) => rec.settle("reject", err),
+      );
+      return true;
+    }
+    // Inline mode: detach active so a superseding run can take over while
+    // letting this record's own runExperiment() Promise settle it cleanly.
+    if (active === rec) active = null;
+    if (rec.inlineController && !rec.inlineController.signal.aborted) {
+      rec.inlineController.abort();
+    }
+    return true;
+  }
+
   function run(recipe, runOptions = {}) {
     if (disposed) return Promise.reject(new Error("experiment worker client is disposed"));
-    if (active) cancel();
+    if (active) cancelRecord(active);
     const runId = ++nextRunId;
     return new Promise((resolve, reject) => {
       const w = ensureWorker();
-      const entry = {
-        runId, resolve, reject,
-        onProgress: typeof runOptions.onProgress === "function" ? runOptions.onProgress : null,
-        detachAbort: null,
-        inlineController: null,
-        mode: w ? "worker" : "inline",
-        recipe,
-      };
-      active = entry;
+      const mode = w ? "worker" : "inline";
+      const rec = createRunRecord(runId, resolve, reject, mode, recipe, runOptions);
+      active = rec;
+
       const sig = runOptions.signal || null;
       if (sig) {
         if (sig.aborted) {
           // Defer so the Promise is returned before cancellation settles.
-          setTimeout(() => { if (active === entry) cancel(); }, 0);
+          setTimeout(() => { if (!rec.settled) cancelRecord(rec); }, 0);
         } else {
-          const onAbort = () => { if (active === entry) cancel(); };
+          const onAbort = () => { if (!rec.settled) cancelRecord(rec); };
           sig.addEventListener("abort", onAbort, { once: true });
-          entry.detachAbort = () => sig.removeEventListener("abort", onAbort);
+          rec.detachAbort = () => sig.removeEventListener("abort", onAbort);
         }
       }
+
       if (w) {
-        const fwd = {};
+        const fwd = { executionMode: "worker" };
         if (runOptions.chunkSize !== undefined) fwd.chunkSize = runOptions.chunkSize;
+        if (runOptions.sliceBudgetMs !== undefined) fwd.sliceBudgetMs = runOptions.sliceBudgetMs;
+        if (runOptions.maxEstimatedMemoryBytes !== undefined) fwd.maxEstimatedMemoryBytes = runOptions.maxEstimatedMemoryBytes;
         if (runOptions.sampleOrder !== undefined) fwd.sampleOrder = runOptions.sampleOrder;
+        if (runOptions.runtimeProvenance !== undefined) fwd.runtimeProvenance = runOptions.runtimeProvenance;
+        if (runOptions.annotations !== undefined) fwd.annotations = runOptions.annotations;
         if (runOptions.manifest !== undefined) fwd.manifest = runOptions.manifest;
-        w.postMessage({ type: "run", runId, recipe, options: fwd });
+        try {
+          w.postMessage({ type: "run", runId, recipe, options: fwd });
+        } catch (err) {
+          rec.settle("reject", err);
+        }
         return;
       }
+
       if (!fallbackInline) {
-        settleActive("reject", new Error("Worker is unavailable and inline fallback is disabled"));
+        rec.settle("reject", new Error("Worker is unavailable and inline fallback is disabled"));
         return;
       }
+
       const controller = new AbortController();
-      entry.inlineController = controller;
-      runExperiment(recipe, Object.assign({}, runOptions, { signal: controller.signal })).then(
-        (report) => { if (active === entry) settleActive("resolve", report); },
-        (err) => { if (active === entry) settleActive("reject", err); },
+      rec.inlineController = controller;
+      const inlineOpts = Object.assign({}, runOptions, {
+        executionMode: "inline",
+        signal: controller.signal,
+        onProgress: rec.onProgress
+          ? (p) => { if (active === rec && !rec.settled) rec.onProgress(p); }
+          : undefined,
+      });
+      runExperiment(recipe, inlineOpts).then(
+        (report) => rec.settle("resolve", report),
+        (err) => rec.settle("reject", err),
       );
     });
   }
 
-  /* Cancel the active run. In worker mode the worker is terminated (the only
-   * way to guarantee a synchronous stop regardless of kernel progress) and
-   * the run Promise resolves with an INCOMPLETE report carrying zero partial
-   * samples from the terminated worker. In inline mode the run's own
-   * AbortController is aborted and the runner returns its partial INCOMPLETE
-   * report.
-   */
   function cancel() {
-    const a = active;
-    if (!a) {
+    if (!active) {
       terminateWorker();
       return false;
     }
-    if (a.mode === "worker") {
-      try { worker && worker.postMessage({ type: "cancel", runId: a.runId }); } catch (_) { /* ignore */ }
-      terminateWorker();
-      active = null;
-      if (a.detachAbort) a.detachAbort();
-      buildCancelledReport(a.recipe).then(
-        (rep) => a.resolve(rep),
-        (err) => a.reject(err),
-      );
-      return true;
-    }
-    if (a.inlineController) a.inlineController.abort();
-    return true;
+    return cancelRecord(active);
   }
 
   function dispose() {

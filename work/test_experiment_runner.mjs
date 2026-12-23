@@ -10,15 +10,16 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
-  runExperiment, getDefaultSmokeRecipe, DEFAULT_SMOKE_RECIPE, expandSweep, ExperimentRecipeError,
+  runExperiment, getDefaultSmokeRecipe, DEFAULT_SMOKE_RECIPE, expandSweep,
+  createSweepIndexer, iterateSweep, preflightExperimentWorkload, ExperimentRecipeError,
 } from "../site/fractals/experiments/runner.js";
 import { createExperimentWorkerClient, isWorkerScope } from "../site/fractals/experiments/worker.js";
 import {
   exportReportJson, exportReportCsv, exportReportLatex, csvEscapeField, NonFiniteExportError,
 } from "../site/fractals/experiments/export.js";
-import { validateExperimentReport } from "../site/fractals/experiments/schema.js";
+import { validateExperimentReport, verifyExperimentReportIntegrity } from "../site/fractals/experiments/schema.js";
 import { computeDeterministicResultHash } from "../site/fractals/experiments/provenance.js";
-import { listResearchExperiments } from "../site/fractals/experiments/registry.js";
+import { listResearchExperiments, listAllExperiments, createDefaultRecipe, getExperimentById } from "../site/fractals/experiments/registry.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CLI = join(ROOT, "cli", "fractals-cli.mjs");
@@ -348,6 +349,153 @@ function cli(args) {
   eq(cli(["--help"]).status, 0, "legacy help");
   eq(cli(["bogus"]).status, 2, "unknown command exit 2");
   eq(cli(["list", "--bogus"]).status, 2, "unknown flag exit 2");
+}
+
+
+// ------------------------------------------------------------ H2 B04 lazy sweep & memory preflight
+{
+  const axes = [{ name: "a", values: [1, 2, 3] }, { name: "b", values: [10, 20] }];
+  const idx = createSweepIndexer(axes);
+  eq(idx.count, 6, "B04 lazy indexer count");
+  eq(JSON.stringify(idx.at(4).indexTuple), "[2,0]", "B04 lazy indexer tuple");
+  eq(idx.at(4).values.a, 3, "B04 lazy indexer value a");
+  eq(idx.at(4).values.b, 10, "B04 lazy indexer value b");
+  const iterated = Array.from(iterateSweep(axes));
+  eq(JSON.stringify(iterated), JSON.stringify(expandSweep(axes)), "B04 iterateSweep matches expandSweep");
+
+  // Preflight memory ceiling rejects oversized workload before execution
+  const r = getDefaultSmokeRecipe();
+  const soft = await runExperiment(r, { throwOnInvalidRecipe: false, maxEstimatedMemoryBytes: 64 });
+  eq(soft.ok, false, "B04 preflight memory ceiling rejects oversized run");
+  eq(soft.errors[0].code, "MEMORY_BUDGET_EXCEEDED", "B04 memory budget error code");
+
+  // Experiment-specific estimateWorkload hook is respected
+  const customPreflight = preflightExperimentWorkload(
+    { sweepPointCount: 5, replicates: 4 },
+    { estimateWorkload: () => ({ ok: false, code: "CUSTOM_WORKLOAD", reason: "too heavy" }) },
+  );
+  eq(customPreflight.ok, false, "B04 custom estimateWorkload rejection");
+  eq(customPreflight.code, "CUSTOM_WORKLOAD", "B04 custom workload code");
+}
+
+// ------------------------------------------------------------ H2 B05 final-chunk wall-clock timeout cannot return PASS
+{
+  const r = bigSmokeRecipe();
+  r.replicates = 200; // 8000 samples
+  r.budget = { maxSamples: 100000, maxWallMs: 1 };
+  const rep = await runExperiment(r, { chunkSize: 10000, sliceBudgetMs: 1000 });
+  eq(rep.status, "INCOMPLETE", "B05 wall-clock timeout returns INCOMPLETE, never PASS");
+  ok(rep.status !== "PASS", "B05 timed-out run cannot be PASS");
+  ok(rep.warnings.some((w) => w.includes("maxWallMs")), "B05 timeout warning recorded");
+  ok(verifyExperimentReportIntegrity(rep).ok, "B05 timed-out report passes integrity check");
+}
+
+// ------------------------------------------------------------ H2 B06 worker client: superseded inline settlement & postMessage guard
+{
+  const inline = createExperimentWorkerClient({ fallbackInline: true, workerFactory: () => null });
+  const slow = bigSmokeRecipe();
+  slow.replicates = 200; // 8000 samples
+  slow.budget = { maxSamples: 100000 };
+  const pOld = inline.run(slow, { chunkSize: 32 });
+  const pNew = inline.run(getDefaultSmokeRecipe());
+  const settled = await Promise.allSettled([pOld, pNew]);
+  eq(settled[0].status, "fulfilled", "B06 superseded inline run settles cleanly");
+  eq(settled[0].value.status, "INCOMPLETE", "B06 superseded inline run settles as INCOMPLETE");
+  eq(settled[1].status, "fulfilled", "B06 superseding inline run settles cleanly");
+  eq(settled[1].value.status, "PASS", "B06 superseding inline run returns PASS");
+  inline.dispose();
+
+  // Guard worker.postMessage synchronous exception (e.g. DataCloneError)
+  const throwingClient = createExperimentWorkerClient({
+    workerFactory: () => ({
+      onmessage: null,
+      onerror: null,
+      postMessage() { throw new Error("DataCloneError: simulated non-cloneable payload"); },
+      terminate() {},
+    }),
+  });
+  let postErr = null;
+  try { await throwingClient.run(getDefaultSmokeRecipe()); } catch (e) { postErr = e; }
+  ok(postErr && /DataCloneError/.test(postErr.message), "B06 postMessage throw settles run Promise cleanly");
+  eq(throwingClient.activeRunId, null, "B06 activeRunId cleared after postMessage throw");
+  throwingClient.dispose();
+}
+
+// ------------------------------------------------------------ H2 B07 per-entry default recipes & Section 1.2 plannedPacket alignment
+{
+  const expectedPackets = {
+    "01": "P4", "02": "P4", "03": "P2", "04": "P2", "05": "P4",
+    "06": "P4", "07": "P2", "08": "P4", "09": "P3", "10": "P2",
+    "11": "P3", "12": "P2", "13": "P3", "14": "P3",
+  };
+  for (const exp of listAllExperiments({ includeSmoke: true })) {
+    const rec = createDefaultRecipe(exp.id);
+    eq(rec.experimentId, exp.id, "B07 defaultRecipe id matches " + exp.id);
+    const rep = await runExperiment(rec);
+    ok(verifyExperimentReportIntegrity(rep).ok, "B07 defaultRecipe report passes full integrity for " + exp.id);
+    if (exp.isSmokeFixture) {
+      eq(rep.status, "PASS", "B07 smoke defaultRecipe returns PASS");
+    } else {
+      eq(rep.status, "NOT_IMPLEMENTED", "B07 " + exp.id + " defaultRecipe returns NOT_IMPLEMENTED (not schema error)");
+      eq(rep.completedSamples, 0, "B07 " + exp.id + " computes 0 samples");
+      eq(exp.extensions.plannedPacket, expectedPackets[exp.entryNumber], "B07 " + exp.id + " plannedPacket matches Section 1.2");
+    }
+  }
+  const hqcRecipe = createDefaultRecipe("EXP-11-001");
+  eq(hqcRecipe.backend, "cpu-exact", "B07 HQC default recipe uses cpu-exact");
+  eq(hqcRecipe.precision, "exact", "B07 HQC default recipe uses exact precision");
+  const friRecipe = createDefaultRecipe("EXP-12-001");
+  eq(friRecipe.backend, "cpu-exact", "B07 FRI default recipe uses cpu-exact");
+  eq(friRecipe.precision, "exact", "B07 FRI default recipe uses exact precision");
+}
+
+// ------------------------------------------------------------ H2 B10 authoritative provenance & cancelled worker provenance preservation
+{
+  // Caller annotations cannot overwrite authoritative execution facts
+  const rep = await runExperiment(getDefaultSmokeRecipe(), {
+    executionMode: "inline",
+    runtimeProvenance: { commit: "deadbeef", dirty: false, assetVersion: "v53", releaseStatus: "preview" },
+    annotations: { engineVersion: "forged-999", executionMode: "forged", callerTag: "unit-test" },
+  });
+  eq(rep.manifest.engineVersion, "runner-1", "B10 authoritative engineVersion preserved");
+  eq(rep.manifest.experimentImplementationVersion, "1.0.0", "B10 authoritative implementationVersion present");
+  eq(rep.manifest.executionMode, "inline", "B10 authoritative executionMode preserved");
+  eq(rep.manifest.commit, "deadbeef", "B10 runtimeProvenance commit attached");
+  eq(rep.manifest.dirty, false, "B10 runtimeProvenance dirty attached");
+  eq(rep.manifest.assetVersion, "v53", "B10 runtimeProvenance assetVersion attached");
+  eq(rep.manifest.releaseStatus, "preview", "B10 runtimeProvenance releaseStatus attached");
+  eq(rep.manifest.prngVersion, "splitmix64-pcg32-v1", "B10 prngVersion attached");
+  eq(rep.manifest.hashSchemaVersion, 1, "B10 hashSchemaVersion attached");
+  eq(rep.manifest.annotations.callerTag, "unit-test", "B10 caller annotations stored separately");
+
+  // Cancelled worker report preserves authoritative provenance
+  const fakeWorkerClient = createExperimentWorkerClient({
+    workerFactory: () => ({ onmessage: null, onerror: null, postMessage() {}, terminate() {} }),
+  });
+  const pCancel = fakeWorkerClient.run(getDefaultSmokeRecipe(), {
+    runtimeProvenance: { commit: "cafe0123", assetVersion: "v53", releaseStatus: "preview" },
+    annotations: { note: "cancel-test" },
+  });
+  fakeWorkerClient.cancel();
+  const cRep = await pCancel;
+  eq(cRep.status, "INCOMPLETE", "B10 cancelled worker report is INCOMPLETE");
+  eq(cRep.manifest.executionMode, "worker", "B10 cancelled worker report preserves executionMode worker");
+  eq(cRep.manifest.commit, "cafe0123", "B10 cancelled worker report preserves commit");
+  eq(cRep.manifest.assetVersion, "v53", "B10 cancelled worker report preserves assetVersion");
+  eq(cRep.manifest.annotations.note, "cancel-test", "B10 cancelled worker report preserves annotations");
+  fakeWorkerClient.dispose();
+
+  // CLI run attaches real git commit, dirty boolean, and executionMode cli
+  const cliTmp = mkdtempSync(join(tmpdir(), "p1-h2-cli-"));
+  const cliRecPath = join(cliTmp, "smoke.json");
+  writeFileSync(cliRecPath, JSON.stringify(getDefaultSmokeRecipe()));
+  const cliOut = spawnSync(process.execPath, [CLI, "experiment", "run", "--recipe", cliRecPath], { encoding: "utf8" });
+  eq(cliOut.status, 0, "B10 CLI smoke run exit 0");
+  const cliRep = JSON.parse(cliOut.stdout);
+  eq(cliRep.manifest.executionMode, "cli", "B10 CLI executionMode is cli");
+  ok(typeof cliRep.manifest.commit === "string" && /^[0-9a-f]{40}$/i.test(cliRep.manifest.commit), "B10 CLI commit is real 40-char git SHA");
+  ok(typeof cliRep.manifest.dirty === "boolean", "B10 CLI dirty is boolean");
+  rmSync(cliTmp, { recursive: true, force: true });
 }
 
 rmSync(TMP, { recursive: true, force: true });

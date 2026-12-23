@@ -183,10 +183,10 @@ def run(base_url):
     cli_hash = cli_smoke["resultHash"]
     print("CLI EXP-00-SMOKE resultHash: " + cli_hash)
 
-    research_recipe = default_smoke_recipe()
-    research_recipe["experimentId"] = "EXP-09-001"
-    # Research entries reject unknown (smoke-only) parameters.
-    research_recipe.pop("parameters", None)
+    desc09 = subprocess.run(
+        ["node", str(CLI), "experiments", "describe", "EXP-09-001"],
+        cwd=str(ROOT), capture_output=True, text=True, check=True)
+    research_recipe = json.loads(desc09.stdout)["defaultRecipe"]
     cli_research = cli_run(research_recipe, tmpdir, "research09")
 
     with sync_playwright() as p:

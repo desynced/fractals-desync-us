@@ -190,6 +190,7 @@ export const MATH_SCOPE = {
       "Unimodular basis B(skew) with det(B) = 1 and dual B* = B^{-T}.",
       "Lattice samples B * (z + e) with hashed error scale sigma.",
       "Babai-style rounding uses B^{-1}; dual view uses the Fourier reciprocal lattice.",
+      "Research experiment EXP-07-001 studies exact integer unimodular shears B = B_0 * U (|det U| = 1) with true ambient noise y = B*z + e across coordinate rounding, Babai nearest-plane, Gauss/LLL-reduced Babai, and exact CVP enumeration.",
     ],
     mathml: [
       "<math display=\"block\"><mi>det</mi><mo>(</mo><mi>B</mi><mo>)</mo><mo>=</mo><mn>1</mn><mo>,</mo><mspace width=\"0.8em\"></mspace><msup><mi>B</mi><mo>*</mo></msup><mo>=</mo><msup><mi>B</mi><mrow><mo>&minus;</mo><mi>T</mi></mrow></msup></math>",

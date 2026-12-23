@@ -9,7 +9,7 @@
 
 import { listResearchExperiments, SMOKE_EXPERIMENT, createDefaultRecipe } from "./fractals/experiments/registry.js";
 import { createExperimentWorkerClient, buildSyntheticIncompleteReport, snapshotRecipeForDispatch } from "./fractals/experiments/worker.js";
-import { exportReportJson, exportReportCsv } from "./fractals/experiments/export.js";
+import { exportReportJson, exportReportCsv, exportReportLatex } from "./fractals/experiments/export.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -70,6 +70,36 @@ function renderResearchGrid() {
       dl.appendChild(el("dd", null, rows[j][1]));
     }
     card.appendChild(dl);
+    if (e.implemented) {
+      const box = el("div", {
+        className: "research-live-box",
+        "data-live-experiment": e.id,
+        "data-run-status": "IDLE",
+        "data-result-hash": "",
+      });
+      const row = el("div", { className: "research-actions" });
+      const runB = el("button", { type: "button", "data-exp-run": e.id }, "[ run " + e.id + " ]");
+      const canB = el("button", { type: "button", "data-exp-cancel": e.id, disabled: "" }, "[ cancel ]");
+      const jsB = el("button", { type: "button", "data-exp-json": e.id, disabled: "" }, "[ download json ]");
+      const csB = el("button", { type: "button", "data-exp-csv": e.id, disabled: "" }, "[ download csv ]");
+      const txB = el("button", { type: "button", "data-exp-tex": e.id, disabled: "" }, "[ download tex ]");
+      const pr = el("progress", { "data-exp-progress": e.id, max: "1", value: "0", "aria-label": e.id + " run progress" });
+      const stB = el("span", { className: "research-badge research-badge-idle", "data-exp-status": e.id, role: "status", "aria-live": "polite" }, "IDLE");
+      row.appendChild(runB);
+      row.appendChild(canB);
+      row.appendChild(jsB);
+      row.appendChild(csB);
+      row.appendChild(txB);
+      row.appendChild(pr);
+      row.appendChild(stB);
+      box.appendChild(row);
+      const hLine = el("p", { className: "research-hash" });
+      hLine.appendChild(el("span", { className: "research-label" }, "resultHash "));
+      hLine.appendChild(el("code", { "data-exp-hash": e.id }, "-"));
+      box.appendChild(hLine);
+      box.appendChild(el("p", { className: "research-note", "data-exp-detail": e.id, role: "status", "aria-live": "polite" }, ""));
+      card.appendChild(box);
+    }
     grid.appendChild(card);
   }
   grid.setAttribute("data-count", String(list.length));
@@ -324,6 +354,100 @@ function mountSmokePanel() {
     if (lastReport) downloadText(exportReportCsv(lastReport), lastReport.experimentId + "-results.csv", "text/csv");
   });
 
+  const cardReports = Object.create(null);
+
+  function formatExpSummary(rep) {
+    const s = rep && rep.summary;
+    if (!s || !s.decoders || !s.conditionNumber) return "";
+    const d = s.decoders;
+    const kMin = typeof s.conditionNumber.min === "number" ? s.conditionNumber.min.toFixed(1) : "-";
+    const kMax = typeof s.conditionNumber.max === "number" ? s.conditionNumber.max.toFixed(1) : "-";
+    const f64 = s.pairedDisagreement && s.pairedDisagreement.anyF64VsExact ? s.pairedDisagreement.anyF64VsExact.count : 0;
+    return "recipeHash " + (rep.recipeHash || "-").slice(0, 12) +
+      " | kappaF [" + kMin + ", " + kMax + "]" +
+      " | plantedFail R:" + d.rounding.plantedFailCount + " B:" + d.babai.plantedFailCount +
+      " Red:" + d.reducedBabai.plantedFailCount + " CVP:" + d.exactCvp.plantedFailCount +
+      " | cvpFail R:" + d.rounding.cvpFailCount + " B:" + d.babai.cvpFailCount +
+      " Red:" + d.reducedBabai.cvpFailCount + " CVP:" + d.exactCvp.cvpFailCount +
+      " | f64Disagree:" + f64;
+  }
+
+  function runLiveCard(expId, opts = {}) {
+    const box = document.querySelector('[data-live-experiment="' + expId + '"]');
+    const runB = box ? box.querySelector('[data-exp-run]') : null;
+    const canB = box ? box.querySelector('[data-exp-cancel]') : null;
+    const jsB = box ? box.querySelector('[data-exp-json]') : null;
+    const csB = box ? box.querySelector('[data-exp-csv]') : null;
+    const txB = box ? box.querySelector('[data-exp-tex]') : null;
+    const pr = box ? box.querySelector('[data-exp-progress]') : null;
+    const stB = box ? box.querySelector('[data-exp-status]') : null;
+    const hashC = box ? box.querySelector('[data-exp-hash]') : null;
+    const detP = box ? box.querySelector('[data-exp-detail]') : null;
+    if (runB) runB.disabled = true;
+    if (canB) canB.disabled = false;
+    if (jsB) jsB.disabled = true;
+    if (csB) csB.disabled = true;
+    if (txB) txB.disabled = true;
+    if (stB) { stB.textContent = "RUNNING"; stB.className = "research-badge research-badge-running"; }
+    if (box) box.setAttribute("data-run-status", "RUNNING");
+    if (pr) pr.value = 0;
+    const recipe = opts && opts.recipe ? opts.recipe : createDefaultRecipe(expId);
+    return runRecipe(recipe, opts).then((rep) => {
+      if (runB) runB.disabled = false;
+      if (canB) canB.disabled = true;
+      if (!rep) return rep;
+      cardReports[expId] = rep;
+      const st = rep.status || "FAIL";
+      if (stB) { stB.textContent = st; stB.className = "research-badge research-badge-" + st.toLowerCase().replace(/_/g, "-"); }
+      if (box) {
+        box.setAttribute("data-run-status", st);
+        box.setAttribute("data-result-hash", rep.resultHash || "");
+      }
+      if (hashC) hashC.textContent = rep.resultHash || "-";
+      if (pr) pr.value = rep.sampleCount ? (rep.completedSamples || 0) / rep.sampleCount : 0;
+      if (detP) {
+        const extra = formatExpSummary(rep);
+        detP.textContent = rep.experimentId + ": completed " + (rep.completedSamples || 0) + " / " + (rep.sampleCount || 0) + " samples" + (extra ? ". " + extra : "");
+      }
+      if (jsB) jsB.disabled = false;
+      if (csB) csB.disabled = false;
+      if (txB) txB.disabled = false;
+      return rep;
+    }, (err) => {
+      if (runB) runB.disabled = false;
+      if (canB) canB.disabled = true;
+      if (stB) { stB.textContent = "FAIL"; stB.className = "research-badge research-badge-fail"; }
+      if (box) box.setAttribute("data-run-status", "FAIL");
+      if (detP) detP.textContent = String(err && err.message ? err.message : err);
+      throw err;
+    });
+  }
+
+  const gridEl = $("researchGrid");
+  if (gridEl) {
+    gridEl.addEventListener("click", (ev) => {
+      const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+      if (!btn) return;
+      const runId = btn.getAttribute("data-exp-run");
+      if (runId) { runLiveCard(runId).catch(() => {}); return; }
+      if (btn.getAttribute("data-exp-cancel")) { cancelRun(); return; }
+      const jsId = btn.getAttribute("data-exp-json");
+      if (jsId && cardReports[jsId]) {
+        downloadText(exportReportJson(cardReports[jsId]), jsId + "-report.json", "application/json");
+        return;
+      }
+      const csId = btn.getAttribute("data-exp-csv");
+      if (csId && cardReports[csId]) {
+        downloadText(exportReportCsv(cardReports[csId]), csId + "-results.csv", "text/csv");
+        return;
+      }
+      const txId = btn.getAttribute("data-exp-tex");
+      if (txId && cardReports[txId]) {
+        downloadText(exportReportLatex(cardReports[txId]), txId + "-report.tex", "application/x-tex");
+      }
+    });
+  }
+
   function teardown() {
     seq++;
     running = false;
@@ -331,6 +455,11 @@ function mountSmokePanel() {
       activeRunController.abort();
     }
     activeRunController = null;
+    if (activeRunCleanup) {
+      const prevCleanup = activeRunCleanup;
+      activeRunCleanup = null;
+      try { prevCleanup(); } catch (_) { /* ignore */ }
+    }
     if (client) {
       try { client.dispose(); } catch (_) { /* ignore */ }
     }
@@ -343,9 +472,20 @@ function mountSmokePanel() {
     getStatus: () => status,
     getActiveWorkerCount: () => activeWorkers(),
     getLastReport: () => (lastReport ? JSON.parse(JSON.stringify(lastReport)) : null),
-    getLastExport: (format) => {
+    getLastExport: (fmt) => {
       if (!lastReport) return null;
-      return format === "csv" ? exportReportCsv(lastReport) : exportReportJson(lastReport);
+      if (fmt === "csv") return exportReportCsv(lastReport);
+      if (fmt === "tex") return exportReportLatex(lastReport);
+      return exportReportJson(lastReport);
+    },
+    runExperimentById: (id, opts) => runLiveCard(id, opts),
+    getExperimentReport: (id) => (cardReports[id] ? JSON.parse(JSON.stringify(cardReports[id])) : null),
+    getExperimentExport: (id, fmt) => {
+      const rep = cardReports[id];
+      if (!rep) return null;
+      if (fmt === "csv") return exportReportCsv(rep);
+      if (fmt === "tex") return exportReportLatex(rep);
+      return exportReportJson(rep);
     },
     runSmoke: (o) => runRecipe(
       o && o.recipe ? o.recipe : createDefaultRecipe(SMOKE_EXPERIMENT.id),

@@ -1032,6 +1032,34 @@ console.log("H5 B16/B17 lifecycle, 5-phase injected clock & supervisory timeout:
   ok(preRep2.elapsedMs >= 120, "H6 B21 pre-aborted synthetic elapsedMs from original start >= 120 (got " + preRep2.elapsedMs + ")");
   ok(preRep2.elapsedMs >= 0, "H6 B21 synthetic elapsedMs non-negative");
   preC2.dispose();
+
+  // H6 sign-off fix 1: placeholder commit ("stamped-at-deploy") is NOT treated as authoritative commit provenance.
+  const rPlaceholderOnly = await runExperiment(getDefaultSmokeRecipe(), {
+    runtimeProvenance: { commit: "stamped-at-deploy" },
+  });
+  eq(rPlaceholderOnly.manifest.commitSource, "none", "H6 sign-off: placeholder commitSource is none");
+  eq(rPlaceholderOnly.manifest.provenanceTrust, "unknown", "H6 sign-off: placeholder-only provenanceTrust is unknown");
+  eq(rPlaceholderOnly.manifest.authoritative, false, "H6 sign-off: placeholder-only authoritative is false");
+
+  const rPlaceholderWithMeta = await runExperiment(getDefaultSmokeRecipe(), {
+    runtimeProvenance: { commit: "stamped-at-deploy", assetVersion: "v53", releaseStatus: "preview" },
+  });
+  eq(rPlaceholderWithMeta.manifest.commitSource, "none", "H6 sign-off: placeholder commit with valid metadata still has commitSource none");
+  eq(rPlaceholderWithMeta.manifest.provenanceTrust, "authoritative", "H6 sign-off: valid runtime metadata keeps provenanceTrust authoritative");
+
+  const rValidSha = await runExperiment(getDefaultSmokeRecipe(), {
+    runtimeProvenance: { commit: "0123456789abcdef0123456789abcdef01234567" },
+  });
+  eq(rValidSha.manifest.commitSource, "runtime-provenance", "H6 sign-off: 40-char hex SHA has commitSource runtime-provenance");
+  eq(rValidSha.manifest.provenanceTrust, "authoritative", "H6 sign-off: 40-char hex SHA provenanceTrust authoritative");
+  eq(rValidSha.manifest.authoritative, true, "H6 sign-off: 40-char hex SHA authoritative true");
+
+  // H6 sign-off fix 2: drawer.js dispose() invokes and clears activeRunCleanup.
+  const drawerDisposeSrc = readFileSync(join(ROOT, "site", "fractals", "experiments", "drawer.js"), "utf8");
+  const disposeIdx = drawerDisposeSrc.indexOf("function dispose()");
+  ok(disposeIdx > 0, "H6 sign-off: drawer.js defines dispose()");
+  const disposeBody = drawerDisposeSrc.slice(disposeIdx, disposeIdx + 900);
+  ok(disposeBody.includes("activeRunCleanup"), "H6 sign-off: drawer.js dispose() invokes activeRunCleanup");
 }
 console.log("H6 B19/B20/B21 recipe snapshot, post-validation deadline & provenance: ok");
 

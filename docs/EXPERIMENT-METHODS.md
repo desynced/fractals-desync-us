@@ -4,7 +4,7 @@ Specification for how v1.4 research experiments are described, evidenced, plotte
 
 Companion documents: [EXPERIMENTS.md](EXPERIMENTS.md) (engine, schema, hashes, CLI, drawer, and `/research` reference), [ARCHITECTURE.md](ARCHITECTURE.md), [VERIFICATION.md](VERIFICATION.md), and [ROADMAP.md](ROADMAP.md).
 
-Current status: the engine (Packet P1, hardened in Packet P1-Hardening passes H1 to H3b and Packet P1-Hardening-2 passes H4 to H5 on `v1.4-instrumentation`) is implemented, but none of the 14 research experiments `EXP-01-001` .. `EXP-14-001` is implemented. Each is registered as `NOT_IMPLEMENTED` in `site/fractals/experiments/registry.js`. This document defines what each method card and dataset must contain once its experiment is built. It contains no measured, estimated, or illustrative results.
+Current status: the engine (Packet P1, frozen after H6 on `v1.4-instrumentation`) and the first production research experiment `EXP-07-001` (Entry 07, LWE Lattice Horizon, Packet P2) are `IMPLEMENTED`. The remaining 13 research experiments (`EXP-01-001` .. `EXP-06-001`, `EXP-08-001` .. `EXP-14-001`) remain strictly `NOT_IMPLEMENTED` in `site/fractals/experiments/registry.js`.
 
 All text is plain ASCII.
 
@@ -95,7 +95,7 @@ All 14 are `NOT_IMPLEMENTED`. The status column uses the registry status. The pl
 | `EXP-04-001` | 04 4D Quaternion Julia | `quaternion-julia-4d` | `escape-time-distance` | P2 | `NOT_IMPLEMENTED` |
 | `EXP-05-001` | 05 Apollonian Crystal Tunnel | `apollonian-crystal-tunnel` | `sphere-inversion-geometry` | P4 | `NOT_IMPLEMENTED` |
 | `EXP-06-001` | 06 Hyperbolic H3 Modular Honeycomb | `hyperbolic-modular-honeycomb` | `modular-group-geometry` | P4 | `NOT_IMPLEMENTED` |
-| `EXP-07-001` | 07 LWE Lattice Horizon | `lwe-lattice-horizon` | `lattice-decoding` | P2 | `NOT_IMPLEMENTED` |
+| `EXP-07-001` | 07 LWE Lattice Horizon | `lwe-lattice-horizon` | `lattice-decoding` | P2 | `IMPLEMENTED` |
 | `EXP-08-001` | 08 Delay-Differential Silk Attractor | `delay-differential-silk-attractor` | `delay-embedding-dynamics` | P4 | `NOT_IMPLEMENTED` |
 | `EXP-09-001` | 09 Supersingular Isogeny Expander | `supersingular-isogeny-expander` | `isogeny-graph` | P3 | `NOT_IMPLEMENTED` |
 | `EXP-10-001` | 10 Fricke-Vogt / KKT Quasicrystal Cavity | `fricke-vogt-quasicrystal-cavity` | `trace-map-surface` | P2 | `NOT_IMPLEMENTED` |
@@ -156,11 +156,22 @@ Questions below are quoted from the implementation plan where Section 4 states a
 
 ### EXP-07-001: Basis quality versus exact and approximate CVP decoding
 
-- Status: `NOT_IMPLEMENTED` (planned in P2).
-- Question (phrased from title): how does lattice basis quality affect exact and approximate closest-vector decoding?
-- Scope tag: `lattice-decoding`.
-- Planned independent reference: independent Python / SymPy integer or rational exact CVP oracle (Sage if needed), with a proven complete enumeration radius.
-- Negative controls: wrong row / column orientation, sign, coefficient-rounding mutation, incomplete search bound, tie test.
+- Status: `IMPLEMENTED` (Packet P2, `site/fractals/experiments/entries/exp07_lwe.js`, version `1.0.0`).
+- **1. What is being measured:** Paired decoding accuracy, exact closest-vector (CVP) suboptimality, and IEEE-754 Float64 vs exact BigInt rational numerical disagreement across 4 decoders on controlled low-dimensional integer lattices (`dim in {2, 3, 4}`, `skew in 0..24`, `sigma in [0, 2]`, `baseLattice in {"cubic", "sheared"}`, `noiseDistribution in {"gaussian", "uniform"}`). Explicitly separates all 3 failure categories: (a) `plantedFail` (recovered lattice point != planted point), (b) `cvpFail` (`||y - v_hat||^2 > ||y - v_cvp||^2` in exact rational arithmetic), and (c) `f64Disagree` (`cpu-f64` output != `cpu-exact` output), alongside actual Frobenius condition number `kappa_F(B) = ||B||_F * ||B^-1||_F`, reduced condition number, orthogonality defect, paired algorithm disagreement, and Wilson 95% confidence intervals.
+- **2. Model equation and scope:** Integer unimodular basis change `B = B_0 * U` with `U in GL_d(Z)`, `|det(U)| = 1`, and true ambient-noise LWE / Bounded Distance Decoding target `y = B * z + e` where `e in Q^d` is exact rational noise (Irwin-Hall 12-sum centered Gaussian approximation or uniform). Paired decoders on identical `(B, y)`: (1) basis-coordinate rounding `round(B^-1 y)` (round half toward `+Infinity`), (2) Babai nearest-plane on `B`, (3) Babai nearest-plane after exact Gauss (2D) or exact LLL (`delta = 3/4`, `d >= 3`) reduction, and (4) proven-complete bounded exact CVP sphere enumeration on the reduced basis (lexicographic tie-break, exact squared-distance comparison). Scope tags: `EXACT ALGEBRA` (`cpu-exact`), `NUMERICAL MODEL` (`cpu-f64`). Distinction from Entry 07 visual shader: the live WebGL2 shader in `site/fractals/lwe-lattice-horizon/lwe.js` renders `B * (z + e)` with a real `det(B) = 1` shear for interactive 3D raymarching, whereas `EXP-07-001` implements exact integer unimodular shears and ambient Euclidean noise `y = B * z + e`. Low-dimensional controlled decoding research only; makes no claim to attack ML-KEM or infer production cryptographic security.
+- **3. Independent baseline and reference:** `work/test_exp07_cross_check.py` re-implements SplitMix64/PCG32, exact unimodular shear generation, Gauss-Jordan determinant/inverse, Frobenius condition number, 2D Gauss and 3D LLL (`delta = 3/4`) reduction, rounding/Babai/reduced-Babai, and bounded exact CVP sphere enumeration from first principles in Python stdlib `fractions.Fraction` plus paired `numpy` float64 diagnostics without importing any JavaScript code. Verified: 81 samples across 3 recipes (2D Gauss reference, 3D LLL sheared, high-skew Float64 breakdown), 1853 assertions passing.
+- **4. Recipe and stopping rule:** Default reviewed recipe `work/fixtures/exp07-reference-recipe.json`: `backend: "cpu-exact"`, `precision: "exact"`, `seed: 12345`, `replicates: 4`, `sweep: [{name: "skew", values: [0, 1, 2, 4]}, {name: "sigma", values: [0, 0.15, 0.35]}]`, `parameters: {dim: 2, noiseDistribution: "gaussian", plantedBound: 3, baseLattice: "cubic"}` (48 samples; preflight limit 20,000 samples, `maxWallMs: 120000`). Deterministic stopping rule: complete all 48 paired samples or terminate `INCOMPLETE` on abort/deadline.
+- **5. Verified reference result (48 samples, default recipe):** `status: PASS`, `recipeHash: fcdfd6af9c756b79145a749eb22280ce2cc52bc31574a033ee254c9a34c2f109`, `resultHash: 23fef3afd3479223fa6dfd62584a3067f3d9c1e0d9d925179d907b59b460aca7` (browser Web Worker == Node CLI bit-for-bit). `kappa_F` range `[2, 2207]`, `reducedKappaF` range `[2, 2]`. Failure counts: rounding `plantedFail: 18/48`, `cvpFail: 15/48`; Babai `plantedFail: 18/48`, `cvpFail: 15/48`; reduced-Babai `plantedFail: 8/48`, `cvpFail: 0/48`; exact CVP `plantedFail: 8/48`, `cvpFail: 0/48` (all 8 planted failures are Voronoi boundary crossings under noise). On the controlled high-skew recipe (`skew: [16, 20]`, `kappa_F` up to `5.24e16`), `anyF64VsExact > 0` isolates Category (c) Float64 numerical disagreement while `cpu-exact` remains exact.
+- **6. Controls and limitations:** Positive controls: `sigma = 0` exact recovery across all 4 decoders (`approxRatio: null` when `cvpDist = 0`), exact `kappa_F(I_d) = d`, classic upper-triangular skew fixture where Babai strictly beats coordinate rounding, exact tie-break fixture `y = (1/2, 1/2)` on `Z^2`, and brute-force box search verification of exact CVP on 2D/3D non-cubic lattices. Negative controls / fault injection in `work/test_exp07_lwe.mjs`: tampered failure count, tampered `kappaF`, forged sample seed, tampered Wilson CI, out-of-range `dim`/`skew`, unknown sweep axis, and excessive workload rejection. Limitations: bounded to `dim in 2..4` and exact rational noise; not a high-dimensional cryptographic benchmark.
+- **7. Artifacts and provenance:** Source `site/fractals/experiments/entries/exp07_lwe.js`, fixture `work/fixtures/exp07-reference-recipe.json`, Node tests `work/test_exp07_lwe.mjs`, Python/NumPy cross-check `work/test_exp07_cross_check.py`. Reports export as JSON, RFC 4180 CRLF CSV, and LaTeX + PGFPlots (`kappaF`) from CLI, Entry 07's `[ experiment ]` drawer, and `/research`.
+- **8. Reproduce this experiment:**
+  ```bash
+  node cli/fractals-cli.mjs experiment run --recipe work/fixtures/exp07-reference-recipe.json --out exp07-report.json
+  node cli/fractals-cli.mjs experiment validate exp07-report.json
+  node cli/fractals-cli.mjs experiment export exp07-report.json --format tex --out exp07-report.tex
+  node work/test_exp07_lwe.mjs
+  python3 work/test_exp07_cross_check.py
+  ```
 
 ### EXP-08-001: Delay history and numerical convergence
 

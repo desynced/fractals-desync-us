@@ -310,7 +310,8 @@ function buildAuthoritativeManifest(report, options, exp, t0, startedAt, finishe
   // { commit: null, assetVersion: null, ... }, which must NOT be treated as
   // authoritative provenance.
   const isNonEmptyString = (v) => typeof v === "string" && v.trim().length > 0;
-  const hasRuntimeCommit = isNonEmptyString(runtimeProv.commit);
+  const isFullGitSha = (v) => typeof v === "string" && /^[0-9a-f]{40}$/i.test(v.trim());
+  const hasRuntimeCommit = isFullGitSha(runtimeProv.commit);
   const hasRuntimeDirty = typeof runtimeProv.dirty === "boolean";
   const callerCommitValid = isNonEmptyString(manifestMeta.commit);
   const callerDirtyValid = typeof manifestMeta.dirty === "boolean";
@@ -320,7 +321,9 @@ function buildAuthoritativeManifest(report, options, exp, t0, startedAt, finishe
     || isNonEmptyString(runtimeProv.assetVersion) || isNonEmptyString(runtimeProv.releaseStatus)
     || isNonEmptyString(runtimeProv.build);
 
-  const commit = hasRuntimeCommit ? runtimeProv.commit : (callerCommitValid ? manifestMeta.commit : null);
+  const commit = hasRuntimeCommit
+    ? runtimeProv.commit.trim()
+    : (callerCommitValid ? manifestMeta.commit : (isNonEmptyString(runtimeProv.commit) ? runtimeProv.commit.trim() : null));
   const dirty = hasRuntimeDirty ? runtimeProv.dirty : (callerDirtyValid ? manifestMeta.dirty : null);
   const assetVersion = runtimeProv.assetVersion !== undefined ? runtimeProv.assetVersion : (manifestMeta.assetVersion !== undefined ? manifestMeta.assetVersion : null);
   const releaseStatus = runtimeProv.releaseStatus !== undefined ? runtimeProv.releaseStatus : (manifestMeta.releaseStatus !== undefined ? manifestMeta.releaseStatus : null);

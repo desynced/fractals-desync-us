@@ -331,7 +331,7 @@ EXP-03-001 03 mandelbox-cathedral escape-time-distance NOT_IMPLEMENTED P2 ["cpu-
 EXP-04-001 04 quaternion-julia-4d escape-time-distance NOT_IMPLEMENTED P2 ["cpu-f64","webgl2-f32"]
 EXP-05-001 05 apollonian-crystal-tunnel sphere-inversion-geometry NOT_IMPLEMENTED P4 ["cpu-f64","cpu-mpmath"]
 EXP-06-001 06 hyperbolic-modular-honeycomb modular-group-geometry NOT_IMPLEMENTED P4 ["cpu-f64","cpu-exact"]
-EXP-07-001 07 lwe-lattice-horizon lattice-decoding NOT_IMPLEMENTED P2 ["cpu-f64","cpu-exact"]
+EXP-07-001 07 lwe-lattice-horizon lattice-decoding IMPLEMENTED P2 ["cpu-exact","cpu-f64"]
 EXP-08-001 08 delay-differential-silk-attractor delay-embedding-dynamics NOT_IMPLEMENTED P4 ["cpu-f64"]
 EXP-09-001 09 supersingular-isogeny-expander isogeny-graph NOT_IMPLEMENTED P3 ["cpu-exact","cpu-f64"]
 EXP-10-001 10 fricke-vogt-quasicrystal-cavity trace-map-surface NOT_IMPLEMENTED P2 ["cpu-f64","cpu-mpmath"]
@@ -464,15 +464,20 @@ Verified summary of that run:
 
 These are smoke-fixture engine values, not research measurements. `generatedAt`, `elapsedMs`, and the manifest timestamps change between runs; the hashes do not. The `resultHash` differs from the pre-hardening value `dc7d3a1e...` because the hash now covers the versioned scientific payload with `hashSchemaVersion: 1`.
 
-Running a research experiment is honest about its status. Save the output of the entry's default recipe (for example from `experiments describe EXP-07-001`, the `defaultRecipe` object) as `research-recipe.json`:
+Running the first implemented research experiment (`EXP-07-001`, Entry 07 LWE Lattice Horizon) executes the exact BigInt rational (`cpu-exact`) and paired Float64 (`cpu-f64`) lattice decoding engine on the reviewed reference recipe (`work/fixtures/exp07-reference-recipe.json`, 48 samples):
 
 ```bash
-node cli/fractals-cli.mjs experiment run --recipe research-recipe.json --out research-report.json
+node cli/fractals-cli.mjs experiment run --recipe work/fixtures/exp07-reference-recipe.json --out exp07-report.json
+node cli/fractals-cli.mjs experiment validate exp07-report.json
+node cli/fractals-cli.mjs experiment export exp07-report.json --format json --out exp07-export.json
+node cli/fractals-cli.mjs experiment export exp07-report.json --format csv --out exp07-export.csv
+node cli/fractals-cli.mjs experiment export exp07-report.json --format tex --out exp07-export.tex
+python3 work/test_exp07_cross_check.py
 ```
 
-Verified: exit 0, `status` `NOT_IMPLEMENTED`, `completedSamples` 0, warning `EXP-07-001 is registered but not implemented in this build; no samples were computed.`, summary `{"implemented": false, "plannedPacket": "P2"}`. The default recipes of `EXP-11-001` and `EXP-12-001` (`cpu-exact` / `exact`) likewise returned `NOT_IMPLEMENTED` with 0 completed samples, and all three reports validated.
+Verified: exit 0, `status` `PASS`, `completedSamples` 48, `recipeHash` `fcdfd6af9c756b79145a749eb22280ce2cc52bc31574a033ee254c9a34c2f109`, `resultHash` `23fef3afd3479223fa6dfd62584a3067f3d9c1e0d9d925179d907b59b460aca7`, matching the browser Web Worker run in Entry 07's `[ experiment ]` drawer and on `/research` bit-for-bit. Scope honesty: `EXP-07-001` studies low-dimensional controlled integer lattice decoding (`d in 2..4`) and never claims to attack ML-KEM or infer production cryptographic security.
 
-Reusing the smoke recipe with only `experimentId` changed to `EXP-07-001` is rejected, because research experiments accept no parameters: `invalid experiment recipe: [{"path":"$.parameters.residualAtol","code":"UNKNOWN_PARAMETER","message":"unknown parameter residualAtol"},{"path":"$.parameters.residualRtol","code":"UNKNOWN_PARAMETER","message":"unknown parameter residualRtol"}]`, exit 1.
+Running any of the 13 unimplemented research experiments (for example `EXP-08-001`, `EXP-11-001`, `EXP-12-001`) remains honest: exit 0, `status` `NOT_IMPLEMENTED`, `completedSamples` 0, summary `{"implemented": false, "plannedPacket": ...}`. Reusing the smoke recipe with only `experimentId` changed to an unimplemented experiment is rejected with `UNKNOWN_PARAMETER`.
 
 Invalid recipes fail before any run. A smoke recipe with `"adaptive": {"enabled": true}` printed `invalid experiment recipe: [{"path":"$.adaptive.enabled","code":"ADAPTIVE_NOT_IMPLEMENTED",...}]` and exited 1. A smoke recipe with an extra `"bogus"` key printed `invalid experiment recipe: [{"path":"$.bogus","code":"UNKNOWN_KEY","message":"unknown key bogus"}]` and exited 1. A missing recipe file printed `cannot read recipe <path>: ENOENT` and exited 2.
 

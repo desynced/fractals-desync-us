@@ -20,7 +20,7 @@
 
 import { listResearchExperiments, SMOKE_EXPERIMENT, createDefaultRecipe } from "./registry.js";
 import { createExperimentWorkerClient, buildSyntheticIncompleteReport, snapshotRecipeForDispatch } from "./worker.js";
-import { exportReportJson, exportReportCsv } from "./export.js";
+import { exportReportJson, exportReportCsv, exportReportLatex } from "./export.js";
 
 const SMOKE_PRESET = "smoke";
 const RESEARCH_PRESET = "research";
@@ -174,12 +174,15 @@ export function mountExperimentDrawer(host, opts) {
   cancelBtn.disabled = true;
   const jsonBtn = el("button", { type: "button", className: "btn", id: "experimentJsonBtn" }, "[ download json ]");
   const csvBtn = el("button", { type: "button", className: "btn", id: "experimentCsvBtn" }, "[ download csv ]");
+  const texBtn = el("button", { type: "button", className: "btn", id: "experimentTexBtn" }, "[ download tex ]");
   jsonBtn.disabled = true;
   csvBtn.disabled = true;
+  texBtn.disabled = true;
   actions.appendChild(runBtn);
   actions.appendChild(cancelBtn);
   actions.appendChild(jsonBtn);
   actions.appendChild(csvBtn);
+  actions.appendChild(texBtn);
   panel.appendChild(actions);
 
   const prog = el("progress", { id: "experimentProgress", max: "1", value: "0", "aria-label": "Experiment progress" });
@@ -244,9 +247,14 @@ export function mountExperimentDrawer(host, opts) {
 
   function updateMeta() {
     if (presetSel.value === RESEARCH_PRESET && research) {
-      meta.textContent = research.id + ": scope " + research.scopeTag + "; backends " + research.backends.join(", ") +
-        "; status " + research.status + " (planned packet " + research.extensions.plannedPacket + "). Running it returns an honest " +
-        research.status + " report.";
+      if (research.implemented) {
+        meta.textContent = research.id + ": scope " + research.scopeTag + "; backends " + research.backends.join(", ") +
+          "; status " + research.status + " (live background Worker run enabled).";
+      } else {
+        meta.textContent = research.id + ": scope " + research.scopeTag + "; backends " + research.backends.join(", ") +
+          "; status " + research.status + " (planned packet " + research.extensions.plannedPacket + "). Running it returns an honest " +
+          research.status + " report.";
+      }
     } else {
       meta.textContent = SMOKE_EXPERIMENT.id + ": " + SMOKE_EXPERIMENT.definition.formula +
         ". Engine verification fixture, never listed as a research result.";
@@ -265,6 +273,22 @@ export function mountExperimentDrawer(host, opts) {
     presetSel.disabled = on;
   }
 
+  function formatResearchSummary(rep) {
+    const s = rep && rep.summary;
+    if (!s || !s.decoders || !s.conditionNumber) return "";
+    const d = s.decoders;
+    const kMin = typeof s.conditionNumber.min === "number" ? s.conditionNumber.min.toFixed(1) : "-";
+    const kMax = typeof s.conditionNumber.max === "number" ? s.conditionNumber.max.toFixed(1) : "-";
+    const f64Count = s.pairedDisagreement && s.pairedDisagreement.anyF64VsExact ? s.pairedDisagreement.anyF64VsExact.count : 0;
+    return "recipeHash " + (rep.recipeHash || "-").slice(0, 12) +
+      " | kappaF [" + kMin + ", " + kMax + "]" +
+      " | plantedFail R:" + d.rounding.plantedFailCount + " B:" + d.babai.plantedFailCount +
+      " Red:" + d.reducedBabai.plantedFailCount + " CVP:" + d.exactCvp.plantedFailCount +
+      " | cvpFail R:" + d.rounding.cvpFailCount + " B:" + d.babai.cvpFailCount +
+      " Red:" + d.reducedBabai.cvpFailCount + " CVP:" + d.exactCvp.cvpFailCount +
+      " | f64Disagree:" + f64Count;
+  }
+
   function showReport(rep) {
     lastReport = rep;
     const st = rep && rep.status ? rep.status : "FAIL";
@@ -273,11 +297,14 @@ export function mountExperimentDrawer(host, opts) {
     const parts = [];
     if (rep) {
       parts.push(rep.experimentId + ": completed " + (rep.completedSamples || 0) + " / " + (rep.sampleCount || 0) + " samples");
+      const extra = formatResearchSummary(rep);
+      if (extra) parts.push(extra);
       if (rep.warnings && rep.warnings.length) parts.push(rep.warnings.join(" | "));
     }
     detail.textContent = parts.join(". ");
     jsonBtn.disabled = !rep;
     csvBtn.disabled = !rep;
+    texBtn.disabled = !rep;
     prog.value = rep && rep.sampleCount ? (rep.completedSamples || 0) / rep.sampleCount : (st === "PASS" ? 1 : 0);
     if (st === "NOT_IMPLEMENTED" || st === "UNSUPPORTED") prog.value = 0;
     syncAttrs();
@@ -345,6 +372,7 @@ export function mountExperimentDrawer(host, opts) {
     hashEl.textContent = "-";
     jsonBtn.disabled = true;
     csvBtn.disabled = true;
+    texBtn.disabled = true;
     detail.textContent = "";
     prog.value = 0;
 
@@ -459,6 +487,10 @@ export function mountExperimentDrawer(host, opts) {
     if (!lastReport) return;
     downloadText(exportReportCsv(lastReport), lastReport.experimentId + "-results.csv", "text/csv");
   });
+  listen(texBtn, "click", () => {
+    if (!lastReport) return;
+    downloadText(exportReportLatex(lastReport), lastReport.experimentId + "-report.tex", "application/x-tex");
+  });
 
   // Escape closes the open drawer without leaving the viewer (capture phase
   // runs before the app-level Escape -> index handler).
@@ -480,6 +512,11 @@ export function mountExperimentDrawer(host, opts) {
       activeRunController.abort();
     }
     activeRunController = null;
+    if (activeRunCleanup) {
+      const prevCleanup = activeRunCleanup;
+      activeRunCleanup = null;
+      try { prevCleanup(); } catch (_) { /* ignore */ }
+    }
     if (client) {
       try { client.dispose(); } catch (_) { /* ignore */ }
     }
@@ -509,7 +546,9 @@ export function mountExperimentDrawer(host, opts) {
     getLastReport: () => (lastReport ? JSON.parse(JSON.stringify(lastReport)) : null),
     getLastExport: (format) => {
       if (!lastReport) return null;
-      return format === "csv" ? exportReportCsv(lastReport) : exportReportJson(lastReport);
+      if (format === "csv") return exportReportCsv(lastReport);
+      if (format === "tex") return exportReportLatex(lastReport);
+      return exportReportJson(lastReport);
     },
     setPreset: (name) => {
       presetSel.value = name === RESEARCH_PRESET ? RESEARCH_PRESET : SMOKE_PRESET;

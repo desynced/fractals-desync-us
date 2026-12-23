@@ -307,7 +307,7 @@ def run_all_viewer_presets(browser, base, tmpdir, build_meta, page_errors, conso
     for (exp_id, slug), v in zip(RESEARCH_VIEWERS, verdicts):
         assert v["ok"] and v["hashMatches"], (exp_id, v)
     assert len(collected) == 14, len(collected)
-    print("    PASS all 14 viewer research presets: NOT_IMPLEMENTED, 0 samples, integrity + resultHash verified (%.2fs)"
+    print("    PASS all 14 viewer research presets: IMPLEMENTED, PASS, integrity + resultHash == CLI verified (%.2fs)"
           % (time.perf_counter() - t_start))
     return collected
 
@@ -477,7 +477,7 @@ def run(base_url):
             assert "publicVerifyPass" in exp14_csv and "\r\n" in exp14_csv
             assert "\\begin{tikzpicture}" in exp14_tex
             assert page.evaluate("() => window.fractalsResearch.getExperimentReport('EXP-13-001')")["resultHash"] == cli_exp13["resultHash"]
-            print("    PASS /research: 6 IMPLEMENTED (EXP-07/09/11/12/13/14 PASS, hash==CLI, JSON/CSV/LaTeX, isolated) + 8 NOT_IMPLEMENTED + smoke PASS")
+            print("    PASS /research: all 14 IMPLEMENTED (hash==CLI, JSON/CSV/LaTeX, isolated) + smoke PASS")
 
             # 2. Viewer drawer + browser vs CLI hash parity
             print("2/6 Viewer [ experiment ] drawer + browser/CLI resultHash parity...")

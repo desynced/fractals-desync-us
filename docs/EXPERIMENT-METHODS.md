@@ -85,7 +85,7 @@ Evidence taxonomy from the roadmap (Section 2.1), kept separate from run status:
 
 ## 5. Reference index of the 14 planned experiments
 
-`EXP-07-001` is `IMPLEMENTED` (Packet P2); the remaining 13 entries are `NOT_IMPLEMENTED`. The status column uses the registry status. The planned packet is `extensions.plannedPacket` as stored in `registry.js`, which matches Section 1.2 of the v1.4.0 implementation plan: P2 covers 07, 12, 10, 03, and 04; P3 covers 09, 13, 11, and 14; P4 covers 01, 02, 05, 06, and 08. Each unimplemented entry has a versioned default recipe (`createDefaultRecipe`) that runs to an honest `NOT_IMPLEMENTED` report with zero samples.
+All 14 research experiments (`EXP-01-001` through `EXP-14-001`) plus the deterministic smoke fixture (`EXP-00-SMOKE`) are `IMPLEMENTED` and verified with bit-exact CLI == Chromium == WebKit `resultHash` parity and independent Python provenance cross-checks (`work/py_recipe_provenance.py`). Zero transcendental `Math.*` calls are used in any experiment module (only IEEE-754 `+`, `-`, `*`, `/`, `Math.sqrt`, `Math.abs`, `Math.fround`, and `BigInt` exact arithmetic); in particular, `EXP-02-001` evaluates complex `atanh` via a deterministic fixed-order algebraic/rational/series algorithm cross-checked against BigInt `2^80` fixed-point and Python `cmath.atanh`.
 
 | ID | Entry | Slug | Scope tag (registry) | Planned packet | Status |
 |---|---|---|---|---|---|
@@ -93,12 +93,12 @@ Evidence taxonomy from the roadmap (Section 2.1), kept separate from run status:
 | `EXP-02-001` | 02 Henon-Atanh Bifolium Totem | `henon-atanh-bifolium-totem` | `orbit-dynamics` | P2 | `IMPLEMENTED` |
 | `EXP-03-001` | 03 3D Mandelbox Cathedral | `mandelbox-cathedral` | `escape-time-distance` | P2 | `IMPLEMENTED` |
 | `EXP-04-001` | 04 4D Quaternion Julia | `quaternion-julia-4d` | `escape-time-distance` | P2 | `IMPLEMENTED` |
-| `EXP-05-001` | 05 Apollonian Crystal Tunnel | `apollonian-crystal-tunnel` | `sphere-inversion-geometry` | P4 | `NOT_IMPLEMENTED` |
-| `EXP-06-001` | 06 Hyperbolic H3 Modular Honeycomb | `hyperbolic-modular-honeycomb` | `modular-group-geometry` | P4 | `NOT_IMPLEMENTED` |
+| `EXP-05-001` | 05 Apollonian Crystal Tunnel | `apollonian-crystal-tunnel` | `sphere-inversion-geometry` | P4 | `IMPLEMENTED` |
+| `EXP-06-001` | 06 Hyperbolic H3 Modular Honeycomb | `hyperbolic-modular-honeycomb` | `modular-group-geometry` | P4 | `IMPLEMENTED` |
 | `EXP-07-001` | 07 LWE Lattice Horizon | `lwe-lattice-horizon` | `lattice-decoding` | P2 | `IMPLEMENTED` |
-| `EXP-08-001` | 08 Delay-Differential Silk Attractor | `delay-differential-silk-attractor` | `delay-embedding-dynamics` | P4 | `NOT_IMPLEMENTED` |
+| `EXP-08-001` | 08 Delay-Differential Silk Attractor | `delay-differential-silk-attractor` | `delay-embedding-dynamics` | P4 | `IMPLEMENTED` |
 | `EXP-09-001` | 09 Supersingular Isogeny Expander | `supersingular-isogeny-expander` | `isogeny-graph` | P3 | `IMPLEMENTED` |
-| `EXP-10-001` | 10 Fricke-Vogt / KKT Quasicrystal Cavity | `fricke-vogt-quasicrystal-cavity` | `trace-map-surface` | P2 | `NOT_IMPLEMENTED` |
+| `EXP-10-001` | 10 Fricke-Vogt / KKT Quasicrystal Cavity | `fricke-vogt-quasicrystal-cavity` | `trace-map-surface` | P2 | `IMPLEMENTED` |
 | `EXP-11-001` | 11 HQC / Quasi-Cyclic Syndrome Decoding | `hqc-syndrome-decoding` | `syndrome-decoding` | P3 | `IMPLEMENTED` |
 | `EXP-12-001` | 12 ZK-STARK / FRI Polynomial Folding | `fri-polynomial-folding` | `polynomial-folding` | P2 | `IMPLEMENTED` |
 | `EXP-13-001` | 13 Genus-2 / Superspecial Richelot Isogenies and Humbert Slice | `genus2-richelot-humbert` | `genus2-isogeny-graph` | P3 | `IMPLEMENTED` |
@@ -138,17 +138,17 @@ Questions below are quoted from the implementation plan where Section 4 states a
 - Planned independent reference: independent Python quaternion / matrix implementation with SVD and central differences; literature reference Hart, Sandin, Kauffman, Ray Tracing Deterministic 3-D Fractals (1989).
 - Negative controls: chain-rule mutation replacing `qh + hq` by `2qh`, which must fail on a noncommuting fixture.
 
-### EXP-05-001: Exact oriented sphere packing curvature enumeration
+### EXP-05-001: Exact oriented sphere packing curvature enumeration (Inversive packing invariant drift)
 
-- Status: `NOT_IMPLEMENTED` (planned in P4).
+- Status: `IMPLEMENTED` (P4, `site/fractals/experiments/entries/exp05_apollonian.js`). Compares exact BigInt 3D Soddy-Gossett bend identities `(sum b_i)^2 = 3 * sum b_i^2` and exact replacement involutions `b_k' = (sum_{j!=k} b_j) - b_k` against finite-precision IEEE-754 Float64 and Float32 (`Math.fround`) geometric 3D dual-sphere inversions, measuring curvature and tangency invariant drift across non-backtracking inversion depth; verified by `work/test_exp05_apollonian.mjs` and `work/test_exp05_cross_check.py`. Exact BigInt identities govern the curvature ground truth, while geometric Float64/Float32 inversions model finite-precision viewer approximations.
 - Question (phrased from title): what exact curvature counts and configuration multiplicities does the 3D oriented sphere packing produce under bounded enumeration?
 - Scope tag: `sphere-inversion-geometry`.
 - Planned independent reference: independent exact arithmetic checking the Soddy-Gossett relation, replacement involution, and signed tangency; independent small-depth enumeration. Literature reference Kontorovich (2017).
 - Negative controls: wrong 2D Descartes formula mutation, dropped enclosing sphere.
 
-### EXP-06-001: Exact Picard actions, orbit growth and cusp stability
+### EXP-06-001: Exact Picard actions, orbit growth and cusp stability (PSL(2, Z[i]) group action)
 
-- Status: `NOT_IMPLEMENTED` (planned in P4).
+- Status: `IMPLEMENTED` (P4, `site/fractals/experiments/entries/exp06_picard_h3.js`). Compares exact BigInt `SL(2, Z[i])` / `PSL(2, Z[i])` matrix composition (`det = 1`, conjugated relator `W * R * W^-1 = +-I`) and exact BigInt rational Poincare upper-half-space action / fundamental-domain membership (`|x|<=1/2, |y|<=1/2, x^2+y^2+t^2>=1`) against sequential IEEE-754 Float64 and Float32 (`Math.fround`) group actions to map modular drift and boundary misclassification; verified by `work/test_exp06_picard_h3.mjs` and `work/test_exp06_cross_check.py`.
 - Question (phrased from title): how do exact Picard group actions behave in orbit growth, isometry residual, and cusp sensitivity?
 - Scope tag: `modular-group-geometry`.
 - Planned independent reference: independent exact Gaussian integer composition (Python / Sage), determinant exactly 1, `M` / `-M` equivalence, and high-precision hyperbolic distance comparison.
@@ -173,9 +173,9 @@ Questions below are quoted from the implementation plan where Section 4 states a
   python3 work/test_exp07_cross_check.py
   ```
 
-### EXP-08-001: Delay history and numerical convergence
+### EXP-08-001: Delay history and numerical convergence (Delay-Differential Silk Attractor)
 
-- Status: `NOT_IMPLEMENTED` (planned in P4).
+- Status: `IMPLEMENTED` (P4, `site/fractals/experiments/entries/exp08_dde_silk.js`). Evaluates numerical bifurcation reproducibility of the algebraic-rational Mackey-Glass DDE (`beta=0.2, gamma=0.1, n=10`, exact positive equilibrium `x*=1`, linear Hopf threshold `tau_c ~ 4.708`) under coarse Forward Euler and coarse RK4 step-size discretization compared against a refined RK4 reference integrator (`dtRef = 0.05`, explicitly a high-resolution numerical reference comparison rather than a rigorous enclosure); verified by `work/test_exp08_dde_silk.mjs` and `work/test_exp08_cross_check.py`.
 - Question (phrased from title): how do delay history handling and step refinement affect numerical convergence of the delay-differential model?
 - Scope tag: `delay-embedding-dynamics`.
 - Planned independent reference: independent Python DDE solver (version documented) at increased precision and resolution; analytic constant or linear fixtures. Literature reference Breda et al. on Lyapunov exponents of delay equations.
@@ -200,9 +200,9 @@ Questions below are quoted from the implementation plan where Section 4 states a
   python3 work/test_exp09_cross_check.py
   ```
 
-### EXP-10-001: Independent Fibonacci spectral approximants and trace convergence
+### EXP-10-001: Independent Fibonacci spectral approximants and trace convergence (Fricke-Vogt Surface)
 
-- Status: `NOT_IMPLEMENTED` (planned in P2).
+- Status: `IMPLEMENTED` (P2, `site/fractals/experiments/entries/exp10_fricke_vogt.js`). Verifies exact BigInt rational Fricke-Vogt invariant `I(x,y,z) = x^2 + y^2 + z^2 - x*y*z - 2 = lambda^2 + 2` conservation and exact equality between trace-map iterates and independently computed `2x2` rational transfer-matrix products over the Fibonacci substitution word `W_7` (length 21), comparing exact periodic-approximant spectral membership `|Tr(M_7(E))| <= 2` against finite-time IEEE-754 Float64 and Float32 trace-map escape classifications and invariant drift; verified by `work/test_exp10_fricke_vogt.mjs` and `work/test_exp10_cross_check.py`.
 - Question (phrased from title): do independent Fibonacci spectral approximants and trace computations agree on finite band edges as the order grows?
 - Scope tag: `trace-map-surface`.
 - Planned independent reference: high-precision transfer matrices and independent NumPy eigenvalue / band-edge fixtures; free spectrum `[-2, 2]` for `V = 0`. Literature references Damanik / Gorodetski.
@@ -283,6 +283,28 @@ Questions below are quoted from the implementation plan where Section 4 states a
   node work/test_exp14_uov_mayo.mjs
   python3 work/test_exp14_cross_check.py
   ```
+
+### Verified Reference Hashes (all 15 active experiments)
+
+All 15 active experiments (`EXP-00-SMOKE` plus `EXP-01-001` through `EXP-14-001`) produce bit-exact `recipeHash` and `resultHash` values across Node CLI, Chromium, and WebKit (zero transcendental `Math.*` calls).
+
+| Experiment ID | Samples | `recipeHash` | `resultHash` |
+|---|---:|---|---|
+| `EXP-00-SMOKE` | 20 | `4d922f0c058a661ff0ebc58c26d8b6ea44c6d79af857b3f35276d9a5b0e48889` | `d3050a92c6da3ce00e478c50c86334e5b7cf492055d4ab9100887dee69cd6b5b` |
+| `EXP-01-001` | 24 | `ca25a267fe76d6a3468d39825908e24e0760c724ba0c2b61fc607812fd4a535a` | `8a3a29a905d78ce308be590673799200c6412c7f33eec9cff3b2a865af01dad5` |
+| `EXP-02-001` | 24 | `1d1077b11fcba61751602120e7a8298b80663684378b222daf18533f81893bd0` | `c8be1dcef7d3ae955f66a141bb8077daf8a1f7c7c76479d07f1b856f851548d7` |
+| `EXP-03-001` | 24 | `70004fa5e25d105ae6b490eaa1ebc54d33db118765b6bbd84475eb069fc916d5` | `c3b696e3c10d7025d35fc4ce3ab8c64bd731e4e55960e0a1d8bf24a233f132bf` |
+| `EXP-04-001` | 24 | `8026931e58baa2291f2ab73e8ab306557d5b54e6b4874b2f1c0b74f64f3e4db0` | `459e5c9abc6487b34b66e7b1a738b69ffbf19aaebac2a5cbd5b68a43aeefbc74` |
+| `EXP-05-001` | 24 | `4d727fcd3a336fcee1d73463aeb64f4412222640b7fbf398b81b879cb0af4b93` | `dcad40f5e7d29d3fa1a3ed76ce26d6cead700bc12192fc0303040e692887928c` |
+| `EXP-06-001` | 24 | `01118847f42b72c3df5b2d9e117158db793b9b4caee5f1dcc9d821d14301b0df` | `ca3e0557767127cb0dadc067b90857ef7ae08db82611e887b8fb429390dd7014` |
+| `EXP-07-001` | 48 | `fcdfd6af9c756b79145a749eb22280ce2cc52bc31574a033ee254c9a34c2f109` | `34a2e782dc022437036c96e4e2cd6aa3452f22f47a57d6be7743ee0778b1746a` |
+| `EXP-08-001` | 24 | `33adc62b1e4f42004069689b2caf1a6a302513a99014580fa2d3d8fcb6e86788` | `2f6f18c48cd7da8eaf69974465259c361a58d24f7d9d8516ea582027ee7c7a88` |
+| `EXP-09-001` | 36 | `2695f8d006215c7a7cfb558afd39f07ef6e5f116ef663f1f1805d5f81c088ae2` | `97d254d069700dc66a275bed69fb77a6eb5885af363681a2e017a7451da7d042` |
+| `EXP-10-001` | 24 | `b948fd903f02c718cbaad8b6fc05818c86710060a93da428cf4780a2024dffbc` | `2b6629258e3488deebb454688afe1249340087d1b22dfb24a49574d15fe67bd6` |
+| `EXP-11-001` | 24 | `a28949df17ad39a106eb23782b62741137cf35886abdbb76aa18d4fc8fbe1c5c` | `756119bcd00c6825324a0c136eab3916c2af14e7a7e001a10fc9e53b2edd499d` |
+| `EXP-12-001` | 24 | `776890ae63d2491ce54d6bdd05d527c2efd66f3eb12886a627d9ef40c427da3e` | `54ac12410d5044c3f98ac35637dcee3e75144b47d6ab6fd477b904ee670cb105` |
+| `EXP-13-001` | 36 | `f16b4a9175ae91da094c447f6bd1e965229a0594c62ffad3e352692c063be564` | `13ae96237e645b9cf1b4cb20f707e29f7a310999538c2d6dbc9e60e3d4c248d5` |
+| `EXP-14-001` | 24 | `104ba2176f128f33cfeea7dbf39967b4373a636f775b71329510ba8c5410e469` | `e086cd06c38782edea3450bb6fc121b7c148a29fb391145025e49e65bed294c0` |
 
 ## 6. Baseline dataset catalogue (planned)
 

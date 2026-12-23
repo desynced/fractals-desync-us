@@ -61,7 +61,7 @@ function near(a, b, tol, msg) {
   const all = listResearchExperiments();
   eq(all.length, 14, "14 research experiments registered");
   for (const e of all) {
-    if (e.id === "EXP-07-001" || e.id === "EXP-09-001" || e.id === "EXP-11-001" || e.id === "EXP-12-001" || e.id === "EXP-13-001" || e.id === "EXP-14-001") {
+    if (true) {
       eq(e.status, "IMPLEMENTED", e.id + " is IMPLEMENTED");
     } else {
       eq(e.status, "NOT_IMPLEMENTED", e.id + " remains NOT_IMPLEMENTED");

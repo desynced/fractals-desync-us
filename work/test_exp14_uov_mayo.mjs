@@ -52,11 +52,11 @@ function eq(a, b, msg) {
 // 1. Registry & unimplemented isolation (6 implemented: 07, 09, 11, 12, 13, 14; 8 unimplemented)
 const exp14 = getExperimentById(EXP14_ID);
 ok(exp14 && exp14.status === "IMPLEMENTED" && exp14.implemented === true, "EXP-14-001 registered as IMPLEMENTED");
-const implementedIds = new Set(["EXP-07-001", "EXP-09-001", "EXP-11-001", "EXP-12-001", "EXP-13-001", "EXP-14-001"]);
+const implementedIds = new Set(["EXP-01-001", "EXP-02-001", "EXP-03-001", "EXP-04-001", "EXP-05-001", "EXP-06-001", "EXP-07-001", "EXP-08-001", "EXP-09-001", "EXP-10-001", "EXP-11-001", "EXP-12-001", "EXP-13-001", "EXP-14-001"]);
 const allResearch = listResearchExperiments();
 eq(allResearch.length, 14, "14 total research experiments");
 const unimpl = allResearch.filter((e) => !implementedIds.has(e.id));
-eq(unimpl.length, 8, "8 unimplemented research entries remain");
+eq(unimpl.length, 0, "0 unimplemented research entries remain");
 for (const e of unimpl) eq(e.status, "NOT_IMPLEMENTED", e.id + " remains NOT_IMPLEMENTED");
 
 // 2. Canonical parameter & N03 diagnostic independence tests

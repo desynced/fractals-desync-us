@@ -1,0 +1,6 @@
+name = "fractals_proofs"
+version = "0.1.0"
+defaultTargets = ["FractalsProofs"]
+
+[[lean_lib]]
+name = "FractalsProofs"

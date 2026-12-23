@@ -11,8 +11,8 @@ concurrency:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,8 +21,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install NumPy
-        run: python3 -m pip install --disable-pip-version-check numpy==2.2.3
+      - name: Install NumPy, Matplotlib, and Playwright
+        run: |
+          python3 -m pip install --disable-pip-version-check numpy==2.2.3 matplotlib==3.10.0 playwright
+          python3 -m playwright install --with-deps chromium
       - name: Run JS regression tests
         run: |
           for f in work/test_*.mjs; do
@@ -34,6 +36,12 @@ jobs:
         run: python3 notebooks/verify_reference.py
       - name: Run independent F_p^2 isogeny cross-check
         run: python3 notebooks/fp2_isogeny_crosscheck.py
+      - name: Execute all Jupyter notebooks end-to-end
+        env:
+          MPLBACKEND: Agg
+        run: python3 work/run_notebooks.py
+      - name: Run Playwright WebGL2 GPU + 182-transition + Recipe acceptance suite
+        run: python3 -u work/test_browser_acceptance.py
       - name: Run technical SEO and ASCII checks
         run: python3 work/test_seo.py
       - name: Check offline classroom bundle

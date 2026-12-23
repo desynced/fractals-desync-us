@@ -1,8 +1,31 @@
 /* Printable labs page for fractals.desync.us. Plain ASCII. */
-import { registerServiceWorker } from "/fractals/a11y.js?v=44";
-import { INVARIANTS, runAllInvariants } from "/fractals/invariants.js?v=44";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=52";
+import { INVARIANTS, runAllInvariants } from "/fractals/invariants.js?v=52";
+import { buildBibtex, bibtexOptionsFromMeta, buildLatexBundle, copyTextToClipboard, downloadTextFile, isPinnedCommit } from "/fractals/citation-export.js?v=52";
 
 registerServiceWorker();
+
+let lastResults = null;
+let buildMeta = { assetVersion: "v48", commit: null };
+
+async function loadBuildMeta() {
+  try {
+    const res = await fetch("/build-meta.json", { cache: "no-store" });
+    if (res.ok) {
+      const json = await res.json();
+      if (json && typeof json === "object") {
+        buildMeta = {
+          assetVersion: json.assetVersion || "v48",
+          commit: isPinnedCommit(json.commit) ? json.commit : null,
+          releaseStatus: json.releaseStatus === "release" ? "release" : "preview",
+          version: json.version || null,
+          conceptDoi: json.conceptDoi || null,
+          versionDoi: json.versionDoi || null,
+        };
+      }
+    }
+  } catch (_) {}
+}
 
 const tbody = document.querySelector("#labsResidTable tbody");
 if (tbody) {
@@ -20,7 +43,7 @@ if (tbody) {
 }
 
 function formatResidual(v) {
-  if (v == null || !Number.isFinite(Number(v))) return "-";
+  if (v == null || !Number.isFinite(Number(v))) return "N/A";
   const r = Number(v);
   if (r === 0) return "0";
   if (Math.abs(r) < 1e-3) return r.toExponential(2);
@@ -29,6 +52,7 @@ function formatResidual(v) {
 
 function runLabsChecks() {
   const results = runAllInvariants();
+  lastResults = results;
   let fail = 0;
   results.forEach((r) => {
     const resid = document.querySelector("[data-resid=\"" + r.id + "\"]");
@@ -45,7 +69,53 @@ function runLabsChecks() {
     summary.textContent = fail ? ("FAIL " + fail + " / " + results.length) : ("PASS " + results.length + " / " + results.length);
     summary.className = fail ? "status-fail" : "status-pass";
   }
+  return results;
+}
+
+function setLabsExportStatus(msg) {
+  const el = document.getElementById("labsExportStatus");
+  if (el) el.textContent = msg;
+}
+
+function currentLabsLatex() {
+  const results = lastResults && lastResults.length ? lastResults : runLabsChecks();
+  const invById = {};
+  INVARIANTS.forEach((inv) => { invById[inv.id] = inv; });
+  const enriched = results.map((r) => Object.assign({}, invById[r.id] || {}, r));
+  return buildLatexBundle(enriched, {
+    assetVersion: buildMeta.assetVersion || "v48",
+    commit: buildMeta.commit,
+  });
 }
 
 const btn = document.getElementById("labsRunBtn");
 if (btn) btn.addEventListener("click", runLabsChecks);
+
+const bibBtn = document.getElementById("labsCopyBibtexBtn");
+if (bibBtn) {
+  bibBtn.addEventListener("click", async () => {
+    const ok = await copyTextToClipboard(buildBibtex(bibtexOptionsFromMeta(buildMeta)));
+    setLabsExportStatus(ok ? "Copied BibTeX" : "Clipboard unavailable");
+    announce(ok ? "Copied BibTeX citation" : "Clipboard unavailable");
+  });
+}
+
+const latexBtn = document.getElementById("labsCopyLatexBtn");
+if (latexBtn) {
+  latexBtn.addEventListener("click", async () => {
+    const ok = await copyTextToClipboard(currentLabsLatex());
+    setLabsExportStatus(ok ? "Copied LaTeX / PGFPlots" : "Clipboard unavailable");
+    announce(ok ? "Copied LaTeX and PGFPlots export" : "Clipboard unavailable");
+  });
+}
+
+const dlBtn = document.getElementById("labsDownloadLatexBtn");
+if (dlBtn) {
+  dlBtn.addEventListener("click", () => {
+    downloadTextFile("fractals-labs-pgfplots.tex", currentLabsLatex(), "application/x-tex;charset=utf-8");
+    setLabsExportStatus("Downloaded fractals-labs-pgfplots.tex");
+    announce("Downloaded LaTeX PGFPlots file");
+  });
+}
+
+loadBuildMeta();

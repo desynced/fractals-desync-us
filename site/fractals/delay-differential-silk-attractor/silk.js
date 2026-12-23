@@ -9,13 +9,13 @@
  * and a DEBUG density heatmap complete the viewer.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=44";
-import { createHashState } from "../hash-state.js?v=44";
+import { PANEL_HTML } from "./panel.js?v=52";
+import { createHashState } from "../hash-state.js?v=52";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=44";
+} from "../engine.js?v=52";
 
 export const ATTRACTOR_PRESETS = [
   { name: "Mackey-Glass Silk",       kind: 0, tau: 1.85, gain: 1.00, damp: 1.00, yaw: 0.42, pitch: 0.28, dist: 3.35 },
@@ -300,10 +300,14 @@ function mat4LookAt(eye, target, up) {
 }
 
 function createSim(kind) {
-  const histMax = 4096;
+  // Tighter ODE integration tolerance: Float64 history buffer, continuous
+  // fractional delay interpolation, and 2x finer RK4 substeps.
+  const histMax = 8192;
   const strands = [];
-  let dt = 0.08;
-  let delaySteps = 24;
+  let dt = 0.04;
+  let substeps = 2;
+  let delayExact = 48.0;
+  let delaySteps = 48;
 
   function physTau(tau) {
     if (kind === 0) return 9.0 + tau * 6.4;
@@ -313,8 +317,8 @@ function createSim(kind) {
   }
 
   function makeStrand(seed) {
-    const hx = new Float32Array(histMax);
-    const hy = new Float32Array(histMax);
+    const hx = new Float64Array(histMax);
+    const hy = new Float64Array(histMax);
     let x = 0.85 + 0.08 * Math.sin(seed * 1.7);
     let y = 0.12 * Math.cos(seed * 2.3);
     let z = 0.0;
@@ -326,8 +330,15 @@ function createSim(kind) {
   }
 
   function sampleHist(s, delay) {
-    const idx = (s.i - delay + histMax * 4) % histMax;
-    return { x: s.hx[idx], y: s.hy[idx] };
+    const d = Math.max(0, Math.min(histMax - 4, delay));
+    const i0 = Math.floor(d);
+    const frac = d - i0;
+    const idx0 = (s.i - i0 + histMax * 4) % histMax;
+    const idx1 = (s.i - i0 - 1 + histMax * 4) % histMax;
+    return {
+      x: s.hx[idx0] * (1.0 - frac) + s.hx[idx1] * frac,
+      y: s.hy[idx0] * (1.0 - frac) + s.hy[idx1] * frac,
+    };
   }
 
   function rhsMackey(x, xTau, gain, damp) {
@@ -337,8 +348,8 @@ function createSim(kind) {
   }
 
   function stepStrand(s, tau, gain, damp) {
-    const d1 = sampleHist(s, delaySteps);
-    const d2 = sampleHist(s, delaySteps * 2);
+    const d1 = sampleHist(s, delayExact);
+    const d2 = sampleHist(s, delayExact * 2.0);
     if (kind === 0) {
       const k1 = rhsMackey(s.x, d1.x, gain, damp);
       const k2 = rhsMackey(s.x + 0.5 * dt * k1, d1.x, gain, damp);
@@ -387,8 +398,8 @@ function createSim(kind) {
     s.i = (s.i + 1) % histMax;
     s.hx[s.i] = s.x;
     s.hy[s.i] = s.y;
-    const p1 = sampleHist(s, delaySteps);
-    const p2 = sampleHist(s, delaySteps * 2);
+    const p1 = sampleHist(s, delayExact);
+    const p2 = sampleHist(s, delayExact * 2.0);
     let px, py, pz;
     if (kind === 1) {
       px = s.x; py = s.y; pz = p1.x;
@@ -407,8 +418,10 @@ function createSim(kind) {
 
   function rebuild(count, tau) {
     strands.length = 0;
-    dt = (kind === 1) ? 1.0 : ((kind === 3) ? 0.012 : 0.085);
-    delaySteps = Math.max(4, Math.min(histMax - 8, Math.round(physTau(tau) / dt)));
+    substeps = (kind === 1) ? 1 : 2;
+    dt = (kind === 1) ? 1.0 : ((kind === 3) ? 0.006 : 0.0425);
+    delayExact = Math.max(4.0, Math.min(histMax - 12, physTau(tau) / dt));
+    delaySteps = Math.round(delayExact);
     for (let i = 0; i < count; i++) strands.push(makeStrand(i + 1));
   }
 

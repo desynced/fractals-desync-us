@@ -5,13 +5,23 @@
  */
 
 import { spawnSync } from "child_process";
+import { readFileSync } from "fs";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
 import { INVARIANTS, runAllInvariants, runInvariant } from "../site/fractals/invariants.js";
 import { runPropertySweeps } from "../site/fractals/property-sweeps.js";
 import { catalogRows, resolveEntry, runKernel, flattenRow } from "./kernels.mjs";
+import { buildRecipeObject, parseRecipeJson, recipeToCliParams } from "../site/fractals/recipe.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+function readBuildMeta() {
+  try {
+    return JSON.parse(readFileSync(join(ROOT, "site/build-meta.json"), "utf8"));
+  } catch (_) {
+    return { assetVersion: "v48", commit: null };
+  }
+}
 
 process.stdout.on("error", (err) => {
   if (err && (err.code === "EPIPE" || err.code === "EOF")) process.exit(0);
@@ -23,7 +33,8 @@ function printHelp() {
     "",
     "Usage:",
     "  node cli/fractals-cli.mjs list [--json]",
-    "  node cli/fractals-cli.mjs run <entry> [--param key=val] [--seed n] [--format json|csv]",
+    "  node cli/fractals-cli.mjs run <entry> [--param key=val] [--recipe file.json] [--seed n] [--format json|csv]",
+    "  node cli/fractals-cli.mjs recipe <entry> [--param key=val] [--seed n]",
     "  node cli/fractals-cli.mjs sweep <entry> --param name --from a --to b --steps n [--seed n] [--format csv|json]",
     "  node cli/fractals-cli.mjs sweep <entry> --param name --values v1,v2,... [--format csv|json]",
     "  node cli/fractals-cli.mjs verify [entry] [--profile quick|extended] [--seed n] [--json]",
@@ -34,12 +45,13 @@ function printHelp() {
 }
 
 function parseArgs(argv) {
-  const out = { _: [], param: {}, values: null, json: false, format: null, seed: null, from: null, to: null, steps: null, sweepParam: null, profile: "quick" };
+  const out = { _: [], param: {}, recipe: null, values: null, json: false, format: null, seed: null, from: null, to: null, steps: null, sweepParam: null, profile: "quick" };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--help" || a === "-h") out.help = true;
     else if (a === "--json") out.json = true;
     else if (a === "--format") out.format = argv[++i];
+    else if (a === "--recipe") out.recipe = argv[++i];
     else if (a === "--seed") out.seed = Number(argv[++i]);
     else if (a === "--profile") out.profile = String(argv[++i] || "quick");
     else if (a === "--from") out.from = Number(argv[++i]);
@@ -100,12 +112,45 @@ function cmdList(opts) {
 }
 
 function cmdRun(opts) {
-  const entry = resolveEntry(opts._[1]);
+  let entryToken = opts._[1];
+  let params = Object.assign({}, opts.param);
+  let seed = opts.seed;
+  if (opts.recipe) {
+    const raw = readFileSync(opts.recipe, "utf8");
+    const parsed = parseRecipeJson(raw);
+    if (!parsed.ok) throw new Error(parsed.error);
+    if (!entryToken) entryToken = parsed.recipe.slug;
+    params = Object.assign({}, recipeToCliParams(parsed.recipe), params);
+    if (seed == null && parsed.recipe.seed != null) seed = parsed.recipe.seed;
+  }
+  const entry = resolveEntry(entryToken);
   if (!entry) throw new Error("unknown entry");
-  const row = flattenRow(runKernel(entry, opts.param, opts.seed));
+  const row = flattenRow(runKernel(entry, params, seed));
   const format = opts.format || (opts.json ? "json" : "json");
   if (format === "csv") writeOut(toCsv([row]));
   else writeOut(JSON.stringify(row, null, 2) + "\n");
+  return 0;
+}
+
+function cmdRecipe(opts) {
+  const entry = resolveEntry(opts._[1]);
+  if (!entry) throw new Error("unknown entry");
+  const params = {};
+  Object.keys(opts.param).forEach((k) => {
+    const v = opts.param[k];
+    const n = Number(v);
+    params[k] = Number.isFinite(n) && String(v).trim() !== "" ? n : v;
+  });
+  const meta = readBuildMeta();
+  const recipe = buildRecipeObject({
+    slug: entry.slug,
+    entry: entry.entry,
+    params: params,
+    seed: opts.seed == null ? 1 : opts.seed,
+    assetVersion: meta.assetVersion || "v48",
+    commit: meta.commit && meta.commit !== "stamped-at-deploy" ? meta.commit : null,
+  });
+  writeOut(JSON.stringify(recipe, null, 2) + "\n");
   return 0;
 }
 
@@ -259,6 +304,7 @@ function main() {
   try {
     if (cmd === "list") return cmdList(opts);
     if (cmd === "run") return cmdRun(opts);
+    if (cmd === "recipe") return cmdRecipe(opts);
     if (cmd === "sweep") return cmdSweep(opts);
     if (cmd === "verify") return cmdVerify(opts);
     printHelp();

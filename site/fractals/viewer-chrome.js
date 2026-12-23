@@ -3,14 +3,14 @@
  * and embed=1 presentation mode. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { getActiveHashState } from "./hash-state.js?v=44";
-import { scopeFor } from "./math-scope.js?v=44";
-import { mountGuidedTour } from "./guided-tour.js?v=44";
-import { tourPresentationKeys } from "./tour-engine.js?v=44";
+import { getActiveHashState } from "./hash-state.js?v=52";
+import { scopeFor } from "./math-scope.js?v=52";
+import { mountGuidedTour } from "./guided-tour.js?v=52";
+import { tourPresentationKeys } from "./tour-engine.js?v=52";
+import { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION, buildRecipeObject } from "./recipe.js?v=52";
 
-export const RECIPE_SCHEMA = "fractals.desync.us/recipe/v1";
-export const RECIPE_SCHEMA_VERSION = 1;
-export const RECIPE_VERSION = "v40";
+export { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION };
+export const RECIPE_VERSION = "v45";
 
 const ZOOM_BOUNDS = {
   "twin-spiral-kleinian-column": [0.45, 24.0],
@@ -248,16 +248,13 @@ export function buildRecipe(slug) {
   Object.keys(raw).forEach((k) => {
     if (!blocked[k]) state[k] = raw[k];
   });
-  return {
-    schema: RECIPE_SCHEMA,
-    recipeSchemaVersion: RECIPE_SCHEMA_VERSION,
-    version: RECIPE_VERSION,
-    assetVersion: RECIPE_VERSION,
+  return buildRecipeObject({
     slug: slug || currentSlug(),
-    timestamp: new Date().toISOString(),
-    hash: hash,
     state: state,
-  };
+    params: state,
+    hash: hash,
+    assetVersion: RECIPE_VERSION,
+  });
 }
 
 function mountMathScope(host, slug, signal) {
@@ -647,5 +644,13 @@ export function mountAcademicChrome(host, opts) {
 }
 
 export function numericEditActive() {
-  return !!(window.fractalsNumericEdit && window.fractalsNumericEdit.active && window.fractalsNumericEdit.active());
+  if (window.fractalsNumericEdit && window.fractalsNumericEdit.active && window.fractalsNumericEdit.active()) return true;
+  const ae = typeof document !== "undefined" ? document.activeElement : null;
+  if (!ae || !ae.tagName) return false;
+  if (ae.tagName === "TEXTAREA") return true;
+  if (ae.tagName === "INPUT") {
+    const t = (ae.type || "").toLowerCase();
+    return t === "number" || t === "text";
+  }
+  return false;
 }

@@ -55,6 +55,25 @@ function git(args) {
   return String(out.stdout || "").trim() || null;
 }
 
+const CONCEPT_DOI = "10.5281/zenodo.25496500";
+const RELEASE_VERSION = "1.3.0";
+
+// Release status: explicit --release-status preview|release wins; otherwise the
+// checked-out branch decides (main -> release, any other branch or detached HEAD -> preview).
+function resolveReleaseStatus(branch) {
+  const args = process.argv.slice(2);
+  let explicit = null;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--release-status") explicit = args[i + 1];
+    else if (args[i].startsWith("--release-status=")) explicit = args[i].slice("--release-status=".length);
+  }
+  if (explicit !== null) {
+    if (explicit !== "preview" && explicit !== "release") fail("--release-status must be preview or release, got " + explicit);
+    return explicit;
+  }
+  return branch === "main" ? "release" : "preview";
+}
+
 function check() {
   const assetV = readAssetV();
   const meta = JSON.parse(readFileSync(META, "utf8"));
@@ -76,6 +95,12 @@ function check() {
   if (typeof commit === "string" && /^[0-9a-f]{7,40}$/i.test(commit)) {
     fail("committed build-meta carries a commit hash");
   }
+  if (meta.releaseStatus !== "preview" && meta.releaseStatus !== "release") {
+    fail("build-meta releaseStatus must be preview or release, got " + meta.releaseStatus);
+  }
+  if (meta.version !== RELEASE_VERSION) fail("build-meta version must be " + RELEASE_VERSION + ", got " + meta.version);
+  if (meta.conceptDoi !== CONCEPT_DOI) fail("build-meta conceptDoi must be " + CONCEPT_DOI + ", got " + meta.conceptDoi);
+  if (!("versionDoi" in meta)) fail("build-meta versionDoi field missing");
   console.log("PASS stamp check asset " + expect + " commit " + String(commit));
 }
 
@@ -89,11 +114,15 @@ function stamp() {
   meta.branch = branch;
   meta.builtAt = new Date().toISOString();
   meta.assetVersion = "v" + readAssetV();
+  meta.releaseStatus = resolveReleaseStatus(branch);
+  meta.version = RELEASE_VERSION;
+  meta.conceptDoi = CONCEPT_DOI;
+  if (!("versionDoi" in meta)) meta.versionDoi = null;
   writeFileSync(META, JSON.stringify(meta, null, 2) + "\n");
-  console.log("stamped " + sha + " on " + branch);
+  console.log("stamped " + sha + " on " + branch + " releaseStatus " + meta.releaseStatus);
 }
 
 const arg = process.argv[2] || "--check";
 if (arg === "--check") check();
 else if (arg === "--stamp") stamp();
-else fail("usage: node work/stamp_build_meta.mjs --check|--stamp");
+else fail("usage: node work/stamp_build_meta.mjs --check|--stamp [--release-status preview|release]");

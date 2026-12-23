@@ -22,6 +22,7 @@ import {
   secretOilOilNorm, publicOilOilNorm, oilResidual, evalPublic, mqRank, mayoOilDim,
 } from "../site/fractals/multivariate-quadric-trapdoor/math.js";
 import { INVARIANTS } from "../site/fractals/invariants.js";
+import { createKahanAccumulator, assessParameterReliability } from "../site/fractals/numerical.js";
 
 export const CATALOG = [
   { entry: "01", slug: "twin-spiral-kleinian-column", track: "geometry", kernel: "julia-escape", params: ["cx", "cy", "maxIter"] },
@@ -139,17 +140,41 @@ function h3Fold(cusp, iters) {
 }
 
 function mackeyGlass(tau, steps, seed) {
-  const delay = Math.max(2, Math.round(tau * 10));
-  const hist = new Array(delay + 1).fill(0.9);
+  // Tighter RK4 integration (dt = 0.025, 4 substeps per step) with continuous
+  // fractional delay interpolation and Kahan compensated mean.
+  const substeps = 4;
+  const dt = 0.1 / substeps;
+  const delayExact = Math.max(2, tau / dt);
+  const histLen = Math.max(16, Math.ceil(delayExact) + 8);
+  const hist = new Float64Array(histLen);
+  hist.fill(0.9);
+  let head = 0;
   let x = 0.9;
   const mix = ((seed >>> 0) % 97) / 9700;
-  for (let i = 0; i < steps; i++) {
-    const xd = hist[i % hist.length];
-    const dx = 0.2 * xd / (1 + Math.pow(xd, 10)) - 0.1 * x + mix;
-    x += 0.1 * dx;
-    hist[i % hist.length] = x;
+  const rhs = (xv, xd) => 0.2 * xd / (1 + Math.pow(Math.abs(xd), 10)) - 0.1 * xv + mix;
+  function sampleFrac(back) {
+    const i0 = Math.floor(back);
+    const frac = back - i0;
+    const idx0 = (head - i0 + histLen * 4) % histLen;
+    const idx1 = (head - i0 - 1 + histLen * 4) % histLen;
+    return hist[idx0] * (1 - frac) + hist[idx1] * frac;
   }
-  return { x: x, delay: delay };
+  const meanAcc = createKahanAccumulator(0, { strict: true });
+  const totalSub = steps * substeps;
+  for (let i = 0; i < totalSub; i++) {
+    const xd0 = sampleFrac(delayExact);
+    const xdMid = sampleFrac(Math.max(0, delayExact - 0.5));
+    const xd1 = sampleFrac(Math.max(0, delayExact - 1.0));
+    const k1 = rhs(x, xd0);
+    const k2 = rhs(x + 0.5 * dt * k1, xdMid);
+    const k3 = rhs(x + 0.5 * dt * k2, xdMid);
+    const k4 = rhs(x + dt * k3, xd1);
+    x += (dt / 6) * (k1 + 2 * k2 + 2 * k3 + k4);
+    head = (head + 1) % histLen;
+    hist[head] = x;
+    meanAcc.add(x);
+  }
+  return { x: x, mean: meanAcc.value() / Math.max(1, totalSub), delay: Math.round(tau * 10), dt: dt };
 }
 
 function frickeI(x, y, z) {
@@ -175,6 +200,19 @@ export function resolveEntry(token) {
 }
 
 export function runKernel(entry, params, seed) {
+  const out = runKernelCore(entry, params, seed);
+  const rel = assessParameterReliability(entry.slug, params || {});
+  out.reliabilityStatus = rel.status;
+  out.reliabilityMetricKind = rel.metricKind;
+  if (rel.metricKind === "frobenius-condition-number") {
+    out.frobeniusConditionNumber = rel.frobeniusConditionNumber;
+  } else {
+    out.heuristicNumericalSensitivity = rel.sensitivityIndex;
+  }
+  return out;
+}
+
+function runKernelCore(entry, params, seed) {
   const p = params || {};
   const s = seed == null ? 1 : (seed >>> 0);
   if (entry.entry === "01") {

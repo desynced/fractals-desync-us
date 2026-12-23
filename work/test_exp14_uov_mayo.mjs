@@ -27,6 +27,7 @@ import {
   buildWhippedMayoLinearSystem,
   fqSolveLinear,
   evaluateRealSliceF64Diagnostic,
+  runRealSliceOilCheck,
   summarizeExp14,
   evaluateExp14Status,
   isCanonicalTol,
@@ -181,6 +182,31 @@ eq(report.resultHash, report2.resultHash, "deterministic resultHash");
   eq(tamperedEval.status, "FAIL", "Mutation 4: tampered publicVerifyPass evaluates to FAIL");
   const vTampered = await verifyExperimentReportIntegrity(tampered);
   eq(vTampered.ok, false, "Mutation 4: tampered report rejected by validateReport");
+}
+
+// B33 mutation test: inject NaN / Infinity intermediate matrix entry directly into runRealSliceOilCheck
+{
+  const prngB33 = createPrng(3333);
+  const prof = EXP14_PROFILES.uov;
+  const kp = generateTrapdoorKeypair(prof, 31, prngB33);
+  const nanMats = kp.F.map((Fi) => Fi.map((row) => row.map((x) => Number(x))));
+  nanMats[0][0][0] = Number.NaN;
+  const nanRes = runRealSliceOilCheck(kp.F, prof, createPrng(4444), 0.0001, { f64Matrices: nanMats });
+  eq(nanRes.f64ExecutionStatus, "NONFINITE_VALUE", "B33(a): injected NaN matrix entry propagates to NONFINITE_VALUE (never masked)");
+  eq(nanRes.f64Disagrees, true, "B33(a): injected NaN sets f64Disagrees=true");
+
+  const infMats = kp.F.map((Fi) => Fi.map((row) => row.map((x) => Number(x))));
+  infMats[1][0][1] = Number.POSITIVE_INFINITY;
+  const infRes = runRealSliceOilCheck(kp.F, prof, createPrng(4444), 0.0001, { f64Matrices: infMats });
+  eq(infRes.f64ExecutionStatus, "NONFINITE_VALUE", "B33(b): injected Infinity matrix entry propagates to NONFINITE_VALUE");
+  eq(infRes.f64Disagrees, true, "B33(b): injected Infinity sets f64Disagrees=true");
+
+  // N13: UOV cells explicitly mark unwhippedVsWhipped as N/A positive control
+  const uovCell = report.summary.stratified.find((c) => c.schemeMode === "uov");
+  const mayoCell = report.summary.stratified.find((c) => c.schemeMode === "mayo");
+  eq(uovCell.pairedDiscordance.unwhippedVsWhipped.applicable, false, "N13: UOV unwhippedVsWhipped applicable=false");
+  eq(uovCell.pairedDiscordance.unwhippedVsWhipped.role, "positive-control", "N13: UOV unwhippedVsWhipped role=positive-control");
+  eq(mayoCell.pairedDiscordance.unwhippedVsWhipped.applicable, true, "N13: MAYO unwhippedVsWhipped applicable=true");
 }
 
 // 5. CLI run, validate, export (JSON/CSV/LaTeX) + Python independent cross-check

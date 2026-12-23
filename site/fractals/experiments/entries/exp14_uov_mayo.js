@@ -504,7 +504,42 @@ function f64MatTranspose(A) {
   return T;
 }
 
-export function runRealSliceOilCheck(F, profile, prng, f64Tol) {
+export function computeRealSliceF64Frobenius(f64Matrices, TRf, URf, o) {
+  const TRft = f64MatTranspose(TRf);
+  const URft = f64MatTranspose(URf);
+  let maxF64Frob = 0;
+  let nonFinite = false;
+  for (let i = 0; i < f64Matrices.length; i++) {
+    const FRf = f64Matrices[i];
+    const PRf = f64MatMul(f64MatMul(TRft, FRf), TRf);
+    const blk = f64MatMul(f64MatMul(URft, PRf), URf);
+    let sq = 0;
+    for (let a = 0; a < o; a++) {
+      for (let b = 0; b < o; b++) {
+        const val = blk[a][b];
+        if (!Number.isFinite(val)) {
+          nonFinite = true;
+          break;
+        }
+        sq += val * val;
+      }
+      if (nonFinite) break;
+    }
+    if (nonFinite || !Number.isFinite(sq)) {
+      nonFinite = true;
+      break;
+    }
+    const frob = Math.sqrt(sq);
+    if (!Number.isFinite(frob)) {
+      nonFinite = true;
+      break;
+    }
+    if (frob > maxF64Frob) maxF64Frob = frob;
+  }
+  return nonFinite ? Number.NaN : maxF64Frob;
+}
+
+export function runRealSliceOilCheck(F, profile, prng, f64Tol, options = {}) {
   const { v, o, m, n } = profile;
   const L = Array.from({ length: n }, (_, i) =>
     Array.from({ length: n }, (_, j) => (i === j ? 1n : i > j ? BigInt(prng.nextInt(5) - 2) : 0n))
@@ -551,21 +586,9 @@ export function runRealSliceOilCheck(F, profile, prng, f64Tol) {
 
   const alpha = 1 / 7;
   const TRf = TR.map((row) => row.map((x) => Number(x) * alpha));
-  const TRft = f64MatTranspose(TRf);
   const URf = UR.map((row) => row.map((x) => Number(x) / alpha));
-  const URft = f64MatTranspose(URf);
-  let maxF64Frob = 0;
-  for (let i = 0; i < m; i++) {
-    const FRf = F[i].map((row) => row.map((x) => Number(x)));
-    const PRf = f64MatMul(f64MatMul(TRft, FRf), TRf);
-    const blk = f64MatMul(f64MatMul(URft, PRf), URf);
-    let sq = 0;
-    for (let a = 0; a < o; a++) {
-      for (let b = 0; b < o; b++) sq += blk[a][b] * blk[a][b];
-    }
-    const frob = Math.sqrt(sq);
-    if (frob > maxF64Frob) maxF64Frob = frob;
-  }
+  const f64Matrices = options.f64Matrices || F.map((Fi) => Fi.map((row) => row.map((x) => Number(x))));
+  const maxF64Frob = computeRealSliceF64Frobenius(f64Matrices, TRf, URf, o);
   const diag = evaluateRealSliceF64Diagnostic(maxF64Frob, f64Tol);
   return {
     exactRealOilVanishes: exactNormSq === 0n,
@@ -889,7 +912,20 @@ export function summarizeExp14(samples, _recipe) {
       publicVerifyPass: rateWilsonBlock(rows, "publicVerifyPass"),
       pairedDiscordance: {
         firstTryVsRetry: pairedDiscordanceBlock(rows, "firstTrySolved", "retrySolved"),
-        unwhippedVsWhipped: pairedDiscordanceBlock(rows, "unwhippedFullRank", "firstTryFullRank"),
+        unwhippedVsWhipped: Object.assign(
+          pairedDiscordanceBlock(rows, "unwhippedFullRank", "firstTryFullRank"),
+          g.k === 1
+            ? {
+                applicable: false,
+                role: "positive-control",
+                note: "N/A (UOV k=1 positive control: unwhipped and first-try systems are identical)",
+              }
+            : {
+                applicable: true,
+                role: "whipping-test",
+                note: "MAYO k=2 whipping makes full rank attainable (not unconditionally guaranteed for every random draw).",
+              }
+        ),
       },
     };
   });

@@ -4,6 +4,7 @@ Uses exact Python arbitrary-precision integers (pow(a, -1, q)) and fractions.Fra
 for the real-slice U^T P_i U = 0 invariant, plus CLI report & strict rejection checks.
 Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
 """
+import hashlib
 import json
 import math
 import os
@@ -200,6 +201,224 @@ def verify_independent_math():
                     pub = [(fq_matvec(E11, p1, q)[r] + fq_matvec(E12, p12, q)[r] + fq_matvec(E22, p2, q)[r]) % q for r in range(m)]
                     check(pub == target, f"MAYO whipped public P*(s1, s2) == t mod {q}")
 
+MASK64 = (1 << 64) - 1
+SPLITMIX_GAMMA = 0x9E3779B97F4A7C15
+PCG_MULT = 6364136223846793005
+TWO32 = 4294967296
+
+
+def splitmix64_next(state: int) -> int:
+    s = (state + SPLITMIX_GAMMA) & MASK64
+    z = s
+    z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & MASK64
+    z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & MASK64
+    z = z ^ (z >> 31)
+    return z & MASK64
+
+
+def derive_sample_seed_py(recipe_hash: str, sweep_tuple: list[int], rep: int) -> str:
+    msg = (
+        f"fractals-exp-sample-v1|recipe={recipe_hash}"
+        f"|sweep={','.join(str(x) for x in sweep_tuple)}|rep={rep}"
+    )
+    digest = hashlib.sha256(msg.encode("utf-8")).hexdigest()
+    mixed = splitmix64_next(int(digest[:16], 16))
+    return f"{mixed:016x}"
+
+
+class Pcg32Py:
+    def __init__(self, seed_hex: str, stream: int = 1):
+        seed64 = int(seed_hex, 16) & MASK64
+        self.inc = ((stream << 1) | 1) & MASK64
+        self.state = 0
+        self._step()
+        self.state = (self.state + seed64) & MASK64
+        self._step()
+
+    def _step(self) -> int:
+        old = self.state
+        self.state = (old * PCG_MULT + self.inc) & MASK64
+        return old
+
+    def next_uint32(self) -> int:
+        old = self._step()
+        xorshifted = (((old >> 18) ^ old) >> 27) & 0xFFFFFFFF
+        rot = (old >> 59) & 31
+        if rot == 0:
+            return xorshifted
+        return ((xorshifted >> rot) | ((xorshifted << (32 - rot)) & 0xFFFFFFFF)) & 0xFFFFFFFF
+
+    def next_int(self, bound: int) -> int:
+        if bound == TWO32:
+            return self.next_uint32()
+        thresh = TWO32 % bound
+        while True:
+            r = self.next_uint32()
+            if r >= thresh:
+                return r % bound
+
+
+def f64_matmul(A, B):
+    r, k, c = len(A), len(B), len(B[0])
+    out = [[0.0] * c for _ in range(r)]
+    for i in range(r):
+        for j in range(c):
+            acc = 0.0
+            for t in range(k):
+                acc += A[i][t] * B[t][j]
+            out[i][j] = acc
+    return out
+
+
+def reproduce_exp14_sample_py(s: dict, recipe_hash: str):
+    expected_seed = derive_sample_seed_py(recipe_hash, s["sweepIndexTuple"], s["replicateIndex"])
+    check(s["seed"] == expected_seed, f"sampleSeed matches independent derivation ({expected_seed})")
+    prng = Pcg32Py(expected_seed)
+    mode = s["schemeMode"]
+    q = s["q"]
+    v, o, m, n, k = s["v"], s["o"], s["m"], s["n"], s["k"]
+    max_retries = s["maxVinegarRetries"]
+
+    F = []
+    for _ in range(m):
+        Fi = [[0] * n for _ in range(n)]
+        for r in range(v):
+            for c in range(n):
+                Fi[r][c] = prng.next_int(q)
+        for r in range(v, n):
+            for c in range(v):
+                Fi[r][c] = prng.next_int(q)
+        F.append(Fi)
+
+    T = None
+    Tinv = None
+    for _ in range(64):
+        cand = [[prng.next_int(q) for _ in range(n)] for _ in range(n)]
+        inv = fq_matinv(cand, q)
+        if inv is not None:
+            T, Tinv = cand, inv
+            break
+    check(T is not None and Tinv is not None, "invertible T sampled")
+    U = [[Tinv[r][v + c] for c in range(o)] for r in range(n)]
+    Tt = [[T[c][r] for c in range(n)] for r in range(n)]
+    P = [fq_matmul(fq_matmul(Tt, Fi, q), T, q) for Fi in F]
+    Ut = [[U[r][c] for r in range(n)] for c in range(o)]
+    for Fi_idx, Pi in enumerate(P):
+        blk = fq_matmul(fq_matmul(Ut, Pi, q), U, q)
+        check(all(blk[a][b] == 0 for a in range(o) for b in range(o)), f"CLI sample oil zero i={Fi_idx}")
+
+    target = [prng.next_int(q) for _ in range(m)]
+    v1_first = [prng.next_int(q) for _ in range(v)]
+
+    def build_unwhipped(vvec):
+        Lmat = [[sum(vvec[r] * (F[i][r][v + j] + F[i][v + j][r]) for r in range(v)) % q for j in range(o)] for i in range(m)]
+        rhs = [(target[i] - sum(vvec[r] * F[i][r][c] * vvec[c] for r in range(v) for c in range(v))) % q for i in range(m)]
+        return Lmat, rhs
+
+    u_L, u_rhs = build_unwhipped(v1_first)
+    u_rk, u_solv, u_sol = fq_solve(u_L, u_rhs, q)
+    check(s["unwhippedRank"] == u_rk, f"unwhippedRank {s['unwhippedRank']} == {u_rk}")
+    check(s["unwhippedFullRank"] == (u_rk == m), "unwhippedFullRank matches")
+
+    first_rk = 0
+    first_full = False
+    first_solv = False
+    retry_solv = False
+    attempts = 0
+    pub_ok = False
+
+    if mode == "uov":
+        for att in range(1, max_retries + 1):
+            vvec = v1_first if att == 1 else [prng.next_int(q) for _ in range(v)]
+            rk, solv, sol = (u_rk, u_solv, u_sol) if att == 1 else fq_solve(*build_unwhipped(vvec), q)
+            if att == 1:
+                first_rk, first_full, first_solv = rk, (rk == m), solv
+            if solv:
+                attempts = att
+                retry_solv = True
+                sig = fq_matvec(Tinv, vvec + sol, q)
+                pub_ok = all(eval_quad(P[i], sig, q) == target[i] for i in range(m))
+                break
+        if not retry_solv:
+            attempts = max_retries
+    else:
+        E11, E12, E22 = build_emulators(m, q)
+        for att in range(1, max_retries + 1):
+            v1 = v1_first if att == 1 else [prng.next_int(q) for _ in range(v)]
+            v2 = [prng.next_int(q) for _ in range(v)]
+            c1 = [sum(v1[r] * F[i][r][c] * v1[c] for r in range(v) for c in range(v)) % q for i in range(m)]
+            c2 = [sum(v2[r] * F[i][r][c] * v2[c] for r in range(v) for c in range(v)) % q for i in range(m)]
+            c12 = [sum(v1[r] * (F[i][r][c] + F[i][c][r]) * v2[c] for r in range(v) for c in range(v)) % q for i in range(m)]
+            a1 = [[sum(v1[r] * (F[i][r][v + j] + F[i][v + j][r]) for r in range(v)) % q for j in range(o)] for i in range(m)]
+            a2 = [[sum(v2[r] * (F[i][r][v + j] + F[i][v + j][r]) for r in range(v)) % q for j in range(o)] for i in range(m)]
+            ct = [(fq_matvec(E11, c1, q)[r] + fq_matvec(E12, c12, q)[r] + fq_matvec(E22, c2, q)[r]) % q for r in range(m)]
+            rhs = [(target[r] - ct[r]) % q for r in range(m)]
+            Lmat = [[0] * (2 * o) for _ in range(m)]
+            for row in range(m):
+                for j in range(o):
+                    Lmat[row][j] = sum(E11[row][i] * a1[i][j] + E12[row][i] * a2[i][j] for i in range(m)) % q
+                    Lmat[row][o + j] = sum(E12[row][i] * a1[i][j] + E22[row][i] * a2[i][j] for i in range(m)) % q
+            rk, solv, sol = fq_solve(Lmat, rhs, q)
+            if att == 1:
+                first_rk, first_full, first_solv = rk, (rk == m), solv
+            if solv:
+                attempts = att
+                retry_solv = True
+                s1 = fq_matvec(Tinv, v1 + sol[:o], q)
+                s2 = fq_matvec(Tinv, v2 + sol[o:], q)
+                p1 = [eval_quad(P[i], s1, q) for i in range(m)]
+                p2 = [eval_quad(P[i], s2, q) for i in range(m)]
+                p12 = [eval_polar(P[i], s1, s2, q) for i in range(m)]
+                pub = [(fq_matvec(E11, p1, q)[r] + fq_matvec(E12, p12, q)[r] + fq_matvec(E22, p2, q)[r]) % q for r in range(m)]
+                pub_ok = (pub == target)
+                break
+        if not retry_solv:
+            attempts = max_retries
+
+    check(s["firstTryRank"] == first_rk, "firstTryRank matches")
+    check(s["firstTryFullRank"] == first_full, "firstTryFullRank matches")
+    check(s["firstTrySolved"] == first_solv, "firstTrySolved matches")
+    check(s["retrySolved"] == retry_solv, "retrySolved matches")
+    check(s["attemptsUsed"] == attempts, "attemptsUsed matches")
+    check(s["publicVerifyPass"] == pub_ok, "publicVerifyPass matches")
+
+    Lm = [[1 if i == j else (prng.next_int(5) - 2 if i > j else 0) for j in range(n)] for i in range(n)]
+    Rm = [[1 if i == j else (prng.next_int(5) - 2 if i < j else 0) for j in range(n)] for i in range(n)]
+    TR = [[sum(Lm[i][t] * Rm[t][j] for t in range(n)) for j in range(n)] for i in range(n)]
+    Linv = [[1 if i == j else 0 for j in range(n)] for i in range(n)]
+    for i in range(1, n):
+        for j in range(i):
+            Linv[i][j] = -sum(Lm[i][t] * Linv[t][j] for t in range(j, i))
+    Rinv = [[1 if i == j else 0 for j in range(n)] for i in range(n)]
+    for i in range(n - 2, -1, -1):
+        for j in range(i + 1, n):
+            Rinv[i][j] = -sum(Rm[i][t] * Rinv[t][j] for t in range(i + 1, j + 1))
+    TRinv = [[sum(Rinv[i][t] * Linv[t][j] for t in range(n)) for j in range(n)] for i in range(n)]
+    UR = [[TRinv[r][v + c] for c in range(o)] for r in range(n)]
+    alpha = 1.0 / 7.0
+    TRf = [[float(TR[r][c]) * alpha for c in range(n)] for r in range(n)]
+    TRft = [[TRf[c][r] for c in range(n)] for r in range(n)]
+    URf = [[float(UR[r][c]) / alpha for c in range(o)] for r in range(n)]
+    URft = [[URf[r][c] for r in range(n)] for c in range(o)]
+    max_frob = 0.0
+    for i in range(m):
+        FRf = [[float(F[i][r][c]) for c in range(n)] for r in range(n)]
+        PRf = f64_matmul(f64_matmul(TRft, FRf), TRf)
+        blk = f64_matmul(f64_matmul(URft, PRf), URf)
+        frob = math.sqrt(sum(blk[a][b] * blk[a][b] for a in range(o) for b in range(o)))
+        if frob > max_frob:
+            max_frob = frob
+    check(abs(s["f64RealOilResidual"] - max_frob) < 1e-11, f"f64RealOilResidual {s['f64RealOilResidual']} vs {max_frob}")
+    return {
+        "key": f"mode={mode}|q={q}|v={v}|o={o}|m={m}",
+        "unwhippedFullRank": u_rk == m,
+        "firstTryFullRank": first_full,
+        "firstTrySolved": first_solv,
+        "retrySolved": retry_solv,
+        "publicVerifyPass": pub_ok,
+    }
+
+
 def verify_cli_report_and_rejections():
     with tempfile.TemporaryDirectory() as tmp:
         out_json = os.path.join(tmp, "exp14.json")
@@ -212,18 +431,47 @@ def verify_cli_report_and_rejections():
         inv = rep["summary"]["invariants"]
         check(inv["allOilZero"] and inv["allOilOraclePass"] and inv["allSolvedVerifyPublic"] and inv["allExactRealOilVanish"],
               "All mandatory invariants true")
+        indep_rows = [reproduce_exp14_sample_py(s, rep["recipeHash"]) for s in rep["results"]]
+        by_cell = {}
+        for row in indep_rows:
+            by_cell.setdefault(row["key"], []).append(row)
+
         strat = rep["summary"]["stratified"]
-        check(len(strat) == 4, "4 stratified cells")
+        check(len(strat) == len(by_cell) == 4, "4 stratified cells")
         for cell in strat:
-            n = cell["n"]
-            check(n == 6, f"cell {cell['key']} n == 6")
+            rows = by_cell[cell["key"]]
+            cn = len(rows)
+            check(cell["n"] == cn == 6, f"cell {cell['key']} n == 6")
             for field in ["firstTryFullRank", "firstTrySolved", "retrySolved", "publicVerifyPass"]:
-                lo, hi = wilson_95(cell[field]["count"], n)
+                cnt = sum(1 for r in rows if r[field])
+                lo, hi = wilson_95(cnt, cn)
+                check(cell[field]["count"] == cnt, f"count {cell['key']} {field}")
                 check(abs(cell[field]["wilson95"]["low"] - lo) < 1e-12, f"wilson low {cell['key']} {field}")
                 check(abs(cell[field]["wilson95"]["high"] - hi) < 1e-12, f"wilson high {cell['key']} {field}")
-            if cell["schemeMode"] == "mayo":
+            for dkey, (fa, fb) in (
+                ("firstTryVsRetry", ("firstTrySolved", "retrySolved")),
+                ("unwhippedVsWhipped", ("unwhippedFullRank", "firstTryFullRank")),
+            ):
+                n00 = sum(1 for r in rows if (not r[fa]) and (not r[fb]))
+                n01 = sum(1 for r in rows if (not r[fa]) and r[fb])
+                n10 = sum(1 for r in rows if r[fa] and (not r[fb]))
+                n11 = sum(1 for r in rows if r[fa] and r[fb])
+                blk = cell["pairedDiscordance"][dkey]
+                check((blk["n00"], blk["n01"], blk["n10"], blk["n11"]) == (n00, n01, n10, n11), f"paired {dkey}")
+                check(abs(blk["pairedRateDiff"] - ((n10 - n01) / cn)) < 1e-15, f"pairedRateDiff {dkey}")
+            if cell["schemeMode"] == "uov":
+                check(cell["pairedDiscordance"]["unwhippedVsWhipped"]["applicable"] is False, "N13: UOV unwhippedVsWhipped applicable=False")
+                check(cell["pairedDiscordance"]["unwhippedVsWhipped"]["role"] == "positive-control", "N13: UOV role=positive-control")
+            else:
+                check(cell["pairedDiscordance"]["unwhippedVsWhipped"]["applicable"] is True, "N13: MAYO unwhippedVsWhipped applicable=True")
                 check(cell["pairedDiscordance"]["unwhippedVsWhipped"]["n01"] == cell["firstTryFullRank"]["count"],
-                      "MAYO unwhipped always < full rank while whipped reaches full rank")
+                      "MAYO unwhipped always < full rank while whipped makes full rank attainable")
+
+        pd = rep["summary"]["pooledDescriptive"]
+        check(pd["firstTryFullRankCount"] == sum(1 for r in indep_rows if r["firstTryFullRank"]), "pooled firstTryFullRankCount")
+        check(pd["firstTrySolvedCount"] == sum(1 for r in indep_rows if r["firstTrySolved"]), "pooled firstTrySolvedCount")
+        check(pd["retrySolvedCount"] == sum(1 for r in indep_rows if r["retrySolved"]), "pooled retrySolvedCount")
+        check(pd["publicVerifyPassCount"] == sum(1 for r in indep_rows if r["publicVerifyPass"]), "pooled publicVerifyPassCount")
 
         # 5 strict parameter / sweep rejections
         base = json.load(open(FIXTURE, "r", encoding="utf-8"))

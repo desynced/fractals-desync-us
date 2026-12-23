@@ -19,7 +19,8 @@
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
 
-import { runExperiment } from "./runner.js";
+import { runExperiment, ExperimentRecipeError } from "./runner.js";
+import { snapshotValidatedRecipe } from "./schema.js";
 import { getExperimentById } from "./registry.js";
 import { computeDeterministicResultHash } from "./provenance.js";
 
@@ -31,12 +32,21 @@ function abortedSignalStatic() {
   return c.signal;
 }
 
-function safeCloneRecipe(recipe) {
-  try {
-    return JSON.parse(JSON.stringify(recipe));
-  } catch (_) {
-    return recipe;
-  }
+function monotonicNowMs() {
+  if (typeof performance !== "undefined" && performance && typeof performance.now === "function") return performance.now();
+  return Date.now();
+}
+
+/* B19: Validate the original recipe BEFORE any snapshot. A JSON round trip
+ * before validation would strip { unknownField: undefined }, turn NaN /
+ * Infinity into null, and hide sparse holes. Returns the validated normalized
+ * snapshot (without the derived sweepPointCount) or throws
+ * ExperimentRecipeError with the same errors as direct runExperiment().
+ */
+export function snapshotRecipeForDispatch(recipe) {
+  const v = snapshotValidatedRecipe(recipe);
+  if (!v.ok) throw new ExperimentRecipeError(v.errors);
+  return v.value;
 }
 
 /* Build a schema-valid, integrity-valid synthetic INCOMPLETE report when a run
@@ -49,6 +59,10 @@ export async function buildSyntheticIncompleteReport(recipe, opts = {}) {
   const warningText = opts.warning || (reason === "timeout"
     ? "worker supervisory timeout exceeded; worker terminated"
     : "run cancelled; worker terminated");
+  // B21: Measure elapsed time from the ORIGINAL run start (monotonic
+  // startedAtMs when the caller recorded one, otherwise the startedAt ISO
+  // timestamp) instead of reporting only the synthetic rebuild duration.
+  const synthT0 = monotonicNowMs();
   const rep = await runExperiment(recipe, {
     signal: abortedSignalStatic(),
     startedAt: opts.startedAt,
@@ -74,6 +88,18 @@ export async function buildSyntheticIncompleteReport(recipe, opts = {}) {
     if (opts.startedAt) rep.manifest.startedAt = opts.startedAt;
     rep.manifest.incompleteReason = rep.status === "INCOMPLETE" ? reason : null;
     rep.manifest.cancelled = rep.status === "INCOMPLETE" && reason === "cancelled";
+  }
+  let originalElapsed = null;
+  if (typeof opts.startedAtMs === "number" && Number.isFinite(opts.startedAtMs)) {
+    originalElapsed = Math.max(0, monotonicNowMs() - opts.startedAtMs);
+  } else if (typeof opts.startedAt === "string") {
+    const startedWall = Date.parse(opts.startedAt);
+    if (Number.isFinite(startedWall)) originalElapsed = Math.max(0, Date.now() - startedWall);
+  }
+  if (originalElapsed !== null) {
+    const synthElapsed = typeof rep.elapsedMs === "number" && Number.isFinite(rep.elapsedMs) ? rep.elapsedMs : Math.max(0, monotonicNowMs() - synthT0);
+    rep.elapsedMs = Math.max(originalElapsed, synthElapsed);
+    if (rep.manifest) rep.manifest.elapsedMs = rep.elapsedMs;
   }
   rep.resultHash = computeDeterministicResultHash(rep);
   return rep;
@@ -133,9 +159,10 @@ export function isWorkerScope() {
   return IN_WORKER;
 }
 
-function extractProvenanceOptions(runOptions, mode, startedAt) {
+function extractProvenanceOptions(runOptions, mode, startedAt, startedAtMs) {
   const opts = runOptions && typeof runOptions === "object" ? runOptions : {};
   const out = { executionMode: mode, startedAt };
+  if (typeof startedAtMs === "number" && Number.isFinite(startedAtMs)) out.startedAtMs = startedAtMs;
   if (opts.runtimeProvenance !== undefined) out.runtimeProvenance = opts.runtimeProvenance;
   if (opts.annotations !== undefined) out.annotations = opts.annotations;
   if (opts.manifest !== undefined) out.manifest = opts.manifest;
@@ -188,13 +215,17 @@ export function createExperimentWorkerClient(options = {}) {
    * it is still the active generation, and clears active only if it owns active.
    */
   function createRunRecord(runId, resolve, reject, mode, recipeSnapshot, runOptions, startedAt, boundWorker) {
+    const recStartedAtMs = typeof runOptions.startedAtMs === "number" && Number.isFinite(runOptions.startedAtMs)
+      ? runOptions.startedAtMs
+      : monotonicNowMs();
     const rec = {
       runId,
       mode,
       worker: boundWorker,
       recipe: recipeSnapshot,
       startedAt,
-      provenanceOpts: extractProvenanceOptions(runOptions, mode, startedAt),
+      startedAtMs: recStartedAtMs,
+      provenanceOpts: extractProvenanceOptions(runOptions, mode, startedAt, recStartedAtMs),
       onProgress: typeof runOptions.onProgress === "function" ? runOptions.onProgress : null,
       detachAbort: null,
       supervisoryTimer: null,
@@ -315,17 +346,28 @@ export function createExperimentWorkerClient(options = {}) {
 
   function run(recipe, runOptions = {}) {
     if (disposed) return Promise.reject(new Error("experiment worker client is disposed"));
+    const startedAtMs = typeof runOptions.startedAtMs === "number" && Number.isFinite(runOptions.startedAtMs)
+      ? runOptions.startedAtMs
+      : monotonicNowMs();
+    const startedAt = typeof runOptions.startedAt === "string" ? runOptions.startedAt : new Date().toISOString();
+    // B19: validate the original recipe before snapshotting or dispatch.
+    let recipeSnapshot;
+    try {
+      recipeSnapshot = snapshotRecipeForDispatch(recipe);
+    } catch (err) {
+      // An invalid recipe is rejected without disturbing a currently active run.
+      return Promise.reject(err);
+    }
+    // Supersede any active run only after the new recipe has been validated (B19).
     if (active) cancelRecord(active);
     const runId = ++nextRunId;
-    const startedAt = typeof runOptions.startedAt === "string" ? runOptions.startedAt : new Date().toISOString();
-    const recipeSnapshot = safeCloneRecipe(recipe);
 
     // B16: Settle pre-aborted external signals cleanly BEFORE constructing or
     // dispatching to a Worker so no Worker is created or messaged.
     const sig = runOptions.signal || null;
     if (sig && sig.aborted) {
       const mode = typeof options.workerFactory === "function" || typeof Worker !== "undefined" ? "worker" : "inline";
-      const provOpts = Object.assign({}, extractProvenanceOptions(runOptions, mode, startedAt), {
+      const provOpts = Object.assign({}, extractProvenanceOptions(runOptions, mode, startedAt, startedAtMs), {
         incompleteReason: "cancelled",
         warning: "run cancelled before dispatch",
       });

@@ -405,6 +405,21 @@ function recipeForHash(normalized) {
   return out;
 }
 
+/* B19: Validate the ORIGINAL caller recipe before any cloning or snapshotting,
+ * then return a detached snapshot of the validated normalized recipe without
+ * the derived sweepPointCount field. Cloning first (for example with
+ * JSON.parse(JSON.stringify(recipe))) would silently drop keys whose value is
+ * undefined, turn NaN / Infinity into null, and turn sparse holes into null,
+ * so invalid input could pass validation after the clone. Every browser
+ * entrypoint (Worker client, drawer, /research) snapshots through here.
+ * Returns { ok: true, value } or { ok: false, errors }.
+ */
+export function snapshotValidatedRecipe(input, options) {
+  const v = validateExperimentRecipe(input, options);
+  if (!v.ok) return { ok: false, errors: v.errors };
+  return { ok: true, value: deepCopy(recipeForHash(v.value)) };
+}
+
 function isInt(v) {
   return typeof v === "number" && Number.isSafeInteger(v);
 }

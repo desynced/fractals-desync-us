@@ -8,7 +8,7 @@
  */
 
 import { listResearchExperiments, SMOKE_EXPERIMENT, createDefaultRecipe } from "./fractals/experiments/registry.js";
-import { createExperimentWorkerClient, buildSyntheticIncompleteReport } from "./fractals/experiments/worker.js";
+import { createExperimentWorkerClient, buildSyntheticIncompleteReport, snapshotRecipeForDispatch } from "./fractals/experiments/worker.js";
 import { exportReportJson, exportReportCsv } from "./fractals/experiments/export.js";
 
 const $ = (id) => document.getElementById(id);
@@ -75,6 +75,11 @@ function renderResearchGrid() {
   grid.setAttribute("data-count", String(list.length));
 }
 
+function monoNow() {
+  if (typeof performance !== "undefined" && performance && typeof performance.now === "function") return performance.now();
+  return Date.now();
+}
+
 const PROVENANCE_FETCH_TIMEOUT_MS = 2500;
 let cachedBuildMeta = null;
 
@@ -138,6 +143,7 @@ function mountSmokePanel() {
   let running = false;
   let seq = 0;
   let activeRunController = null;
+  let activeRunCleanup = null;
   let lastReport = null;
   let status = "IDLE";
 
@@ -179,12 +185,35 @@ function mountSmokePanel() {
     syncAttrs();
   }
   function runRecipe(recipe, runOpts = {}) {
+    const startedAt = new Date().toISOString();
+    const startedAtMs = monoNow();
+    // B19: validate the ORIGINAL recipe before any cloning or snapshotting, so
+    // { unknownField: undefined }, NaN / Infinity, sparse arrays, and cycles
+    // are rejected exactly as direct runExperiment() rejects them. The
+    // snapshot is the validated normalized recipe without derived fields.
+    let recipeSnapshot;
+    let recipeError = null;
+    try {
+      recipeSnapshot = snapshotRecipeForDispatch(recipe);
+    } catch (err) {
+      recipeError = err;
+    }
+    if (recipeError) {
+      // B19: reject invalid input without disturbing a currently active run.
+      return Promise.reject(recipeError);
+    }
     if (activeRunController && !activeRunController.signal.aborted) {
       activeRunController.abort();
     }
+    // B19: a superseded run releases its external abort listener immediately
+    // instead of waiting for its (possibly pending) settlement.
+    if (activeRunCleanup) {
+      const prevCleanup = activeRunCleanup;
+      activeRunCleanup = null;
+      prevCleanup();
+    }
     const my = ++seq;
-    const startedAt = new Date().toISOString();
-    const recipeSnapshot = JSON.parse(JSON.stringify(recipe));
+
     // B16: Create a run-specific AbortController synchronously before
     // provenance fetch, Worker creation, or dispatch.
     const runController = new AbortController();
@@ -207,7 +236,10 @@ function mountSmokePanel() {
         try { d(); } catch (_) { /* ignore */ }
       }
       if (activeRunController === runController) activeRunController = null;
+      if (activeRunCleanup === cleanup) activeRunCleanup = null;
     };
+    activeRunCleanup = cleanup;
+
 
     lastReport = null;
     hashEl.textContent = "-";
@@ -220,6 +252,7 @@ function mountSmokePanel() {
       setRunning(false);
       return buildSyntheticIncompleteReport(recipeSnapshot, {
         startedAt,
+        startedAtMs,
         executionMode: "worker",
         runtimeProvenance: cachedBuildMeta ? provenanceFromMeta(cachedBuildMeta) : undefined,
         incompleteReason: "cancelled",
@@ -251,6 +284,7 @@ function mountSmokePanel() {
       return c.run(recipeSnapshot, {
         signal: runController.signal,
         startedAt,
+        startedAtMs,
         runtimeProvenance,
         onProgress: (p) => { if (my === seq && running && !runController.signal.aborted && p && typeof p.fraction === "number") prog.value = p.fraction; },
       });
@@ -314,7 +348,7 @@ function mountSmokePanel() {
       return format === "csv" ? exportReportCsv(lastReport) : exportReportJson(lastReport);
     },
     runSmoke: (o) => runRecipe(
-      o && o.recipe ? JSON.parse(JSON.stringify(o.recipe)) : createDefaultRecipe(SMOKE_EXPERIMENT.id),
+      o && o.recipe ? o.recipe : createDefaultRecipe(SMOKE_EXPERIMENT.id),
       o && o.signal ? { signal: o.signal } : {},
     ),
     cancel: () => cancelRun(),

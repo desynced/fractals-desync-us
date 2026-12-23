@@ -129,9 +129,20 @@ python3 -u work/test_browser_acceptance.py
 cd lean && lake build && lake env lean AxiomAudit.lean && cd ..
 sage notebooks/verify_isogenies.sage
 
-# Experiment engine (v1.4 branch)
+```
+
+The v1.3.1 release commit pinned above (`ba2ec9b`) predates the v1.4 experiment suite, so `work/test_experiment_core.mjs` and `work/test_experiment_runner.mjs` do not exist there. To run the v1.4 experiment tests, use a separate commit-pinned detached checkout of a `v1.4-instrumentation` commit (replace `<v1.4-commit>` with the full 40-character commit SHA under review):
+
+```bash
+git clone https://github.com/desynced/fractals-desync-us.git fractals-v1.4
+cd fractals-v1.4
+git fetch origin v1.4-instrumentation
+git checkout --detach <v1.4-commit>
+
+# Experiment engine (v1.4)
 node work/test_experiment_core.mjs
 node work/test_experiment_runner.mjs
+python3 work/test_experiment_browser.py
 ```
 
 The repository `desynced/fractals-desync-us` is public. Reproducibility of deterministic experiment hashes is conditional on checking out the exact pinned commit (same implementation and PRNG version) for completed computations. Experiment commands apply to branches that contain `site/fractals/experiments/` (currently `v1.4-instrumentation`).

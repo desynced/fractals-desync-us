@@ -19,7 +19,7 @@
  */
 
 import { listResearchExperiments, SMOKE_EXPERIMENT, createDefaultRecipe } from "./registry.js";
-import { createExperimentWorkerClient, buildSyntheticIncompleteReport } from "./worker.js";
+import { createExperimentWorkerClient, buildSyntheticIncompleteReport, snapshotRecipeForDispatch } from "./worker.js";
 import { exportReportJson, exportReportCsv } from "./export.js";
 
 const SMOKE_PRESET = "smoke";
@@ -37,6 +37,11 @@ function researchForSlug(slug) {
     if (list[i].slug === slug) return list[i];
   }
   return null;
+}
+
+function monoNow() {
+  if (typeof performance !== "undefined" && performance && typeof performance.now === "function") return performance.now();
+  return Date.now();
 }
 
 const PROVENANCE_FETCH_TIMEOUT_MS = 2500;
@@ -211,6 +216,7 @@ export function mountExperimentDrawer(host, opts) {
   let running = false;
   let runSeq = 0;
   let activeRunController = null;
+  let activeRunCleanup = null;
   let lastReport = null;
   let status = "IDLE";
 
@@ -279,12 +285,35 @@ export function mountExperimentDrawer(host, opts) {
 
   function runRecipe(recipe, runOpts = {}) {
     if (disposed) return Promise.reject(new Error("experiment drawer is disposed"));
+    const startedAt = new Date().toISOString();
+    const startedAtMs = monoNow();
+    // B19: validate the ORIGINAL recipe before any cloning or snapshotting, so
+    // { unknownField: undefined }, NaN / Infinity, sparse arrays, and cycles
+    // are rejected exactly as direct runExperiment() rejects them. The
+    // snapshot is the validated normalized recipe without derived fields.
+    let recipeSnapshot;
+    let recipeError = null;
+    try {
+      recipeSnapshot = snapshotRecipeForDispatch(recipe);
+    } catch (err) {
+      recipeError = err;
+    }
+    if (recipeError) {
+      // B19: reject invalid input without disturbing a currently active run.
+      return Promise.reject(recipeError);
+    }
     if (activeRunController && !activeRunController.signal.aborted) {
       activeRunController.abort();
     }
+    // B19: a superseded run releases its external abort listener immediately
+    // instead of waiting for its (possibly pending) settlement.
+    if (activeRunCleanup) {
+      const prevCleanup = activeRunCleanup;
+      activeRunCleanup = null;
+      prevCleanup();
+    }
     const seq = ++runSeq;
-    const startedAt = new Date().toISOString();
-    const recipeSnapshot = JSON.parse(JSON.stringify(recipe));
+
     // B16: Create a run-specific AbortController synchronously before
     // provenance fetch, Worker creation, or dispatch.
     const runController = new AbortController();
@@ -307,7 +336,10 @@ export function mountExperimentDrawer(host, opts) {
         try { d(); } catch (_) { /* ignore */ }
       }
       if (activeRunController === runController) activeRunController = null;
+      if (activeRunCleanup === cleanup) activeRunCleanup = null;
     };
+    activeRunCleanup = cleanup;
+
 
     lastReport = null;
     hashEl.textContent = "-";
@@ -320,6 +352,7 @@ export function mountExperimentDrawer(host, opts) {
       setRunningUi(false);
       return buildSyntheticIncompleteReport(recipeSnapshot, {
         startedAt,
+        startedAtMs,
         executionMode: "worker",
         runtimeProvenance: cachedBuildProvenance || undefined,
         incompleteReason: "cancelled",
@@ -351,6 +384,7 @@ export function mountExperimentDrawer(host, opts) {
       return c.run(recipeSnapshot, {
         signal: runController.signal,
         startedAt,
+        startedAtMs,
         runtimeProvenance,
         onProgress: (p) => {
           if (seq !== runSeq || !running || runController.signal.aborted) return;
@@ -486,7 +520,7 @@ export function mountExperimentDrawer(host, opts) {
     runPreset: (o) => {
       const p = o || {};
       const opts = p.signal ? { signal: p.signal } : {};
-      if (p.recipe) return runRecipe(JSON.parse(JSON.stringify(p.recipe)), opts);
+      if (p.recipe) return runRecipe(p.recipe, opts);
       if (p.preset) {
         presetSel.value = p.preset === RESEARCH_PRESET ? RESEARCH_PRESET : SMOKE_PRESET;
         updateMeta();

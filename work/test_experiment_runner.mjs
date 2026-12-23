@@ -833,5 +833,198 @@ console.log("H4 B03/B04 sweep indexer & fail-closed preflight: ok");
 }
 console.log("H5 B16/B17 lifecycle, 5-phase injected clock & supervisory timeout: ok");
 
+// ======================================================== Pass H6 B19, B20, B21
+{
+  const { snapshotRecipeForDispatch, buildSyntheticIncompleteReport } = await import("../site/fractals/experiments/worker.js");
+
+  // ---- B19: original recipe validated BEFORE any snapshot/clone
+  const mkBad = (mutate) => { const r = getDefaultSmokeRecipe(); mutate(r); return r; };
+  const badCases = [
+    ["unknown top-level key with undefined value", mkBad((r) => { r.unknownField = undefined; }), "NON_JSON_VALUE"],
+    ["NaN inside extensions", mkBad((r) => { r.extensions = { bad: NaN }; }), "NON_FINITE_NUMBER"],
+    ["Infinity inside extensions", mkBad((r) => { r.extensions = { bad: Infinity }; }), "NON_FINITE_NUMBER"],
+    ["-Infinity inside extensions", mkBad((r) => { r.extensions = { nested: { bad: -Infinity } }; }), "NON_FINITE_NUMBER"],
+    ["undefined value inside extensions", mkBad((r) => { r.extensions = { missing: undefined }; }), "NON_JSON_VALUE"],
+    ["sparse sweep values array", mkBad((r) => { const v = [0, 0.5, 1]; delete v[1]; r.sweep = [{ name: "x", values: v }]; }), "SPARSE_ARRAY"],
+    ["cyclic extensions", mkBad((r) => { const c = { a: 1 }; c.self = c; r.extensions = c; }), "CYCLIC_REFERENCE"],
+  ];
+  const errSig = (e) => JSON.stringify((e && e.errors ? e.errors : []).map((x) => [x.path, x.code]));
+  for (const [label, bad, code] of badCases) {
+    let directErr = null;
+    try { await runExperiment(bad); } catch (e) { directErr = e; }
+    ok(directErr instanceof ExperimentRecipeError, "H6 B19 direct runExperiment rejects " + label);
+    ok(directErr && directErr.errors.some((x) => x.code === code), "H6 B19 direct rejection code " + code + " for " + label);
+
+    let posted = 0;
+    let created = 0;
+    const c = createExperimentWorkerClient({
+      workerFactory: () => { created++; return { postMessage() { posted++; }, terminate() {} }; },
+    });
+    let workerErr = null;
+    try { await c.run(bad); } catch (e) { workerErr = e; }
+    ok(workerErr instanceof ExperimentRecipeError, "H6 B19 worker client rejects " + label);
+    eq(errSig(workerErr), errSig(directErr), "H6 B19 worker rejection identical to direct rejection for " + label);
+    eq(posted, 0, "H6 B19 invalid recipe never dispatched to Worker for " + label);
+    eq(created, 0, "H6 B19 invalid recipe never constructs Worker for " + label);
+    c.dispose();
+
+    const inlineC = createExperimentWorkerClient({ fallbackInline: true, workerFactory: () => null });
+    let inlineErr = null;
+    try { await inlineC.run(bad); } catch (e) { inlineErr = e; }
+    eq(errSig(inlineErr), errSig(directErr), "H6 B19 inline fallback rejection identical to direct for " + label);
+    inlineC.dispose();
+
+    const pre = new AbortController();
+    pre.abort();
+    const preC = createExperimentWorkerClient({ workerFactory: () => ({ postMessage() {}, terminate() {} }) });
+    let preErr = null;
+    try { await preC.run(bad, { signal: pre.signal }); } catch (e) { preErr = e; }
+    eq(errSig(preErr), errSig(directErr), "H6 B19 pre-aborted invalid recipe rejected identically for " + label);
+    preC.dispose();
+
+    let synthErr = null;
+    try { await buildSyntheticIncompleteReport(bad, {}); } catch (e) { synthErr = e; }
+    ok(synthErr && synthErr.errors && synthErr.errors.some((x) => x.code === code), "H6 B19 synthetic report builder rejects " + label);
+  }
+
+  // Reverse-mutation demonstration: the old JSON round-trip snapshot hid these defects.
+  const undefRecipe = mkBad((r) => { r.unknownField = undefined; });
+  ok(!Object.hasOwn(JSON.parse(JSON.stringify(undefRecipe)), "unknownField"), "H6 B19 reverse check: JSON round trip drops undefined unknown key");
+  const nanRecipe = mkBad((r) => { r.extensions = { bad: NaN }; });
+  eq(JSON.parse(JSON.stringify(nanRecipe)).extensions.bad, null, "H6 B19 reverse check: JSON round trip turns NaN into null");
+
+  // Snapshot is the validated normalized recipe without derived sweepPointCount, detached from input.
+  const good = getDefaultSmokeRecipe();
+  const snap = snapshotRecipeForDispatch(good);
+  ok(!Object.hasOwn(snap, "sweepPointCount"), "H6 B19 snapshot omits derived sweepPointCount");
+  good.replicates = 99;
+  ok(snap.replicates !== 99, "H6 B19 snapshot detached from caller recipe");
+  const snapRep = await runExperiment(snap);
+  eq(snapRep.status, "PASS", "H6 B19 normalized snapshot runs cleanly through runExperiment");
+  eq(snapRep.resultHash, (await runExperiment(getDefaultSmokeRecipe())).resultHash, "H6 B19 snapshot preserves resultHash");
+
+  // Invalid recipe does not supersede an active run.
+  let term = 0;
+  const keep = createExperimentWorkerClient({ workerFactory: () => ({ postMessage() {}, terminate() { term++; } }) });
+  const pKeep = keep.run(getDefaultSmokeRecipe(), { workerTimeoutMs: 5000 });
+  const keepId = keep.activeRunId;
+  let invErr = null;
+  try { await keep.run(undefRecipe); } catch (e) { invErr = e; }
+  ok(invErr instanceof ExperimentRecipeError, "H6 B19 invalid recipe rejected while another run is active");
+  eq(keep.activeRunId, keepId, "H6 B19 invalid recipe does not supersede the active run");
+  eq(term, 0, "H6 B19 invalid recipe does not terminate the active Worker");
+  keep.cancel();
+  await pKeep;
+  keep.dispose();
+
+  // Browser entrypoints (drawer, /research) must not JSON-clone caller recipes before validation.
+  const drawerSrc = readFileSync(join(ROOT, "site/fractals/experiments/drawer.js"), "utf8");
+  const researchSrc = readFileSync(join(ROOT, "site/research.js"), "utf8");
+  const workerSrc = readFileSync(join(ROOT, "site/fractals/experiments/worker.js"), "utf8");
+  for (const [name, src] of [["drawer.js", drawerSrc], ["research.js", researchSrc], ["worker.js", workerSrc]]) {
+    ok(!/JSON\.parse\(JSON\.stringify\((p|o)\s*(&&\s*o)?\.recipe\)\)/.test(src), "H6 B19 " + name + " does not JSON-clone caller recipe");
+    ok(!/recipeSnapshot = JSON\.parse\(JSON\.stringify\(recipe\)\)/.test(src), "H6 B19 " + name + " does not JSON-clone recipe before validation");
+    ok(!/safeCloneRecipe/.test(src), "H6 B19 " + name + " has no pre-validation safeCloneRecipe");
+  }
+  ok(drawerSrc.includes("snapshotRecipeForDispatch(recipe)") && researchSrc.includes("snapshotRecipeForDispatch(recipe)"),
+    "H6 B19 drawer and /research snapshot through validated snapshotRecipeForDispatch");
+  ok(drawerSrc.includes("activeRunCleanup") && researchSrc.includes("activeRunCleanup"),
+    "H6 B19 superseded drawer and /research runs release external abort listeners");
+
+  // ---- B20: 6th injected-clock test, deadline exceeded after validation before publication
+  const makeWallRecipe6 = (maxWallMs) => {
+    const r = getDefaultSmokeRecipe();
+    r.sweep = [{ name: "x", values: [0, 0.5, 1] }];
+    r.replicates = 2;
+    r.budget = { maxWallMs };
+    return r;
+  };
+  const makeSeqClock6 = (times) => {
+    let i = 0;
+    return () => { const v = i < times.length ? times[i] : times[times.length - 1]; i++; return v; };
+  };
+  // calls: 0:t0, 1:phase(a), 2:sliceStart, 3..7:in-slice checks, 8:phase(c), 9:phase(d),
+  //        10:finalize elapsed (10 <= 50), 11:post-validation elapsed refresh (100 > 50), 12:publication check
+  const repF = await runExperiment(makeWallRecipe6(50), { nowMs: makeSeqClock6([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 100, 100]) });
+  eq(repF.status, "INCOMPLETE", "H6 B20(f) deadline exceeded after validation -> INCOMPLETE");
+  eq(repF.completedSamples, 6, "H6 B20(f) all samples computed");
+  ok(repF.warnings.some((w) => w.includes("after validation")), "H6 B20(f) warning notes post-validation timeout");
+  eq(repF.manifest.incompleteReason, "timeout", "H6 B20(f) incompleteReason timeout");
+  eq(repF.manifest.cancelled, false, "H6 B20(f) cancelled false");
+  ok(repF.elapsedMs >= 100, "H6 B20(f) elapsedMs includes post-validation time: " + repF.elapsedMs);
+  eq(repF.manifest.elapsedMs, repF.elapsedMs, "H6 B20(f) manifest elapsedMs matches report");
+  ok(validateExperimentReport(repF).ok, "H6 B20(f) downgraded report structurally valid");
+  ok(verifyExperimentReportIntegrity(repF).ok, "H6 B20(f) downgraded report rehashed and passes integrity");
+
+  // Control: same clock positions but post-validation refresh still within budget stays PASS,
+  // and elapsedMs reflects the post-validation refresh rather than the pre-validation value.
+  const repCtl = await runExperiment(makeWallRecipe6(50), { nowMs: makeSeqClock6([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 21]) });
+  eq(repCtl.status, "PASS", "H6 B20 control within budget stays PASS");
+  eq(repCtl.elapsedMs, 20, "H6 B20 elapsedMs updated after validation (got " + repCtl.elapsedMs + ")");
+  eq(repCtl.manifest.elapsedMs, 20, "H6 B20 manifest elapsedMs updated after validation");
+  ok(verifyExperimentReportIntegrity(repCtl).ok, "H6 B20 control passes integrity");
+
+  // Boundary: validation itself pushing elapsed exactly to maxWallMs is not overdue (> deadline),
+  // matching the existing strict '>' publication check.
+  const repEq = await runExperiment(makeWallRecipe6(50), { nowMs: makeSeqClock6([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 50, 50]) });
+  eq(repEq.status, "PASS", "H6 B20 elapsed exactly maxWallMs after validation stays PASS");
+
+  // ---- B21: failed metadata fetch { commit: null, ... } is not authoritative
+  const failedFetch = { commit: null, assetVersion: null, releaseStatus: null, build: null };
+  const rNull = await runExperiment(getDefaultSmokeRecipe(), { runtimeProvenance: failedFetch });
+  eq(rNull.manifest.provenanceTrust, "unknown", "H6 B21 failed metadata fetch provenanceTrust unknown");
+  eq(rNull.manifest.authoritative, false, "H6 B21 failed metadata fetch authoritative false");
+  eq(rNull.manifest.commitSource, "none", "H6 B21 failed metadata fetch commitSource none");
+  eq(rNull.manifest.commit, null, "H6 B21 failed metadata fetch commit null");
+  const rEmpty = await runExperiment(getDefaultSmokeRecipe(), { runtimeProvenance: { commit: "", dirty: null } });
+  eq(rEmpty.manifest.provenanceTrust, "unknown", "H6 B21 empty runtime commit provenanceTrust unknown");
+  eq(rEmpty.manifest.authoritative, false, "H6 B21 empty runtime commit authoritative false");
+  const rNullCaller = await runExperiment(getDefaultSmokeRecipe(), { runtimeProvenance: failedFetch, manifest: { commit: "deadbeef" } });
+  eq(rNullCaller.manifest.provenanceTrust, "self-reported", "H6 B21 null runtime commit falls back to caller self-reported");
+  eq(rNullCaller.manifest.authoritative, false, "H6 B21 caller fallback authoritative false");
+  const rGood = await runExperiment(getDefaultSmokeRecipe(), { runtimeProvenance: { commit: "a".repeat(40), dirty: false } });
+  eq(rGood.manifest.provenanceTrust, "authoritative", "H6 B21 valid runtime commit remains authoritative");
+  eq(rGood.manifest.authoritative, true, "H6 B21 valid runtime commit authoritative true");
+
+  // B21: synthetic cancelled reports record actual elapsed time from original run start
+  const synthStartMs = performance.now() - 250;
+  const synthMono = await buildSyntheticIncompleteReport(getDefaultSmokeRecipe(), {
+    startedAt: new Date(Date.now() - 250).toISOString(),
+    startedAtMs: synthStartMs,
+    incompleteReason: "cancelled",
+  });
+  eq(synthMono.status, "INCOMPLETE", "H6 B21 synthetic cancelled report INCOMPLETE");
+  ok(synthMono.elapsedMs >= 250, "H6 B21 synthetic report elapsedMs from original monotonic start >= 250 (got " + synthMono.elapsedMs + ")");
+  ok(synthMono.manifest.elapsedMs >= 250, "H6 B21 synthetic manifest elapsedMs from original start >= 250");
+  ok(verifyExperimentReportIntegrity(synthMono).ok, "H6 B21 synthetic report passes integrity");
+
+  const synthIso = await buildSyntheticIncompleteReport(getDefaultSmokeRecipe(), {
+    startedAt: new Date(Date.now() - 400).toISOString(),
+    incompleteReason: "cancelled",
+  });
+  ok(synthIso.elapsedMs >= 390, "H6 B21 synthetic report elapsedMs from original startedAt ISO >= 390 (got " + synthIso.elapsedMs + ")");
+
+  // Worker client cancel path: synthetic report carries elapsed from the client run start.
+  const cancelClient = createExperimentWorkerClient({ workerFactory: () => ({ postMessage() {}, terminate() {} }) });
+  const pCancel = cancelClient.run(getDefaultSmokeRecipe(), { workerTimeoutMs: 5000 });
+  await new Promise((res) => setTimeout(res, 60));
+  cancelClient.cancel();
+  const cancelRep = await pCancel;
+  eq(cancelRep.status, "INCOMPLETE", "H6 B21 client cancel settles INCOMPLETE");
+  ok(cancelRep.elapsedMs >= 50, "H6 B21 client cancel synthetic elapsedMs from run start >= 50 (got " + cancelRep.elapsedMs + ")");
+  eq(cancelRep.manifest.elapsedMs, cancelRep.elapsedMs, "H6 B21 client cancel manifest elapsedMs matches report");
+  cancelClient.dispose();
+
+  // Pre-aborted dispatch with an explicit original start in the past.
+  const preC2 = createExperimentWorkerClient({ workerFactory: () => ({ postMessage() {}, terminate() {} }) });
+  const preAc2 = new AbortController();
+  preAc2.abort();
+  const preRep2 = await preC2.run(getDefaultSmokeRecipe(), { signal: preAc2.signal, startedAtMs: performance.now() - 120 });
+  ok(preRep2.elapsedMs >= 120, "H6 B21 pre-aborted synthetic elapsedMs from original start >= 120 (got " + preRep2.elapsedMs + ")");
+  ok(preRep2.elapsedMs >= 0, "H6 B21 synthetic elapsedMs non-negative");
+  preC2.dispose();
+}
+console.log("H6 B19/B20/B21 recipe snapshot, post-validation deadline & provenance: ok");
+
 rmSync(TMP, { recursive: true, force: true });
 console.log("test_experiment_runner: " + checks + " checks passed");

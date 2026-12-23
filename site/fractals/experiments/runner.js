@@ -305,15 +305,23 @@ function buildAuthoritativeManifest(report, options, exp, t0, startedAt, finishe
     : (manifestMeta.annotations && isPlainObject(manifestMeta.annotations) ? manifestMeta.annotations : null);
 
   const executionMode = options.executionMode || runtimeProv.executionMode || manifestMeta.executionMode || detectDefaultExecutionMode();
-  const hasRuntimeCommit = runtimeProv.commit !== undefined;
-  const hasRuntimeDirty = runtimeProv.dirty !== undefined;
-  const usedCallerCommitFallback = !hasRuntimeCommit && manifestMeta.commit !== undefined && manifestMeta.commit !== null;
-  const usedCallerDirtyFallback = !hasRuntimeDirty && manifestMeta.dirty !== undefined && manifestMeta.dirty !== null;
+  // B21: runtime provenance counts only when it carries actual non-null,
+  // validated values. A failed /build-meta.json fetch yields
+  // { commit: null, assetVersion: null, ... }, which must NOT be treated as
+  // authoritative provenance.
+  const isNonEmptyString = (v) => typeof v === "string" && v.trim().length > 0;
+  const hasRuntimeCommit = isNonEmptyString(runtimeProv.commit);
+  const hasRuntimeDirty = typeof runtimeProv.dirty === "boolean";
+  const callerCommitValid = isNonEmptyString(manifestMeta.commit);
+  const callerDirtyValid = typeof manifestMeta.dirty === "boolean";
+  const usedCallerCommitFallback = !hasRuntimeCommit && callerCommitValid;
+  const usedCallerDirtyFallback = !hasRuntimeDirty && callerDirtyValid;
   const hasAnyRuntimeProv = hasRuntimeCommit || hasRuntimeDirty
-    || runtimeProv.assetVersion !== undefined || runtimeProv.releaseStatus !== undefined || runtimeProv.build !== undefined;
+    || isNonEmptyString(runtimeProv.assetVersion) || isNonEmptyString(runtimeProv.releaseStatus)
+    || isNonEmptyString(runtimeProv.build);
 
-  const commit = hasRuntimeCommit ? runtimeProv.commit : (manifestMeta.commit !== undefined ? manifestMeta.commit : null);
-  const dirty = hasRuntimeDirty ? runtimeProv.dirty : (manifestMeta.dirty !== undefined ? manifestMeta.dirty : null);
+  const commit = hasRuntimeCommit ? runtimeProv.commit : (callerCommitValid ? manifestMeta.commit : null);
+  const dirty = hasRuntimeDirty ? runtimeProv.dirty : (callerDirtyValid ? manifestMeta.dirty : null);
   const assetVersion = runtimeProv.assetVersion !== undefined ? runtimeProv.assetVersion : (manifestMeta.assetVersion !== undefined ? manifestMeta.assetVersion : null);
   const releaseStatus = runtimeProv.releaseStatus !== undefined ? runtimeProv.releaseStatus : (manifestMeta.releaseStatus !== undefined ? manifestMeta.releaseStatus : null);
   const build = runtimeProv.build !== undefined ? runtimeProv.build : (manifestMeta.build !== undefined ? manifestMeta.build : null);
@@ -322,7 +330,7 @@ function buildAuthoritativeManifest(report, options, exp, t0, startedAt, finishe
     : (manifestMeta.userAgent !== undefined ? manifestMeta.userAgent : (typeof navigator !== "undefined" && navigator && navigator.userAgent ? navigator.userAgent : null));
 
   let commitSource = "none";
-  if (hasRuntimeCommit && runtimeProv.commit !== null) commitSource = "runtime-provenance";
+  if (hasRuntimeCommit) commitSource = "runtime-provenance";
   else if (usedCallerCommitFallback) commitSource = "caller-fallback";
 
   let provenanceTrust = "unknown";
@@ -375,23 +383,46 @@ function buildAuthoritativeManifest(report, options, exp, t0, startedAt, finishe
 function finalize(report, options, exp, t0, startedAt, clock, incompleteReason, deadlineState) {
   const getNow = typeof clock === "function" ? clock : nowMs;
   const finishedAt = new Date().toISOString();
-  const elapsedMs = Math.max(0, getNow() - t0);
+  let elapsedMs = Math.max(0, getNow() - t0);
   report.generatedAt = finishedAt;
   report.elapsedMs = elapsedMs;
   report.resultHash = computeDeterministicResultHash(report);
   report.manifest = buildAuthoritativeManifest(report, options, exp, t0, startedAt, finishedAt, elapsedMs, incompleteReason);
 
-  // B17: Check deadline and abort signal again right before committing PASS
-  // for terminal result publication. If exceeded during hashing/finalization or
-  // before publication, downgrade to INCOMPLETE and recompute hash & manifest.
+  // B20: Validate the constructed report BEFORE the final publication deadline
+  // checkpoint, so validation time counts against maxWallMs.
+  const v = validateExperimentReport(report);
+  if (!v.ok) {
+    throw new Error("runner produced an invalid report: " + JSON.stringify(v.errors));
+  }
+
+  // B20: Refresh elapsedMs after scientific result construction, hashing, and
+  // validation. elapsedMs is excluded from the deterministic result hash.
+  elapsedMs = Math.max(0, getNow() - t0);
+  report.elapsedMs = elapsedMs;
+  report.manifest.elapsedMs = elapsedMs;
+
+  // B17 + B20: Check deadline and abort signal again right before committing
+  // PASS for terminal result publication. If exceeded during hashing,
+  // validation, or before publication, downgrade to INCOMPLETE and recompute
+  // hash & manifest.
   if (deadlineState && report.status === "PASS") {
     let postReason = null;
+    let postPhase = "before publication";
     if (deadlineState.signal && deadlineState.signal.aborted) {
       postReason = "cancelled";
       report.warnings.push("run cancelled before terminal result publication");
-    } else if (deadlineState.maxWallMs !== undefined && getNow() > deadlineState.runDeadline) {
-      postReason = "timeout";
-      report.warnings.push("wall-clock budget maxWallMs " + deadlineState.maxWallMs + " exceeded before publication");
+    } else {
+      const afterValidation = elapsedMs;
+      if (deadlineState.maxWallMs !== undefined && afterValidation > deadlineState.maxWallMs) {
+        postReason = "timeout";
+        postPhase = "after validation and before publication";
+      } else if (deadlineState.maxWallMs !== undefined && getNow() > deadlineState.runDeadline) {
+        postReason = "timeout";
+      }
+      if (postReason === "timeout") {
+        report.warnings.push("wall-clock budget maxWallMs " + deadlineState.maxWallMs + " exceeded " + postPhase);
+      }
     }
     if (postReason !== null) {
       report.status = "INCOMPLETE";
@@ -401,12 +432,11 @@ function finalize(report, options, exp, t0, startedAt, clock, incompleteReason, 
       report.elapsedMs = e2;
       report.resultHash = computeDeterministicResultHash(report);
       report.manifest = buildAuthoritativeManifest(report, options, exp, t0, startedAt, f2, e2, postReason);
+      const v2 = validateExperimentReport(report);
+      if (!v2.ok) {
+        throw new Error("runner produced an invalid downgraded report: " + JSON.stringify(v2.errors));
+      }
     }
-  }
-
-  const v = validateExperimentReport(report);
-  if (!v.ok) {
-    throw new Error("runner produced an invalid report: " + JSON.stringify(v.errors));
   }
   return report;
 }

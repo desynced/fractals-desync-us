@@ -1,8 +1,11 @@
 /* Printable labs page for fractals.desync.us. Plain ASCII. */
-import { registerServiceWorker } from "/fractals/a11y.js?v=45";
-import { INVARIANTS, runAllInvariants } from "/fractals/invariants.js?v=45";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=46";
+import { INVARIANTS, runAllInvariants } from "/fractals/invariants.js?v=46";
+import { buildBibtex, buildLatexBundle, copyTextToClipboard, downloadTextFile } from "/fractals/citation-export.js?v=46";
 
 registerServiceWorker();
+
+let lastResults = null;
 
 const tbody = document.querySelector("#labsResidTable tbody");
 if (tbody) {
@@ -29,6 +32,7 @@ function formatResidual(v) {
 
 function runLabsChecks() {
   const results = runAllInvariants();
+  lastResults = results;
   let fail = 0;
   results.forEach((r) => {
     const resid = document.querySelector("[data-resid=\"" + r.id + "\"]");
@@ -45,7 +49,48 @@ function runLabsChecks() {
     summary.textContent = fail ? ("FAIL " + fail + " / " + results.length) : ("PASS " + results.length + " / " + results.length);
     summary.className = fail ? "status-fail" : "status-pass";
   }
+  return results;
+}
+
+function setLabsExportStatus(msg) {
+  const el = document.getElementById("labsExportStatus");
+  if (el) el.textContent = msg;
+}
+
+function currentLabsLatex() {
+  const results = lastResults && lastResults.length ? lastResults : runLabsChecks();
+  const invById = {};
+  INVARIANTS.forEach((inv) => { invById[inv.id] = inv; });
+  const enriched = results.map((r) => Object.assign({}, invById[r.id] || {}, r));
+  return buildLatexBundle(enriched, { assetVersion: "v46", commit: "stamped-at-deploy" });
 }
 
 const btn = document.getElementById("labsRunBtn");
 if (btn) btn.addEventListener("click", runLabsChecks);
+
+const bibBtn = document.getElementById("labsCopyBibtexBtn");
+if (bibBtn) {
+  bibBtn.addEventListener("click", async () => {
+    const ok = await copyTextToClipboard(buildBibtex());
+    setLabsExportStatus(ok ? "Copied BibTeX" : "Clipboard unavailable");
+    announce(ok ? "Copied BibTeX citation" : "Clipboard unavailable");
+  });
+}
+
+const latexBtn = document.getElementById("labsCopyLatexBtn");
+if (latexBtn) {
+  latexBtn.addEventListener("click", async () => {
+    const ok = await copyTextToClipboard(currentLabsLatex());
+    setLabsExportStatus(ok ? "Copied LaTeX / PGFPlots" : "Clipboard unavailable");
+    announce(ok ? "Copied LaTeX and PGFPlots export" : "Clipboard unavailable");
+  });
+}
+
+const dlBtn = document.getElementById("labsDownloadLatexBtn");
+if (dlBtn) {
+  dlBtn.addEventListener("click", () => {
+    downloadTextFile("fractals-labs-pgfplots.tex", currentLabsLatex(), "application/x-tex;charset=utf-8");
+    setLabsExportStatus("Downloaded fractals-labs-pgfplots.tex");
+    announce("Downloaded LaTeX PGFPlots file");
+  });
+}

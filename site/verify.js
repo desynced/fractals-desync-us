@@ -1,18 +1,21 @@
 /* Public /verify page for fractals.desync.us. Plain ASCII. */
-import { INVARIANTS, runInvariant, runAllInvariants, gpuSanityCheck } from "/fractals/invariants.js?v=45";
-import { allScopeEntries } from "/fractals/math-scope.js?v=45";
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=45";
+import { INVARIANTS, runInvariant, runAllInvariants, gpuSanityCheck } from "/fractals/invariants.js?v=46";
+import { allScopeEntries } from "/fractals/math-scope.js?v=46";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=46";
+import { GPU_KERNELS, runGpuVerification } from "/fractals/gpu-verify.js?v=46";
+import { buildBibtex, buildLatexBundle, copyTextToClipboard, downloadTextFile } from "/fractals/citation-export.js?v=46";
 
 registerServiceWorker();
 
 const VERIFICATION_SCHEMA_VERSION = 1;
-const ASSET_VERSION = "v44";
+const ASSET_VERSION = "v46";
 
 let buildMeta = {
   verificationSchemaVersion: VERIFICATION_SCHEMA_VERSION,
   assetVersion: ASSET_VERSION,
   gitCommit: "stamped-at-deploy",
   commit: "stamped-at-deploy",
+  branch: null,
 };
 
 function displayCommit(meta) {
@@ -58,7 +61,7 @@ INVARIANTS.forEach((inv) => {
     "<td>" + inv.precision + "</td>" +
     "<td>" + (inv.evaluation || "") + "</td>" +
     "<td>" + inv.paramRange + "</td>" +
-    "<td>?v=45</td>" +
+    "<td>?v=46</td>" +
     "<td class=\"resid\" data-resid=\"" + inv.id + "\">-</td>" +
     "<td class=\"status-idle\" data-status=\"" + inv.id + "\">idle</td>" +
     "<td><button type=\"button\" data-test=\"" + inv.id + "\">[ TEST ]</button></td>";
@@ -77,19 +80,24 @@ gpuRow.innerHTML =
   "<td>GPU RGBA8</td>" +
   "<td>finite-precision GPU render smoke check</td>" +
   "<td>8x8 canvas</td>" +
-  "<td>?v=45</td>" +
+  "<td>?v=46</td>" +
   "<td class=\"resid\" data-resid=\"gpu-webgl2-readback\">-</td>" +
   "<td class=\"status-idle\" data-status=\"gpu-webgl2-readback\">idle</td>" +
   "<td><button type=\"button\" data-test=\"gpu-webgl2-readback\">[ TEST ]</button></td>";
 tbody.appendChild(gpuRow);
 statusCells["gpu-webgl2-readback"] = gpuRow.querySelector("[data-status]");
 
-function formatResidual(result) {
-  if (!result || result.residual == null || !Number.isFinite(Number(result.residual))) return "-";
-  const r = Number(result.residual);
+function formatNum(v) {
+  if (v == null || !Number.isFinite(Number(v))) return "-";
+  const r = Number(v);
   if (r === 0) return "0";
-  if (Math.abs(r) < 1e-3) return r.toExponential(2);
+  if (Math.abs(r) < 1e-3 || Math.abs(r) >= 1e4) return r.toExponential(2);
   return r.toPrecision(4);
+}
+
+function formatResidual(result) {
+  if (!result) return "-";
+  return formatNum(result.residual);
 }
 
 function paint(id, result) {
@@ -106,6 +114,11 @@ function setSummary(text, ok) {
   const el = document.getElementById("runSummary");
   el.textContent = text;
   el.className = ok == null ? "status-idle" : (ok ? "status-pass" : "status-fail");
+}
+
+function setExportStatus(msg) {
+  const el = document.getElementById("exportStatus");
+  if (el) el.textContent = msg;
 }
 
 function collectResults() {
@@ -145,12 +158,17 @@ document.getElementById("runAllBtn").addEventListener("click", () => {
   window.verifyResults = results;
 });
 
-function downloadReport() {
+function ensureResults() {
   const results = window.verifyResults && window.verifyResults.length ? window.verifyResults : collectResults();
   if (!window.verifyResults) {
     paintAll(results);
     window.verifyResults = results;
   }
+  return results;
+}
+
+function downloadReport() {
+  const results = ensureResults();
   const invById = {};
   INVARIANTS.forEach((inv) => { invById[inv.id] = inv; });
   const report = {
@@ -184,21 +202,140 @@ function downloadReport() {
       };
     }),
   };
-  const blob = new Blob([JSON.stringify(report, null, 2) + "\n"], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "fractals-verify-report.json";
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  downloadTextFile("fractals-verify-report.json", JSON.stringify(report, null, 2) + "\n", "application/json");
   announce("Downloaded verification report");
 }
 
 document.getElementById("downloadReportBtn").addEventListener("click", downloadReport);
 
+// --- BibTeX and LaTeX / PGFPlots export ---
+const copyBibtexBtn = document.getElementById("copyBibtexBtn");
+if (copyBibtexBtn) {
+  copyBibtexBtn.addEventListener("click", async () => {
+    const ok = await copyTextToClipboard(buildBibtex());
+    setExportStatus(ok ? "Copied BibTeX" : "Clipboard unavailable");
+    announce(ok ? "Copied BibTeX citation" : "Clipboard unavailable");
+  });
+}
+
+function currentLatexBundle() {
+  const results = ensureResults();
+  const invById = {};
+  INVARIANTS.forEach((inv) => { invById[inv.id] = inv; });
+  const enriched = results.map((r) => {
+    const inv = invById[r.id] || {};
+    return Object.assign({}, inv, r);
+  });
+  return buildLatexBundle(enriched, {
+    assetVersion: buildMeta.assetVersion || ASSET_VERSION,
+    commit: displayCommit(buildMeta),
+  });
+}
+
+const copyLatexBtn = document.getElementById("copyLatexBtn");
+if (copyLatexBtn) {
+  copyLatexBtn.addEventListener("click", async () => {
+    const ok = await copyTextToClipboard(currentLatexBundle());
+    setExportStatus(ok ? "Copied LaTeX / PGFPlots" : "Clipboard unavailable");
+    announce(ok ? "Copied LaTeX and PGFPlots export" : "Clipboard unavailable");
+  });
+}
+
+const downloadLatexBtn = document.getElementById("downloadLatexBtn");
+if (downloadLatexBtn) {
+  downloadLatexBtn.addEventListener("click", () => {
+    downloadTextFile("fractals-residuals-pgfplots.tex", currentLatexBundle(), "application/x-tex;charset=utf-8");
+    setExportStatus("Downloaded fractals-residuals-pgfplots.tex");
+    announce("Downloaded LaTeX PGFPlots file");
+  });
+}
+
+// --- Live GPU differential verification microscope ---
+const gpuTableBody = document.querySelector("#gpuTable tbody");
+if (gpuTableBody) {
+  GPU_KERNELS.forEach((k) => {
+    const tr = document.createElement("tr");
+    tr.dataset.gpuId = k.id;
+    tr.innerHTML =
+      "<td>" + k.entry + "</td>" +
+      "<td title=\"" + k.description + "\">" + k.name + "</td>" +
+      "<td data-gpu-samples=\"" + k.id + "\">" + k.testVectors.length + "</td>" +
+      "<td class=\"resid\" data-gpu-abs=\"" + k.id + "\">-</td>" +
+      "<td class=\"resid\" data-gpu-rel=\"" + k.id + "\">-</td>" +
+      "<td class=\"resid\" data-gpu-rmse=\"" + k.id + "\">-</td>" +
+      "<td data-gpu-nan=\"" + k.id + "\">-</td>" +
+      "<td>" + formatNum(k.tolerance) + "</td>" +
+      "<td class=\"status-idle\" data-gpu-status=\"" + k.id + "\">idle</td>";
+    gpuTableBody.appendChild(tr);
+  });
+}
+
+function paintGpuReport(report) {
+  const hwEl = document.getElementById("gpuHardwareInfo");
+  if (hwEl && report.hardware) {
+    hwEl.textContent = "GPU hardware: " + report.hardware.renderer
+      + " | vendor: " + report.hardware.vendor
+      + " | " + report.hardware.glVersion
+      + " | RGBA32F FBO: " + (report.hardware.floatFboSupported ? "supported" : "unsupported");
+  }
+  const sumEl = document.getElementById("gpuSummary");
+  if (sumEl) {
+    if (report.overallStatus === "PASS") {
+      sumEl.textContent = "PASS " + report.summary.passed + " / " + report.summary.total + " (" + report.summary.totalSamples + " samples)";
+      sumEl.className = "status-pass";
+    } else if (report.overallStatus === "SKIPPED") {
+      sumEl.textContent = "SKIPPED (" + (report.reason || "unsupported") + ")";
+      sumEl.className = "status-idle";
+    } else {
+      sumEl.textContent = "FAIL " + report.summary.failed + " / " + report.summary.total;
+      sumEl.className = "status-fail";
+    }
+  }
+  (report.kernels || []).forEach((k) => {
+    const absEl = document.querySelector("[data-gpu-abs=\"" + k.id + "\"]");
+    const relEl = document.querySelector("[data-gpu-rel=\"" + k.id + "\"]");
+    const rmseEl = document.querySelector("[data-gpu-rmse=\"" + k.id + "\"]");
+    const nanEl = document.querySelector("[data-gpu-nan=\"" + k.id + "\"]");
+    const stEl = document.querySelector("[data-gpu-status=\"" + k.id + "\"]");
+    if (absEl) absEl.textContent = formatNum(k.maxAbsError);
+    if (relEl) relEl.textContent = formatNum(k.maxRelError);
+    if (rmseEl) rmseEl.textContent = formatNum(k.rmse);
+    if (nanEl) nanEl.textContent = k.status === "SKIPPED" ? "-" : String(k.nanInfCount);
+    if (stEl) {
+      stEl.textContent = k.status;
+      stEl.title = k.detail || "";
+      stEl.className = k.status === "PASS" ? "status-pass" : (k.status === "FAIL" ? "status-fail" : "status-idle");
+    }
+  });
+}
+
+function executeGpuVerify() {
+  const report = runGpuVerification({
+    buildMeta,
+    assetVersion: buildMeta.assetVersion || ASSET_VERSION,
+  });
+  window.gpuVerifyReport = report;
+  paintGpuReport(report);
+  announce("GPU differential verification " + report.overallStatus);
+  return report;
+}
+
+function downloadGpuReport() {
+  const report = window.gpuVerifyReport || executeGpuVerify();
+  downloadTextFile("fractals-gpu-verify-report.json", JSON.stringify(report, null, 2) + "\n", "application/json");
+  announce("Downloaded GPU verification report");
+}
+
+const runGpuBtn = document.getElementById("runGpuVerifyBtn");
+if (runGpuBtn) runGpuBtn.addEventListener("click", executeGpuVerify);
+const dlGpuBtn = document.getElementById("downloadGpuReportBtn");
+if (dlGpuBtn) dlGpuBtn.addEventListener("click", downloadGpuReport);
+
 window.verifyPage = {
   runAll: () => document.getElementById("runAllBtn").click(),
   downloadReport,
+  runGpuVerification: executeGpuVerify,
+  downloadGpuReport,
 };
 
 loadBuildMeta();

@@ -42,8 +42,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=45">
-<link rel="stylesheet" href="/doc-theme.css?v=45">
+<link rel="stylesheet" href="/styles.css?v=46">
+<link rel="stylesheet" href="/doc-theme.css?v=46">
 <style>
   body.verify-page { overflow: auto; }
   .verify-wrap {
@@ -98,8 +98,8 @@
 <main class="verify-wrap">
   <section class="verify-card">
     <h1>verify / mathematical invariants</h1>
-    <p>This page runs the same <code>site/fractals/invariants.js</code> suite used by the Node CI runner. Source revision <code>?v=45</code>.</p>
-    <p id="buildStamp">asset v45 / commit pending / verificationSchemaVersion 1</p>
+    <p>This page runs the same <code>site/fractals/invariants.js</code> suite used by the Node CI runner. Source revision <code>?v=46</code>.</p>
+    <p id="buildStamp">asset v46 / commit pending / verificationSchemaVersion 1</p>
     <p>Passing invariant tests provide reproducible verification of these specific mathematical properties, not formal proof of complete algorithmic correctness.</p>
     <p>Exact algebraic identity means a mathematical theorem, such as det(B) = 1, I(T(x)) = I(x), s = H e^T over GF(2), FRI degree-halving, and U^T P_i U = 0. Finite-precision numerical evaluation means IEEE-754 float64 on this CPU suite and WebGL2 float32 in the live shaders.</p>
     <p class="verify-note">100% client-side execution with zero tracking or accounts reduces privacy friction for classroom and lecture use. That local execution does not automatically waive every university's institutional review.</p>
@@ -119,7 +119,11 @@
     <div class="verify-actions">
       <button type="button" id="runAllBtn">[ RUN ALL ]</button>
       <button type="button" id="downloadReportBtn">[ download json report ]</button>
+      <button type="button" id="copyBibtexBtn">[ copy bibtex ]</button>
+      <button type="button" id="copyLatexBtn">[ copy latex / pgfplots ]</button>
+      <button type="button" id="downloadLatexBtn">[ download pgfplots .tex ]</button>
       <span id="runSummary" class="status-idle">idle</span>
+      <span id="exportStatus" class="verify-note"></span>
     </div>
     <div class="table-scroll">
     <table class="verify-table" id="invTable">
@@ -142,6 +146,34 @@
       <tbody></tbody>
     </table>
     </div>
+
+    <h2 id="gpu-verify">Live GPU differential verification (CPU Float64 vs WebGL2 Float32)</h2>
+    <p>Runs real production GLSL math kernels from Entries 03, 04, 05, 07, and 10 on deterministic test vectors into WebGL2 <code>RGBA32F</code> render targets (<code>EXT_color_buffer_float</code>), reads back Float32 outputs, and compares directly against Float64 CPU references. Devices without float FBO support report an explicit skipped status.</p>
+    <div class="verify-actions">
+      <button type="button" id="runGpuVerifyBtn">[ verify my gpu ]</button>
+      <button type="button" id="downloadGpuReportBtn">[ download gpu report json ]</button>
+      <span id="gpuSummary" class="status-idle">idle</span>
+    </div>
+    <p class="verify-note" id="gpuHardwareInfo">GPU hardware: not probed yet (click [ verify my gpu ]).</p>
+    <div class="table-scroll">
+    <table class="verify-table" id="gpuTable">
+      <thead>
+        <tr>
+          <th>Entry</th>
+          <th>Production GLSL Kernel</th>
+          <th>Samples</th>
+          <th>Max Abs Err</th>
+          <th>Max Rel Err</th>
+          <th>RMSE</th>
+          <th>NaN/Inf</th>
+          <th>Tolerance</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    </div>
+
     <h2 id="lean-proofs">Formal Lean 4 proofs (pure core, zero sorry)</h2>
     <p>Machine-checked formal proofs of core algebraic identities backing Entries 07, 10, 11, and 14 live in <a href="https://github.com/desynced/fractals-desync-us/tree/main/lean"><code>lean/FractalsProofs.lean</code></a>. They compile with pure Lean 4 core only (no Mathlib download), and GitHub Actions workflow <a href="https://github.com/desynced/fractals-desync-us/actions/workflows/verify-lean.yml"><code>verify-lean.yml</code></a> enforces zero <code>sorry</code>, zero <code>admit</code>, and zero custom axioms on every push and pull request. These proofs formally verify the exact algebraic identities below; live WebGL2 rendering remains finite-precision float32.</p>
     <table class="scope-sum" id="leanTable">
@@ -177,7 +209,7 @@
     </table>
   </section>
 </main>
-<script type="module" src="/doc-theme.js?v=45"></script>
-<script type="module" src="/verify.js?v=45"></script>
+<script type="module" src="/doc-theme.js?v=46"></script>
+<script type="module" src="/verify.js?v=46"></script>
 </body>
 </html>

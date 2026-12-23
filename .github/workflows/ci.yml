@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -23,7 +23,7 @@ jobs:
           python-version: "3.12"
       - name: Install NumPy, Matplotlib, and Playwright
         run: |
-          python3 -m pip install --disable-pip-version-check numpy==2.2.3 matplotlib==3.10.0 playwright==1.52.0
+          python3 -m pip install --disable-pip-version-check numpy==2.2.3 matplotlib==3.10.0 playwright
           python3 -m playwright install --with-deps chromium
       - name: Run JS regression tests
         run: |

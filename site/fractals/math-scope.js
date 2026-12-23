@@ -356,7 +356,7 @@ export const MATH_SCOPE = {
     ],
     exactNote: "Exact algebraic identity: the even/odd decomposition and degree-halving FRI fold of a low-degree polynomial.",
     numericNote: "Finite-precision evaluation: IEEE-754 float64 complex roots-of-unity arithmetic; honest apex std ~ 0 within 1e-11. This is a geometric demo, not a finite-field STARK.",
-    disclosure: "The complex roots-of-unity evaluations and FRI butterflies are computed exactly in IEEE-754 complex arithmetic. The 3D spectral cascade is a schematic drawing of those layers. This is a geometric FRI demo, not a production finite-field STARK with Merkle openings or Fiat-Shamir queries.",
+    disclosure: "The FRI butterfly folding identity over C is algebraically exact, while the WebGL2 viewer evaluates complex roots-of-unity samples and layers numerically in approximate IEEE-754 floating-point arithmetic. The 3D spectral cascade is a schematic drawing of those layers. This is a geometric FRI demo, not a production finite-field STARK with Merkle openings or Fiat-Shamir queries.",
     citations: [
       "Ben-Sasson, E., Bentov, I., Horesh, Y., Riabzev, M. (2018). Fast Reed-Solomon Interactive Oracle Proofs of Proximity (FRI). ICALP 2018.",
       "Ben-Sasson, E., Bentov, I., Horesh, Y., Riabzev, M. (2018). Scalable, transparent, and post-quantum secure computational integrity. IACR ePrint 2018/046.",

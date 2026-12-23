@@ -14,7 +14,9 @@ import {
   foldTowerCoeffOracleFp,
   inverseDftDegreeOracleFp,
   isConstantLayerFp,
+  exactConditionalQueryProbabilities,
   classifyF64BoundDiagnostics,
+  summarizeExp12,
   evaluateExp12Status,
 } from "../site/fractals/experiments/entries/exp12_fri.js";
 import {
@@ -86,6 +88,32 @@ function eq(a, b, msg) {
   const badAxis = createDefaultRecipe(EXP12_ID);
   badAxis.sweep.push({ name: "extra", values: [1] });
   ok(!validateExperimentRecipe(badAxis).ok, "unknown sweep axis rejected");
+
+  // B27 regression tests: full Cartesian sweep validation
+  const bad337 = createDefaultRecipe(EXP12_ID);
+  bad337.parameters.prime = 337;
+  bad337.sweep = [{ name: "domainSize", values: [32] }, { name: "corruptionCount", values: [0] }];
+  const res337 = validateExperimentRecipe(bad337);
+  ok(!res337.ok && res337.errors.some((e) => e.code === "DOMAIN_NOT_DIVIDING_PRIME_MINUS_1"),
+    "B27: { prime: 337, domainSize: 32 } rejected because 32 does not divide 336");
+
+  const badCorruptGe = createDefaultRecipe(EXP12_ID);
+  badCorruptGe.sweep = [{ name: "domainSize", values: [16] }, { name: "corruptionCount", values: [16] }];
+  const resCorruptGe = validateExperimentRecipe(badCorruptGe);
+  ok(!resCorruptGe.ok && resCorruptGe.errors.some((e) => e.code === "CORRUPTION_EXCEEDS_DOMAIN"),
+    "B27: corruptionCount >= domainSize rejected without silent clamping");
+
+  const badHighDeg = createDefaultRecipe(EXP12_ID);
+  badHighDeg.parameters.mode = "high-degree";
+  badHighDeg.sweep = [{ name: "domainSize", values: [32] }, { name: "corruptionCount", values: [0, 4] }];
+  const resHighDeg = validateExperimentRecipe(badHighDeg);
+  ok(!resHighDeg.ok && resHighDeg.errors.some((e) => e.code === "HIGH_DEGREE_NONZERO_CORRUPTION"),
+    "B27: high-degree mode rejects positive corruptionCount instead of silently collapsing");
+
+  const okHighDeg = createDefaultRecipe(EXP12_ID);
+  okHighDeg.parameters.mode = "high-degree";
+  okHighDeg.sweep = [{ name: "domainSize", values: [32] }, { name: "corruptionCount", values: [0] }];
+  ok(validateExperimentRecipe(okHighDeg).ok, "B27: explicit high-degree mode with corruptionCount=[0] accepted");
 }
 
 // ------------------------------------------------------------ 4. N03: independent executionStatus vs outputDisagrees
@@ -145,6 +173,66 @@ function eq(a, b, msg) {
   const badSum = structuredClone(defRep.summary);
   badSum.invariants.allCoeffOracleMatch = false;
   eq(evaluateExp12Status(badSum).status, "FAIL", "Mutation (d): failed coeff oracle invariant evaluates to FAIL");
+
+  // B28 regression test: exact F_257, N=16, f=0, beta=1, x=-1 fold-cancellation counterexample
+  {
+    const p257 = 257n;
+    const N16 = 16;
+    const H8 = 8;
+    const { omega: om16 } = findPrimitiveRootOfUnity(257, N16);
+    const dom16 = buildDomainPowersFp(om16, N16, p257);
+    eq(dom16[0], 1n, "B28 setup: dom0[0] == 1");
+    eq(dom16[H8], 256n, "B28 setup: dom0[H] == -1 mod 257");
+    const honestZero = new Array(N16).fill(0n);
+    const honestFold1 = friButterflyFoldLayerFp(honestZero, om16, 1n, p257);
+    // Corrupt ONLY x = -1 (index H8) by delta = 7; with beta = 1, fEven + 1*fOdd = (0+7)/2 + 1*(0-7)/(2*1) = 0!
+    const liveCancel = honestZero.slice();
+    liveCancel[H8] = 7n;
+    const liveFold1 = friButterflyFoldLayerFp(liveCancel, om16, 1n, p257);
+    let mismatches = 0;
+    for (let j = 0; j < H8; j++) if (liveFold1[j] !== honestFold1[j]) mismatches++;
+    eq(mismatches, 0, "B28 counterexample: F_257, N=16, f=0, beta=1, x=-1 yields firstFoldMismatchCount M=0");
+    const probs = exactConditionalQueryProbabilities(mismatches, H8, 4);
+    eq(probs.acceptanceRational, "1/1", "B28 counterexample: exact conditional acceptance is 1/1 (100%)");
+    eq(probs.rejectionRational, "0/1", "B28 counterexample: exact conditional rejection is 0/1 (0%)");
+    eq(probs.acceptanceProbability, 1, "B28 counterexample: numeric conditional acceptance is 1.0");
+    eq(probs.rejectionProbability, 0, "B28 counterexample: numeric conditional rejection is 0.0");
+  }
+
+  // B29 regression test: F_257, N=16, d=4, g(x) = (x-1)(x-2)(x-4) has 13 corruptions from f=0 and lands on an alternate valid RS codeword
+  {
+    const p257 = 257n;
+    const N16 = 16;
+    const d4 = 4;
+    const { omega: om16 } = findPrimitiveRootOfUnity(257, N16);
+    const dom16 = buildDomainPowersFp(om16, N16, p257);
+    const gEval = dom16.map((x) => {
+      const a = (x - 1n + p257) % p257;
+      const b = (x - 2n + p257) % p257;
+      const c = (x - 4n + p257) % p257;
+      return (((a * b) % p257) * c) % p257;
+    });
+    const distFromZero = gEval.filter((v) => v !== 0n).length;
+    eq(distFromZero, 13, "B29: g(x)=(x-1)(x-2)(x-4) has Hamming distance 13 = d_min = N - d + 1 from f=0");
+    const inv = inverseDftDegreeOracleFp(gEval, om16, d4, p257);
+    eq(inv.lowDegree, true, "B29: inverse DFT recognizes g(x) as a valid alternate degree-3 RS codeword");
+    // Verify summarizeExp12 treats landedOnAlternateCodeword as a valid observed outcome, not an invariant failure
+    const synthSample = Object.assign({}, defRep.results[0], {
+      domainSize: 16,
+      rateDenom: 4,
+      degreeBound: 4,
+      corruptionCount: 13,
+      plantedHammingDistance: 13,
+      relativeDistance: 13 / 16,
+      inverseNttLowDegree: true,
+      landedOnAlternateCodeword: true,
+      exactDegreeReject: false,
+    });
+    const synthSum = summarizeExp12([synthSample], defRep.recipe);
+    eq(synthSum.invariants.allInverseNttConsistent, true, "B29: alternate valid codeword does not fail allInverseNttConsistent");
+    eq(synthSum.pooledDescriptive.alternateCodewordCount, 1, "B29: alternateCodewordCount tracks observed alternate codeword");
+    eq(evaluateExp12Status(synthSum).status, "PASS", "B29: report with alternate codeword evaluates to PASS");
+  }
 }
 
 // ------------------------------------------------------------ 6. Full runner, determinism, stratified summaries & integrity fault injection

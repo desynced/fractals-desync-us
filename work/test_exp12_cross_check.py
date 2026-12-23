@@ -18,6 +18,7 @@ Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import subprocess
@@ -106,6 +107,25 @@ def inverse_dft_low_degree(evals: list[int], omega: int, deg_bound: int, p: int)
     return True
 
 
+def splitmix64_next(state: int) -> int:
+    s = (state + 0x9E3779B97F4A7C15) & MASK64
+    z = s
+    z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & MASK64
+    z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & MASK64
+    z = z ^ (z >> 31)
+    return z & MASK64
+
+
+def derive_sample_seed_py(recipe_hash: str, sweep_tuple: list[int], rep: int) -> str:
+    msg = (
+        f"fractals-exp-sample-v1|recipe={recipe_hash}"
+        f"|sweep={','.join(str(x) for x in sweep_tuple)}|rep={rep}"
+    )
+    digest = hashlib.sha256(msg.encode("utf-8")).hexdigest()
+    mixed = splitmix64_next(int(digest[:16], 16))
+    return f"{mixed:016x}"
+
+
 def wilson_95(k: int, n: int):
     if n == 0:
         return (0.0, 1.0)
@@ -142,7 +162,11 @@ def verify_report(rep: dict) -> int:
     samples = rep["results"]
     assert len(samples) > 0
 
+    recipe_hash = rep["recipeHash"]
+    indep_rows = []
     for s in samples:
+        expected_seed = derive_sample_seed_py(recipe_hash, s["sweepIndexTuple"], s["replicateIndex"])
+        assert s["seed"] == expected_seed, (s["seed"], expected_seed)
         p = s["prime"]
         N = s["domainSize"]
         rate_denom = s["rateDenom"]
@@ -152,7 +176,7 @@ def verify_report(rep: dict) -> int:
         assert pow(om, N, p) == 1 and pow(om, N // 2, p) == p - 1
         assert s["rootOrderExact"] is True
 
-        prng = Pcg32(s["seed"])
+        prng = Pcg32(expected_seed)
         coeffs = [prng.next_int(p) for _ in range(d)]
         dom0 = [pow(om, i, p) for i in range(N)]
         honest0 = [eval_horner(coeffs, x, p) for x in dom0]
@@ -177,44 +201,46 @@ def verify_report(rep: dict) -> int:
         assert s["coeffOracleMatch"] is True
         assert s["honestTerminalConstant"] is True
 
-        # Reconstruct liveEval0
+        # Reconstruct liveEval0 (B27 explicit high-degree mode, zero silent clamping)
         live0 = list(honest0)
         k = s["corruptionCount"]
-        if k > 0:
-            if s["mode"] == "high-degree":
-                hc = 1 + prng.next_int(p - 1)
-                for i in range(N):
-                    live0[i] = (live0[i] + hc * pow(dom0[i], d, p)) % p
-            else:
-                used = set()
-                while len(used) < k:
-                    idx = prng.next_int(N)
-                    if idx not in used:
-                        used.add(idx)
-                        delta = 1 + prng.next_int(p - 1)
-                        live0[idx] = (live0[idx] + delta) % p
+        if s["mode"] == "high-degree":
+            assert k == 0
+            hc = 1 + prng.next_int(p - 1)
+            for i in range(N):
+                live0[i] = (live0[i] + hc * pow(dom0[i], d, p)) % p
+        elif k > 0:
+            used = set()
+            while len(used) < k:
+                idx = prng.next_int(N)
+                if idx not in used:
+                    used.add(idx)
+                    delta = 1 + prng.next_int(p - 1)
+                    live0[idx] = (live0[idx] + delta) % p
 
         ham = sum(1 for a, b in zip(live0, honest0) if a != b)
-        assert s["exactHammingDistance"] == ham
+        assert s["plantedHammingDistance"] == ham
         assert abs(s["relativeDistance"] - (ham / N)) < 1e-15
 
         low_deg = inverse_dft_low_degree(live0, om, d, p)
+        alt_cw = (ham > 0) and low_deg
         assert s["inverseNttLowDegree"] == low_deg
+        assert s["landedOnAlternateCodeword"] == alt_cw
         assert s["exactDegreeReject"] == (not low_deg)
 
-        # Verify queries
+        # B28: exact first-fold mismatch count M across all H = N/2 coset pairs
         half_n = N // 2
         inv2 = (p + 1) // 2
+        live_fold1 = butterfly_fold(live0, om, betas[0], p)
+        mismatch_m = sum(1 for j in range(half_n) if live_fold1[j] != honest_layers[1][j])
+        assert s["firstFoldMismatchCount"] == mismatch_m
+
+        # Verify simulated random queries
         q_fail = 0
         q1_rej = False
         for q in range(s["queryCount"]):
             idx = prng.next_int(half_n)
-            x = dom0[idx]
-            y0, y1 = live0[idx], live0[idx + half_n]
-            fe = ((y0 + y1) * inv2) % p
-            fo = ((y0 - y1) * inv2 * pow(x, -1, p)) % p
-            nxt = (fe + betas[0] * fo) % p
-            if nxt != honest_layers[1][idx]:
+            if live_fold1[idx] != honest_layers[1][idx]:
                 q_fail += 1
                 if q == 0:
                     q1_rej = True
@@ -222,18 +248,27 @@ def verify_report(rep: dict) -> int:
         assert s["singleQueryReject"] == q1_rej
         assert s["multiQueryReject"] == (q_fail > 0)
 
-        # Exact rational soundness bound
-        udr = Fraction(rate_denom - 1, 2 * rate_denom)
-        delta_f = Fraction(ham, N)
-        bound = float((Fraction(1) - min(delta_f, udr)) ** s["queryCount"])
-        assert abs(s["soundnessBoundExact"] - bound) < 1e-12
+        # B28: exact rational conditional acceptance/rejection ((H - M) / H)^Q
+        cond_acc = Fraction(half_n - mismatch_m, half_n) ** s["queryCount"]
+        cond_rej = Fraction(1) - cond_acc
+        assert s["conditionalAcceptanceRational"] == f"{cond_acc.numerator}/{cond_acc.denominator}"
+        assert s["conditionalRejectionRational"] == f"{cond_rej.numerator}/{cond_rej.denominator}"
+        assert abs(s["conditionalAcceptanceProbability"] - float(cond_acc)) < 1e-15
+        assert abs(s["conditionalRejectionProbability"] - float(cond_rej)) < 1e-15
+
+        indep_rows.append({
+            "key": f"N={N}|rhoInv={rate_denom}|k={k}|Q={s['queryCount']}|mode={s['mode']}|p={p}",
+            "singleQueryReject": q1_rej,
+            "multiQueryReject": q_fail > 0,
+            "exactDegreeReject": not low_deg,
+            "landedOnAlternateCodeword": alt_cw,
+        })
         checks += 1
 
-    # Stratified Wilson 95% CIs & directional paired discordance
+    # Stratified Wilson 95% CIs & directional paired discordance from indep_rows
     by_cell: dict[str, list] = {}
-    for s in samples:
-        key = f"N={s['domainSize']}|rhoInv={s['rateDenom']}|k={s['corruptionCount']}|Q={s['queryCount']}|mode={s['mode']}|p={s['prime']}"
-        by_cell.setdefault(key, []).append(s)
+    for r in indep_rows:
+        by_cell.setdefault(r["key"], []).append(r)
 
     summary = rep["summary"]
     assert summary["cellCount"] == len(by_cell)
@@ -258,7 +293,38 @@ def verify_report(rep: dict) -> int:
             assert (blk["n00"], blk["n01"], blk["n10"], blk["n11"]) == (n00, n01, n10, n11)
             assert abs(blk["pairedRateDiff"] - ((n10 - n01) / cn)) < 1e-15
         checks += 1
+
+    # Pooled descriptive counts from indep_rows
+    pd = summary["pooledDescriptive"]
+    assert pd["singleQueryRejectCount"] == sum(1 for r in indep_rows if r["singleQueryReject"])
+    assert pd["multiQueryRejectCount"] == sum(1 for r in indep_rows if r["multiQueryReject"])
+    assert pd["exactDegreeRejectCount"] == sum(1 for r in indep_rows if r["exactDegreeReject"])
+    assert pd["alternateCodewordCount"] == sum(1 for r in indep_rows if r["landedOnAlternateCodeword"])
+    checks += 1
     return checks
+
+
+def verify_counterexamples_py() -> int:
+    # B28 counterexample: F_257, N=16, f=0, beta=1, corruption at x=-1 -> M=0, conditional acceptance = 1
+    p, N, H = 257, 16, 8
+    om = 2  # primitive 16th root of unity in F_257 (2^8 = 256 = -1 mod 257)
+    assert pow(om, N, p) == 1 and pow(om, H, p) == p - 1
+    dom0 = [pow(om, i, p) for i in range(N)]
+    assert dom0[0] == 1 and dom0[H] == p - 1
+    honest0 = [0] * N
+    live0 = [0] * N
+    live0[H] = 7
+    f_honest = butterfly_fold(honest0, om, 1, p)
+    f_live = butterfly_fold(live0, om, 1, p)
+    m_cancel = sum(1 for a, b in zip(f_honest, f_live) if a != b)
+    assert m_cancel == 0
+    assert (Fraction(H - m_cancel, H) ** 4) == Fraction(1, 1)
+
+    # B29 alternate codeword: F_257, N=16, d=4, g(x) = (x-1)(x-2)(x-4) has 13 corruptions and is low-degree
+    g_eval = [((x - 1) * (x - 2) * (x - 4)) % p for x in dom0]
+    assert sum(1 for v in g_eval if v != 0) == 13
+    assert inverse_dft_low_degree(g_eval, om, 4, p) is True
+    return 2
 
 
 def main() -> int:
@@ -266,7 +332,7 @@ def main() -> int:
     default_recipe = json.loads(FIXTURE.read_text(encoding="utf-8"))
     total += verify_report(run_cli_recipe(default_recipe, expect_ok=True))
 
-    # Secondary recipe: p=257, rateDenom=8, high-degree mode
+    # Secondary recipe: p=257, rateDenom=8, explicit high-degree mode (corruptionCount=[0])
     total += verify_report(
         run_cli_recipe(
             {
@@ -276,19 +342,24 @@ def main() -> int:
                 "precision": "exact",
                 "seed": 55,
                 "replicates": 2,
-                "sweep": [{"name": "domainSize", "values": [32]}, {"name": "corruptionCount", "values": [0, 1]}],
+                "sweep": [{"name": "domainSize", "values": [32]}, {"name": "corruptionCount", "values": [0]}],
                 "parameters": {"prime": 257, "rateDenom": 8, "queryCount": 3, "mode": "high-degree"},
             },
             expect_ok=True,
         )
     )
 
-    # Strict parameter rejections
+    total += verify_counterexamples_py()
+
+    # Strict parameter & B27 Cartesian sweep rejections
     bad_recipes = [
         ("non-prime 259", {**default_recipe, "parameters": {**default_recipe["parameters"], "prime": 259}}),
         ("non-2-adic prime 263", {**default_recipe, "parameters": {**default_recipe["parameters"], "prime": 263}}),
         ("non-power-of-2 domainSize 24", {**default_recipe, "sweep": [{"name": "domainSize", "values": [24]}, {"name": "corruptionCount", "values": [0]}]}),
         ("invalid rateDenom 6", {**default_recipe, "parameters": {**default_recipe["parameters"], "rateDenom": 6}}),
+        ("B27 prime=337 domainSize=32", {**default_recipe, "parameters": {**default_recipe["parameters"], "prime": 337}, "sweep": [{"name": "domainSize", "values": [32]}, {"name": "corruptionCount", "values": [0]}]}),
+        ("B27 corruptionCount>=domainSize", {**default_recipe, "sweep": [{"name": "domainSize", "values": [16]}, {"name": "corruptionCount", "values": [16]}]}),
+        ("B27 high-degree nonzero corruption", {**default_recipe, "parameters": {**default_recipe["parameters"], "mode": "high-degree"}, "sweep": [{"name": "domainSize", "values": [32]}, {"name": "corruptionCount", "values": [4]}]}),
     ]
     for label, brec in bad_recipes:
         err = run_cli_recipe(brec, expect_ok=False)

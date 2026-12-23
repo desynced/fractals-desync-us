@@ -353,7 +353,7 @@ function validateRecipeObject(r, errors, path, options) {
       (pp, code, message) => err(errors, pp, code, message));
   }
   if (exp && typeof exp.validateSweep === "function" && Array.isArray(sweep)) {
-    exp.validateSweep(sweep, path + ".sweep", (pp, code, message) => err(errors, pp, code, message));
+    exp.validateSweep(sweep, path + ".sweep", (pp, code, message) => err(errors, pp, code, message), r);
   }
   validateOptionalSlots(r, path, errors);
 

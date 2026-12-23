@@ -110,15 +110,20 @@ export const EXP12_METRIC_SCHEMA = Object.freeze({
     coeffOracleMatch: Object.freeze({ type: "boolean" }),
     honestTerminalConstant: Object.freeze({ type: "boolean" }),
     liveTerminalConstant: Object.freeze({ type: "boolean" }),
-    exactHammingDistance: Object.freeze({ type: "integer", min: 0 }),
+    plantedHammingDistance: Object.freeze({ type: "integer", min: 0 }),
     relativeDistance: Object.freeze({ type: "float64", min: 0, max: 1 }),
+    firstFoldMismatchCount: Object.freeze({ type: "integer", min: 0 }),
     inverseNttLowDegree: Object.freeze({ type: "boolean" }),
+    landedOnAlternateCodeword: Object.freeze({ type: "boolean" }),
     exactDegreeReject: Object.freeze({ type: "boolean" }),
     singleQueryReject: Object.freeze({ type: "boolean" }),
     multiQueryReject: Object.freeze({ type: "boolean" }),
     queriesFailedCount: Object.freeze({ type: "integer", min: 0 }),
-    soundnessBoundExact: Object.freeze({ type: "float64", min: 0, max: 1 }),
-    soundnessBoundF64: Object.freeze({ type: "float64", min: 0, max: 1 }),
+    conditionalAcceptanceRational: Object.freeze({ type: "string" }),
+    conditionalRejectionRational: Object.freeze({ type: "string" }),
+    conditionalAcceptanceProbability: Object.freeze({ type: "float64", min: 0, max: 1 }),
+    conditionalRejectionProbability: Object.freeze({ type: "float64", min: 0, max: 1 }),
+    conditionalAcceptanceF64: Object.freeze({ type: "float64", min: 0, max: 1 }),
     f64BoundAbsDiff: Object.freeze({ type: "float64", min: 0 }),
     f64BoundExecutionStatus: Object.freeze({ type: "string" }),
     f64BoundDisagrees: Object.freeze({ type: "boolean" }),
@@ -335,29 +340,52 @@ export function isConstantLayerFp(layer) {
   return true;
 }
 
-/* Exact rational soundness bound: (1 - min(delta, (1 - rho)/2))^Q in BigInt rationals. */
-export function exactSoundnessBound(exactDist, domainSize, rateDenom, queryCount) {
-  // delta = exactDist / domainSize; udr = (rateDenom - 1) / (2 * rateDenom)
-  const dNum = BigInt(exactDist);
-  const dDen = BigInt(domainSize);
-  const uNum = BigInt(rateDenom - 1);
-  const uDen = BigInt(2 * rateDenom);
-  // Compare delta vs udr: dNum * uDen <= uNum * dDen
-  const useDelta = (dNum * uDen) <= (uNum * dDen);
-  const minNum = useDelta ? dNum : uNum;
-  const minDen = useDelta ? dDen : uDen;
-  // 1 - min = (minDen - minNum) / minDen
-  const baseNum = minDen - minNum;
-  let num = 1n;
-  let den = 1n;
-  for (let i = 0; i < queryCount; i++) {
-    num *= baseNum;
-    den *= minDen;
+function gcdBig12(a, b) {
+  let x = a < 0n ? -a : a;
+  let y = b < 0n ? -b : b;
+  while (y !== 0n) {
+    const t = x % y;
+    x = y;
+    y = t;
   }
-  // Convert BigInt fraction to Float64 with full 53-bit precision
+  return x === 0n ? 1n : x;
+}
+
+function bigRatToFloat64(num, den) {
   const shift = 64n;
   const scaled = (num << shift) / den;
   return Number(scaled) * (1 / 18446744073709551616);
+}
+
+/* B28: Exact rational conditional acceptance/rejection probability for Q independent
+ * uniform first-fold pair queries against M = firstFoldMismatchCount out of H = N/2 pairs:
+ *   P(accept | M, H, Q) = ((H - M) / H)^Q
+ *   P(reject | M, H, Q) = 1 - ((H - M) / H)^Q = (H^Q - (H - M)^Q) / H^Q
+ * Explicitly distinct from theoretical worst-case FRI proximity soundness across all rounds.
+ */
+export function exactConditionalQueryProbabilities(mismatchCount, halfDomain, queryCount) {
+  const H = BigInt(halfDomain);
+  const M = BigInt(mismatchCount);
+  const good = H - M;
+  let accNum = 1n;
+  let den = 1n;
+  for (let i = 0; i < queryCount; i++) {
+    accNum *= good;
+    den *= H;
+  }
+  const rejNum = den - accNum;
+  const gAcc = gcdBig12(accNum, den);
+  const gRej = gcdBig12(rejNum, den);
+  return {
+    accNum: accNum / gAcc,
+    accDen: den / gAcc,
+    rejNum: rejNum / gRej,
+    rejDen: den / gRej,
+    acceptanceRational: (accNum / gAcc).toString() + "/" + (den / gAcc).toString(),
+    rejectionRational: (rejNum / gRej).toString() + "/" + (den / gRej).toString(),
+    acceptanceProbability: bigRatToFloat64(accNum, den),
+    rejectionProbability: bigRatToFloat64(rejNum, den),
+  };
 }
 
 /* N03 pattern: Float64 soundness bound execution status strictly independent of disagreement. */
@@ -420,13 +448,21 @@ export function validateExp12Params(params, path, report) {
   return n;
 }
 
-export function validateExp12Sweep(sweep, path, report) {
+export function validateExp12Sweep(sweep, path, report, recipe) {
   let n = 0;
   const fail = (p, code, msg) => { n++; report(p, code, msg); };
   if (!Array.isArray(sweep)) {
     fail(path, "NOT_ARRAY", "sweep must be an array");
     return n;
   }
+  const params = (recipe && recipe.parameters && typeof recipe.parameters === "object") ? recipe.parameters : {};
+  const prime = params.prime !== undefined ? params.prime : 65537;
+  const mode = params.mode !== undefined ? params.mode : "point-corrupt";
+  const validDomainSizes = [];
+  const validCorruptions = [];
+  let domainAxisPath = path;
+  let corruptAxisPath = path;
+
   for (let i = 0; i < sweep.length; i++) {
     const ax = sweep[i];
     const ap = path + "[" + i + "]";
@@ -440,13 +476,48 @@ export function validateExp12Sweep(sweep, path, report) {
       const v = ax.values[j];
       const vp = ap + ".values[" + j + "]";
       if (ax.name === "domainSize") {
+        domainAxisPath = ap;
         if (!EXP12_ALLOWED_DOMAIN_SIZES.includes(v)) {
           fail(vp, "INVALID_DOMAIN_SIZE", "domainSize must be one of 16, 32, 64, 128");
+        } else {
+          validDomainSizes.push({ value: v, path: vp });
         }
       } else if (ax.name === "corruptionCount") {
+        corruptAxisPath = ap;
         if (!Number.isSafeInteger(v) || v < EXP12_MIN_CORRUPTIONS || v > EXP12_MAX_CORRUPTIONS) {
           fail(vp, "INVALID_CORRUPTION_COUNT", "corruptionCount must be an integer in [0, 32]");
+        } else {
+          validCorruptions.push({ value: v, path: vp });
         }
+      }
+    }
+  }
+
+  // B27: Full Cartesian sweep validation before execution (zero silent clamping or silent collapse).
+  const domEntries = validDomainSizes.length > 0 ? validDomainSizes : [{ value: 32, path: domainAxisPath }];
+  const corEntries = validCorruptions.length > 0 ? validCorruptions : [{ value: 0, path: corruptAxisPath }];
+  const primeValid = Number.isSafeInteger(prime) && prime >= EXP12_MIN_PRIME && prime <= EXP12_MAX_PRIME;
+
+  if (primeValid) {
+    for (let i = 0; i < domEntries.length; i++) {
+      const d = domEntries[i];
+      if ((prime - 1) % d.value !== 0) {
+        fail(d.path, "DOMAIN_NOT_DIVIDING_PRIME_MINUS_1",
+          "domainSize " + d.value + " does not divide prime - 1 (" + (prime - 1) + ")");
+      }
+    }
+  }
+  for (let i = 0; i < domEntries.length; i++) {
+    for (let j = 0; j < corEntries.length; j++) {
+      const d = domEntries[i];
+      const c = corEntries[j];
+      if (c.value >= d.value) {
+        fail(c.path, "CORRUPTION_EXCEEDS_DOMAIN",
+          "corruptionCount " + c.value + " must be strictly less than domainSize " + d.value);
+      }
+      if (mode === "high-degree" && c.value > 0) {
+        fail(c.path, "HIGH_DEGREE_NONZERO_CORRUPTION",
+          "mode high-degree adds an explicit degree-d term across D_0 and requires corruptionCount = 0");
       }
     }
   }
@@ -505,7 +576,7 @@ export function executeExp12Sample(ctx) {
   }
   const honestEval0 = dom0.map((x) => evalPolyHornerFp(coeffs, x, p));
 
-  // Sample deterministic Fiat-Shamir folding challenges beta_0 .. beta_{R-1}
+  // Sample reproducible simulated random folding challenges beta_0 .. beta_{R-1}
   const betas = new Array(foldRounds);
   for (let r = 0; r < foldRounds; r++) {
     betas[r] = BigInt(1 + prng.nextInt(prime - 1));
@@ -529,46 +600,63 @@ export function executeExp12Sample(ctx) {
   }
   const honestTerminalConstant = isConstantLayerFp(honestTower[foldRounds]);
 
-  // Construct live (possibly corrupted) evaluation vector on D_0
+  // Construct live (possibly corrupted) evaluation vector on D_0 (B27: zero silent clamping/collapse)
+  if (corruptionCount >= domainSize) {
+    throw new RangeError("corruptionCount must be strictly less than domainSize");
+  }
+  if (mode === "high-degree" && corruptionCount > 0) {
+    throw new RangeError("mode high-degree requires corruptionCount = 0");
+  }
   const liveEval0 = honestEval0.slice();
-  const effectiveK = Math.min(corruptionCount, domainSize - 1);
-  if (effectiveK > 0) {
-    if (mode === "high-degree") {
-      const highCoeff = BigInt(1 + prng.nextInt(prime - 1));
-      for (let i = 0; i < domainSize; i++) {
-        const term = (highCoeff * powModFp(dom0[i], BigInt(degreeBound), p)) % p;
-        liveEval0[i] = (liveEval0[i] + term) % p;
-      }
-    } else {
-      const used = new Uint8Array(domainSize);
-      let done = 0;
-      while (done < effectiveK) {
-        const idx = prng.nextInt(domainSize);
-        if (!used[idx]) {
-          used[idx] = 1;
-          const delta = BigInt(1 + prng.nextInt(prime - 1));
-          liveEval0[idx] = (liveEval0[idx] + delta) % p;
-          done++;
-        }
+  if (mode === "high-degree") {
+    const highCoeff = BigInt(1 + prng.nextInt(prime - 1));
+    for (let i = 0; i < domainSize; i++) {
+      const term = (highCoeff * powModFp(dom0[i], BigInt(degreeBound), p)) % p;
+      liveEval0[i] = (liveEval0[i] + term) % p;
+    }
+  } else if (corruptionCount > 0) {
+    const used = new Uint8Array(domainSize);
+    let done = 0;
+    while (done < corruptionCount) {
+      const idx = prng.nextInt(domainSize);
+      if (!used[idx]) {
+        used[idx] = 1;
+        const delta = BigInt(1 + prng.nextInt(prime - 1));
+        liveEval0[idx] = (liveEval0[idx] + delta) % p;
+        done++;
       }
     }
   }
 
-  let exactHammingDistance = 0;
+  let plantedHammingDistance = 0;
   for (let i = 0; i < domainSize; i++) {
-    if (liveEval0[i] !== honestEval0[i]) exactHammingDistance++;
+    if (liveEval0[i] !== honestEval0[i]) plantedHammingDistance++;
   }
-  const relativeDistance = exactHammingDistance / domainSize;
+  const relativeDistance = plantedHammingDistance / domainSize;
 
   // Live honest fold (to test terminal constant detection) + Independent inverse DFT oracle
   const liveTower = foldTowerButterflyFp(liveEval0, omega, betas, p);
   const liveTerminalConstant = isConstantLayerFp(liveTower[foldRounds]);
   const invDft = inverseDftDegreeOracleFp(liveEval0, omega, degreeBound, p);
   const exactDegreeReject = !invDft.lowDegree;
+  // B29: landing on an alternate valid RS codeword (when distance >= d_min = N - d + 1) is an observed outcome.
+  const landedOnAlternateCodeword = plantedHammingDistance > 0 && invDft.lowDegree;
 
-  // FRI query consistency checks against forged-apex prover (liveEval0 committed alongside honestTower[1..R])
+  // B28: Exact count M of first-fold coset pairs j in [0, H) whose fold disagrees with honestTower[1][j]
   const halfN = domainSize >> 1;
   const inv2 = (p + 1n) >> 1n;
+  let firstFoldMismatchCount = 0;
+  for (let idx = 0; idx < halfN; idx++) {
+    const x = dom0[idx];
+    const y0 = liveEval0[idx];
+    const y1 = liveEval0[idx + halfN];
+    const fEven = ((y0 + y1) * inv2) % p;
+    const fOdd = (modFp(y0 - y1, p) * ((inv2 * invModFp(x, p)) % p)) % p;
+    const expectedNext = (fEven + betas[0] * fOdd) % p;
+    if (expectedNext !== honestTower[1][idx]) firstFoldMismatchCount++;
+  }
+
+  // Reproducible simulated random first-fold pair queries against forged-apex prover
   let queriesFailedCount = 0;
   let singleQueryReject = false;
   for (let q = 0; q < queryCount; q++) {
@@ -587,14 +675,12 @@ export function executeExp12Sample(ctx) {
   }
   const multiQueryReject = queriesFailedCount > 0;
 
-  // Exact rational vs Float64 soundness error bound diagnostics (N03)
-  const soundnessBoundExact = exactSoundnessBound(exactHammingDistance, domainSize, rateDenom, queryCount);
-  const rho = 1 / rateDenom;
-  const udr = (1 - rho) / 2;
-  const baseF64 = 1 - Math.min(relativeDistance, udr);
-  let soundnessBoundF64 = 1;
-  for (let qi = 0; qi < queryCount; qi++) soundnessBoundF64 *= baseF64;
-  const boundDiag = classifyF64BoundDiagnostics(soundnessBoundF64, soundnessBoundExact);
+  // B28: Exact rational conditional acceptance/rejection ((H - M) / H)^Q vs Float64 loop diagnostic (N03)
+  const condProbs = exactConditionalQueryProbabilities(firstFoldMismatchCount, halfN, queryCount);
+  const baseF64 = (halfN - firstFoldMismatchCount) / halfN;
+  let conditionalAcceptanceF64 = 1;
+  for (let qi = 0; qi < queryCount; qi++) conditionalAcceptanceF64 *= baseF64;
+  const boundDiag = classifyF64BoundDiagnostics(conditionalAcceptanceF64, condProbs.acceptanceProbability);
 
   return {
     sampleIndex,
@@ -608,7 +694,7 @@ export function executeExp12Sample(ctx) {
     rateDenom,
     degreeBound,
     foldRounds,
-    corruptionCount: effectiveK,
+    corruptionCount,
     queryCount,
     mode,
     omega: Number(omega),
@@ -616,15 +702,20 @@ export function executeExp12Sample(ctx) {
     coeffOracleMatch,
     honestTerminalConstant,
     liveTerminalConstant,
-    exactHammingDistance,
+    plantedHammingDistance,
     relativeDistance,
+    firstFoldMismatchCount,
     inverseNttLowDegree: invDft.lowDegree,
+    landedOnAlternateCodeword,
     exactDegreeReject,
     singleQueryReject,
     multiQueryReject,
     queriesFailedCount,
-    soundnessBoundExact,
-    soundnessBoundF64,
+    conditionalAcceptanceRational: condProbs.acceptanceRational,
+    conditionalRejectionRational: condProbs.rejectionRational,
+    conditionalAcceptanceProbability: condProbs.acceptanceProbability,
+    conditionalRejectionProbability: condProbs.rejectionProbability,
+    conditionalAcceptanceF64,
     f64BoundAbsDiff: boundDiag.absDiff,
     f64BoundExecutionStatus: boundDiag.executionStatus,
     f64BoundDisagrees: boundDiag.disagrees,
@@ -693,6 +784,7 @@ export function summarizeExp12(samples, _recipe) {
   let singleQueryRejectCount = 0;
   let multiQueryRejectCount = 0;
   let exactDegreeRejectCount = 0;
+  let alternateCodewordCount = 0;
   let f64BoundDisagreeCount = 0;
   let f64BoundExecutionFailureCount = 0;
 
@@ -704,16 +796,19 @@ export function summarizeExp12(samples, _recipe) {
     if (!s.rootOrderExact) allRootOrdersExact = false;
     if (!s.coeffOracleMatch) allCoeffOracleMatch = false;
     if (!s.honestTerminalConstant) allHonestTerminalConstant = false;
-    if (s.corruptionCount === 0 && (s.singleQueryReject || s.multiQueryReject || s.exactDegreeReject || !s.liveTerminalConstant)) {
+    if (s.plantedHammingDistance === 0 && (s.singleQueryReject || s.multiQueryReject || s.exactDegreeReject || !s.liveTerminalConstant)) {
       allValidCodewordsAccepted = false;
     }
-    if (s.corruptionCount === 0 && !s.inverseNttLowDegree) allInverseNttConsistent = false;
-    if (s.corruptionCount > 0 && s.inverseNttLowDegree) allInverseNttConsistent = false;
+    // B29: honest uncorrupted codewords (plantedHammingDistance === 0) must be low-degree;
+    // corrupted vectors with distance >= d_min = N - d + 1 may legitimately land on an alternate RS codeword.
+    if (s.plantedHammingDistance === 0 && !s.inverseNttLowDegree) allInverseNttConsistent = false;
+    if (s.exactDegreeReject !== !s.inverseNttLowDegree) allInverseNttConsistent = false;
     if (s.f64BoundAbsDiff > maxF64BoundDiff) maxF64BoundDiff = s.f64BoundAbsDiff;
 
     if (s.singleQueryReject) singleQueryRejectCount++;
     if (s.multiQueryReject) multiQueryRejectCount++;
     if (s.exactDegreeReject) exactDegreeRejectCount++;
+    if (s.landedOnAlternateCodeword) alternateCodewordCount++;
     if (s.f64BoundDisagrees) f64BoundDisagreeCount++;
     if (s.f64BoundExecutionStatus !== "OK") f64BoundExecutionFailureCount++;
 
@@ -756,7 +851,8 @@ export function summarizeExp12(samples, _recipe) {
       prime: g.prime,
       n: rows.length,
       relativeDistance: distBlock(rows.map((r) => r.relativeDistance)),
-      soundnessBoundExact: distBlock(rows.map((r) => r.soundnessBoundExact)),
+      conditionalAcceptanceProbability: distBlock(rows.map((r) => r.conditionalAcceptanceProbability)),
+      conditionalRejectionProbability: distBlock(rows.map((r) => r.conditionalRejectionProbability)),
       singleQueryReject: rateWilsonBlock(rows, "singleQueryReject"),
       multiQueryReject: rateWilsonBlock(rows, "multiQueryReject"),
       exactDegreeReject: rateWilsonBlock(rows, "exactDegreeReject"),
@@ -778,6 +874,7 @@ export function summarizeExp12(samples, _recipe) {
       singleQueryRejectCount,
       multiQueryRejectCount,
       exactDegreeRejectCount,
+      alternateCodewordCount,
       f64BoundDisagreeCount,
       f64BoundExecutionFailureCount,
     },

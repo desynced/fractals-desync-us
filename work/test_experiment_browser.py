@@ -16,6 +16,12 @@ Covers:
   6. Route switches (viewer -> viewer -> /research) leave 0 leaked workers
      and 0 console/page errors.
 
+  7. Browser reports carry real build provenance (commit, executionMode,
+     hashSchemaVersion, engineVersion, prngVersion) matching build-meta.json.
+  8. All 14 viewers (EXP-01-001 .. EXP-14-001) are visited by SPA navigation
+     in one small reduced-motion page; each research preset returns
+     NOT_IMPLEMENTED with 0 samples, valid integrity, and resultHash == CLI.
+
 Invoked by work/test_browser_acceptance.py. Plain ASCII.
 MIT, Copyright (c) 2026 Joseph Daniel Ball.
 """
@@ -170,6 +176,125 @@ VIEWER_SNAPSHOT_JS = """async () => {
     tags: tags,
   };
 }"""
+
+
+RESEARCH_VIEWERS = [
+    ("EXP-01-001", "twin-spiral-kleinian-column"),
+    ("EXP-02-001", "henon-atanh-bifolium-totem"),
+    ("EXP-03-001", "mandelbox-cathedral"),
+    ("EXP-04-001", "quaternion-julia-4d"),
+    ("EXP-05-001", "apollonian-crystal-tunnel"),
+    ("EXP-06-001", "hyperbolic-modular-honeycomb"),
+    ("EXP-07-001", "lwe-lattice-horizon"),
+    ("EXP-08-001", "delay-differential-silk-attractor"),
+    ("EXP-09-001", "supersingular-isogeny-expander"),
+    ("EXP-10-001", "fricke-vogt-quasicrystal-cavity"),
+    ("EXP-11-001", "hqc-syndrome-decoding"),
+    ("EXP-12-001", "fri-polynomial-folding"),
+    ("EXP-13-001", "genus2-richelot-humbert"),
+    ("EXP-14-001", "multivariate-quadric-trapdoor"),
+]
+
+INTEGRITY_JS = r"""
+import { verifyExperimentReportIntegrity } from "./site/fractals/experiments/schema.js";
+import { computeDeterministicResultHash } from "./site/fractals/experiments/provenance.js";
+let raw = "";
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (c) => { raw += c; });
+process.stdin.on("end", () => {
+  const reports = JSON.parse(raw);
+  const out = reports.map((rep) => {
+    const v = verifyExperimentReportIntegrity(rep);
+    return { ok: v.ok, errors: v.errors || [], hashMatches: computeDeterministicResultHash(rep) === rep.resultHash };
+  });
+  process.stdout.write(JSON.stringify(out));
+});
+"""
+
+
+def verify_reports_integrity(reports):
+    """Run the real schema integrity verifier (and resultHash recomputation) in Node."""
+    proc = subprocess.run(["node", "--input-type=module", "-e", INTEGRITY_JS], input=json.dumps(reports),
+                          cwd=str(ROOT), capture_output=True, text=True, check=True)
+    return json.loads(proc.stdout)
+
+
+def cli_default_report(experiment_id, tmpdir):
+    desc = subprocess.run(["node", str(CLI), "experiments", "describe", experiment_id],
+                          cwd=str(ROOT), capture_output=True, text=True, check=True)
+    return cli_run(json.loads(desc.stdout)["defaultRecipe"], tmpdir, "default-" + experiment_id)
+
+
+def check_browser_provenance(rep, build_meta, label):
+    m = rep.get("manifest") or {}
+    assert m.get("executionMode") == "worker", (label, "executionMode", m.get("executionMode"))
+    assert m.get("hashSchemaVersion") == 1, (label, "hashSchemaVersion", m.get("hashSchemaVersion"))
+    assert m.get("engineVersion") == "runner-1", (label, "engineVersion", m.get("engineVersion"))
+    assert m.get("prngVersion") == "splitmix64-pcg32-v1", (label, "prngVersion", m.get("prngVersion"))
+    assert isinstance(m.get("experimentImplementationVersion"), str) and m["experimentImplementationVersion"], (label, m)
+    assert "commit" in m and m.get("commit") == build_meta.get("commit"), (label, "commit", m.get("commit"), build_meta.get("commit"))
+    assert m.get("assetVersion") == build_meta.get("assetVersion"), (label, "assetVersion", m.get("assetVersion"))
+    assert m.get("releaseStatus") == build_meta.get("releaseStatus"), (label, "releaseStatus", m.get("releaseStatus"))
+    assert m.get("backend") == rep["recipe"]["backend"], (label, "backend", m.get("backend"))
+    assert m.get("precision") == rep["recipe"]["precision"], (label, "precision", m.get("precision"))
+
+
+def run_all_viewer_presets(browser, base, tmpdir, build_meta, page_errors, console_errors):
+    """Acceptance 9 + 13: visit all 14 viewers by SPA navigation in one small
+    reduced-motion page, select each research preset, run it, and check an
+    honest NOT_IMPLEMENTED report with 0 samples, valid integrity, and real
+    browser provenance. The small viewport keeps the heavy 3D viewers fast."""
+    t_start = time.perf_counter()
+    context = browser.new_context(viewport={"width": 320, "height": 180}, reduced_motion="reduce")
+    page = context.new_page()
+    page.on("pageerror", lambda err: page_errors.append("all-viewers: " + str(err)))
+    page.on("console", lambda msg: console_errors.append("all-viewers: " + msg.text) if msg.type == "error" else None)
+    collected = []
+    try:
+        first_slug = RESEARCH_VIEWERS[0][1]
+        page.goto(base + "/" + first_slug, wait_until="load")
+        for exp_id, slug in RESEARCH_VIEWERS:
+            t0 = time.perf_counter()
+            page.evaluate("(s) => window.fractalsApp.navigate('/' + s)", slug)
+            page.wait_for_function(
+                "(s) => location.pathname === '/' + s && window.fractalsExperimentDrawer && window.fractalsExperimentDrawer.slug === s",
+                arg=slug, timeout=60000)
+            opts = page.evaluate("""() => Array.from(document.querySelectorAll('#experimentPreset option')).map(o => o.value + '|' + o.textContent)""")
+            assert len(opts) == 2 and opts[0].startswith("smoke|"), (slug, opts)
+            assert opts[1].startswith("research|") and exp_id in opts[1] and "NOT_IMPLEMENTED" in opts[1], (slug, opts)
+            page.evaluate("""() => {
+              const sel = document.getElementById('experimentPreset');
+              sel.value = 'research';
+              sel.dispatchEvent(new Event('change', { bubbles: true }));
+            }""")
+            assert page.evaluate("() => document.getElementById('experimentPreset').value") == "research", slug
+            page.evaluate("() => { window.__presetP = window.fractalsExperimentDrawer.runPreset({}).catch((e) => ({ error: String(e) })); }")
+            page.wait_for_function(
+                "() => !['IDLE', 'RUNNING'].includes(window.fractalsExperimentDrawer.getStatus())", timeout=30000)
+            rep = page.evaluate("async () => { await window.__presetP; return window.fractalsExperimentDrawer.getLastReport(); }")
+            assert rep and "error" not in rep, (slug, rep)
+            assert rep["experimentId"] == exp_id, (slug, rep["experimentId"], exp_id)
+            assert rep["status"] == "NOT_IMPLEMENTED", (slug, rep["status"])
+            assert rep["completedSamples"] == 0 and rep["results"] == [], (slug, rep["completedSamples"])
+            assert page.evaluate("() => document.getElementById('experimentDrawer').getAttribute('data-status')") == "NOT_IMPLEMENTED", slug
+            cli_rep = cli_default_report(exp_id, tmpdir)
+            assert rep["resultHash"] == cli_rep["resultHash"], (slug, "browser resultHash differs from CLI")
+            assert rep["recipeHash"] == cli_rep["recipeHash"], (slug, "browser recipeHash differs from CLI")
+            check_browser_provenance(rep, build_meta, slug)
+            collected.append(rep)
+            print("    %s /%s: NOT_IMPLEMENTED, 0 samples, resultHash == CLI, provenance ok (%.2fs)"
+                  % (exp_id, slug, time.perf_counter() - t0))
+        live = list(page.workers)
+        assert len(live) <= 1, "unexpected worker buildup across viewers: %r" % [w.url for w in live]
+    finally:
+        context.close()
+    verdicts = verify_reports_integrity(collected)
+    for (exp_id, slug), v in zip(RESEARCH_VIEWERS, verdicts):
+        assert v["ok"] and v["hashMatches"], (exp_id, v)
+    assert len(collected) == 14, len(collected)
+    print("    PASS all 14 viewer research presets: NOT_IMPLEMENTED, 0 samples, integrity + resultHash verified (%.2fs)"
+          % (time.perf_counter() - t_start))
+    return collected
 
 
 def run(base_url):
@@ -366,8 +491,24 @@ def run(base_url):
             assert live == [], "leaked workers after navigation to /research: %r" % [w.url for w in live]
             assert page.evaluate("() => window.fractalsResearch.getActiveWorkerCount()") == 0
             print("    PASS viewer -> viewer remounts one drawer with 0 workers; viewer -> /research leaves 0 workers")
+
+            # Acceptance 13: browser reports carry real build provenance
+            print("7/8 Browser implementation provenance...")
+            build_meta = json.loads((SITE / "build-meta.json").read_text(encoding="ascii"))
+            prov = smoke_state["rep"]
+            check_browser_provenance(prov, build_meta, "/research smoke")
+            smoke_integrity = verify_reports_integrity([prov, cli_smoke])
+            assert all(v["ok"] and v["hashMatches"] for v in smoke_integrity), smoke_integrity
+            print("    PASS browser smoke report manifest: executionMode worker, commit %r == build-meta, hashSchemaVersion 1, engineVersion, prngVersion"
+                  % (prov["manifest"]["commit"],))
         finally:
             context.close()
+
+        # Acceptance 9: all 14 viewers, research preset, SPA navigation, small viewport
+        print("8/8 All 14 viewer research presets (SPA navigation, reduced motion, 320x180)...")
+        try:
+            run_all_viewer_presets(browser, base, tmpdir, build_meta, page_errors, console_errors)
+        finally:
             browser.close()
 
     assert not page_errors, "Uncaught page errors: %r" % page_errors

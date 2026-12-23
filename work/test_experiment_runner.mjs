@@ -498,5 +498,149 @@ function cli(args) {
   rmSync(cliTmp, { recursive: true, force: true });
 }
 
+// ------------------------------------- P1-Hardening H3a acceptance audit (CLI)
+{
+  const cloneR = (o) => JSON.parse(JSON.stringify(o));
+  const writeRep = (name, rep) => { const f = join(TMP, name); writeFileSync(f, JSON.stringify(rep)); return f; };
+  const goodPath = writeRep("h3a-good.json", base);
+  eq(cli(["experiment", "validate", goodPath]).status, 0, "H3a baseline report validates");
+
+  // Acceptance 1: forged PASS with zero samples rejected by CLI validate and export
+  const forged = cloneR(base);
+  forged.results = [];
+  forged.completedSamples = 0;
+  forged.summary = {};
+  forged.resultHash = computeDeterministicResultHash(forged);
+  const forgedPath = writeRep("h3a-forged-pass.json", forged);
+  ok(!verifyExperimentReportIntegrity(forged).ok, "H3a forged zero-sample PASS rejected by verifyExperimentReportIntegrity");
+  const fv = cli(["experiment", "validate", forgedPath]);
+  ok(fv.status !== 0, "H3a CLI validate rejects forged zero-sample PASS");
+  ok(fv.stderr.includes("PASS_INCOMPLETE"), "H3a CLI validate reports PASS_INCOMPLETE: " + fv.stderr.trim());
+  for (const fmt of ["csv", "tex"]) {
+    const fe = cli(["experiment", "export", forgedPath, "--format", fmt]);
+    ok(fe.status !== 0, "H3a CLI export " + fmt + " rejects forged zero-sample PASS");
+    eq(fe.stdout, "", "H3a CLI export " + fmt + " emits nothing for forged report");
+  }
+
+  // Acceptance 4: incorrect recipeHash rejected by CLI validate and export
+  const badRh = cloneR(base);
+  badRh.recipeHash = (badRh.recipeHash[0] === "0" ? "1" : "0") + badRh.recipeHash.slice(1);
+  badRh.resultHash = computeDeterministicResultHash(badRh);
+  const badRhPath = writeRep("h3a-bad-recipe-hash.json", badRh);
+  const bv = cli(["experiment", "validate", badRhPath]);
+  ok(bv.status !== 0, "H3a CLI validate rejects incorrect recipeHash");
+  ok(bv.stderr.includes("RECIPE_HASH_MISMATCH"), "H3a CLI validate reports RECIPE_HASH_MISMATCH: " + bv.stderr.trim());
+  for (const fmt of ["csv", "tex"]) {
+    const be = cli(["experiment", "export", badRhPath, "--format", fmt]);
+    ok(be.status !== 0, "H3a CLI export " + fmt + " rejects incorrect recipeHash");
+    eq(be.stdout, "", "H3a CLI export " + fmt + " emits nothing for incorrect recipeHash");
+  }
+  const tamperedRecipe = cloneR(base);
+  tamperedRecipe.recipe.seed = tamperedRecipe.recipe.seed + 1;
+  const trPath = writeRep("h3a-tampered-recipe.json", tamperedRecipe);
+  ok(cli(["experiment", "validate", trPath]).status !== 0, "H3a CLI validate rejects recipe edited after hashing");
+  ok(cli(["experiment", "export", trPath, "--format", "csv"]).status !== 0, "H3a CLI export rejects recipe edited after hashing");
+
+  // Acceptance 5: prototype-sensitive keys through the CLI without throwing or polluting
+  for (const k of ["__proto__", "constructor", "prototype", "toString", "hasOwnProperty"]) {
+    const txt = JSON.stringify(base);
+    const hostilePath = join(TMP, "h3a-hostile-report.json");
+    writeFileSync(hostilePath, txt.slice(0, -1) + "," + JSON.stringify(k) + ":{\"polluted\":true}}");
+    const hv = cli(["experiment", "validate", hostilePath]);
+    ok(hv.status !== 0 && !/TypeError|is not a function/.test(hv.stderr), "H3a CLI validate rejects hostile report key cleanly: " + k);
+    ok(cli(["experiment", "export", hostilePath, "--format", "csv"]).status !== 0, "H3a CLI export rejects hostile report key: " + k);
+    const rtxt = JSON.stringify(getDefaultSmokeRecipe());
+    const hostileRecipe = join(TMP, "h3a-hostile-recipe.json");
+    writeFileSync(hostileRecipe, rtxt.slice(0, -1) + "," + JSON.stringify(k) + ":{\"polluted\":true}}");
+    const hr = cli(["experiment", "run", "--recipe", hostileRecipe]);
+    ok(hr.status !== 0 && !/TypeError|is not a function/.test(hr.stderr), "H3a CLI run rejects hostile recipe key cleanly: " + k);
+  }
+  eq({}.polluted, undefined, "H3a Object.prototype not polluted via CLI");
+
+  // Acceptance 12: adaptive.enabled true rejected by the CLI runner
+  const adaptiveRecipe = join(TMP, "h3a-adaptive.json");
+  const ar = getDefaultSmokeRecipe();
+  ar.adaptive = { enabled: true };
+  writeFileSync(adaptiveRecipe, JSON.stringify(ar));
+  const adaptiveRun = cli(["experiment", "run", "--recipe", adaptiveRecipe]);
+  ok(adaptiveRun.status !== 0, "H3a CLI run rejects adaptive.enabled true");
+  ok((adaptiveRun.stderr + adaptiveRun.stdout).includes("ADAPTIVE_NOT_IMPLEMENTED"), "H3a CLI reports ADAPTIVE_NOT_IMPLEMENTED");
+}
+console.log("H3a acceptance 1/4/5/12 CLI integrity: ok");
+
+// Acceptance 7: final-chunk wall-clock timeout is INCOMPLETE with a wall-clock warning
+{
+  const r = bigSmokeRecipe();
+  r.replicates = 200;
+  r.budget = { maxSamples: 100000, maxWallMs: 1 };
+  const rep = await runExperiment(r, { chunkSize: 100000, sliceBudgetMs: 60000 });
+  eq(rep.status, "INCOMPLETE", "H3a single final chunk exceeding maxWallMs is INCOMPLETE");
+  ok(rep.warnings.some((w) => /wall-clock budget maxWallMs/.test(w)), "H3a wall-clock deadline warning recorded: " + JSON.stringify(rep.warnings));
+  ok(verifyExperimentReportIntegrity(rep).ok, "H3a timed-out report passes integrity");
+  const f = join(TMP, "h3a-timeout.json");
+  writeFileSync(f, JSON.stringify(rep));
+  eq(cli(["experiment", "validate", f]).status, 0, "H3a CLI validates honest timed-out INCOMPLETE report");
+  const forgedPass = JSON.parse(JSON.stringify(rep));
+  forgedPass.status = "PASS";
+  forgedPass.resultHash = computeDeterministicResultHash(forgedPass);
+  const fp = join(TMP, "h3a-timeout-forged.json");
+  writeFileSync(fp, JSON.stringify(forgedPass));
+  ok(cli(["experiment", "validate", fp]).status !== 0, "H3a CLI rejects timed-out report relabeled PASS");
+}
+console.log("H3a acceptance 7 final-chunk timeout: ok");
+
+// Acceptance 8: superseded inline runs settle, and only the latest generation reports progress
+{
+  const inline = createExperimentWorkerClient({ fallbackInline: true, workerFactory: () => null });
+  const slow = bigSmokeRecipe();
+  slow.replicates = 200;
+  slow.budget = { maxSamples: 100000 };
+  let oldProgress = 0;
+  let newProgress = 0;
+  const pOld = inline.run(slow, { chunkSize: 8, onProgress: () => { oldProgress++; } });
+  const oldBefore = oldProgress;
+  const pNew = inline.run(getDefaultSmokeRecipe(), { onProgress: () => { newProgress++; } });
+  eq(inline.activeRunId, inline.lastRunId, "H3a superseding run is the active generation");
+  const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("H3a superseded inline runs hung")), 20000));
+  const settled = await Promise.race([Promise.allSettled([pOld, pNew]), timeout]);
+  await new Promise((res) => setTimeout(res, 30));
+  eq(settled[0].status, "fulfilled", "H3a superseded inline run Promise settles");
+  eq(settled[0].value.status, "INCOMPLETE", "H3a superseded inline run is INCOMPLETE");
+  eq(settled[1].status, "fulfilled", "H3a latest inline run Promise settles");
+  eq(settled[1].value.status, "PASS", "H3a latest inline run is PASS");
+  ok(oldBefore >= 0 && oldProgress === oldBefore, "H3a superseded generation stops emitting progress (" + oldBefore + " -> " + oldProgress + ")");
+  ok(newProgress >= 1, "H3a latest generation emits progress");
+  eq(inline.activeRunId, null, "H3a no active run after both settle");
+  inline.dispose();
+}
+console.log("H3a acceptance 8 superseded inline settlement: ok");
+
+// Acceptance 13: CLI reports carry real implementation provenance
+{
+  const recipePath = join(TMP, "h3a-prov-recipe.json");
+  writeFileSync(recipePath, JSON.stringify(getDefaultSmokeRecipe()));
+  const out = cli(["experiment", "run", "--recipe", recipePath]);
+  eq(out.status, 0, "H3a CLI provenance run exit 0");
+  const rep = JSON.parse(out.stdout);
+  const m = rep.manifest;
+  const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).stdout.trim();
+  eq(m.executionMode, "cli", "H3a CLI executionMode cli");
+  eq(m.commit, head, "H3a CLI commit equals git rev-parse HEAD");
+  eq(typeof m.dirty, "boolean", "H3a CLI dirty boolean");
+  eq(m.hashSchemaVersion, 1, "H3a CLI hashSchemaVersion 1");
+  eq(m.engineVersion, "runner-1", "H3a CLI engineVersion");
+  eq(m.prngVersion, "splitmix64-pcg32-v1", "H3a CLI prngVersion");
+  ok(typeof m.experimentImplementationVersion === "string" && m.experimentImplementationVersion.length > 0, "H3a CLI experimentImplementationVersion");
+  eq(m.backend, "cpu-f64", "H3a CLI backend");
+  eq(m.precision, "float64", "H3a CLI precision");
+  const niPath = join(TMP, "h3a-prov-ni.json");
+  writeFileSync(niPath, JSON.stringify(createDefaultRecipe("EXP-12-001")));
+  const niRep = JSON.parse(cli(["experiment", "run", "--recipe", niPath]).stdout);
+  eq(niRep.status, "NOT_IMPLEMENTED", "H3a CLI FRI default NOT_IMPLEMENTED");
+  eq(niRep.manifest.commit, head, "H3a CLI NOT_IMPLEMENTED report carries real commit");
+  eq(niRep.manifest.executionMode, "cli", "H3a CLI NOT_IMPLEMENTED executionMode cli");
+}
+console.log("H3a acceptance 13 CLI provenance: ok");
+
 rmSync(TMP, { recursive: true, force: true });
 console.log("test_experiment_runner: " + checks + " checks passed");

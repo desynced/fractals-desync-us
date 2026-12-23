@@ -725,4 +725,160 @@ console.log("B08 numerical limits: ok");
 }
 console.log("B09 parameters: ok");
 
+// ------------------------------------- P1-Hardening H3a acceptance audit
+import { createDefaultRecipe } from "../site/fractals/experiments/registry.js";
+
+// Acceptance 5: prototype-sensitive keys at the top level of recipes and reports
+{
+  const hostileKeys = ["__proto__", "constructor", "prototype", "toString", "hasOwnProperty"];
+  const withTopKey = (obj, k) => {
+    const s = JSON.stringify(obj);
+    return JSON.parse(s.slice(0, -1) + "," + JSON.stringify(k) + ':{"polluted":true}}');
+  };
+  for (const k of hostileKeys) {
+    let rv = null;
+    let threw = false;
+    try { rv = validateExperimentRecipe(withTopKey(getDefaultSmokeRecipe(), k)); } catch (_) { threw = true; }
+    ok(!threw && rv && !rv.ok && hcodes(rv).includes("UNKNOWN_KEY"), "H3a hostile top-level recipe key rejected cleanly: " + k);
+    let iv = null;
+    threw = false;
+    try { iv = verifyExperimentReportIntegrity(withTopKey(smokeRep, k)); } catch (_) { threw = true; }
+    ok(!threw && iv && !iv.ok && hcodes(iv).includes("UNKNOWN_KEY"), "H3a hostile top-level report key rejected cleanly: " + k);
+    let sv = null;
+    threw = false;
+    try { sv = validateExperimentReportStructure(withTopKey(smokeRep, k)); } catch (_) { threw = true; }
+    ok(!threw && sv && !sv.ok, "H3a hostile top-level report key fails structure: " + k);
+  }
+  // Hostile keys nested in summary / results are scientific content: never throw, and never pollute.
+  for (const k of hostileKeys) {
+    const nested = withTopKey(smokeRep.summary, k);
+    const rep = clone(smokeRep);
+    rep.summary = nested;
+    let threw = false;
+    try { verifyExperimentReportIntegrity(rep); computeDeterministicResultHash(rep); } catch (_) { threw = true; }
+    ok(!threw, "H3a hostile nested summary key handled without throwing: " + k);
+    ok(Object.hasOwn(rep.summary, k), "H3a hostile nested summary key kept as own property: " + k);
+  }
+  eq({}.polluted, undefined, "H3a Object.prototype not polluted by hostile keys");
+  eq(Object.getPrototypeOf({}), Object.prototype, "H3a Object prototype identity unchanged");
+}
+console.log("H3a acceptance 5 prototype-sensitive keys: ok");
+
+// Acceptance 6: per-experiment maxReplicates budgets for every registry entry
+{
+  for (const exp of listAllExperiments({ includeSmoke: true })) {
+    const limit = exp.defaultBudget.maxReplicates;
+    ok(Number.isSafeInteger(limit) && limit >= 1, "H3a " + exp.id + " declares maxReplicates");
+    const base6 = createDefaultRecipe(exp.id);
+    const over = clone(base6);
+    over.replicates = limit + 1;
+    const ov = validateExperimentRecipe(over);
+    ok(!ov.ok && hcodes(ov).includes("REPLICATE_BUDGET_EXCEEDED"),
+      "H3a " + exp.id + " replicates above its maxReplicates rejected (got " + hcodes(ov).join(",") + ")");
+    const lowBudget = clone(base6);
+    lowBudget.budget = Object.assign({}, lowBudget.budget, { maxReplicates: 2 });
+    lowBudget.replicates = 3;
+    const lv = validateExperimentRecipe(lowBudget);
+    ok(!lv.ok && hcodes(lv).includes("REPLICATE_BUDGET_EXCEEDED"), "H3a " + exp.id + " replicates > recipe budget.maxReplicates rejected");
+    const raise = clone(base6);
+    raise.budget = Object.assign({}, raise.budget, { maxReplicates: limit + 1 });
+    const rz = validateExperimentRecipe(raise);
+    ok(!rz.ok && hcodes(rz).includes("BUDGET_ABOVE_EXPERIMENT_LIMIT"), "H3a " + exp.id + " recipe cannot raise maxReplicates ceiling");
+    ok(validateExperimentRecipe(raise, { allowBudgetOverride: true }).ok, "H3a " + exp.id + " authorized override may raise maxReplicates");
+    const hard = clone(base6);
+    hard.budget = Object.assign({}, hard.budget, { maxReplicates: BUDGET_FIELD_LIMITS.maxReplicates + 1 });
+    ok(!validateExperimentRecipe(hard, { allowBudgetOverride: true }).ok, "H3a " + exp.id + " override cannot exceed absolute maxReplicates limit");
+  }
+}
+console.log("H3a acceptance 6 per-experiment maxReplicates: ok");
+
+// Acceptance 11: stats never report ok true with a non-finite numeric output
+{
+  const M = Number.MAX_VALUE;
+  const outputs = [
+    ["welfordSummary", welfordSummary([M, M, -M, -M])],
+    ["welfordSummary", welfordSummary([M, M])],
+    ["welfordSummary", welfordSummary([1e308, -1e308, 1e308, -1e308])],
+    ["welfordSummary", welfordSummary([1e150, -1e150, 1e150, -1e150])],
+    ["welfordSummary", welfordSummary([])],
+    ["welfordSummary", welfordSummary([NaN, 1])],
+    ["welfordSummary", welfordSummary([Infinity])],
+    ["welfordSummary", welfordSummary([2, 4, 4, 4, 5, 5, 7, 9])],
+    ["quantileR7", quantileR7([-M, M], 0.5)],
+    ["quantileR7", quantileR7([-M, M], 0.25)],
+    ["quantileR7", quantileR7([M, M], 0.9)],
+    ["quantileR7", quantileR7([-M, -M / 2], 0.5)],
+    ["quantileR7", quantileR7([], 0.5)],
+    ["quantileR7", quantileR7([1, NaN], 0.5)],
+    ["quantileR7", quantileR7([1, 2, 3], 1.5)],
+    ["wilsonInterval", wilsonInterval(5, 10, 1e200)],
+    ["wilsonInterval", wilsonInterval(5, 10, M)],
+    ["wilsonInterval", wilsonInterval(5, 10, Infinity)],
+    ["wilsonInterval", wilsonInterval(5, 10)],
+    ["wilsonInterval", wilsonInterval(0, 0)],
+    ["wilsonInterval", wilsonInterval(11, 10)],
+    ["wilsonInterval", wilsonInterval(0, 10)],
+    ["wilsonInterval", wilsonInterval(10, 10)],
+    ["zeroFailureUpperBound", zeroFailureUpperBound(1e9, 1e-300)],
+    ["zeroFailureUpperBound", zeroFailureUpperBound(1e15, 0.5)],
+    ["zeroFailureUpperBound", zeroFailureUpperBound(Number.MAX_SAFE_INTEGER, Number.MIN_VALUE)],
+    ["zeroFailureUpperBound", zeroFailureUpperBound(1, Number.MIN_VALUE)],
+    ["zeroFailureUpperBound", zeroFailureUpperBound(0)],
+    ["zeroFailureUpperBound", zeroFailureUpperBound(10, 0)],
+    ["zeroFailureUpperBound", zeroFailureUpperBound(10, 1)],
+    ["compareResiduals", compareResiduals(M, -M, { atol: 0, rtol: 1.5 })],
+    ["compareResiduals", compareResiduals(-M, M, { atol: 0, rtol: 1.5 })],
+    ["compareResiduals", compareResiduals([M, 1], [-M, 1])],
+    ["compareResiduals", compareResiduals(1, 2, { atol: 0, rtol: 0 })],
+    ["compareResiduals", compareResiduals(M, M, { atol: 0, rtol: 0 })],
+    ["compareResiduals", compareResiduals(NaN, 1)],
+    ["compareResiduals", compareResiduals(1, Infinity)],
+    ["compareResiduals", compareResiduals(1, 1, { atol: -1 })],
+    ["compareResiduals", compareResiduals(1, 2, { atol: M, rtol: M })],
+    ["kahanSumValues", kahanSumValues([M, M])],
+    ["kahanSumValues", kahanSumValues([1, 2, 3])],
+  ];
+  const badNumbers = (v, path, out) => {
+    if (typeof v === "number") { if (!Number.isFinite(v)) out.push(path); return; }
+    if (Array.isArray(v)) { v.forEach((x, i) => badNumbers(x, path + "[" + i + "]", out)); return; }
+    if (v && typeof v === "object") { for (const k of Object.keys(v)) badNumbers(v[k], path + "." + k, out); }
+  };
+  for (const [name, res] of outputs) {
+    const bad = [];
+    badNumbers(res, name, bad);
+    // Echoed invalid inputs (for example z: Infinity) may appear only when ok is not true.
+    if (res.ok === true) ok(bad.length === 0, "H3a " + name + " ok true implies finite outputs: " + bad.join(","));
+    else ok(true, "H3a " + name + " not ok");
+    const computed = Object.assign({}, res);
+    delete computed.z;
+    const badComputed = [];
+    badNumbers(computed, name, badComputed);
+    ok(badComputed.length === 0, "H3a " + name + " computed outputs finite or null: " + badComputed.join(","));
+  }
+  // Explicit: unrepresentable statistics are reported with ok false, never ok true
+  eq(welfordSummary([M, M, -M, -M]).ok, false, "H3a unrepresentable welford ok false");
+  eq(wilsonInterval(5, 10, M).ok, false, "H3a overflowing wilson ok false");
+  const crx = compareResiduals(M, -M, { atol: 0, rtol: 1.5 });
+  eq(crx.pass, false, "H3a extreme residual comparison cannot pass");
+  ok(crx.maxAbsError === null || Number.isFinite(crx.maxAbsError), "H3a extreme residual maxAbsError finite or null");
+}
+console.log("H3a acceptance 10/11 numerical limits: ok");
+
+// Acceptance 12: adaptive.enabled true explicitly rejected for every entry
+{
+  for (const exp of listAllExperiments({ includeSmoke: true })) {
+    const rec = createDefaultRecipe(exp.id);
+    rec.adaptive = { enabled: true };
+    const av = validateExperimentRecipe(rec);
+    ok(!av.ok && hcodes(av).includes("ADAPTIVE_NOT_IMPLEMENTED"), "H3a " + exp.id + " adaptive.enabled true rejected");
+  }
+  let threw = false;
+  let rep = null;
+  const ar = getDefaultSmokeRecipe();
+  ar.adaptive = { enabled: true };
+  try { rep = await runExperiment(ar, { throwOnInvalidRecipe: false }); } catch (_) { threw = true; }
+  ok(!threw && rep && rep.ok === false, "H3a runner refuses adaptive recipe without throwing");
+}
+console.log("H3a acceptance 12 adaptive rejection: ok");
+
 console.log("test_experiment_core: all " + checks + " checks passed");

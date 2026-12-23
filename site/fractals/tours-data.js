@@ -397,7 +397,7 @@ export const TOURS = {
             "It changes det(B) away from 1",
             "It replaces the lattice with an isogeny graph",
           ],
-          reveal: "Hashed error of scale sigma perturbs samples B (z + e). The unimodular identity det(B) = 1 is unchanged.",
+          reveal: "Isotropic ambient hashed error of scale sigma perturbs lattice sites y = B * z + e. The unimodular identity det(B) = 1 is unchanged.",
         },
       },
       {

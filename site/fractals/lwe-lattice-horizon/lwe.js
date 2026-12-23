@@ -1,7 +1,7 @@
 /* LWE Lattice Horizon (07) - WebGL2 multi-pass raymarched post-quantum visualization for fractals.desync.us.
- * 3D lattice projection of B*(z + e) with a modulus-q fold:
+ * 3D lattice projection of y = B*z + e (ambient-noise LWE) with a modulus-q fold:
  *   - Exact unimodular basis shear B(skew) with det(B) = 1 (Good Basis -> Bad Basis SVP orthogonality defect)
- *   - Per-cell hashed error perturbation e(z) * sigma
+ *   - Per-cell isotropic bounded ambient hashed error perturbation e(z) * sigma
  *   - Closest-Vector Voronoi decision boundaries (d2 - d1) & Modulus q triangle-wave mirror fold with crisp q-box seam lines
  *   - Dual / Fourier reciprocal lattice mode (B^{-T}) illustrating QFT period-finding breakdown under LWE noise
  *   - Multi-pass RGBA16F HDR optical pipeline: reflections, chromatic dispersion, separable bloom, ACES, 32x progressive DoF.
@@ -162,7 +162,7 @@ struct HitInfo {
 
 const float LAT_A = 1.95;
 
-// Evaluate Lattice Space (B*(z + e) with modulus-q fold)
+// Evaluate Lattice Space (y = B*z + e ambient-noise LWE with modulus-q fold)
 HitInfo evalLattice(vec3 p) {
   HitInfo hi;
 
@@ -178,16 +178,15 @@ HitInfo evalLattice(vec3 p) {
   vec3 pL = mix(p, pFold, foldW);
 
   vec3 u = gBinv * (pL / LAT_A);
-  vec3 z0 = floor(u);
+  vec3 zNear = floor(u + 0.5);
 
   float d1 = 1e6;
   float d2 = 1e6;
   float dNode = 1e6;
   float bestErr = 0.0;
 
-  if (uSigma < 0.005) {
-    // Fast exact O(1) path for Clean Rhythm (sigma = 0): zero perturbation
-    vec3 zNear = floor(u + 0.5);
+  if (uSigma < 0.005 && uSkew < 0.05) {
+    // Fast exact O(1) path for Clean Rhythm (sigma = 0, cubic basis): zero perturbation
     vec3 q = LAT_A * (gB * zNear);
     vec3 v = pL - q;
     float dist = length(v);
@@ -197,37 +196,35 @@ HitInfo evalLattice(vec3 p) {
     dNode = sdOctahedron(v, 0.21);
     bestErr = 0.0;
   } else {
-    // Asymmetric 3x2x2 neighborhood along the dominant shear axis to stop high-skew cell popping.
-    int nx = 2, ny = 2, nz = 2;
-    float sx = abs(gB[1].x) + abs(gB[2].x);
-    float sy = abs(gB[0].y) + abs(gB[2].y);
-    float sz = abs(gB[0].z) + abs(gB[1].z);
-    if (sx >= sy && sx >= sz) nx = 3;
-    else if (sy >= sz) ny = 3;
-    else nz = 3;
-    for (int ix = 0; ix < 3; ix++) {
-      if (ix >= nx) break;
-      for (int iy = 0; iy < 3; iy++) {
-        if (iy >= ny) break;
-        for (int iz = 0; iz < 3; iz++) {
-          if (iz >= nz) break;
-          vec3 z = z0 + vec3(float(ix) - float(nx > 2 ? 1 : 0), float(iy) - float(ny > 2 ? 1 : 0), float(iz) - float(nz > 2 ? 1 : 0));
+    // 3x3x3 integer neighborhood around zNear = round(B^-1 * pL / LAT_A).
+    // Each site sits at y = LAT_A * (B * z + eAmb) with isotropic bounded ambient error
+    // ||eAmb||_2 <= 0.42. At max skew (1.8), max |(B^-1 * eAmb)_i| <= 0.96, so stepping
+    // dx,dy,dz in {-1, 0, 1} eliminates cell-boundary popping for d1 and Voronoi d2.
+    vec3 baseQ = gB * zNear;
+    for (int ix = -1; ix <= 1; ix++) {
+      vec3 qx = baseQ + gB[0] * float(ix);
+      for (int iy = -1; iy <= 1; iy++) {
+        vec3 qxy = qx + gB[1] * float(iy);
+        for (int iz = -1; iz <= 1; iz++) {
+          vec3 z = zNear + vec3(float(ix), float(iy), float(iz));
           vec3 eRaw = lweGauss3(z);
-          vec3 eLat = clamp(eRaw * (0.36 * uSigma), vec3(-0.40), vec3(0.40));
-          vec3 q = LAT_A * (gB * (z + eLat));
+          vec3 eAmb = eRaw * (0.36 * uSigma);
+          float eMag = length(eAmb);
+          if (eMag > 0.42) eAmb *= (0.42 / eMag);
+          vec3 q = LAT_A * (qxy + gB[2] * float(iz) + eAmb);
           vec3 v = pL - q;
           float dist = length(v);
 
           if (dist < d1) {
             d2 = d1;
             d1 = dist;
-            bestErr = clamp(length(eRaw) * uSigma * 1.45, 0.0, 1.5);
+            bestErr = clamp(eMag * 4.0, 0.0, 1.5);
           } else if (dist < d2) {
             d2 = dist;
           }
 
           // Faceted crystal octahedron at low sigma morphing into luminous plasma orb at high sigma
-          float rNode = 0.145 + 0.065 * clamp(length(eRaw) * uSigma, 0.0, 1.0);
+          float rNode = 0.145 + 0.065 * clamp(eMag * 2.75, 0.0, 1.0);
           float dOct = sdOctahedron(v, rNode * 1.46);
           float dSph = dist - rNode;
           float shape = mix(dOct, dSph, smoothstep(0.08, 0.85, uSigma));

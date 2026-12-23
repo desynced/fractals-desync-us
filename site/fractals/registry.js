@@ -184,13 +184,13 @@ export const fractals = [
     track: "pqzk",
     slug: "lwe-lattice-horizon",
     title: "LWE Lattice Horizon",
-    subtitle: "3D lattice projection of B*(z + e) with a modulus-q fold, Babai vs nearest-site overlay, and a Primal / Dual Fourier crossfade",
+    subtitle: "3D lattice projection of y = B*z + e with a modulus-q fold, Babai vs nearest-site overlay, and a Primal / Dual Fourier crossfade",
     year: 2026,
     author: "Joseph Ball",
     family: "3D Post-Quantum / LWE Lattice",
     tags: ["webgl2", "3d", "post-quantum", "lwe", "lattice", "fourier", "bloom", "interactive"],
     summary:
-      "A 3D lattice projection of B*(z + e) with a modulus-q fold, inspired by Learning With Errors " +
+      "A 3D lattice projection of y = B*z + e (ambient-noise LWE) with a modulus-q fold, inspired by Learning With Errors " +
       "(the lattice math behind NIST post-quantum standards ML-KEM / ML-DSA, which run in hundreds of dimensions in practice). " +
       "Inject hashed error (sigma) to dissolve crystalline periodicity into structured noise, " +
       "shear the unimodular basis (det B = 1) from Good to Bad Basis, tune the modulus q fold, and crossfade continuously " +

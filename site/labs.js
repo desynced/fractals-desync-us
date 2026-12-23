@@ -1,7 +1,7 @@
 /* Printable labs page for fractals.desync.us. Plain ASCII. */
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=51";
-import { INVARIANTS, runAllInvariants } from "/fractals/invariants.js?v=51";
-import { buildBibtex, buildLatexBundle, copyTextToClipboard, downloadTextFile, isPinnedCommit } from "/fractals/citation-export.js?v=51";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=52";
+import { INVARIANTS, runAllInvariants } from "/fractals/invariants.js?v=52";
+import { buildBibtex, bibtexOptionsFromMeta, buildLatexBundle, copyTextToClipboard, downloadTextFile, isPinnedCommit } from "/fractals/citation-export.js?v=52";
 
 registerServiceWorker();
 
@@ -17,6 +17,10 @@ async function loadBuildMeta() {
         buildMeta = {
           assetVersion: json.assetVersion || "v48",
           commit: isPinnedCommit(json.commit) ? json.commit : null,
+          releaseStatus: json.releaseStatus === "release" ? "release" : "preview",
+          version: json.version || null,
+          conceptDoi: json.conceptDoi || null,
+          versionDoi: json.versionDoi || null,
         };
       }
     }
@@ -90,7 +94,7 @@ if (btn) btn.addEventListener("click", runLabsChecks);
 const bibBtn = document.getElementById("labsCopyBibtexBtn");
 if (bibBtn) {
   bibBtn.addEventListener("click", async () => {
-    const ok = await copyTextToClipboard(buildBibtex({ commit: buildMeta.commit }));
+    const ok = await copyTextToClipboard(buildBibtex(bibtexOptionsFromMeta(buildMeta)));
     setLabsExportStatus(ok ? "Copied BibTeX" : "Clipboard unavailable");
     announce(ok ? "Copied BibTeX citation" : "Clipboard unavailable");
   });

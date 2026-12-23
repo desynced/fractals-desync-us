@@ -4,12 +4,7 @@
 
 Scientific Verification & Reproducibility Engine release on top of v1.2.0.
 
-- Formal verification (Lean 4): 12 principal theorems (18 theorem declarations total: 16 public + 2 private) in `lean/FractalsProofs.lean`, all over exact `Int` (Entries 07, 10, 14) or `Bool` / `List Bool` (Entry 11):
-  - Entry 07 (LWE Lattice Horizon, `Int`): `unimodular_shear2_det_one`, `unimodular_shear2_preserves_det`, and `unimodular_shear3_preserves_det` (the 2x2 shear has det = 1; adding a multiple of one row to another row preserves the 2x2 and 3x3 determinants), with private helper `det3_dup_rows`.
-  - Entry 10 (Fricke-Vogt / KKT Quasicrystal Cavity, `Int`): `vieta_involution`, `vieta_preserves_fricke`, and `trace_map_preserves_fricke` (the Vieta involution `(x, y, z) -> (2*y*z - x, y, z)` is self-inverse, and both it and the cyclic trace map preserve `x^2 + y^2 + z^2 - 2*x*y*z`), with private helper `quad_vieta_identity`.
-  - Entry 11 (HQC / Binary Linear Codes, `Bool` / `List Bool`): `gf2_xor_involution`, `vecXor_involution`, `gf2_dot_xor_linear`, and `gf2_syndrome_linear` (XOR is an involution on bits and on equal-length bit vectors; the GF(2) dot product and the syndrome `H e` are linear in the error vector), plus 4 public GF(2) helper theorems `gf2_xor_comm`, `gf2_xor_assoc`, `gf2_xor_self`, and `gf2_and_xor_distrib`.
-  - Entry 14 (UOV / MAYO Multivariate Quadric Trapdoor, `Int`): `uov_oil_vanishes` and `uov_oil_linear_in_oil` (the quadratic form with zero Oil-Oil block vanishes on the Oil subspace `v = 0`, and the centered map `o -> Q(v, o) - Q(v, 0)` is additive in the Oil variables).
-  - Scope: no other entry has a Lean proof in this file. Pure Lean 4 core only (no Mathlib), 0 `sorry`, 0 `admit`, 0 custom axioms; the automated `#print axioms` audit in `lean/AxiomAudit.lean` (`verify-lean.yml`) confirms all 16 public theorems depend only on `[propext, Quot.sound]`, `[propext]`, or no axioms.
+- Formal verification (Lean 4): 12 principal displayed theorems, comprising 18 theorem declarations including supporting lemmas, covering Entries 07, 10, 11, and 14. These establish exact integer unimodular shear determinant identities, Fricke-Vogt invariant preservation under Vieta involution and trace-map iteration, GF(2) Boolean and syndrome linearity identities, and UOV Oil-subspace vanishing and fixed-Vinegar affine structure. An automated `#print axioms` audit enforces an explicit core-axiom allowlist.
 - Production CPU/GLSL GPU differential verification: 5 shared production GLSL math kernels in `site/fractals/glsl-kernels.js` (Entries 03, 04, 05, 07, 10) executed into WebGL2 `RGBA32F` render targets (`EXT_color_buffer_float`), compared against Float64 CPU references with strict dimension checks, Kahan-summed RMSE, `maxNormalizedRatio <= 1.0`, and 5 live GPU fault-injection mutation tests in CI.
 - Numerical accuracy and conditioning: exact Frobenius condition number `kappa_F(B)` on Entry 07, explicit heuristic sensitivity labeling elsewhere, strict Kahan summation (`kahanSum`), and `Math.sign`-safe bisection.
 - Strict scientific recipe import/export: versioned JSON recipes with strict schema validation and verified Browser -> CLI -> Browser round-trip reproducibility.
@@ -19,7 +14,7 @@ Scientific Verification & Reproducibility Engine release on top of v1.2.0.
 - Scientific citation and publication exports: commit-pinned BibTeX (Concept DOI `10.5281/zenodo.25496500` + deployed commit provenance) and single-pass escaped LaTeX/PGFPlots tables and figures.
 - Acceptance gates: 182-transition Playwright navigation suite and deployed-artifact browser acceptance gate (`work/test_deployed_acceptance.py`) verifying `/build-meta.json`, `/benchmarks` (Quick and Scientific), `/verify` (7/7 CPU invariants, 5/5 GPU differential kernels, commit-pinned Lean links), and Viewer + Compare Mode with zero console/page errors.
 - Known limitations: WebGL2 shaders run in IEEE-754 Float32 (bounded against Float64 references via combined abs/rel tolerances); software WebGL renderers lack hardware GPU timer queries and may hit coarse frame-clock resolution (`< timer res`); Entry 14 visualizes an R^3/R^4 fixed-Vinegar affine slice rather than finite-field F_q UOV/MAYO signing.
-- Asset query strings bumped to `?v=51`. Service worker cache key `desync-v52`.
+- Asset query strings bumped to `?v=52`. Service worker cache key `desync-v53`.
 
 ## v1.2.0 - 2026-12-22
 

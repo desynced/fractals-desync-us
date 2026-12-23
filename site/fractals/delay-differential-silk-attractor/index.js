@@ -2,7 +2,7 @@
  * Every fractal module exports: mount(host, opts) -> { unmount() }, plus presets / defaults / controls.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { mount as mountSilk, DEFAULTS, ATTRACTOR_PRESETS } from "./silk.js?v=51";
+import { mount as mountSilk, DEFAULTS, ATTRACTOR_PRESETS } from "./silk.js?v=52";
 
 export const defaults = DEFAULTS;
 export const presets = { views: ATTRACTOR_PRESETS };

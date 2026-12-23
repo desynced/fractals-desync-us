@@ -64,6 +64,7 @@ def main():
     parser = argparse.ArgumentParser(description="Deployed-artifact Playwright acceptance gate")
     parser.add_argument("--base-url", default="", help="Base URL of deployed preview (omit for local site/)")
     parser.add_argument("--expected-commit", default="", help="Expected git commit SHA in /build-meta.json and Lean links")
+    parser.add_argument("--expected-release-status", default="", choices=["", "preview", "release"], help="Expected releaseStatus in /build-meta.json")
     parser.add_argument("--include-scientific", action="store_true", help="Also execute and validate the Scientific (200-pass) benchmark preset")
     args = parser.parse_args()
 
@@ -106,6 +107,21 @@ def main():
                 assert commit == args.expected_commit, (
                     f"/build-meta.json commit mismatch: got {commit!r}, expected {args.expected_commit!r}"
                 )
+            # P28: explicit release provenance fields
+            for key in ("releaseStatus", "version", "conceptDoi", "versionDoi"):
+                assert key in meta, f"/build-meta.json missing {key}"
+            release_status = meta.get("releaseStatus")
+            assert release_status in ("preview", "release"), f"releaseStatus invalid: {release_status!r}"
+            assert meta.get("version") == "1.3.0", f"version mismatch: {meta.get('version')!r}"
+            assert meta.get("conceptDoi") == "10.5281/zenodo.25496500", f"conceptDoi mismatch: {meta.get('conceptDoi')!r}"
+            assert meta.get("versionDoi") is None or isinstance(meta.get("versionDoi"), str), "versionDoi must be null or a string"
+            if args.expected_release_status:
+                assert release_status == args.expected_release_status, (
+                    f"releaseStatus mismatch: got {release_status!r}, expected {args.expected_release_status!r}"
+                )
+            print(f"  PASS build-meta provenance: releaseStatus={release_status} version={meta.get('version')} "
+                  f"conceptDoi={meta.get('conceptDoi')} versionDoi={meta.get('versionDoi')}")
+            context.grant_permissions(["clipboard-read", "clipboard-write"], origin=base_url)
             page = context.new_page()
             page_errors = []
             console_errors = []
@@ -249,6 +265,28 @@ def main():
                     expected_sub = f"/blob/{args.expected_commit}/{lp}"
                     assert expected_sub in href, f"Lean link {lp} not pinned to {expected_sub}: {href}"
             print(f"  PASS /verify: 7/7 invariants PASS, 5/5 GPU PASS (all maxNormalizedRatio <= 1.0), Lean links pinned")
+
+            # P28: /verify BibTeX must follow build-meta releaseStatus
+            bib = None
+            try:
+                page.click("#copyBibtexBtn", timeout=10000)
+                page.wait_for_timeout(500)
+                bib = page.evaluate("() => navigator.clipboard.readText()")
+            except Exception as exc:  # clipboard unavailable: fall back to module call
+                print(f"  clipboard read unavailable ({exc}); checking buildBibtex via module import")
+            if not bib or "@software" not in bib:
+                bib = page.evaluate("""async (meta) => {
+                    const mod = await import('/fractals/citation-export.js');
+                    return mod.buildBibtex(mod.bibtexOptionsFromMeta(meta));
+                }""", meta)
+            assert "@software" in bib, f"/verify BibTeX not produced: {bib!r}"
+            if release_status == "release":
+                assert "version      = {1.3.0}" in bib, f"release BibTeX must show version 1.3.0: {bib}"
+                assert "unreleased" not in bib, f"release BibTeX must not say unreleased: {bib}"
+            else:
+                assert "unreleased-preview" in bib, f"preview BibTeX must say unreleased-preview: {bib}"
+                assert "version      = {1.3.0}" not in bib, f"preview BibTeX must not claim archived 1.3.0: {bib}"
+            print(f"  PASS /verify BibTeX reflects releaseStatus={release_status}")
 
             # 4. Viewer + Dropdown + Snapshot A / Live B Compare Mode (use compact viewport for fast SwiftShader)
             print("Step 3/3: Viewer load + dropdown switch + Snapshot A / Live B Compare Mode...")

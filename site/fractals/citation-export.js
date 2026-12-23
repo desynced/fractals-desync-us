@@ -20,6 +20,23 @@ export const CITATION_META = Object.freeze({
   version: "1.3.0",
 });
 
+// Map /build-meta.json provenance to buildBibtex() options. Only
+// releaseStatus === "release" produces archived-release BibTeX; previews,
+// missing metadata, or failed fetches always produce unreleased-preview BibTeX.
+export function bibtexOptionsFromMeta(meta) {
+  const m = meta && typeof meta === "object" ? meta : {};
+  const commit = isPinnedCommit(m.commit) ? m.commit.trim()
+    : (isPinnedCommit(m.gitCommit) ? m.gitCommit.trim() : null);
+  return {
+    commit,
+    isRelease: m.releaseStatus === "release",
+    version: typeof m.version === "string" && m.version ? m.version : CITATION_META.version,
+    releaseVersion: typeof m.version === "string" && m.version ? m.version : CITATION_META.version,
+    conceptDoi: typeof m.conceptDoi === "string" && m.conceptDoi ? m.conceptDoi : CITATION_META.conceptDoi,
+    versionDoi: typeof m.versionDoi === "string" && m.versionDoi ? m.versionDoi : null,
+  };
+}
+
 export function isPinnedCommit(commit) {
   return typeof commit === "string" && /^[0-9a-f]{7,40}$/i.test(commit.trim());
 }
@@ -35,8 +52,10 @@ export function buildBibtex(overrides = {}) {
   const m = Object.assign({}, CITATION_META, o);
   const commit = isPinnedCommit(o.commit) ? o.commit.trim() : null;
   const shortSha = commit ? commit.slice(0, 7) : null;
-  const isPreview = o.isRelease === false;
-  const releaseVer = o.releaseVersion || m.version;
+  // Release labeling is opt-in: only an explicit isRelease === true emits the archived
+  // release version. Anything else (preview, missing, or unknown status) is unreleased.
+  const isPreview = o.isRelease !== true;
+  const releaseVer = o.releaseVersion || o.version || m.version;
   const isArchivedRelease = !isPreview && !!releaseVer;
   const versionStr = isArchivedRelease
     ? String(releaseVer)

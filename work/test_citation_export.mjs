@@ -10,6 +10,7 @@ import {
   isPinnedCommit,
   pinnedGitHubUrl,
   buildBibtex,
+  bibtexOptionsFromMeta,
   escapeLatex,
   buildLatexResidualTable,
   buildPgfplotsSnippet,
@@ -33,7 +34,8 @@ assert.equal(
 
 // 3. Honest BibTeX (default emits v1.3.0 with Concept DOI + commit; isRelease: false emits preview)
 const bibDefault = buildBibtex({ commit: "deadbeef1234" });
-assert.ok(bibDefault.includes("version      = {1.3.0}"), "default BibTeX should reflect v1.3.0 release");
+assert.ok(bibDefault.includes("unreleased-preview (commit deadbee)"), "default BibTeX without explicit isRelease must be unreleased preview (P28)");
+assert.ok(!bibDefault.includes("version      = {1.3.0}"), "default BibTeX must not claim archived 1.3.0");
 assert.ok(bibDefault.includes(CITATION_META.conceptDoi));
 assert.ok(bibDefault.includes("Source commit: deadbeef1234"));
 
@@ -67,3 +69,49 @@ assert.equal(syntax.ok, true, "LaTeX syntax validation failed: " + JSON.stringif
 assert.equal(validateLatexSyntax("\\begin{table}\\end{figure}").ok, false);
 
 console.log("PASS citation-export: single-pass LaTeX escape, commit pinning, honest BibTeX/PGFPlots, LaTeX syntax check");
+
+// 5. P28: build-meta releaseStatus drives BibTeX preview vs release labeling
+{
+  const previewMeta = {
+    assetVersion: "v52", commit: "deadbeef1234", gitCommit: "deadbeef1234", branch: "v1.3-scientific-engine",
+    releaseStatus: "preview", version: "1.3.0", conceptDoi: "10.5281/zenodo.25496500", versionDoi: null,
+  };
+  const po = bibtexOptionsFromMeta(previewMeta);
+  assert.equal(po.isRelease, false);
+  assert.equal(po.versionDoi, null);
+  assert.equal(po.version, "1.3.0");
+  assert.equal(po.conceptDoi, "10.5281/zenodo.25496500");
+  const bp = buildBibtex(po);
+  assert.ok(bp.includes("version      = {unreleased-preview (commit deadbee)}"), bp);
+  assert.ok(bp.includes("doi          = {10.5281/zenodo.25496500}"));
+  assert.ok(bp.includes("unreleased preview, not yet archived"));
+
+  // Missing metadata (fetch failed / committed placeholder) must stay preview.
+  for (const m of [null, undefined, {}, { commit: "stamped-at-deploy" }, { releaseStatus: "Preview" }, { releaseStatus: true }]) {
+    const o = bibtexOptionsFromMeta(m);
+    assert.equal(o.isRelease, false, "unknown releaseStatus must not be treated as release: " + JSON.stringify(m));
+    assert.ok(buildBibtex(o).includes("unreleased-preview"));
+  }
+
+  const releaseMeta = Object.assign({}, previewMeta, { branch: "main", releaseStatus: "release", versionDoi: "10.5281/zenodo.99999999" });
+  const ro = bibtexOptionsFromMeta(releaseMeta);
+  assert.equal(ro.isRelease, true);
+  const br = buildBibtex(ro);
+  assert.ok(br.includes("version      = {1.3.0}"), br);
+  assert.ok(br.includes("doi          = {10.5281/zenodo.99999999}"), "release with versionDoi cites the version DOI");
+  assert.ok(!br.includes("unreleased"));
+
+  const brNoDoi = buildBibtex(bibtexOptionsFromMeta(Object.assign({}, releaseMeta, { versionDoi: null })));
+  assert.ok(brNoDoi.includes("version      = {1.3.0}"));
+  assert.ok(brNoDoi.includes("doi          = {10.5281/zenodo.25496500}"));
+
+  // Call sites must route through bibtexOptionsFromMeta.
+  const { readFileSync } = await import("node:fs");
+  for (const f of ["../site/verify.js", "../site/labs.js", "../site/benchmarks.js"]) {
+    const src = readFileSync(new URL(f, import.meta.url), "utf8");
+    assert.ok(/buildBibtex\((Object\.assign\([\s\S]*?)?bibtexOptionsFromMeta\(buildMeta\)/.test(src), f + " must pass bibtexOptionsFromMeta(buildMeta) to buildBibtex");
+  }
+  const labs = readFileSync(new URL("../site/labs.js", import.meta.url), "utf8");
+  assert.ok(labs.includes("releaseStatus:"), "labs.js must keep releaseStatus from build-meta.json");
+  console.log("PASS P28 preview vs release BibTeX provenance");
+}

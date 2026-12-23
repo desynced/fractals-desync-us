@@ -7,18 +7,19 @@ import {
   runBenchmarkSuite,
   buildBenchmarkLatex,
   formatBenchmarkSummary,
-} from "/fractals/benchmarks.js?v=51";
+} from "/fractals/benchmarks.js?v=52";
 import {
   buildBibtex,
+  bibtexOptionsFromMeta,
   copyTextToClipboard,
   downloadTextFile,
   isPinnedCommit,
-} from "/fractals/citation-export.js?v=51";
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=51";
+} from "/fractals/citation-export.js?v=52";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=52";
 
 registerServiceWorker();
 
-const ASSET_VERSION = "v51";
+const ASSET_VERSION = "v52";
 let buildMeta = {
   verificationSchemaVersion: 1,
   assetVersion: ASSET_VERSION,
@@ -233,10 +234,10 @@ if (dlBtn) {
 
 if (bibBtn) {
   bibBtn.addEventListener("click", async () => {
-    const ok = await copyTextToClipboard(buildBibtex({
-      assetVersion: buildMeta.assetVersion || ASSET_VERSION,
-      commit: isPinnedCommit(buildMeta.commit) ? buildMeta.commit : null,
-    }));
+    const ok = await copyTextToClipboard(buildBibtex(Object.assign(
+      { assetVersion: buildMeta.assetVersion || ASSET_VERSION },
+      bibtexOptionsFromMeta(buildMeta)
+    )));
     if (exportEl) exportEl.textContent = ok ? "Copied BibTeX citation." : "Clipboard unavailable.";
   });
 }

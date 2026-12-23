@@ -1,9 +1,13 @@
 {
   "verificationSchemaVersion": 1,
-  "assetVersion": "v51",
+  "assetVersion": "v52",
   "commit": "stamped-at-deploy",
   "gitCommit": "stamped-at-deploy",
   "branch": null,
   "builtAt": null,
-  "note": "Build provenance for /verify JSON reports. Committed trees use stamped-at-deploy; deploy stamps the live git SHA with work/stamp_build_meta.mjs --stamp."
+  "releaseStatus": "preview",
+  "version": "1.3.0",
+  "conceptDoi": "10.5281/zenodo.25496500",
+  "versionDoi": null,
+  "note": "Build provenance for /verify JSON reports. Committed trees use stamped-at-deploy; deploy stamps the live git SHA with work/stamp_build_meta.mjs --stamp. releaseStatus is preview unless stamped on main or with --release-status release."
 }

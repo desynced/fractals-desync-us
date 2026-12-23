@@ -135,7 +135,7 @@ ok(DEFAULT_SMOKE_RECIPE.experimentId === "EXP-00-SMOKE", "canonical smoke recipe
 // ------------------------------------------------------------ EXP-07-001 IMPLEMENTED; other 13 NOT_IMPLEMENTED
 for (const e of listResearchExperiments()) {
   const rep = await runExperiment({ experimentSchemaVersion: 1, experimentId: e.id, backend: e.backends[0] });
-  if (e.id === "EXP-01-001" || e.id === "EXP-02-001" || e.id === "EXP-03-001" || e.id === "EXP-04-001" || e.id === "EXP-05-001" || e.id === "EXP-06-001" || e.id === "EXP-07-001" || e.id === "EXP-08-001" || e.id === "EXP-09-001" || e.id === "EXP-11-001" || e.id === "EXP-12-001" || e.id === "EXP-13-001" || e.id === "EXP-14-001") {
+  if (e.id === "EXP-01-001" || e.id === "EXP-02-001" || e.id === "EXP-03-001" || e.id === "EXP-04-001" || e.id === "EXP-05-001" || e.id === "EXP-06-001" || e.id === "EXP-07-001" || e.id === "EXP-08-001" || e.id === "EXP-09-001" || e.id === "EXP-10-001" || e.id === "EXP-11-001" || e.id === "EXP-12-001" || e.id === "EXP-13-001" || e.id === "EXP-14-001") {
     eq(rep.status, "PASS", e.id + " is PASS");
     ok(rep.completedSamples > 0, e.id + " computed samples");
   } else {
@@ -341,7 +341,7 @@ function cli(args) {
   writeFileSync(ni, JSON.stringify({ experimentSchemaVersion: 1, experimentId: "EXP-10-001" }));
   const niRun = cli(["experiment", "run", "--recipe", ni]);
   eq(niRun.status, 0, "not implemented recipe runs");
-  eq(JSON.parse(niRun.stdout).status, "NOT_IMPLEMENTED", "cli reports NOT_IMPLEMENTED");
+  eq(JSON.parse(niRun.stdout).status, "PASS", "cli reports PASS for EXP-10-001");
 
   // Existing commands still work.
   eq(cli(["list"]).status, 0, "legacy list");
@@ -645,7 +645,7 @@ console.log("H3a acceptance 8 superseded inline settlement: ok");
   const niPath = join(TMP, "h3a-prov-ni.json");
   writeFileSync(niPath, JSON.stringify(createDefaultRecipe("EXP-10-001")));
   const niRep = JSON.parse(cli(["experiment", "run", "--recipe", niPath]).stdout);
-  eq(niRep.status, "NOT_IMPLEMENTED", "H3a CLI unimplemented default NOT_IMPLEMENTED");
+  eq(niRep.status, "PASS", "H3a CLI default EXP-10-001 PASS");
   eq(niRep.manifest.commit, head, "H3a CLI NOT_IMPLEMENTED report carries real commit");
   eq(niRep.manifest.executionMode, "cli", "H3a CLI NOT_IMPLEMENTED executionMode cli");
 }

@@ -44,7 +44,7 @@ RESEARCH_EXPERIMENTS.forEach((e, i) => {
   eq(e.slug, entry.slug, "slug matches directory " + n);
   eq(e.title, entry.title, "title matches directory " + n);
   eq(e.entryUrl, "/" + entry.slug, "entryUrl " + n);
-  eq(e.status, (n === "01" || n === "02" || n === "03" || n === "04" || n === "05" || n === "06" || n === "07" || n === "08" || n === "09" || n === "11" || n === "12" || n === "13" || n === "14") ? "IMPLEMENTED" : "NOT_IMPLEMENTED", "research status " + n);
+  eq(e.status, "IMPLEMENTED", "research status " + n);
   ok(typeof e.scopeTag === "string" && e.scopeTag.length > 0, "scopeTag " + n);
   ok(Array.isArray(e.backends) && e.backends.length > 0, "backends " + n);
   for (const b of e.backends) ok(SUPPORTED_BACKENDS.includes(b), "backend known " + b);
@@ -217,7 +217,7 @@ const notImpl = {
   experimentSchemaVersion: 1, experimentId: "EXP-10-001", status: "NOT_IMPLEMENTED",
   recipe: { experimentSchemaVersion: 1, experimentId: "EXP-10-001" },
 };
-ok(validateExperimentReport(notImpl).ok, "NOT_IMPLEMENTED report accepted");
+rejectsReport(notImpl, "INVALID_STATUS", "implemented experiment cannot report NOT_IMPLEMENTED");
 ok(validateExperimentReport(Object.assign({}, report, { manifest: { runId: "x" }, extensions: {}, adaptive: { enabled: false } })).ok,
   "report optional slots accepted");
 rejectsReport(Object.assign({}, report, { adaptive: { enabled: true } }), "ADAPTIVE_NOT_IMPLEMENTED", "report adaptive enabled");
@@ -504,18 +504,12 @@ ok(verifyExperimentReportIntegrity(smokeRep).ok, "integrity ok for smoke report:
 ok(verifyExperimentReportIntegrity(JSON.stringify(smokeRep)).ok, "integrity ok for JSON string report");
 {
   const ni = await runExperiment({ experimentSchemaVersion: 1, experimentId: "EXP-10-001" });
-  eq(ni.status, "NOT_IMPLEMENTED", "research NOT_IMPLEMENTED");
-  ok(verifyExperimentReportIntegrity(ni).ok, "integrity ok for NOT_IMPLEMENTED report: " + JSON.stringify(verifyExperimentReportIntegrity(ni).errors || []));
+  eq(ni.status, "PASS", "research EXP-10-001 PASS");
+  ok(verifyExperimentReportIntegrity(ni).ok, "integrity ok for EXP-10-001 PASS report: " + JSON.stringify(verifyExperimentReportIntegrity(ni).errors || []));
   const nip = clone(ni);
-  nip.status = "PASS";
-  nip.completedSamples = nip.sampleCount;
+  nip.status = "NOT_IMPLEMENTED";
   rehash(nip);
-  ok(hcodes(verifyExperimentReportIntegrity(nip)).includes("PASS_NOT_IMPLEMENTED"), "PASS for unimplemented experiment rejected");
-  const nis = clone(ni);
-  nis.results = [clone(smokeRep.results[0])];
-  nis.completedSamples = 1;
-  rehash(nis);
-  ok(hcodes(verifyExperimentReportIntegrity(nis)).includes("NOT_IMPLEMENTED_WITH_SAMPLES"), "NOT_IMPLEMENTED with samples rejected");
+  ok(hcodes(verifyExperimentReportIntegrity(nip)).includes("INVALID_STATUS"), "NOT_IMPLEMENTED for implemented experiment rejected");
 
   const ac = new AbortController();
   ac.abort();
@@ -985,26 +979,19 @@ console.log("H4 B13 deterministic reconstruction & sweep tuple: ok");
     ok(Array.isArray(exp.allowedStatuses) && exp.allowedStatuses.length > 0, "H4 B14 " + exp.id + " has allowedStatuses");
   }
 
-  // Unimplemented experiments strictly constrained to NOT_IMPLEMENTED with no fabricated summary metrics
-  const niBase = await runExperiment(createDefaultRecipe("EXP-10-001"));
-  ok(verifyExperimentReportIntegrity(niBase).ok, "H4 B14 EXP-08-001 NOT_IMPLEMENTED valid");
-  for (const badStatus of ["FAIL", "SKIPPED", "UNSUPPORTED", "INCONCLUSIVE", "INCOMPLETE"]) {
-    const ns = h4Clone(niBase);
-    ns.status = badStatus;
-    h4Rehash(ns);
-    const rv = verifyExperimentReportIntegrity(ns);
-    ok(!rv.ok && hcodes(rv).includes("INVALID_STATUS"), "H4 B14 unimplemented rejects status " + badStatus);
-  }
-  const fabMetric = h4Clone(niBase);
-  fabMetric.summary = { implemented: false, plannedPacket: "P2", fabricatedMean: 42 };
+  // Implemented experiments reject NOT_IMPLEMENTED and fabricated summary metrics
+  const implBase = await runExperiment(createDefaultRecipe("EXP-10-001"));
+  ok(verifyExperimentReportIntegrity(implBase).ok, "H4 B14 EXP-10-001 PASS valid");
+  const badNi = h4Clone(implBase);
+  badNi.status = "NOT_IMPLEMENTED";
+  h4Rehash(badNi);
+  ok(hcodes(verifyExperimentReportIntegrity(badNi)).includes("INVALID_STATUS"),
+    "H4 B14 implemented rejects NOT_IMPLEMENTED");
+  const fabMetric = h4Clone(implBase);
+  fabMetric.summary.fabricatedMean = 42;
   h4Rehash(fabMetric);
-  ok(hcodes(verifyExperimentReportIntegrity(fabMetric)).includes("SUMMARY_INCONSISTENT"),
-    "H4 B14 unimplemented rejects fabricated summary metrics");
-  const badImplFlag = h4Clone(niBase);
-  badImplFlag.summary = { implemented: true, plannedPacket: "P2" };
-  h4Rehash(badImplFlag);
-  ok(hcodes(verifyExperimentReportIntegrity(badImplFlag)).includes("SUMMARY_INCONSISTENT"),
-    "H4 B14 unimplemented rejects summary.implemented true");
+  ok(hcodes(verifyExperimentReportIntegrity(fabMetric)).includes("UNKNOWN_SUMMARY_FIELD"),
+    "H4 B14 implemented rejects fabricated summary metrics");
 
   // Unsupported parameter descriptor types rejected explicitly
   ok(SUPPORTED_PARAM_DESCRIPTOR_TYPES.includes("number") && SUPPORTED_PARAM_DESCRIPTOR_TYPES.includes("integer"),
@@ -1141,8 +1128,8 @@ console.log("H5 B10 provenance incompleteReason & trust: ok");
     ["null sweepIndexTuple", () => { const m = cl(baseSmoke); m.results[0].sweepIndexTuple = null; return rh(m); }, "INVALID_SAMPLE_IDENTITY"],
     ["out-of-range sweepIndexTuple", () => { const m = cl(baseSmoke); m.results[0].sweepIndexTuple = [99]; return rh(m); }, "INVALID_SAMPLE_IDENTITY"],
     ["forged summary mean", () => { const m = cl(baseSmoke); m.summary.mean += 1; return rh(m); }, "SUMMARY_INCONSISTENT"],
-    ["unimplemented PASS", () => { const m = cl(baseNi); m.status = "PASS"; return rh(m); }, "PASS_NOT_IMPLEMENTED"],
-    ["unimplemented fabricated metric", () => { const m = cl(baseNi); m.summary = { implemented: false, fakeMetric: 1 }; return rh(m); }, "SUMMARY_INCONSISTENT"],
+    ["implemented NOT_IMPLEMENTED", () => { const m = cl(baseNi); m.status = "NOT_IMPLEMENTED"; return rh(m); }, "INVALID_STATUS"],
+    ["implemented fabricated metric", () => { const m = cl(baseNi); m.summary.fakeMetric = 1; return rh(m); }, "UNKNOWN_SUMMARY_FIELD"],
     ["non-finite metric", () => { const m = cl(baseSmoke); m.results[0].y = NaN; return m; }, "NON_FINITE_NUMBER"],
     ["unsafe discrete sampleCount", () => { const m = cl(baseSmoke); m.sampleCount = 2 ** 60; return m; }, "UNSAFE_INTEGER"],
   ];

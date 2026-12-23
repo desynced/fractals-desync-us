@@ -165,6 +165,23 @@ import {
   verifyExp09Summary,
 } from "./entries/exp09_isogeny.js";
 import {
+  EXP10_ID,
+  EXP10_IMPLEMENTATION_VERSION,
+  EXP10_DEFAULT_BUDGET,
+  EXP10_PARAMETER_SCHEMA,
+  EXP10_SWEEP_SCHEMA,
+  EXP10_METRIC_SCHEMA,
+  buildDefaultExp10Recipe,
+  estimateExp10Workload,
+  validateExp10Params,
+  validateExp10Sweep,
+  executeExp10Sample,
+  summarizeExp10,
+  evaluateExp10Status,
+  verifyExp10Sample,
+  verifyExp10Summary,
+} from "./entries/exp10_fricke_vogt.js";
+import {
   EXP11_ID,
   EXP11_IMPLEMENTATION_VERSION,
   EXP11_PARAMETER_SCHEMA,
@@ -729,6 +746,11 @@ function exp09ParamsValidator(params, path, report) {
     validateExp09Params(params, path, report);
 }
 
+function exp10ParamsValidator(params, path, report) {
+  return validateParamsAgainstSchema(EXP10_PARAMETER_SCHEMA, params, path, report) +
+    validateExp10Params(params, path, report);
+}
+
 function exp11ParamsValidator(params, path, report) {
   return validateParamsAgainstSchema(EXP11_PARAMETER_SCHEMA, params, path, report) +
     validateExp11Params(params, path, report);
@@ -929,6 +951,26 @@ const IMPLEMENTED_RESEARCH_ENTRIES = Object.assign(Object.create(null), {
     evaluateStatus: evaluateExp09Status,
     verifySample: verifyExp09Sample,
     verifySummary: verifyExp09Summary,
+  }),
+  [EXP10_ID]: Object.freeze({
+    status: "IMPLEMENTED",
+    implemented: true,
+    allowedStatuses: SMOKE_ALLOWED_STATUSES,
+    implementationVersion: EXP10_IMPLEMENTATION_VERSION,
+    defaultBudget: EXP10_DEFAULT_BUDGET,
+    defaultRecipe: buildDefaultExp10Recipe,
+    estimateWorkload: estimateExp10Workload,
+    parameterSchema: EXP10_PARAMETER_SCHEMA,
+    paramsSchema: EXP10_PARAMETER_SCHEMA,
+    sweepSchema: EXP10_SWEEP_SCHEMA,
+    metricSchema: EXP10_METRIC_SCHEMA,
+    validateParams: exp10ParamsValidator,
+    validateSweep: validateExp10Sweep,
+    executeSample: executeExp10Sample,
+    summarize: summarizeExp10,
+    evaluateStatus: evaluateExp10Status,
+    verifySample: verifyExp10Sample,
+    verifySummary: verifyExp10Summary,
   }),
   [EXP11_ID]: Object.freeze({
     status: "IMPLEMENTED",

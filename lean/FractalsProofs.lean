@@ -55,7 +55,7 @@ theorem unimodular_shear3_preserves_det (k a b c d e f g h i : Int) :
   have hsum :
       k * (d * (e * i - f * h)) - k * (e * (d * i - f * g)) + k * (f * (d * h - e * g)) =
       k * (d * (e * i - f * h) - e * (d * i - f * g) + f * (d * h - e * g)) := by
-    rw [Int.mul_add, Int.mul_sub]
+    rw [Int.mul_add k, Int.mul_sub k]
   rw [hdup, Int.mul_zero] at hsum
   omega
 
@@ -180,8 +180,8 @@ theorem gf2_dot_xor_linear :
     forall (row e1 e2 : List Bool),
       e1.length = e2.length ->
       gf2Dot row (vecXor e1 e2) = xor (gf2Dot row e1) (gf2Dot row e2)
-  | [], _, _, _ => rfl
-  | _ :: _, [], [], _ => rfl
+  | [], _, _, _ => by simp [gf2Dot]
+  | _ :: _, [], [], _ => by simp [gf2Dot]
   | h :: hs, a :: as, b :: bs, hlen => by
       have htail : as.length = bs.length := by
         simp only [List.length_cons] at hlen
@@ -197,6 +197,7 @@ theorem gf2_syndrome_linear (H : List (List Bool)) (e1 e2 : List Bool)
   induction H with
   | nil => rfl
   | cons row rows ih =>
+      unfold gf2Syndrome at ih
       simp only [gf2Syndrome, List.map_cons, vecXor]
       rw [gf2_dot_xor_linear row e1 e2 hlen, ih]
 

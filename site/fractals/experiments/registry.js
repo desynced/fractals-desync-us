@@ -2,11 +2,16 @@
  * Lists the 14 planned research experiments (EXP-01-001 .. EXP-14-001), one per
  * directory entry in ../registry.js, plus the deterministic smoke fixture
  * EXP-00-SMOKE used for engine verification in Packet P1.
+ * Each registry entry owns its parameterSchema, sweepSchema, metricSchema,
+ * estimateWorkload, verifySample, and verifySummary contracts so schema.js
+ * never grows an experiment-specific if/else chain.
  * Pure ES module (Node + browser). Bare relative imports only. Plain ASCII.
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
 
 import { fractals } from "../registry.js";
+import { createPrng } from "./prng.js";
+import { welfordSummary, kahanSumValues, quantileR7, compareResiduals } from "./stats.js";
 
 export const EXPERIMENT_STATUSES = Object.freeze([
   "PASS",
@@ -16,6 +21,14 @@ export const EXPERIMENT_STATUSES = Object.freeze([
   "NOT_IMPLEMENTED",
   "INCONCLUSIVE",
   "INCOMPLETE",
+]);
+
+export const SUPPORTED_PARAM_DESCRIPTOR_TYPES = Object.freeze([
+  "number",
+  "integer",
+  "boolean",
+  "string",
+  "enum",
 ]);
 
 export const DEFAULT_RECIPE_VERSION = 1;
@@ -55,9 +68,9 @@ const RESEARCH_PLAN = [
   { n: "14", scopeTag: "multivariate-quadric", backends: ["cpu-exact", "cpu-f64"], plannedPacket: "P3" },
 ];
 
-/* Registry-owned parameter descriptors (B09). Each entry lists the parameter
- * names it accepts with a type and range. Unknown parameters are rejected by
- * schema validation, never silently ignored.
+/* Registry-owned parameter descriptors (B09 + B14). Each entry lists the
+ * parameter names it accepts with an explicit supported descriptor type and
+ * bounds. Unknown parameters and unsupported descriptor types are rejected.
  */
 export const NO_PARAMS_SCHEMA = Object.freeze({});
 
@@ -66,19 +79,102 @@ export const SMOKE_PARAMS_SCHEMA = Object.freeze({
   residualRtol: Object.freeze({ type: "number", min: 0, description: "relative tolerance of the smoke residual check" }),
 });
 
+export const UNIMPLEMENTED_SWEEP_SCHEMA = Object.freeze({
+  requiredAxes: Object.freeze([]),
+  allowAdditionalAxes: true,
+  axes: Object.freeze({}),
+});
+
+export const UNIMPLEMENTED_METRIC_SCHEMA = Object.freeze({
+  sampleFields: Object.freeze({}),
+  summaryFields: Object.freeze({
+    implemented: Object.freeze({ type: "boolean", exact: false }),
+    plannedPacket: Object.freeze({ type: "string", nullable: true }),
+  }),
+});
+
+export const SMOKE_SWEEP_SCHEMA = Object.freeze({
+  requiredAxes: Object.freeze(["x"]),
+  allowAdditionalAxes: true,
+  axes: Object.freeze({
+    x: Object.freeze({ type: "number", finite: true, required: true }),
+  }),
+});
+
+export const SMOKE_METRIC_SCHEMA = Object.freeze({
+  sampleFields: Object.freeze({
+    sampleIndex: Object.freeze({ type: "integer", min: 0 }),
+    sweepIndex: Object.freeze({ type: "integer", min: 0 }),
+    sweepIndexTuple: Object.freeze({ type: "integer-array", min: 0 }),
+    replicateIndex: Object.freeze({ type: "integer", min: 0 }),
+    replicates: Object.freeze({ type: "integer", min: 1 }),
+    seed: Object.freeze({ type: "hex64" }),
+    x: Object.freeze({ type: "float64" }),
+    u: Object.freeze({ type: "float64", min: 0, maxExclusive: 1 }),
+    harmonic: Object.freeze({ type: "float64" }),
+    y: Object.freeze({ type: "float64" }),
+    latticeResidual: Object.freeze({ type: "float64" }),
+    harmonicResidual: Object.freeze({ type: "float64" }),
+  }),
+  summaryFields: Object.freeze({
+    count: Object.freeze({ type: "integer", min: 0 }),
+    mean: Object.freeze({ type: "float64", nullable: true }),
+    sampleVariance: Object.freeze({ type: "float64", nullable: true }),
+    sampleStd: Object.freeze({ type: "float64", nullable: true }),
+    min: Object.freeze({ type: "float64", nullable: true }),
+    max: Object.freeze({ type: "float64", nullable: true }),
+    sum: Object.freeze({ type: "float64", nullable: true }),
+    kahanSum: Object.freeze({ type: "float64", nullable: true }),
+    q25: Object.freeze({ type: "float64", nullable: true }),
+    median: Object.freeze({ type: "float64", nullable: true }),
+    q75: Object.freeze({ type: "float64", nullable: true }),
+    residualCheck: Object.freeze({ type: "object", nullable: true }),
+  }),
+});
+
+const SMOKE_SAMPLE_KEYS = Object.freeze(Object.keys(SMOKE_METRIC_SCHEMA.sampleFields));
+const SMOKE_SUMMARY_KEYS = Object.freeze(Object.keys(SMOKE_METRIC_SCHEMA.summaryFields));
+const SMOKE_RESIDUAL_CHECK_KEYS = Object.freeze(["pass", "count", "failedCount", "maxAbsError", "atol", "rtol"]);
+const UNIMPLEMENTED_SUMMARY_KEYS = Object.freeze(["implemented", "plannedPacket"]);
+
 function isPlainObject(v) {
   if (v === null || typeof v !== "object") return false;
   const proto = Object.getPrototypeOf(v);
   return proto === Object.prototype || proto === null;
 }
 
+function isFiniteNumber(v) {
+  return typeof v === "number" && Number.isFinite(v);
+}
+
+function sameNumber(a, b) {
+  if (a === null || a === undefined) return b === null || b === undefined;
+  if (b === null || b === undefined) return false;
+  return typeof a === "number" && typeof b === "number" && a === b;
+}
+
 /* Validate parameters against a descriptor map. report(path, code, message)
- * receives each error. Returns the number of errors reported.
+ * receives each error. Unsupported parameter descriptor types are rejected
+ * explicitly (B14). Returns the number of errors reported.
  */
 export function validateParamsAgainstSchema(paramsSchema, params, path, report) {
   let n = 0;
   const fail = (p, code, message) => { n++; report(p, code, message); };
-  if (params === undefined) return 0;
+  if (!isPlainObject(paramsSchema)) {
+    fail(path, "UNSUPPORTED_PARAMETER_DESCRIPTOR", "parameter schema must be a plain object");
+    return n;
+  }
+  for (const dk of Object.keys(paramsSchema)) {
+    const desc = paramsSchema[dk];
+    if (!isPlainObject(desc) || typeof desc.type !== "string" || !SUPPORTED_PARAM_DESCRIPTOR_TYPES.includes(desc.type)) {
+      fail(path + "." + dk, "UNSUPPORTED_PARAMETER_DESCRIPTOR",
+        "unsupported parameter descriptor type for " + dk + ": " + String(desc && desc.type));
+    } else if (desc.type === "enum" && (!Array.isArray(desc.values) || desc.values.length === 0)) {
+      fail(path + "." + dk, "UNSUPPORTED_PARAMETER_DESCRIPTOR",
+        "enum parameter descriptor for " + dk + " requires a non-empty values array");
+    }
+  }
+  if (params === undefined) return n;
   if (!isPlainObject(params)) {
     fail(path, "NOT_OBJECT", "parameters must be an object");
     return n;
@@ -90,12 +186,39 @@ export function validateParamsAgainstSchema(paramsSchema, params, path, report) 
       continue;
     }
     const d = paramsSchema[k];
+    if (!isPlainObject(d) || typeof d.type !== "string" || !SUPPORTED_PARAM_DESCRIPTOR_TYPES.includes(d.type)) {
+      continue;
+    }
     const v = params[k];
     if (d.type === "number") {
       if (typeof v !== "number" || !Number.isFinite(v)) {
         fail(kp, "INVALID_PARAMETER", k + " must be a finite number");
       } else if ((d.min !== undefined && v < d.min) || (d.max !== undefined && v > d.max)) {
         fail(kp, "INVALID_PARAMETER", k + " is outside its allowed range");
+      }
+    } else if (d.type === "integer") {
+      if (typeof v !== "number" || !Number.isInteger(v)) {
+        fail(kp, "INVALID_PARAMETER", k + " must be an integer");
+      } else if (!Number.isSafeInteger(v)) {
+        fail(kp, "UNSAFE_INTEGER", k + " exceeds Number.MAX_SAFE_INTEGER");
+      } else if ((d.min !== undefined && v < d.min) || (d.max !== undefined && v > d.max)) {
+        fail(kp, "INVALID_PARAMETER", k + " is outside its allowed range");
+      }
+    } else if (d.type === "boolean") {
+      if (typeof v !== "boolean") {
+        fail(kp, "INVALID_PARAMETER", k + " must be a boolean");
+      }
+    } else if (d.type === "string") {
+      if (typeof v !== "string") {
+        fail(kp, "INVALID_PARAMETER", k + " must be a string");
+      } else if ((d.minLength !== undefined && v.length < d.minLength) || (d.maxLength !== undefined && v.length > d.maxLength)) {
+        fail(kp, "INVALID_PARAMETER", k + " string length is outside its allowed range");
+      } else if (d.pattern instanceof RegExp && !d.pattern.test(v)) {
+        fail(kp, "INVALID_PARAMETER", k + " does not match required pattern");
+      }
+    } else if (d.type === "enum") {
+      if (Array.isArray(d.values) && !d.values.includes(v)) {
+        fail(kp, "INVALID_PARAMETER", k + " must be one of the allowed enum values");
       }
     }
   }
@@ -145,12 +268,192 @@ function defaultWorkloadEstimate(recipe) {
   };
 }
 
+/* Registry-owned sample verifier for EXP-00-SMOKE (B13 + B14).
+ * Reconstructs expected sweep coordinates, derived sample seed, PRNG stream
+ * output u, and deterministic kernel outputs (y, latticeResidual, harmonic,
+ * harmonicResidual).
+ */
+function verifySmokeSample(s, ctx, reportError) {
+  const sp = "$.results[" + ctx.index + "]";
+  if (!isPlainObject(s)) {
+    reportError(sp, "INVALID_SAMPLE", "smoke sample must be an object");
+    return;
+  }
+  for (const k of Object.keys(s)) {
+    if (!SMOKE_SAMPLE_KEYS.includes(k)) {
+      reportError(sp + "." + k, "UNKNOWN_KEY", "unknown smoke sample key " + k);
+    }
+  }
+  let bad = false;
+  for (const k of ["x", "u", "harmonic", "y", "latticeResidual", "harmonicResidual"]) {
+    if (!isFiniteNumber(s[k])) {
+      reportError(sp + "." + k, "NON_FINITE_SAMPLE", k + " must be a finite number");
+      bad = true;
+    }
+  }
+  if (typeof s.seed !== "string" || !/^[0-9a-f]{16}$/.test(s.seed)) {
+    reportError(sp + ".seed", "INVALID_SAMPLE", "seed must be 16 lowercase hex chars");
+    bad = true;
+  } else if (typeof ctx.expectedSeed === "string" && s.seed !== ctx.expectedSeed) {
+    reportError(sp + ".seed", "SAMPLE_SEED_MISMATCH",
+      "sample seed differs from deriveSampleSeed(recipeHash, sweepIndexTuple, replicateIndex)");
+  }
+  if (!Number.isSafeInteger(s.replicates) || s.replicates !== ctx.recipe.replicates) {
+    reportError(sp + ".replicates", "INVALID_SAMPLE", "sample replicates differs from recipe");
+  }
+  if (bad || !ctx.identityValid) return;
+
+  if (s.u < 0 || s.u >= 1) {
+    reportError(sp + ".u", "INVALID_SAMPLE", "u must be in [0, 1)");
+  }
+  // Reconstruct expected PRNG output from the derived sample seed.
+  if (typeof ctx.expectedSeed === "string") {
+    const prng = createPrng(ctx.expectedSeed);
+    const expectedU = prng.nextFloat();
+    if (s.u !== expectedU) {
+      reportError(sp + ".u", "SAMPLE_INCONSISTENT", "u differs from deterministic PRNG stream output");
+    }
+  }
+  // Reconstruct expected x from sweep coordinates.
+  if (!ctx.expectedSweepValues || !Object.hasOwn(ctx.expectedSweepValues, "x") || !isFiniteNumber(ctx.expectedSweepValues.x)) {
+    reportError(sp + ".x", "SAMPLE_INCONSISTENT", "expected sweep value x is unavailable");
+  } else if (s.x !== ctx.expectedSweepValues.x) {
+    reportError(sp + ".x", "SAMPLE_INCONSISTENT", "x differs from the sweep value");
+  }
+
+  const expectedY = s.x * s.x + 0.5 * s.u;
+  if (s.y !== expectedY) {
+    reportError(sp + ".y", "SAMPLE_INCONSISTENT", "y differs from x*x + 0.5*u");
+  }
+  const expectedLatticeResidual = s.y - s.x * s.x;
+  if (s.latticeResidual !== expectedLatticeResidual) {
+    reportError(sp + ".latticeResidual", "SAMPLE_INCONSISTENT", "latticeResidual differs from y - x*x");
+  }
+  const expectedHarmonic = 1 / (ctx.expectedSweepIndex + ctx.expectedReplicateIndex + 1);
+  if (s.harmonic !== expectedHarmonic) {
+    reportError(sp + ".harmonic", "SAMPLE_INCONSISTENT", "harmonic differs from 1/(k+1)");
+  }
+  const expectedHarmonicResidual = s.latticeResidual - expectedHarmonic;
+  if (s.harmonicResidual !== expectedHarmonicResidual) {
+    reportError(sp + ".harmonicResidual", "SAMPLE_INCONSISTENT", "harmonicResidual differs from latticeResidual - harmonic");
+  }
+}
+
+/* Registry-owned summary verifier for EXP-00-SMOKE (B13 + B14). */
+function verifySmokeSummary(r, ctx, reportError) {
+  const results = r.results;
+  const recipe = ctx.recipe;
+  const summary = r.summary === undefined ? {} : r.summary;
+  if (results.length === 0) {
+    if (Object.keys(summary).length !== 0) {
+      reportError("$.summary", "SUMMARY_INCONSISTENT", "summary must be empty when no samples were computed");
+    }
+    return;
+  }
+  for (const k of Object.keys(summary)) {
+    if (!SMOKE_SUMMARY_KEYS.includes(k)) {
+      reportError("$.summary." + k, "UNKNOWN_KEY", "unknown smoke summary key " + k);
+    }
+  }
+  if (results.some((s) => !isPlainObject(s) || !isFiniteNumber(s.y) || !isFiniteNumber(s.u) || !isFiniteNumber(s.latticeResidual))) {
+    return;
+  }
+  const ys = results.map((s) => s.y);
+  const w = welfordSummary(ys);
+  const ks = kahanSumValues(ys);
+  const p = recipe.parameters || {};
+  const atol = Object.hasOwn(p, "residualAtol") ? p.residualAtol : 1e-12;
+  const rtol = Object.hasOwn(p, "residualRtol") ? p.residualRtol : 0;
+  const check = compareResiduals(results.map((s) => s.latticeResidual), results.map((s) => 0.5 * s.u), { atol, rtol });
+  const expected = {
+    count: ys.length,
+    mean: w.ok === false ? null : w.mean,
+    sampleVariance: w.sampleVariance === undefined ? null : w.sampleVariance,
+    sampleStd: w.sampleStd === undefined ? null : w.sampleStd,
+    min: w.ok === false ? null : w.min,
+    max: w.ok === false ? null : w.max,
+    sum: ks.sum,
+    kahanSum: ks.kahanSum,
+    q25: quantileR7(ys, 0.25).value,
+    median: quantileR7(ys, 0.5).value,
+    q75: quantileR7(ys, 0.75).value,
+  };
+  for (const k of Object.keys(expected)) {
+    if (!sameNumber(summary[k], expected[k])) {
+      reportError("$.summary." + k, "SUMMARY_INCONSISTENT", "summary " + k + " does not match the sample records");
+    }
+  }
+  const rc = summary.residualCheck;
+  if (!isPlainObject(rc)) {
+    reportError("$.summary.residualCheck", "SUMMARY_INCONSISTENT", "residualCheck is required");
+  } else {
+    for (const k of Object.keys(rc)) {
+      if (!SMOKE_RESIDUAL_CHECK_KEYS.includes(k)) {
+        reportError("$.summary.residualCheck." + k, "UNKNOWN_KEY", "unknown residualCheck key " + k);
+      }
+    }
+    if (rc.pass !== check.pass || rc.count !== check.count || rc.failedCount !== check.failedCount
+      || !sameNumber(rc.maxAbsError, check.maxAbsError) || rc.atol !== atol || rc.rtol !== rtol) {
+      reportError("$.summary.residualCheck", "SUMMARY_INCONSISTENT", "residualCheck does not match the sample records");
+    }
+  }
+  if (r.status === "PASS" && !(check.ok && check.pass)) {
+    reportError("$.status", "MANDATORY_CHECK_FAILED", "PASS requires a passing smoke residual check");
+  }
+  if (r.status === "FAIL" && check.ok && check.pass) {
+    reportError("$.status", "STATUS_INCONSISTENT", "FAIL contradicts a passing smoke residual check");
+  }
+}
+
+/* Registry-owned verifier for unimplemented research experiments (B14).
+ * Strictly constrains terminal status to NOT_IMPLEMENTED, 0 samples, and
+ * summary fields to { implemented: false, plannedPacket } (no fabricated metrics).
+ */
+function verifyUnimplementedSample(_s, ctx, reportError) {
+  reportError("$.results[" + ctx.index + "]", "NOT_IMPLEMENTED_WITH_SAMPLES",
+    ctx.exp.id + " is not implemented and cannot carry computed samples");
+}
+
+function verifyUnimplementedSummary(r, ctx, reportError) {
+  const exp = ctx.exp;
+  if (r.status !== "NOT_IMPLEMENTED") {
+    reportError("$.status", r.status === "PASS" ? "PASS_NOT_IMPLEMENTED" : "INVALID_STATUS",
+      exp.id + " is not implemented and may only report NOT_IMPLEMENTED");
+  }
+  if (r.completedSamples !== 0 || r.results.length !== 0) {
+    reportError("$.results", "NOT_IMPLEMENTED_WITH_SAMPLES",
+      exp.id + " is not implemented and requires zero computed samples");
+  }
+  const summary = r.summary === undefined ? {} : r.summary;
+  if (!isPlainObject(summary)) {
+    reportError("$.summary", "SUMMARY_INCONSISTENT", "summary must be an object");
+    return;
+  }
+  for (const k of Object.keys(summary)) {
+    if (!UNIMPLEMENTED_SUMMARY_KEYS.includes(k)) {
+      reportError("$.summary." + k, "SUMMARY_INCONSISTENT",
+        "unimplemented experiment summary cannot contain fabricated metric " + k);
+    }
+  }
+  if (Object.hasOwn(summary, "implemented") && summary.implemented !== false) {
+    reportError("$.summary.implemented", "SUMMARY_INCONSISTENT", "unimplemented experiment summary.implemented must be false");
+  }
+  const expectedPacket = exp && exp.extensions ? exp.extensions.plannedPacket : null;
+  if (Object.hasOwn(summary, "plannedPacket") && summary.plannedPacket !== null && summary.plannedPacket !== expectedPacket) {
+    reportError("$.summary.plannedPacket", "SUMMARY_INCONSISTENT",
+      "unimplemented experiment summary.plannedPacket differs from registry");
+  }
+}
+
 const DEFAULT_RESEARCH_BUDGET = Object.freeze({
   maxSweepPoints: 10000,
   maxSamples: 1000000,
   maxReplicates: 1000,
   maxWallMs: 120000,
 });
+
+const UNIMPLEMENTED_ALLOWED_STATUSES = Object.freeze(["NOT_IMPLEMENTED"]);
+const SMOKE_ALLOWED_STATUSES = Object.freeze(["PASS", "FAIL", "INCOMPLETE", "INCONCLUSIVE", "UNSUPPORTED", "SKIPPED"]);
 
 function entryForIndex(n) {
   return fractals.find((f) => f.index === n) || null;
@@ -191,13 +494,20 @@ function buildResearchExperiment(plan) {
     backends: Object.freeze(plan.backends.slice()),
     defaultBudget: DEFAULT_RESEARCH_BUDGET,
     status: "NOT_IMPLEMENTED",
+    implemented: false,
+    allowedStatuses: UNIMPLEMENTED_ALLOWED_STATUSES,
     implementationVersion: "0.0.0-not-implemented",
     defaultRecipeVersion: DEFAULT_RECIPE_VERSION,
     defaultRecipe,
     estimateWorkload: defaultWorkloadEstimate,
     isSmokeFixture: false,
+    parameterSchema: NO_PARAMS_SCHEMA,
     paramsSchema: NO_PARAMS_SCHEMA,
+    sweepSchema: UNIMPLEMENTED_SWEEP_SCHEMA,
+    metricSchema: UNIMPLEMENTED_METRIC_SCHEMA,
     validateParams: noParamsValidator,
+    verifySample: verifyUnimplementedSample,
+    verifySummary: verifyUnimplementedSummary,
     extensions: Object.freeze({ plannedPacket: plan.plannedPacket }),
   });
 }
@@ -238,14 +548,21 @@ export const SMOKE_EXPERIMENT = Object.freeze({
     maxWallMs: 30000,
   }),
   status: "PASS",
+  implemented: true,
+  allowedStatuses: SMOKE_ALLOWED_STATUSES,
   implementationVersion: "1.0.0",
   defaultRecipeVersion: DEFAULT_RECIPE_VERSION,
   defaultRecipe: buildDefaultSmokeRecipe,
   estimateWorkload: defaultWorkloadEstimate,
   isSmokeFixture: true,
+  parameterSchema: SMOKE_PARAMS_SCHEMA,
   paramsSchema: SMOKE_PARAMS_SCHEMA,
+  sweepSchema: SMOKE_SWEEP_SCHEMA,
+  metricSchema: SMOKE_METRIC_SCHEMA,
   validateParams: smokeParamsValidator,
   validateSweep: smokeSweepValidator,
+  verifySample: verifySmokeSample,
+  verifySummary: verifySmokeSummary,
   definition: Object.freeze({
     formula: "y = x * x + 0.5 * u, u = nextFloat() from deriveSampleSeed(recipeHash, sweepIndexTuple, replicateIndex)",
     defaultSeed: 12345,

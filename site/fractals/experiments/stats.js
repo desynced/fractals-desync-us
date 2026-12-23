@@ -32,21 +32,22 @@ export function welfordSummary(values) {
   const nonFiniteCount = scanFinite(values);
   const empty = {
     count: 0, totalCount: 0, nonFiniteCount: 0, mean: null, sampleVariance: null,
-    populationVariance: null, sampleStd: null, min: null, max: null,
+    populationVariance: null, sampleStd: null, varianceUnderflow: false, min: null, max: null,
   };
   if (nonFiniteCount === null) return Object.assign({}, empty, { inputValid: false });
   const out = Object.assign({}, empty, { totalCount: values.length, nonFiniteCount, inputValid: true });
   if (nonFiniteCount > 0 || values.length === 0) return out;
-  // Scale by the largest magnitude so intermediate sums and products cannot
-  // overflow to Infinity; results are rescaled at the end. If a rescaled
-  // statistic is still not representable as a finite double, it is reported
-  // as null with ok false instead of Infinity.
+  // Scale by the largest magnitude whenever scale > 0 so intermediate sums and
+  // products neither overflow to Infinity nor underflow to 0 prematurely.
+  // sampleStd is computed in normalized coordinates before rescaling so
+  // representable standard deviations (e.g. [1e-200, -1e-200]) remain nonzero
+  // even when the squared variance underflows to 0 (flagged via varianceUnderflow).
   let scale = 0;
   for (let i = 0; i < values.length; i++) {
     const a = Math.abs(values[i]);
     if (a > scale) scale = a;
   }
-  const useScale = scale > 1;
+  const useScale = scale > 0 && scale !== 1;
   let n = 0;
   let mean = 0;
   let m2 = 0;
@@ -70,16 +71,21 @@ export function welfordSummary(values) {
   const rescale2 = (v) => (useScale ? (v * scale) * scale : v);
   const meanOut = rescale1(mean);
   out.mean = Number.isFinite(meanOut) ? meanOut : null;
-  const popVar = rescale2(Math.max(0, m2 / n));
+  const normPopVar = Math.max(0, m2 / n);
+  const popVar = rescale2(normPopVar);
   out.populationVariance = Number.isFinite(popVar) ? popVar : null;
+  let varianceUnderflow = normPopVar > 0 && out.populationVariance === 0;
   let overflow = out.mean === null || out.populationVariance === null;
   if (n >= 2) {
-    const sv = rescale2(Math.max(0, m2 / (n - 1)));
+    const normSampleVar = Math.max(0, m2 / (n - 1));
+    const sv = rescale2(normSampleVar);
     out.sampleVariance = Number.isFinite(sv) ? sv : null;
-    const sd = out.sampleVariance === null ? null : Math.sqrt(out.sampleVariance);
-    out.sampleStd = sd !== null && Number.isFinite(sd) ? sd : null;
+    if (normSampleVar > 0 && out.sampleVariance === 0) varianceUnderflow = true;
+    const sd = rescale1(Math.sqrt(normSampleVar));
+    out.sampleStd = Number.isFinite(sd) ? sd : null;
     if (out.sampleVariance === null || out.sampleStd === null) overflow = true;
   }
+  out.varianceUnderflow = varianceUnderflow;
   out.ok = !overflow;
   if (overflow) out.reason = "statistic not representable as a finite number";
   return out;
@@ -246,28 +252,44 @@ export function compareResiduals(actual, reference, options = {}) {
       failedIndices.push(i);
       continue;
     }
-    // Scaled comparison: divide by a scale >= max(|x|, |y|, atol) so that
-    // x - y, atol + rtol * |y|, and their ratio never overflow to Infinity
-    // (for example x = MAX_VALUE, y = -MAX_VALUE, rtol = 1.5).
-    const scale = Math.max(Math.abs(x), Math.abs(y), atol);
+    // Perform the ordinary unscaled comparison whenever both |x - y| and
+    // atol + rtol * |y| are finite so exact boundary cases (such as
+    // compareResiduals(1, 3, { atol: 2, rtol: 0 })) incur zero scaling
+    // rounding error. Fall back to scaled arithmetic only on overflow.
+    const rawAbsErr = Math.abs(x - y);
+    const rawTol = atol + rtol * Math.abs(y);
     let pass;
     let ratio;
     let absErr;
-    if (scale === 0) {
-      absErr = 0;
-      pass = true;
-      ratio = 0;
+    if (Number.isFinite(rawAbsErr) && Number.isFinite(rawTol)) {
+      absErr = rawAbsErr;
+      pass = rawAbsErr <= rawTol;
+      if (rawTol > 0) {
+        const rDirect = rawAbsErr / rawTol;
+        ratio = Number.isFinite(rDirect) ? rDirect : null;
+      } else {
+        ratio = rawAbsErr === 0 ? 0 : null; // undefined ratio: zero tolerance, nonzero error
+      }
     } else {
-      const xs = x / scale;
-      const ys = y / scale;
-      const errS = Math.abs(xs - ys);
-      const tolS = atol / scale + rtol * Math.abs(ys);
-      pass = errS <= tolS;
-      absErr = Math.abs(x - y);
-      if (!Number.isFinite(absErr)) absErr = null; // unrepresentable difference
-      if (tolS > 0) ratio = errS / tolS;
-      else ratio = errS === 0 ? 0 : null; // undefined ratio: zero tolerance, nonzero error
-      if (ratio !== null && !Number.isFinite(ratio)) ratio = null;
+      const scale = Math.max(Math.abs(x), Math.abs(y), atol);
+      if (scale === 0) {
+        absErr = 0;
+        pass = true;
+        ratio = 0;
+      } else {
+        const xs = x / scale;
+        const ys = y / scale;
+        const errS = Math.abs(xs - ys);
+        const tolS = atol / scale + rtol * Math.abs(ys);
+        pass = errS <= tolS;
+        absErr = Number.isFinite(rawAbsErr) ? rawAbsErr : null;
+        if (tolS > 0) {
+          const rScaled = errS / tolS;
+          ratio = Number.isFinite(rScaled) ? rScaled : null;
+        } else {
+          ratio = errS === 0 ? 0 : null;
+        }
+      }
     }
     if (absErr === null) maxAbsErrorDefined = false;
     else if (absErr > maxAbsError) maxAbsError = absErr;

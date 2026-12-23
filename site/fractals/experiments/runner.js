@@ -78,12 +78,21 @@ function recipeForHash(normalized) {
   return out;
 }
 
-/* Lazy O(axes.length) Cartesian sweep indexer (B04). The last axis varies
- * fastest. Computes each sweep point on demand without materializing the full
- * Cartesian product array in memory.
+/* Lazy O(axes.length) Cartesian sweep indexer (B04 + B03 polish). The last axis
+ * varies fastest. Computes each sweep point on demand without materializing the
+ * full Cartesian product array in memory. Uses Object.create(null) and
+ * Object.defineProperty so prototype-sensitive axis names such as "__proto__"
+ * can never hit prototype setters, and enforces registry-owned sweepSchema
+ * axis names when provided.
  */
-export function createSweepIndexer(sweep) {
+export function createSweepIndexer(sweep, options = {}) {
   const axes = Array.isArray(sweep) ? sweep : [];
+  const sweepSchema = options && isPlainObject(options.sweepSchema) ? options.sweepSchema : null;
+  const allowedAxisNames = options && Array.isArray(options.allowedAxisNames)
+    ? new Set(options.allowedAxisNames)
+    : (sweepSchema && sweepSchema.allowAdditionalAxes === false && isPlainObject(sweepSchema.axes)
+      ? new Set(Object.keys(sweepSchema.axes))
+      : null);
   if (axes.length === 0) {
     return {
       count: 1,
@@ -92,9 +101,18 @@ export function createSweepIndexer(sweep) {
         if (!Number.isSafeInteger(sweepIndex) || sweepIndex !== 0) {
           throw new RangeError("sweepIndex out of range: " + sweepIndex);
         }
-        return { sweepIndex: 0, indexTuple: [], values: {} };
+        return { sweepIndex: 0, indexTuple: [], values: Object.create(null) };
       },
     };
+  }
+  for (let a = 0; a < axes.length; a++) {
+    const name = axes[a] && axes[a].name;
+    if (typeof name !== "string" || name.length === 0) {
+      throw new RangeError("sweep axis[" + a + "] must have a non-empty string name");
+    }
+    if (allowedAxisNames && !allowedAxisNames.has(name)) {
+      throw new RangeError("sweep axis name not permitted by registry schema: " + name);
+    }
   }
   const lengths = new Array(axes.length);
   const strides = new Array(axes.length);
@@ -113,14 +131,19 @@ export function createSweepIndexer(sweep) {
         throw new RangeError("sweepIndex out of range: " + sweepIndex);
       }
       const indexTuple = new Array(axes.length);
-      const values = {};
+      const values = Object.create(null);
       let rem = sweepIndex;
       for (let a = 0; a < axes.length; a++) {
         const stride = strides[a];
         const idx = Math.floor(rem / stride);
         rem -= idx * stride;
         indexTuple[a] = idx;
-        values[axes[a].name] = axes[a].values[idx];
+        Object.defineProperty(values, axes[a].name, {
+          value: axes[a].values[idx],
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
       }
       return { sweepIndex, indexTuple, values };
     },
@@ -356,18 +379,66 @@ export function preflightExperimentWorkload(recipe, exp, options = {}) {
     estimatedSamples: totalSamples,
     estimatedBytes: totalSamples * DEFAULT_ESTIMATED_BYTES_PER_SAMPLE,
   };
-  const est = exp && typeof exp.estimateWorkload === "function"
-    ? Object.assign({}, defaultEst, exp.estimateWorkload(recipe) || {})
-    : defaultEst;
-  if (est.ok === false) {
-    return {
-      ok: false,
-      code: est.code || "WORKLOAD_BUDGET_EXCEEDED",
-      message: est.reason || "experiment workload estimate exceeds operational ceiling",
-      estimate: est,
-    };
+  let est = defaultEst;
+  if (exp && typeof exp.estimateWorkload === "function") {
+    let raw;
+    try {
+      raw = exp.estimateWorkload(recipe);
+    } catch (e) {
+      return {
+        ok: false,
+        code: "INVALID_WORKLOAD_ESTIMATE",
+        message: "experiment estimateWorkload threw: " + (e && e.message ? e.message : String(e)),
+        estimate: null,
+      };
+    }
+    if (!isPlainObject(raw)) {
+      return {
+        ok: false,
+        code: "INVALID_WORKLOAD_ESTIMATE",
+        message: "experiment estimateWorkload must return a plain object",
+        estimate: null,
+      };
+    }
+    if (raw.ok === false) {
+      return {
+        ok: false,
+        code: typeof raw.code === "string" && raw.code.length > 0 ? raw.code : "WORKLOAD_BUDGET_EXCEEDED",
+        message: typeof raw.reason === "string" && raw.reason.length > 0
+          ? raw.reason
+          : "experiment workload estimate exceeds operational ceiling",
+        estimate: raw,
+      };
+    }
+    if (raw.ok !== undefined && raw.ok !== true) {
+      return {
+        ok: false,
+        code: "INVALID_WORKLOAD_ESTIMATE",
+        message: "experiment estimateWorkload ok field must be boolean",
+        estimate: raw,
+      };
+    }
+    const bytes = raw.estimatedBytes;
+    if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes < 0) {
+      return {
+        ok: false,
+        code: "INVALID_WORKLOAD_ESTIMATE",
+        message: "experiment estimateWorkload estimatedBytes must be a finite non-negative number",
+        estimate: raw,
+      };
+    }
+    const samples = raw.estimatedSamples !== undefined ? raw.estimatedSamples : totalSamples;
+    if (typeof samples !== "number" || !Number.isFinite(samples) || samples < 0 || !Number.isSafeInteger(samples)) {
+      return {
+        ok: false,
+        code: "INVALID_WORKLOAD_ESTIMATE",
+        message: "experiment estimateWorkload estimatedSamples must be a non-negative safe integer",
+        estimate: raw,
+      };
+    }
+    est = Object.assign({}, raw, { ok: true, estimatedSamples: samples, estimatedBytes: bytes });
   }
-  if (typeof est.estimatedBytes === "number" && Number.isFinite(est.estimatedBytes) && est.estimatedBytes > maxBytes) {
+  if (est.estimatedBytes > maxBytes) {
     return {
       ok: false,
       code: "MEMORY_BUDGET_EXCEEDED",
@@ -438,7 +509,7 @@ export async function runExperiment(recipeInput, options = {}) {
     throw new ExperimentRecipeError(errList);
   }
 
-  const indexer = createSweepIndexer(recipe.sweep);
+  const indexer = createSweepIndexer(recipe.sweep, { sweepSchema: exp.sweepSchema });
   const replicates = recipe.replicates;
   const total = indexer.count * replicates;
   const customOrder = options.sampleOrder != null ? validateSampleOrder(options.sampleOrder, total) : null;

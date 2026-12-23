@@ -2,6 +2,9 @@
  * (experimentSchemaVersion 1). Pure functions: inputs are never mutated.
  * Each validator returns { ok: true, value } with a normalized deep copy, or
  * { ok: false, errors: [{ path, code, message }] }.
+ * Structural and integrity layers live here; experiment-specific mathematical
+ * verification is delegated to the registry-owned contract (verifySample,
+ * verifySummary, parameterSchema, sweepSchema, metricSchema).
  * Optional extensions / adaptive / manifest slots are reserved for v1.5+
  * (exact algebra, adaptive sweeps, resumable run manifests).
  * Pure ES module. Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
@@ -9,7 +12,7 @@
 
 import { EXPERIMENT_STATUSES, getExperimentById } from "./registry.js";
 import { computeRecipeHash, computeDeterministicResultHash } from "./provenance.js";
-import { welfordSummary, kahanSumValues, quantileR7, compareResiduals } from "./stats.js";
+import { deriveSampleSeed } from "./prng.js";
 
 export const EXPERIMENT_SCHEMA_VERSION = 1;
 export const DEFAULT_MAX_SWEEP_POINTS = 10000;
@@ -65,6 +68,7 @@ const RECIPE_KEYS = [
   "replicates", "sweep", "parameters", "budget", "extensions", "adaptive", "manifest",
 ];
 const SWEEP_AXIS_KEYS = ["name", "values"];
+const FORBIDDEN_AXIS_NAMES = Object.freeze(["__proto__", "constructor", "prototype"]);
 const BUDGET_KEYS = ["maxSweepPoints", "maxSamples", "maxReplicates", "maxWallMs"];
 const ADAPTIVE_KEYS = ["enabled", "strategy", "maxRefinements", "tolerance"];
 const REPORT_KEYS = [
@@ -95,8 +99,10 @@ function parseInput(input, errors) {
   }
 }
 
-/* Walk a JSON-like tree: reject non-finite numbers, unsafe integers, and
- * non-JSON values. Integral numbers must be safe integers.
+/* Walk a JSON-like tree: reject non-finite numbers, cycles, sparse arrays,
+ * excessive depth, and non-JSON values. Discrete integer safety
+ * (Number.isSafeInteger) is enforced on discrete integer fields rather than
+ * rejecting finite scientific Float64 metrics > Number.MAX_SAFE_INTEGER (B18).
  */
 function checkJsonTree(v, path, errors, depth, ancestors) {
   if (depth > 64) {
@@ -109,8 +115,6 @@ function checkJsonTree(v, path, errors, depth, ancestors) {
   if (t === "number") {
     if (!Number.isFinite(v)) {
       err(errors, path, "NON_FINITE_NUMBER", "numbers must be finite");
-    } else if (Number.isInteger(v) && !Number.isSafeInteger(v)) {
-      err(errors, path, "UNSAFE_INTEGER", "integer exceeds Number.MAX_SAFE_INTEGER");
     }
     return;
   }
@@ -177,7 +181,7 @@ function deepCopy(v) {
 }
 
 const STRUCTURAL_CODES = Object.freeze([
-  "TOO_DEEP", "CYCLIC_REFERENCE", "NON_JSON_VALUE", "SPARSE_ARRAY", "NON_FINITE_NUMBER", "UNSAFE_INTEGER",
+  "TOO_DEEP", "CYCLIC_REFERENCE", "NON_JSON_VALUE", "SPARSE_ARRAY", "NON_FINITE_NUMBER",
 ]);
 
 function hasStructuralError(errors) {
@@ -306,8 +310,8 @@ function validateRecipeObject(r, errors, path, options) {
         return;
       }
       rejectUnknownKeys(axis, SWEEP_AXIS_KEYS, ap, errors);
-      if (typeof axis.name !== "string" || !/^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/.test(axis.name)) {
-        err(errors, ap + ".name", "INVALID_AXIS_NAME", "axis name must be a short identifier");
+      if (typeof axis.name !== "string" || !/^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/.test(axis.name) || FORBIDDEN_AXIS_NAMES.includes(axis.name)) {
+        err(errors, ap + ".name", "INVALID_AXIS_NAME", "axis name must be a safe short identifier");
       } else if (names.has(axis.name)) {
         err(errors, ap + ".name", "DUPLICATE_AXIS", "duplicate axis name " + axis.name);
       } else {
@@ -331,13 +335,20 @@ function validateRecipeObject(r, errors, path, options) {
       err(errors, path + ".sweep", "SWEEP_BUDGET_EXCEEDED",
         "Cartesian sweep product " + sweepPointCount + " exceeds maxSweepPoints " + budget.maxSweepPoints);
     }
+    if (exp && exp.sweepSchema && exp.sweepSchema.allowAdditionalAxes === false && isPlainObject(exp.sweepSchema.axes)) {
+      sweep.forEach((axis, i) => {
+        if (isPlainObject(axis) && typeof axis.name === "string" && !Object.hasOwn(exp.sweepSchema.axes, axis.name)) {
+          err(errors, path + ".sweep[" + i + "].name", "UNKNOWN_SWEEP_AXIS", "unknown sweep axis " + axis.name);
+        }
+      });
+    }
   }
 
   if (r.parameters !== undefined && !isPlainObject(r.parameters)) {
     err(errors, path + ".parameters", "NOT_OBJECT", "parameters must be an object");
   } else if (exp && typeof exp.validateParams === "function") {
-    // Registry-owned per-experiment parameter validation (B09). Unknown
-    // parameters are rejected, never silently ignored.
+    // Registry-owned per-experiment parameter validation (B09 + B14). Unknown
+    // parameters and unsupported parameter descriptor types are rejected.
     exp.validateParams(r.parameters === undefined ? Object.create(null) : r.parameters, path + ".parameters",
       (pp, code, message) => err(errors, pp, code, message));
   }
@@ -385,10 +396,52 @@ export function validateExperimentRecipe(input, options) {
   return { ok: true, value };
 }
 
-/* Structural and type/format validation of a report (B01). Does not check
- * hashes or sample identities; use verifyExperimentReportIntegrity for that.
- * Returns { ok: true, value, recipe } (value is a normalized deep copy) or
- * { ok: false, errors }.
+function recipeForHash(normalized) {
+  const out = Object.create(null);
+  for (const k of Object.keys(normalized)) {
+    if (k === "sweepPointCount") continue;
+    defineOwn(out, k, normalized[k]);
+  }
+  return out;
+}
+
+function isInt(v) {
+  return typeof v === "number" && Number.isSafeInteger(v);
+}
+
+/* Non-bypassable sweep-tuple structural check (B13). Every sample record must
+ * carry a sweepIndexTuple array matching the recipe's sweep axes length with
+ * each entry a safe integer in [0, axis.values.length).
+ */
+function validateSweepTupleField(s, axes, sp, errors) {
+  if (!Array.isArray(s.sweepIndexTuple)) {
+    err(errors, sp + ".sweepIndexTuple", "INVALID_SAMPLE_IDENTITY",
+      "sweepIndexTuple must be an array of non-negative safe integers");
+    return false;
+  }
+  if (s.sweepIndexTuple.length !== axes.length) {
+    err(errors, sp + ".sweepIndexTuple", "INVALID_SAMPLE_IDENTITY",
+      "sweepIndexTuple length " + s.sweepIndexTuple.length + " differs from sweep axis count " + axes.length);
+    return false;
+  }
+  let ok = true;
+  for (let a = 0; a < axes.length; a++) {
+    const t = s.sweepIndexTuple[a];
+    const len = axes[a] && Array.isArray(axes[a].values) ? axes[a].values.length : 0;
+    if (!isInt(t) || t < 0 || t >= len) {
+      err(errors, sp + ".sweepIndexTuple[" + a + "]", "INVALID_SAMPLE_IDENTITY",
+        "sweepIndexTuple[" + a + "] must be a safe integer in [0, " + len + ")");
+      ok = false;
+    }
+  }
+  return ok;
+}
+
+/* Structural and type/format validation of a report (B01 + B13 + B14 + B18).
+ * Does not check hashes or recompute kernel outputs; use
+ * verifyExperimentReportIntegrity for full integrity verification.
+ * Returns { ok: true, value, recipe } where value is a normalized deep copy
+ * that passes round-trip revalidation cleanly, or { ok: false, errors }.
  */
 export function validateExperimentReportStructure(input, options) {
   const errors = [];
@@ -412,6 +465,13 @@ export function validateExperimentReportStructure(input, options) {
 
   if (typeof r.status !== "string" || !EXPERIMENT_STATUSES.includes(r.status)) {
     err(errors, "$.status", "INVALID_STATUS", "status must be one of " + EXPERIMENT_STATUSES.join(", "));
+  } else if (exp) {
+    if (!exp.implemented && Array.isArray(exp.allowedStatuses) && !exp.allowedStatuses.includes(r.status)) {
+      err(errors, "$.status", r.status === "PASS" ? "PASS_NOT_IMPLEMENTED" : "INVALID_STATUS",
+        exp.id + " is not implemented and may only report NOT_IMPLEMENTED");
+    } else if (exp.implemented && r.status === "NOT_IMPLEMENTED") {
+      err(errors, "$.status", "INVALID_STATUS", "implemented experiment cannot report NOT_IMPLEMENTED");
+    }
   }
 
   let recipeValue = null;
@@ -444,12 +504,26 @@ export function validateExperimentReportStructure(input, options) {
   if (Number.isSafeInteger(r.sampleCount) && Number.isSafeInteger(r.completedSamples) && r.completedSamples > r.sampleCount) {
     err(errors, "$.completedSamples", "OUT_OF_RANGE", "completedSamples exceeds sampleCount");
   }
-  if (r.status === "NOT_IMPLEMENTED" && exp && exp.isSmokeFixture) {
-    err(errors, "$.status", "INVALID_STATUS", "smoke fixture cannot report NOT_IMPLEMENTED");
+  if (exp && !exp.implemented) {
+    if ((Array.isArray(r.results) && r.results.length !== 0) || (Number.isSafeInteger(r.completedSamples) && r.completedSamples !== 0)) {
+      err(errors, "$.results", "NOT_IMPLEMENTED_WITH_SAMPLES",
+        exp.id + " is not implemented and cannot carry computed samples");
+    }
   }
 
   if (r.results !== undefined && !Array.isArray(r.results) && !isPlainObject(r.results)) {
     err(errors, "$.results", "INVALID_RESULTS", "results must be an array or object");
+  } else if (Array.isArray(r.results) && recipeValue) {
+    const axes = Array.isArray(recipeValue.sweep) ? recipeValue.sweep : [];
+    for (let i = 0; i < r.results.length; i++) {
+      const s = r.results[i];
+      const sp = "$.results[" + i + "]";
+      if (!isPlainObject(s)) {
+        err(errors, sp, "INVALID_SAMPLE_IDENTITY", "sample record must be an object");
+        continue;
+      }
+      validateSweepTupleField(s, axes, sp, errors);
+    }
   }
   if (r.summary !== undefined && !isPlainObject(r.summary)) {
     err(errors, "$.summary", "NOT_OBJECT", "summary must be an object");
@@ -472,155 +546,40 @@ export function validateExperimentReportStructure(input, options) {
 
   if (errors.length > 0) return { ok: false, errors };
   const value = deepCopy(r);
-  value.recipe = recipeValue;
+  // Strip derived sweepPointCount from value.recipe so the normalized report
+  // passes round-trip revalidation through validateExperimentReportStructure
+  // and verifyExperimentReportIntegrity cleanly (B13).
+  value.recipe = recipeForHash(recipeValue);
   return { ok: true, value, recipe: recipeValue };
 }
 
-function recipeForHash(normalized) {
-  const out = Object.create(null);
-  for (const k of Object.keys(normalized)) {
-    if (k === "sweepPointCount") continue;
-    defineOwn(out, k, normalized[k]);
-  }
-  return out;
-}
-
-function isInt(v) {
-  return typeof v === "number" && Number.isSafeInteger(v);
-}
-
-function finite(v) {
-  return typeof v === "number" && Number.isFinite(v);
-}
-
-function sameNumber(a, b) {
-  if (a === null || a === undefined) return b === null || b === undefined;
-  if (b === null || b === undefined) return false;
-  return typeof a === "number" && typeof b === "number" && a === b;
-}
-
-const SMOKE_SAMPLE_KEYS = [
-  "sampleIndex", "sweepIndex", "sweepIndexTuple", "replicateIndex", "seed", "x", "u", "harmonic",
-  "y", "latticeResidual", "harmonicResidual", "replicates",
-];
-
-/* Experiment-specific invariants for EXP-00-SMOKE: sample shape, finite
- * outputs, kernel consistency (y = x*x + 0.5*u, residuals, harmonic), and
- * summary consistency with recomputed statistics.
+/* Reconstruct expected sweep coordinates (index tuple + null-prototype values
+ * map) from a sweepIndex and the recipe's sweep axes (last axis varies fastest).
  */
-function checkSmokeReport(r, recipe, errors) {
-  const results = r.results;
-  const axes = Array.isArray(recipe.sweep) ? recipe.sweep : [];
-  const xAxis = axes.findIndex((a) => a && a.name === "x");
-  for (let i = 0; i < results.length; i++) {
-    const s = results[i];
-    const sp = "$.results[" + i + "]";
-    if (!isPlainObject(s)) {
-      err(errors, sp, "INVALID_SAMPLE", "smoke sample must be an object");
-      continue;
-    }
-    for (const k of Object.keys(s)) {
-      if (!SMOKE_SAMPLE_KEYS.includes(k)) err(errors, sp + "." + k, "UNKNOWN_KEY", "unknown smoke sample key " + k);
-    }
-    let bad = false;
-    for (const k of ["x", "u", "harmonic", "y", "latticeResidual", "harmonicResidual"]) {
-      if (!finite(s[k])) {
-        err(errors, sp + "." + k, "NON_FINITE_SAMPLE", k + " must be a finite number");
-        bad = true;
-      }
-    }
-    if (typeof s.seed !== "string" || !/^[0-9a-f]{16}$/.test(s.seed)) {
-      err(errors, sp + ".seed", "INVALID_SAMPLE", "seed must be 16 lowercase hex chars");
-    }
-    if (s.replicates !== recipe.replicates) {
-      err(errors, sp + ".replicates", "INVALID_SAMPLE", "sample replicates differs from recipe");
-    }
-    if (bad || !isInt(s.sweepIndex) || !isInt(s.replicateIndex)) continue;
-    if (s.u < 0 || s.u >= 1) err(errors, sp + ".u", "INVALID_SAMPLE", "u must be in [0, 1)");
-    if (xAxis >= 0 && Array.isArray(s.sweepIndexTuple)) {
-      // Recover the sweep value of x for this sample from its index tuple.
-      let idx = s.sweepIndex;
-      const tuple = [];
-      for (let a = axes.length - 1; a >= 0; a--) {
-        tuple[a] = idx % axes[a].values.length;
-        idx = Math.floor(idx / axes[a].values.length);
-      }
-      if (tuple.length !== s.sweepIndexTuple.length || tuple.some((t, a) => t !== s.sweepIndexTuple[a])) {
-        err(errors, sp + ".sweepIndexTuple", "INVALID_SAMPLE_IDENTITY", "sweepIndexTuple does not match sweepIndex");
-      }
-      const xv = axes[xAxis].values[tuple[xAxis]];
-      if (s.x !== xv) err(errors, sp + ".x", "SAMPLE_INCONSISTENT", "x differs from the sweep value");
-    }
-    if (s.y !== s.x * s.x + 0.5 * s.u) err(errors, sp + ".y", "SAMPLE_INCONSISTENT", "y differs from x*x + 0.5*u");
-    if (s.latticeResidual !== s.y - s.x * s.x) {
-      err(errors, sp + ".latticeResidual", "SAMPLE_INCONSISTENT", "latticeResidual differs from y - x*x");
-    }
-    const h = 1 / (s.sweepIndex + s.replicateIndex + 1);
-    if (s.harmonic !== h) err(errors, sp + ".harmonic", "SAMPLE_INCONSISTENT", "harmonic differs from 1/(k+1)");
-    if (s.harmonicResidual !== s.latticeResidual - h) {
-      err(errors, sp + ".harmonicResidual", "SAMPLE_INCONSISTENT", "harmonicResidual differs from latticeResidual - harmonic");
-    }
+function reconstructSweepPoint(axes, sweepIndex) {
+  const tuple = new Array(axes.length);
+  const values = Object.create(null);
+  let idx = sweepIndex;
+  for (let a = axes.length - 1; a >= 0; a--) {
+    const len = axes[a].values.length;
+    tuple[a] = idx % len;
+    idx = Math.floor(idx / len);
   }
-  const summary = r.summary === undefined ? {} : r.summary;
-  if (results.length === 0) {
-    if (Object.keys(summary).length !== 0) {
-      err(errors, "$.summary", "SUMMARY_INCONSISTENT", "summary must be empty when no samples were computed");
-    }
-    return;
+  for (let a = 0; a < axes.length; a++) {
+    defineOwn(values, axes[a].name, axes[a].values[tuple[a]]);
   }
-  if (results.some((s) => !isPlainObject(s) || !finite(s.y) || !finite(s.u) || !finite(s.latticeResidual))) return;
-  const ys = results.map((s) => s.y);
-  const w = welfordSummary(ys);
-  const ks = kahanSumValues(ys);
-  const p = recipe.parameters || {};
-  const atol = Object.hasOwn(p, "residualAtol") ? p.residualAtol : 1e-12;
-  const rtol = Object.hasOwn(p, "residualRtol") ? p.residualRtol : 0;
-  const check = compareResiduals(results.map((s) => s.latticeResidual), results.map((s) => 0.5 * s.u), { atol, rtol });
-  const expected = {
-    count: ys.length,
-    mean: w.ok === false ? null : w.mean,
-    sampleVariance: w.sampleVariance === undefined ? null : w.sampleVariance,
-    sampleStd: w.sampleStd === undefined ? null : w.sampleStd,
-    min: w.ok === false ? null : w.min,
-    max: w.ok === false ? null : w.max,
-    sum: ks.sum,
-    kahanSum: ks.kahanSum,
-    q25: quantileR7(ys, 0.25).value,
-    median: quantileR7(ys, 0.5).value,
-    q75: quantileR7(ys, 0.75).value,
-  };
-  for (const k of Object.keys(expected)) {
-    if (!sameNumber(summary[k], expected[k])) {
-      err(errors, "$.summary." + k, "SUMMARY_INCONSISTENT", "summary " + k + " does not match the sample records");
-    }
-  }
-  const rc = summary.residualCheck;
-  if (!isPlainObject(rc)) {
-    err(errors, "$.summary.residualCheck", "SUMMARY_INCONSISTENT", "residualCheck is required");
-  } else {
-    if (rc.pass !== check.pass || rc.count !== check.count || rc.failedCount !== check.failedCount
-      || !sameNumber(rc.maxAbsError, check.maxAbsError) || rc.atol !== atol || rc.rtol !== rtol) {
-      err(errors, "$.summary.residualCheck", "SUMMARY_INCONSISTENT", "residualCheck does not match the sample records");
-    }
-  }
-  if (r.status === "PASS" && !(check.ok && check.pass)) {
-    err(errors, "$.status", "MANDATORY_CHECK_FAILED", "PASS requires a passing smoke residual check");
-  }
-  if (r.status === "FAIL" && check.ok && check.pass) {
-    err(errors, "$.status", "STATUS_INCONSISTENT", "FAIL contradicts a passing smoke residual check");
-  }
+  return { indexTuple: tuple, values };
 }
 
-/* Integrity verification (B01). Runs structural validation first, then checks:
+/* Integrity verification (B01 + B13 + B14). Runs structural validation first,
+ * then checks:
  *  1. recipeHash matches the canonical normalized recipe
  *  2. resultHash matches the canonical scientific payload (hashSchemaVersion 1)
  *  3. sampleCount === sweepPointCount * replicates
  *  4. completedSamples === results.length
- *  5. sample identities are valid in-range integers and unique
- *  6. PASS requires complete execution (completedSamples === sampleCount > 0),
- *     an implemented experiment, and passing mandatory checks
- *  7. NOT_IMPLEMENTED requires zero computed samples
- *  8. experiment-specific result schemas and invariants
+ *  5. sample identities, sweepIndexTuple reconstruction, derived sample seed
+ *     from recipeHash, and registry-owned per-sample math/PRNG verification
+ *  6. status / completeness invariants and registry-owned summary verification
  * Synchronous in Node and browsers (pure-JS SHA-256 in provenance.js).
  */
 export function verifyExperimentReportIntegrity(input, options) {
@@ -630,6 +589,7 @@ export function verifyExperimentReportIntegrity(input, options) {
   const recipe = st.recipe;
   const errors = [];
   const exp = getExperimentById(r.experimentId);
+  const reportError = (p, code, message) => err(errors, p, code, message);
 
   // 1. recipeHash
   const expectedRecipeHash = computeRecipeHash(recipeForHash(recipe));
@@ -675,7 +635,9 @@ export function verifyExperimentReportIntegrity(input, options) {
       "completedSamples " + r.completedSamples + " differs from results.length " + r.results.length);
   }
 
-  // 5. sample identities
+  // 5. sample identities, sweep coordinate reconstruction, derived seed, and
+  //    registry-owned per-sample verification (B13 + B14).
+  const axes = Array.isArray(recipe.sweep) ? recipe.sweep : [];
   const seen = new Set();
   for (let i = 0; i < r.results.length; i++) {
     const s = r.results[i];
@@ -700,41 +662,72 @@ export function verifyExperimentReportIntegrity(input, options) {
       err(errors, sp + ".sampleIndex", "INVALID_SAMPLE_IDENTITY", "sampleIndex must be an integer in [0, sampleCount)");
       valid = false;
     }
-    if (!valid) continue;
-    if (li !== si * recipe.replicates + ri) {
-      err(errors, sp + ".sampleIndex", "INVALID_SAMPLE_IDENTITY", "sampleIndex differs from sweepIndex * replicates + replicateIndex");
+    const tupleValid = validateSweepTupleField(s, axes, sp, errors);
+    if (!tupleValid) valid = false;
+
+    let expectedPoint = null;
+    let expectedSeed = null;
+    if (valid) {
+      if (li !== si * recipe.replicates + ri) {
+        err(errors, sp + ".sampleIndex", "INVALID_SAMPLE_IDENTITY", "sampleIndex differs from sweepIndex * replicates + replicateIndex");
+        valid = false;
+      }
+      if (seen.has(li)) {
+        err(errors, sp + ".sampleIndex", "DUPLICATE_SAMPLE", "duplicate sample identity " + li);
+      }
+      seen.add(li);
+
+      expectedPoint = reconstructSweepPoint(axes, si);
+      const tupleMatches = s.sweepIndexTuple.length === expectedPoint.indexTuple.length
+        && expectedPoint.indexTuple.every((t, a) => t === s.sweepIndexTuple[a]);
+      if (!tupleMatches) {
+        err(errors, sp + ".sweepIndexTuple", "INVALID_SAMPLE_IDENTITY", "sweepIndexTuple does not match sweepIndex");
+        valid = false;
+      } else {
+        expectedSeed = deriveSampleSeed(expectedRecipeHash, expectedPoint.indexTuple, ri);
+      }
     }
-    if (seen.has(li)) {
-      err(errors, sp + ".sampleIndex", "DUPLICATE_SAMPLE", "duplicate sample identity " + li);
+
+    if (exp && typeof exp.verifySample === "function") {
+      exp.verifySample(s, {
+        exp,
+        recipe,
+        recipeHash: expectedRecipeHash,
+        index: i,
+        identityValid: valid,
+        expectedSampleIndex: valid ? li : null,
+        expectedSweepIndex: valid ? si : null,
+        expectedReplicateIndex: valid ? ri : null,
+        expectedSweepTuple: expectedPoint ? expectedPoint.indexTuple : null,
+        expectedSweepValues: expectedPoint ? expectedPoint.values : null,
+        expectedSeed,
+      }, reportError);
     }
-    seen.add(li);
   }
 
-  // 6. PASS
+  // 6. generic status and completeness invariants
+  if (exp && Array.isArray(exp.allowedStatuses) && !exp.allowedStatuses.includes(r.status)) {
+    err(errors, "$.status", !exp.implemented && r.status === "PASS" ? "PASS_NOT_IMPLEMENTED" : "INVALID_STATUS",
+      exp.id + " does not permit status " + r.status);
+  }
   if (r.status === "PASS") {
     if (!(r.sampleCount > 0 && r.completedSamples === r.sampleCount && r.results.length === r.sampleCount)) {
       err(errors, "$.status", "PASS_INCOMPLETE", "PASS requires complete execution with at least one sample");
     }
-    if (!exp || !exp.isSmokeFixture) {
+    if (!exp || !exp.implemented) {
       err(errors, "$.status", "PASS_NOT_IMPLEMENTED", "PASS is not allowed for an experiment that is not implemented");
     }
   }
-
-  // 7. NOT_IMPLEMENTED
-  if (r.status === "NOT_IMPLEMENTED") {
+  if (r.status === "NOT_IMPLEMENTED" || (exp && !exp.implemented)) {
     if (r.completedSamples !== 0 || r.results.length !== 0) {
       err(errors, "$.status", "NOT_IMPLEMENTED_WITH_SAMPLES", "NOT_IMPLEMENTED requires zero computed samples");
     }
-    if (exp && exp.isSmokeFixture) {
-      err(errors, "$.status", "INVALID_STATUS", "smoke fixture cannot report NOT_IMPLEMENTED");
-    }
-  }
-  if (exp && !exp.isSmokeFixture && r.results.length !== 0) {
-    err(errors, "$.results", "NOT_IMPLEMENTED_WITH_SAMPLES", exp.id + " is not implemented and cannot carry computed samples");
   }
 
-  // 8. experiment-specific invariants
-  if (exp && exp.isSmokeFixture) checkSmokeReport(r, recipe, errors);
+  // 7. registry-owned summary and mathematical semantics verification (B14)
+  if (exp && typeof exp.verifySummary === "function") {
+    exp.verifySummary(r, { exp, recipe, recipeHash: expectedRecipeHash }, reportError);
+  }
 
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, value: st.value };

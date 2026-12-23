@@ -642,5 +642,58 @@ console.log("H3a acceptance 8 superseded inline settlement: ok");
 }
 console.log("H3a acceptance 13 CLI provenance: ok");
 
+// ======================================================== Pass H4 B03/B04 polish
+{
+  // B03 polish: createSweepIndexer uses Object.create(null) so __proto__ cannot hit prototype setters
+  const protoIdx = createSweepIndexer([{ name: "__proto__", values: [{ polluted: true }, 42] }]);
+  const pt0 = protoIdx.at(0);
+  eq(Object.getPrototypeOf(pt0.values), null, "H4 B03 sweep values has null prototype");
+  ok(Object.hasOwn(pt0.values, "__proto__"), "H4 B03 __proto__ stored as own property");
+  eq(pt0.values["__proto__"].polluted, true, "H4 B03 __proto__ value preserved safely");
+  eq({}.polluted, undefined, "H4 B03 Object.prototype not polluted by __proto__ sweep axis");
+
+  const emptyIdx = createSweepIndexer([]);
+  eq(Object.getPrototypeOf(emptyIdx.at(0).values), null, "H4 B03 empty sweep values has null prototype");
+
+  // Registry-owned sweepSchema axis enforcement
+  assert.throws(
+    () => createSweepIndexer([{ name: "unlisted", values: [1] }], {
+      sweepSchema: { allowAdditionalAxes: false, axes: { x: { type: "number" } } },
+    }),
+    RangeError,
+    "H4 B03 createSweepIndexer rejects unlisted axis when sweepSchema disallows additional axes",
+  );
+
+  // Recipe validation rejects prototype-polluting sweep axis names
+  for (const badAxis of ["__proto__", "constructor", "prototype"]) {
+    const rBad = getDefaultSmokeRecipe();
+    rBad.sweep.push({ name: badAxis, values: [1] });
+    const rv = await runExperiment(rBad, { throwOnInvalidRecipe: false });
+    eq(rv.ok, false, "H4 B03 recipe rejects sweep axis name " + badAxis);
+    ok(rv.errors.some((e) => e.code === "INVALID_AXIS_NAME"), "H4 B03 " + badAxis + " gets INVALID_AXIS_NAME");
+  }
+
+  // B04 polish: invalid/negative/non-finite/throwing estimateWorkload() fails closed
+  const badEstimators = [
+    ["returns null", () => null],
+    ["returns primitive", () => 123],
+    ["throws", () => { throw new Error("boom"); }],
+    ["negative bytes", () => ({ ok: true, estimatedBytes: -1, estimatedSamples: 1 })],
+    ["NaN bytes", () => ({ ok: true, estimatedBytes: NaN, estimatedSamples: 1 })],
+    ["Infinity bytes", () => ({ ok: true, estimatedBytes: Infinity, estimatedSamples: 1 })],
+    ["string bytes", () => ({ ok: true, estimatedBytes: "100", estimatedSamples: 1 })],
+    ["missing bytes", () => ({ ok: true, estimatedSamples: 1 })],
+    ["negative samples", () => ({ ok: true, estimatedBytes: 100, estimatedSamples: -5 })],
+    ["NaN samples", () => ({ ok: true, estimatedBytes: 100, estimatedSamples: NaN })],
+    ["non-boolean ok", () => ({ ok: "yes", estimatedBytes: 100, estimatedSamples: 1 })],
+  ];
+  for (const [label, fn] of badEstimators) {
+    const pf = preflightExperimentWorkload({ sweepPointCount: 5, replicates: 4 }, { estimateWorkload: fn });
+    eq(pf.ok, false, "H4 B04 fail-closed estimateWorkload (" + label + ")");
+    eq(pf.code, "INVALID_WORKLOAD_ESTIMATE", "H4 B04 error code INVALID_WORKLOAD_ESTIMATE (" + label + ")");
+  }
+}
+console.log("H4 B03/B04 sweep indexer & fail-closed preflight: ok");
+
 rmSync(TMP, { recursive: true, force: true });
 console.log("test_experiment_runner: " + checks + " checks passed");

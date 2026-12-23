@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import {
   EXPERIMENT_STATUSES, RESEARCH_EXPERIMENTS, SMOKE_EXPERIMENT,
   listResearchExperiments, listAllExperiments, getExperimentById,
+  validateParamsAgainstSchema, SUPPORTED_PARAM_DESCRIPTOR_TYPES,
 } from "../site/fractals/experiments/registry.js";
 import { fractals } from "../site/fractals/registry.js";
 import {
@@ -120,7 +121,7 @@ rejects(Object.assign({}, good, { parameters: { a: Infinity } }), "NON_FINITE_NU
 rejects(Object.assign({}, good, { parameters: { a: -Infinity } }), "NON_FINITE_NUMBER", "-Infinity parameter");
 rejects(Object.assign({}, good, { sweep: [{ name: "x", values: [1, NaN] }] }), "NON_FINITE_NUMBER", "NaN sweep value");
 rejects(Object.assign({}, good, { seed: 2 ** 53 }), "UNSAFE_INTEGER", "unsafe integer seed");
-rejects(Object.assign({}, good, { parameters: { n: 9007199254740993 } }), "UNSAFE_INTEGER", "unsafe nested integer");
+rejects(Object.assign({}, good, { budget: { maxSamples: 2 ** 53 } }), "UNSAFE_INTEGER", "unsafe discrete integer budget");
 rejects(Object.assign({}, good, { replicates: 1.5 }), "NOT_INTEGER", "fractional replicates");
 rejects(Object.assign({}, good, { replicates: 0 }), "OUT_OF_RANGE", "zero replicates");
 rejects(Object.assign({}, good, { seed: -1 }), "OUT_OF_RANGE", "negative seed");
@@ -178,14 +179,16 @@ const report = {
   sweepPointCount: 3,
   sampleCount: 12,
   completedSamples: 12,
-  results: [{ x: 0, y: 0.1 }],
+  results: [{ sweepIndexTuple: [0], x: 0, y: 0.1 }],
   summary: { mean: 0.5 },
   generatedAt: "2026-12-22T00:00:00Z",
   elapsedMs: 3.5,
 };
 const rr = validateExperimentReport(report);
 ok(rr.ok, "valid report accepted: " + JSON.stringify(rr.errors || []));
-eq(rr.value.recipe.sweepPointCount, 3, "report recipe normalized");
+eq(rr.value.sweepPointCount, 3, "report sweepPointCount normalized");
+eq(rr.value.recipe.backend, "cpu-f64", "report recipe normalized");
+ok(!Object.hasOwn(rr.value.recipe, "sweepPointCount"), "report recipe omits derived sweepPointCount for round-trip");
 ok(validateExperimentReport(JSON.stringify(report)).ok, "report JSON string accepted");
 
 function rejectsReport(input, code, label) {
@@ -880,5 +883,207 @@ console.log("H3a acceptance 10/11 numerical limits: ok");
   ok(!threw && rep && rep.ok === false, "H3a runner refuses adaptive recipe without throwing");
 }
 console.log("H3a acceptance 12 adaptive rejection: ok");
+
+// ==================================================================== Pass H4
+// B13: deterministic seed/PRNG/math reconstruction, non-bypassable sweep tuple, round-trip revalidation
+{
+  const h4Smoke = await runExperiment(getDefaultSmokeRecipe());
+  const h4Clone = (o) => JSON.parse(JSON.stringify(o));
+  const h4Rehash = (rep) => { rep.resultHash = computeDeterministicResultHash(rep); return rep; };
+
+  // Round-trip revalidation: normalized output of validateExperimentReportStructure & verifyExperimentReportIntegrity
+  const st1 = validateExperimentReportStructure(h4Smoke);
+  ok(st1.ok, "H4 B13 initial structure validation ok");
+  const st2 = validateExperimentReportStructure(st1.value);
+  ok(st2.ok, "H4 B13 round-trip structure revalidation ok: " + JSON.stringify(st2.errors || []));
+  const iv1 = verifyExperimentReportIntegrity(h4Smoke);
+  ok(iv1.ok, "H4 B13 initial integrity verification ok");
+  const iv2 = verifyExperimentReportIntegrity(iv1.value);
+  ok(iv2.ok, "H4 B13 round-trip integrity revalidation ok: " + JSON.stringify(iv2.errors || []));
+  eq(computeDeterministicResultHash(iv1.value), h4Smoke.resultHash, "H4 B13 round-trip resultHash preserved");
+
+  // Forged sample seed (rehashed) must be rejected
+  const forgedSeed = h4Clone(h4Smoke);
+  forgedSeed.results[0].seed = "0123456789abcdef";
+  h4Rehash(forgedSeed);
+  ok(hcodes(verifyExperimentReportIntegrity(forgedSeed)).includes("SAMPLE_SEED_MISMATCH"),
+    "H4 B13 forged sample seed rejected even when rehashed");
+
+  // Forged PRNG output u with consistent recomputed y, residuals, summary, and resultHash must be rejected
+  const forgedU = h4Clone(h4Smoke);
+  const s0 = forgedU.results[0];
+  s0.u = 0.25;
+  s0.y = s0.x * s0.x + 0.5 * s0.u;
+  s0.latticeResidual = s0.y - s0.x * s0.x;
+  s0.harmonicResidual = s0.latticeResidual - s0.harmonic;
+  const ys = forgedU.results.map((s) => s.y);
+  const wU = welfordSummary(ys);
+  const ksU = kahanSumValues(ys);
+  forgedU.summary.mean = wU.mean;
+  forgedU.summary.sampleVariance = wU.sampleVariance;
+  forgedU.summary.sampleStd = wU.sampleStd;
+  forgedU.summary.min = wU.min;
+  forgedU.summary.max = wU.max;
+  forgedU.summary.sum = ksU.sum;
+  forgedU.summary.kahanSum = ksU.kahanSum;
+  forgedU.summary.q25 = quantileR7(ys, 0.25).value;
+  forgedU.summary.median = quantileR7(ys, 0.5).value;
+  forgedU.summary.q75 = quantileR7(ys, 0.75).value;
+  const rcU = compareResiduals(
+    forgedU.results.map((s) => s.latticeResidual),
+    forgedU.results.map((s) => 0.5 * s.u),
+    { atol: 1e-12, rtol: 0 },
+  );
+  forgedU.summary.residualCheck.maxAbsError = rcU.maxAbsError;
+  h4Rehash(forgedU);
+  ok(hcodes(verifyExperimentReportIntegrity(forgedU)).includes("SAMPLE_INCONSISTENT"),
+    "H4 B13 forged PRNG output u rejected even when math, summary, and hash are recomputed");
+
+  // Non-bypassable sweepIndexTuple validation (missing, null, non-array, wrong-length, out-of-range, mismatched)
+  const badTuples = [
+    ["missing", (s) => { delete s.sweepIndexTuple; }],
+    ["null", (s) => { s.sweepIndexTuple = null; }],
+    ["non-array string", (s) => { s.sweepIndexTuple = "0"; }],
+    ["non-array object", (s) => { s.sweepIndexTuple = { 0: 0 }; }],
+    ["wrong-length empty", (s) => { s.sweepIndexTuple = []; }],
+    ["wrong-length extra", (s) => { s.sweepIndexTuple = [0, 0]; }],
+    ["out-of-range negative", (s) => { s.sweepIndexTuple = [-1]; }],
+    ["out-of-range high", (s) => { s.sweepIndexTuple = [99]; }],
+    ["non-integer element", (s) => { s.sweepIndexTuple = [0.5]; }],
+  ];
+  for (const [label, mutate] of badTuples) {
+    const tRep = h4Clone(h4Smoke);
+    mutate(tRep.results[0]);
+    h4Rehash(tRep);
+    const stBad = validateExperimentReportStructure(tRep);
+    ok(!stBad.ok && hcodes(stBad).includes("INVALID_SAMPLE_IDENTITY"),
+      "H4 B13 structure rejects " + label + " sweepIndexTuple");
+    const ivBad = verifyExperimentReportIntegrity(tRep);
+    ok(!ivBad.ok && hcodes(ivBad).includes("INVALID_SAMPLE_IDENTITY"),
+      "H4 B13 integrity rejects " + label + " sweepIndexTuple");
+  }
+  const mismatchTuple = h4Clone(h4Smoke);
+  mismatchTuple.results[0].sweepIndexTuple = [1]; // in-range for axis, but sweepIndex is 0
+  h4Rehash(mismatchTuple);
+  ok(hcodes(verifyExperimentReportIntegrity(mismatchTuple)).includes("INVALID_SAMPLE_IDENTITY"),
+    "H4 B13 integrity rejects mismatched in-range sweepIndexTuple");
+}
+console.log("H4 B13 deterministic reconstruction & sweep tuple: ok");
+
+// B14: registry-owned contract, NOT_IMPLEMENTED constraints, unsupported param descriptors
+{
+  const h4Clone = (o) => JSON.parse(JSON.stringify(o));
+  const h4Rehash = (rep) => { rep.resultHash = computeDeterministicResultHash(rep); return rep; };
+  for (const exp of listAllExperiments({ includeSmoke: true })) {
+    ok(typeof exp.verifySample === "function", "H4 B14 " + exp.id + " has verifySample");
+    ok(typeof exp.verifySummary === "function", "H4 B14 " + exp.id + " has verifySummary");
+    ok(typeof exp.estimateWorkload === "function", "H4 B14 " + exp.id + " has estimateWorkload");
+    ok(exp.sweepSchema && typeof exp.sweepSchema === "object", "H4 B14 " + exp.id + " has sweepSchema");
+    ok(exp.parameterSchema && typeof exp.parameterSchema === "object", "H4 B14 " + exp.id + " has parameterSchema");
+    ok(exp.metricSchema && typeof exp.metricSchema === "object", "H4 B14 " + exp.id + " has metricSchema");
+    ok(Array.isArray(exp.allowedStatuses) && exp.allowedStatuses.length > 0, "H4 B14 " + exp.id + " has allowedStatuses");
+  }
+
+  // Unimplemented experiments strictly constrained to NOT_IMPLEMENTED with no fabricated summary metrics
+  const niBase = await runExperiment(createDefaultRecipe("EXP-07-001"));
+  ok(verifyExperimentReportIntegrity(niBase).ok, "H4 B14 EXP-07-001 NOT_IMPLEMENTED valid");
+  for (const badStatus of ["FAIL", "SKIPPED", "UNSUPPORTED", "INCONCLUSIVE", "INCOMPLETE"]) {
+    const ns = h4Clone(niBase);
+    ns.status = badStatus;
+    h4Rehash(ns);
+    const rv = verifyExperimentReportIntegrity(ns);
+    ok(!rv.ok && hcodes(rv).includes("INVALID_STATUS"), "H4 B14 unimplemented rejects status " + badStatus);
+  }
+  const fabMetric = h4Clone(niBase);
+  fabMetric.summary = { implemented: false, plannedPacket: "P2", fabricatedMean: 42 };
+  h4Rehash(fabMetric);
+  ok(hcodes(verifyExperimentReportIntegrity(fabMetric)).includes("SUMMARY_INCONSISTENT"),
+    "H4 B14 unimplemented rejects fabricated summary metrics");
+  const badImplFlag = h4Clone(niBase);
+  badImplFlag.summary = { implemented: true, plannedPacket: "P2" };
+  h4Rehash(badImplFlag);
+  ok(hcodes(verifyExperimentReportIntegrity(badImplFlag)).includes("SUMMARY_INCONSISTENT"),
+    "H4 B14 unimplemented rejects summary.implemented true");
+
+  // Unsupported parameter descriptor types rejected explicitly
+  ok(SUPPORTED_PARAM_DESCRIPTOR_TYPES.includes("number") && SUPPORTED_PARAM_DESCRIPTOR_TYPES.includes("integer"),
+    "H4 B14 supported descriptor types exported");
+  const collectErrs = (schema, params) => {
+    const list = [];
+    validateParamsAgainstSchema(schema, params, "$.parameters", (p, code, message) => list.push({ path: p, code, message }));
+    return list;
+  };
+  ok(collectErrs({ m: { type: "matrix" } }, { m: 1 }).some((e) => e.code === "UNSUPPORTED_PARAMETER_DESCRIPTOR"),
+    "H4 B14 unsupported descriptor type matrix rejected");
+  ok(collectErrs({ m: {} }, {}).some((e) => e.code === "UNSUPPORTED_PARAMETER_DESCRIPTOR"),
+    "H4 B14 missing descriptor type rejected");
+  ok(collectErrs({ e: { type: "enum", values: [] } }, {}).some((e) => e.code === "UNSUPPORTED_PARAMETER_DESCRIPTOR"),
+    "H4 B14 empty enum descriptor rejected");
+  eq(collectErrs({
+    n: { type: "number", min: 0 },
+    k: { type: "integer", min: 1, max: 10 },
+    flag: { type: "boolean" },
+    mode: { type: "enum", values: ["fast", "exact"] },
+    tag: { type: "string", minLength: 1, maxLength: 8 },
+  }, { n: 1e16, k: 5, flag: true, mode: "exact", tag: "v1" }).length, 0, "H4 B14 all supported descriptor types validate");
+  ok(collectErrs({ k: { type: "integer" } }, { k: 2 ** 53 }).some((e) => e.code === "UNSAFE_INTEGER"),
+    "H4 B14 integer descriptor rejects unsafe integer");
+}
+console.log("H4 B14 registry contract & param descriptors: ok");
+
+// B15: unscaled exact boundary compareResiduals & normalized-coordinate welfordSummary
+{
+  const exact = compareResiduals(1, 3, { atol: 2, rtol: 0 });
+  eq(exact.pass, true, "H4 B15 compareResiduals(1, 3, { atol: 2, rtol: 0 }) exact boundary passes");
+  eq(exact.maxAbsError, 2, "H4 B15 exact boundary maxAbsError 2");
+  eq(exact.maxNormalizedRatio, 1, "H4 B15 exact boundary maxNormalizedRatio 1");
+
+  const over1Ulp = compareResiduals(1, 3 + 4 * Number.EPSILON, { atol: 2, rtol: 0 });
+  eq(over1Ulp.pass, false, "H4 B15 compareResiduals just above boundary fails");
+
+  const tinyW = welfordSummary([1e-200, -1e-200]);
+  eq(tinyW.ok, true, "H4 B15 tiny welford ok true");
+  eq(tinyW.mean, 0, "H4 B15 tiny welford mean 0");
+  eq(tinyW.sampleVariance, 0, "H4 B15 tiny welford sampleVariance underflows to 0");
+  eq(tinyW.varianceUnderflow, true, "H4 B15 tiny welford flags varianceUnderflow true");
+  ok(tinyW.sampleStd > 0, "H4 B15 tiny welford preserves nonzero sampleStd");
+  near(tinyW.sampleStd / 1e-200, Math.SQRT2, 1e-12, "H4 B15 tiny welford sampleStd equals sqrt(2)*1e-200");
+
+  eq(welfordSummary([2, 4, 4, 4, 5, 5, 7, 9]).varianceUnderflow, false,
+    "H4 B15 ordinary welford varianceUnderflow false");
+}
+console.log("H4 B15 stats exact boundary & underflow: ok");
+
+// B18: scientific Float64 > MAX_SAFE_INTEGER accepted while discrete integers enforce safe-int
+{
+  const bigFloatRecipe = {
+    experimentSchemaVersion: 1,
+    experimentId: "EXP-00-SMOKE",
+    backend: "cpu-f64",
+    precision: "float64",
+    seed: 12345,
+    replicates: 2,
+    sweep: [{ name: "x", values: [1e8] }],
+    parameters: { residualAtol: 1e16, residualRtol: 0 },
+  };
+  ok(validateExperimentRecipe(bigFloatRecipe).ok, "H4 B18 recipe with 1e16 Float64 parameter accepted");
+  const bigRep = await runExperiment(bigFloatRecipe);
+  eq(bigRep.status, "PASS", "H4 B18 EXP-00-SMOKE with y=1e16 runs to PASS");
+  ok(bigRep.results[0].y >= 1e16, "H4 B18 sample y is >= 1e16");
+  ok(validateExperimentReportStructure(bigRep).ok, "H4 B18 report with 1e16 scientific Float64 passes structure");
+  ok(verifyExperimentReportIntegrity(bigRep).ok, "H4 B18 report with 1e16 scientific Float64 passes integrity");
+
+  // Discrete integer fields still reject unsafe integers
+  for (const [label, mut] of [
+    ["seed", { seed: 2 ** 53 }],
+    ["replicates", { replicates: 2 ** 53 }],
+    ["budget.maxSamples", { budget: { maxSamples: 2 ** 53 } }],
+    ["adaptive.maxRefinements", { adaptive: { enabled: false, maxRefinements: 2 ** 53 } }],
+  ]) {
+    const res = validateExperimentRecipe(Object.assign({}, good, mut));
+    ok(!res.ok && hcodes(res).includes("UNSAFE_INTEGER"), "H4 B18 discrete integer " + label + " rejects 2**53");
+  }
+}
+console.log("H4 B18 Float64 vs discrete integer separation: ok");
 
 console.log("test_experiment_core: all " + checks + " checks passed");

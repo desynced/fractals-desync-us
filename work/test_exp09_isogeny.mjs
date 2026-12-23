@@ -240,6 +240,25 @@ function near(a, b, tol, msg) {
   ok(disN08.maxCoordProbResidual >= 1e-6 - 1e-12, "N08: maxCoordProbResidual captures coordinate-wise drift");
   eq(disN08.disagrees, true, "N08: coordinate-wise drift triggers f64WalkDisagrees even with matching scalar TV");
 
+  // Refinement C: maxCoordProbResidual fails closed with explicit DIMENSION_MISMATCH on length mismatch or missing dist
+  const shortRes = Object.assign({}, f64WalkN08, { dist: f64WalkN08.dist.slice(0, f64WalkN08.dist.length - 1) });
+  const disShort = classifyF64WalkDisagreement(shortRes, exWalkN08.tvAutExact, exWalkN08.dist);
+  eq(disShort.disagrees, true, "Refinement C: shorter f64Res.dist triggers disagrees=true");
+  eq(disShort.reason, "DIMENSION_MISMATCH", "Refinement C: shorter f64Res.dist reports DIMENSION_MISMATCH");
+  eq(disShort.maxCoordProbResidual, Number.POSITIVE_INFINITY, "Refinement C: shorter f64Res.dist sets maxCoordProbResidual=Infinity");
+
+  const longDist = new Float64Array(f64WalkN08.dist.length + 1);
+  longDist.set(f64WalkN08.dist);
+  const longRes = Object.assign({}, f64WalkN08, { dist: longDist });
+  const disLong = classifyF64WalkDisagreement(longRes, exWalkN08.tvAutExact, exWalkN08.dist);
+  eq(disLong.disagrees, true, "Refinement C: longer f64Res.dist triggers disagrees=true");
+  eq(disLong.reason, "DIMENSION_MISMATCH", "Refinement C: longer f64Res.dist reports DIMENSION_MISMATCH");
+
+  const missingDistRes = Object.assign({}, f64WalkN08, { dist: null });
+  const disMissing = classifyF64WalkDisagreement(missingDistRes, exWalkN08.tvAutExact, exWalkN08.dist);
+  eq(disMissing.disagrees, true, "Refinement C: missing f64Res.dist triggers disagrees=true");
+  eq(disMissing.reason, "DIMENSION_MISMATCH", "Refinement C: missing f64Res.dist reports DIMENSION_MISMATCH");
+
   // N09: unconverged Jacobi spectrum fails strict verified-spectrum invariant
   const unconvergedSpec = computeSymmetricSpectrum(gN08, { maxSweeps: 0 });
   eq(unconvergedSpec.converged, false, "N09: maxSweeps=0 reports jacobiConverged=false");

@@ -1151,7 +1151,15 @@ export function classifyF64WalkDisagreement(f64Res, tvAutExact, exactDist = null
   }
   const absDiff = Math.abs(f64Res.tvAutF64 - tvAutExact);
   let maxCoordProbResidual = 0;
-  if (Array.isArray(exactDist) && f64Res.dist && f64Res.dist.length === exactDist.length) {
+  if (exactDist !== null && exactDist !== undefined) {
+    if (!Array.isArray(exactDist) || !f64Res.dist || f64Res.dist.length !== exactDist.length) {
+      return {
+        disagrees: true,
+        reason: "DIMENSION_MISMATCH",
+        absDiff,
+        maxCoordProbResidual: Number.POSITIVE_INFINITY,
+      };
+    }
     for (let i = 0; i < exactDist.length; i++) {
       const fVal = f64Res.dist[i];
       if (!Number.isFinite(fVal)) {
@@ -1358,24 +1366,28 @@ export function executeExp09Sample(ctx) {
     }
     counts[cur] += 1;
   }
-  let empSumAut = 0;
-  let empSumUnif = 0;
-  const invN = 1 / n;
+  // Refinement B: exact BigInt rational empirical TV (count / empiricalWalks) vs exact stationary laws.
+  const empWalksBig = BigInt(empiricalWalks);
+  const unifRat = rat(1n, BigInt(n));
+  let empSumAutRat = rat(0n, 1n);
+  let empSumUnifRat = rat(0n, 1n);
   for (let i = 0; i < n; i++) {
-    const freq = counts[i] / empiricalWalks;
-    empSumAut += Math.abs(freq - graph.piF64[i]);
-    empSumUnif += Math.abs(freq - invN);
+    const freqRat = rat(BigInt(counts[i]), empWalksBig);
+    empSumAutRat = ratAdd(empSumAutRat, ratAbs(ratSub(freqRat, graph.piExact[i])));
+    empSumUnifRat = ratAdd(empSumUnifRat, ratAbs(ratSub(freqRat, unifRat)));
   }
-  const empTvAut = 0.5 * empSumAut;
-  const empTvUnif = 0.5 * empSumUnif;
+  const empTvAutRat = ratDiv(empSumAutRat, rat(2n, 1n));
+  const empTvUnifRat = ratDiv(empSumUnifRat, rat(2n, 1n));
+  const empTvAut = ratToNumber(empTvAutRat);
+  const empTvUnif = ratToNumber(empTvUnifRat);
 
-  // N07: exact rational TV threshold comparison against canonical 6-decimal tvThreshold.
+  // N07 + Refinement B: exact rational TV threshold comparisons against canonical 6-decimal tvThreshold.
   const tvThresholdInt = BigInt(Math.round(tvThreshold * EXP09_TV_THRESHOLD_GRID_SCALE));
   const tvScaleBig = BigInt(EXP09_TV_THRESHOLD_GRID_SCALE);
   const autWithinThreshold = exactWalk.tvAutRat.n * tvScaleBig <= tvThresholdInt * exactWalk.tvAutRat.d;
   const unifWithinThreshold = exactWalk.tvUnifRat.n * tvScaleBig <= tvThresholdInt * exactWalk.tvUnifRat.d;
-  const empWithinThreshold = empTvAut <= tvThreshold;
-  const empBeatsUnif = empTvAut < empTvUnif;
+  const empWithinThreshold = empTvAutRat.n * tvScaleBig <= tvThresholdInt * empTvAutRat.d;
+  const empBeatsUnif = empTvAutRat.n * empTvUnifRat.d < empTvUnifRat.n * empTvAutRat.d;
 
   return {
     sampleIndex,

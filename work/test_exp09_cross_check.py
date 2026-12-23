@@ -575,19 +575,18 @@ def verify_report(rep: dict, graph_cache: dict) -> int:
                 choice = int(math.floor(prng.next_float() * 3)) % 3
                 cur = g["adj_list"][cur][choice]
             counts[cur] += 1
-        pi_f = [float(x) for x in g["pi"]]
-        inv_n = 1.0 / n
-        emp_tv_aut = 0.5 * sum(abs(counts[i] / emp_walks - pi_f[i]) for i in range(n))
-        emp_tv_unif = 0.5 * sum(abs(counts[i] / emp_walks - inv_n) for i in range(n))
-        assert abs(s["empTvAut"] - emp_tv_aut) < 1e-13
-        assert abs(s["empTvUnif"] - emp_tv_unif) < 1e-13
+        # Refinement B: exact rational empirical TV from count / empiricalWalks
+        emp_tv_aut_rat = sum(abs(Fraction(counts[i], emp_walks) - g["pi"][i]) for i in range(n)) / 2
+        emp_tv_unif_rat = sum(abs(Fraction(counts[i], emp_walks) - Fraction(1, n)) for i in range(n)) / 2
+        assert abs(s["empTvAut"] - float(emp_tv_aut_rat)) < 1e-13
+        assert abs(s["empTvUnif"] - float(emp_tv_unif_rat)) < 1e-13
 
-        # N07: exact rational threshold comparisons
+        # N07 + Refinement B: exact rational threshold comparisons
         tv_thresh_rat = Fraction(round(s["tvThreshold"] * 1_000_000), 1_000_000)
         aut_within = tv_aut_rat <= tv_thresh_rat
         unif_within = tv_unif_rat <= tv_thresh_rat
-        emp_within = emp_tv_aut <= s["tvThreshold"]
-        emp_beats = emp_tv_aut < emp_tv_unif
+        emp_within = emp_tv_aut_rat <= tv_thresh_rat
+        emp_beats = emp_tv_aut_rat < emp_tv_unif_rat
         assert s["autWithinThreshold"] is aut_within
         assert s["unifWithinThreshold"] is unif_within
         assert s["empWithinThreshold"] is emp_within

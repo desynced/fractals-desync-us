@@ -475,7 +475,7 @@ node cli/fractals-cli.mjs experiment export exp07-report.json --format tex --out
 python3 work/test_exp07_cross_check.py
 ```
 
-Verified: exit 0, `status` `PASS`, `completedSamples` 48, `recipeHash` `fcdfd6af9c756b79145a749eb22280ce2cc52bc31574a033ee254c9a34c2f109`, `resultHash` `b59d54d8a604be63cd458662694d089ef41c1db83cd4cf3ff3a3e49eb3abf3ed`, matching the browser Web Worker run in Entry 07's `[ experiment ]` drawer and on `/research` bit-for-bit. Scope honesty: `EXP-07-001` studies low-dimensional controlled integer lattice decoding (`d in 2..4`) and never claims to attack ML-KEM or infer production cryptographic security.
+Verified: exit 0, `status` `PASS`, `completedSamples` 48, `recipeHash` `fcdfd6af9c756b79145a749eb22280ce2cc52bc31574a033ee254c9a34c2f109`, `resultHash` `34a2e782dc022437036c96e4e2cd6aa3452f22f47a57d6be7743ee0778b1746a`, matching the browser Web Worker run in Entry 07's `[ experiment ]` drawer and on `/research` bit-for-bit. Scope honesty: `EXP-07-001` studies low-dimensional controlled integer lattice decoding (`d in 2..4`) and never claims to attack ML-KEM or infer production cryptographic security.
 
 Running any of the 13 unimplemented research experiments (for example `EXP-08-001`, `EXP-11-001`, `EXP-12-001`) remains honest: exit 0, `status` `NOT_IMPLEMENTED`, `completedSamples` 0, summary `{"implemented": false, "plannedPacket": ...}`. Reusing the smoke recipe with only `experimentId` changed to an unimplemented experiment is rejected with `UNKNOWN_PARAMETER`.
 
@@ -493,7 +493,7 @@ node cli/fractals-cli.mjs experiment validate smoke-report.json
 VALID  EXP-00-SMOKE  status PASS  recipeHash ok  resultHash ok  integrity ok
 ```
 
-`EXP-07-001` (Packet P2, `IMPLEMENTED`) validates end-to-end with verified default reference hashes `recipeHash: fcdfd6af9c756b79145a749eb22280ce2cc52bc31574a033ee254c9a34c2f109` and `resultHash: b59d54d8a604be63cd458662694d089ef41c1db83cd4cf3ff3a3e49eb3abf3ed` (48 samples across 12 stratified cells, bit-exact CLI vs browser Web Worker parity); the remaining 13 unimplemented research IDs validate cleanly with `status NOT_IMPLEMENTED`.
+`EXP-07-001` (Packet P2, `IMPLEMENTED`) validates end-to-end with verified default reference hashes `recipeHash: fcdfd6af9c756b79145a749eb22280ce2cc52bc31574a033ee254c9a34c2f109` and `resultHash: 34a2e782dc022437036c96e4e2cd6aa3452f22f47a57d6be7743ee0778b1746a` (48 samples across 12 stratified cells, bit-exact CLI vs browser Web Worker parity); the remaining 13 unimplemented research IDs validate cleanly with `status NOT_IMPLEMENTED`.
 
 Tampering is detected. After changing `summary.mean` in the smoke report to 0.5, validation printed `INVALID  integrity check failed [{"path":"$.resultHash","code":"RESULT_HASH_MISMATCH","message":"resultHash does not match the canonical scientific payload (expected 2739fe59ba017695de8065ea4d0ae1eeb5b908e039ff2db6bfaa43dfbb9c78f4)"},{"path":"$.summary.mean","code":"SUMMARY_INCONSISTENT","message":"summary mean does not match the sample records"}]` and exited 1. A forged `PASS` made by emptying `results` and setting `completedSamples` to 0 was rejected with `PASS_INCOMPLETE` (exit 1). Changing only top-level runtime metadata (`manifest.notes` and `generatedAt`) left the report valid, exit 0. A file that is not JSON printed `INVALID  report is not valid JSON` and exited 1.
 

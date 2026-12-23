@@ -208,7 +208,7 @@ export const MATH_SCOPE = {
     ],
     exactNote: "Exact algebraic identity: det(B) = 1, B* = B^{-T}, and dual orthogonality B^T B* = I.",
     numericNote: "Finite-precision evaluation: IEEE-754 float64 CPU checks at 1e-12, and WebGL2 float32 Voronoi distances, modulus-q fold shading, and hashed Gaussian-like error. Raymarch steps use the Frobenius bound ||B||_2 <= ||B||_F.",
-    disclosure: "The real det(B) = 1 shear, dual basis, and basis-coordinate rounding are linear algebra on this teaching slice. Basis-coordinate rounding is not exact Euclidean CVP for skewed bases. Integer unimodular basis changes and finite-field LWE over Z_q are different objects. Gaussian-like hashed error, modulus-q fold shading, and Voronoi distances are a numerical model. This is a 3D teaching slice, not a production LWE cryptosystem.",
+    disclosure: "The real det(B) = 1 shear, dual basis, and basis-coordinate rounding are linear algebra on this teaching slice. Basis-coordinate rounding is not exact Euclidean CVP for skewed bases. Integer unimodular basis changes and finite-field LWE over Z_q are different objects. Gaussian-like hashed error, modulus-q fold shading, and Voronoi distances are a numerical model. The shader's 27-neighbor GPU nearest-site search is a local nearest-site approximation, distinct from the CPU exact CVP solvers in EXP-07-001. This is a 3D teaching slice, not a production LWE cryptosystem.",
     citations: [
       "Regev, O. (2005). On lattices, learning with errors, random linear codes, and cryptography. STOC 2005.",
       "NIST (2024). FIPS 203: Module-Lattice-Based Key-Encapsulation Mechanism Standard (ML-KEM).",

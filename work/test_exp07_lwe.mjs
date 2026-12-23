@@ -14,6 +14,7 @@ import {
   decodeRoundingExact, decodeBabaiExact, decodeExactCvp,
   decodeCvpOracleB0, decodeCvpOracleBoxB0, verifyCvpWithOracleB0,
   classifyF64Disagreement, EXP07_F64_REASON_CODES,
+  classifyF64ExecutionStatus, EXP07_F64_EXECUTION_STATUS_CODES,
   distSqRatToInt, estimateExp07Workload,
 } from "../site/fractals/experiments/entries/exp07_lwe.js";
 import { createPrng } from "../site/fractals/experiments/prng.js";
@@ -620,6 +621,124 @@ function rehash(rep) {
     const pyRes = spawnSync("python3", [pyScript], { cwd: root, encoding: "utf8" });
     eq(pyRes.status, 0, "Python cross-check exited non-zero: " + pyRes.stderr + pyRes.stdout);
     ok(pyRes.stdout.includes("PASS test_exp07_cross_check.py"), "Python cross-check reported PASS");
+  }
+}
+
+
+// ------------------------------------------------------------ P2-07f: B24 strict canonical sigma grid, N03 execution status, S01 shader
+{
+  // B24: strict canonical 6-decimal validation (no tolerance)
+  const b24Cases = [
+    [0.15, true],
+    [0.000001, true],
+    [0.0000005, false],
+    [1e-16, false],
+    [0.1500000000000001, false],
+    [0.1 + 0.2, false],
+  ];
+  for (const [v, accept] of b24Cases) {
+    eq(isExactSixDecimalGrid(v), accept, "B24 strict grid isExactSixDecimalGrid(" + v + ") === " + accept);
+    const sv = validateExperimentRecipe({
+      experimentSchemaVersion: 1,
+      experimentId: "EXP-07-001",
+      sweep: [{ name: "sigma", values: [v] }],
+    });
+    eq(sv.ok, accept, "B24 strict grid recipe sigma=" + v + " accepted=" + accept);
+    let threw = false;
+    try { ratFromDecimal(v); } catch (_) { threw = true; }
+    eq(threw, !accept, "B24 strict grid ratFromDecimal(" + v + ") throws=" + !accept);
+  }
+
+  // N03: execution status is independent of output disagreement
+  const matchLimit = classifyF64Disagreement({ v: [1, 2], failureReason: "REDUCTION_ITERATION_LIMIT" }, [1n, 2n]);
+  eq(matchLimit.disagree, 0, "N03 REDUCTION_ITERATION_LIMIT with matching output: outputDisagrees=false");
+  eq(matchLimit.reason, "NONE", "N03 REDUCTION_ITERATION_LIMIT with matching output: disagreement reason NONE");
+  eq(matchLimit.executionStatus, "REDUCTION_ITERATION_LIMIT", "N03 REDUCTION_ITERATION_LIMIT preserved as executionStatus");
+  const matchGs = classifyF64Disagreement({ v: [1, 2], failureReason: "GRAM_SCHMIDT_BREAKDOWN" }, [1n, 2n]);
+  eq(matchGs.disagree, 0, "N03 GRAM_SCHMIDT_BREAKDOWN with matching output: outputDisagrees=false");
+  eq(matchGs.executionStatus, "GRAM_SCHMIDT_BREAKDOWN", "N03 GRAM_SCHMIDT_BREAKDOWN preserved as executionStatus");
+  eq(classifyF64ExecutionStatus({ v: [1, 2], failureReason: null }), "NONE", "N03 clean execution -> NONE");
+  eq(classifyF64ExecutionStatus({ v: null, failureReason: "SINGULAR_F64_INVERSION" }), "SINGULAR_F64_INVERSION", "N03 singular inversion status");
+  eq(classifyF64ExecutionStatus({ v: [1.25, 2], failureReason: null }), "NONINTEGER_OUTPUT", "N03 noninteger output status");
+  eq(classifyF64ExecutionStatus({ v: [1e20, 2], failureReason: null }), "UNSAFE_INTEGER_OUTPUT", "N03 unsafe integer output status");
+  eq(EXP07_F64_EXECUTION_STATUS_CODES.length, 6, "N03 six execution status codes");
+
+  const clean = await runExperiment(createDefaultRecipe("EXP-07-001"));
+  for (const s of clean.results) {
+    eq(s.roundingF64ExecutionStatus, "NONE", "N03 default recipe rounding execution NONE");
+    eq(s.babaiF64ExecutionStatus, "NONE", "N03 default recipe babai execution NONE");
+    eq(s.reducedBabaiF64ExecutionStatus, "NONE", "N03 default recipe reducedBabai execution NONE");
+  }
+  eq(clean.summary.pooledDescriptive.decoders.rounding.f64ExecutionStatusCounts && Object.keys(clean.summary.pooledDescriptive.decoders.rounding.f64ExecutionStatusCounts).length, 0,
+    "N03 default pooled f64ExecutionStatusCounts empty");
+
+  const hs = await runExperiment({
+    experimentSchemaVersion: 1,
+    experimentId: "EXP-07-001",
+    seed: 42,
+    replicates: 4,
+    sweep: [{ name: "skew", values: [16, 24] }, { name: "sigma", values: [0.2] }],
+    parameters: { dim: 3, noiseDistribution: "gaussian", plantedBound: 2, baseLattice: "sheared" },
+  });
+  ok(verifyExperimentReportIntegrity(hs).ok, "N03 high-skew report passes integrity verification");
+  let execFailures = 0;
+  for (const s of hs.results) {
+    for (const k of ["rounding", "babai", "reducedBabai"]) {
+      const st = s[k + "F64ExecutionStatus"];
+      ok(EXP07_F64_EXECUTION_STATUS_CODES.includes(st), "N03 valid " + k + "F64ExecutionStatus " + st);
+      if (st !== "NONE") execFailures++;
+    }
+  }
+  ok(execFailures > 0, "N03 high-skew run records Float64 execution failures");
+  for (const cell of hs.summary.stratified) {
+    const rows = hs.results.filter((s) => s.skew === cell.skew && s.sigma === cell.sigma);
+    for (const k of ["rounding", "babai", "reducedBabai"]) {
+      const exp = {};
+      for (const s of rows) {
+        const st = s[k + "F64ExecutionStatus"];
+        if (st !== "NONE") exp[st] = (exp[st] || 0) + 1;
+      }
+      eq(JSON.stringify(cell.decoders[k].f64ExecutionStatusCounts), JSON.stringify(Object.fromEntries(Object.keys(exp).sort().map((x) => [x, exp[x]]))),
+        "N03 cell " + cell.key + " " + k + " f64ExecutionStatusCounts match samples");
+    }
+  }
+  const tampered = clone(hs);
+  tampered.results[0].reducedBabaiF64ExecutionStatus = tampered.results[0].reducedBabaiF64ExecutionStatus === "NONE" ? "REDUCTION_ITERATION_LIMIT" : "NONE";
+  rehash(tampered);
+  ok(codes(verifyExperimentReportIntegrity(tampered)).includes("SAMPLE_INCONSISTENT"),
+    "N03 fault injection: tampered reducedBabaiF64ExecutionStatus rejected");
+
+  // S01: Entry 07 shader strict cubic fast path + corrected second-nearest distance
+  const shaderSrc = readFileSync(join(resolve(new URL("..", import.meta.url).pathname), "site", "fractals", "lwe-lattice-horizon", "lwe.js"), "utf8");
+  ok(shaderSrc.includes("if (uSigma == 0.0 && uSkew == 0.0) {"), "S01 strict cubic fast path guard uSigma == 0.0 && uSkew == 0.0");
+  ok(!/uSigma\s*<\s*0\.005\s*&&\s*uSkew\s*<\s*0\.05/.test(shaderSrc), "S01 loose fast path guard removed");
+  ok(shaderSrc.includes("d2 = LAT_A * sqrt(max(0.0, dSq + 1.0 - 2.0 * fMax));"), "S01 corrected second-nearest distance formula");
+  ok(!shaderSrc.includes("d2 = (1.0 - max(max(f.x, f.y), f.z)) * LAT_A;"), "S01 old Chebyshev-style d2 removed");
+  ok(/if \(eMag > 0\.42\) \{\s*eAmb \*= \(0\.42 \/ eMag\);\s*eMag = 0\.42;\s*\}/.test(shaderSrc), "S02 eMag set to 0.42 after radial clamp");
+  // Distances in lattice units (LAT_A = 1); the shader multiplies both by LAT_A.
+  const f = [0.45, 0.45, 0];
+  const fMax = Math.max(...f);
+  const dSq = f[0] * f[0] + f[1] * f[1] + f[2] * f[2];
+  const d1 = Math.sqrt(dSq);
+  const d2 = Math.sqrt(Math.max(0, dSq + 1 - 2 * fMax));
+  near(d1, 0.636396, 5e-7, "S01 counterexample d1");
+  near(d2, 0.710634, 5e-7, "S01 counterexample d2");
+  near(d2 - d1, 0.074237, 5e-7, "S01 counterexample positive Voronoi gap");
+  ok(d2 - d1 > 0, "S01 Voronoi gap positive (old formula gave d2 = 1.0725, gap 0.4361)");
+  // Brute-force check of the cubic second-nearest distance for several fractional offsets
+  const prngS = createPrng(4242);
+  for (let t = 0; t < 20; t++) {
+    const u = [0, 1, 2].map(() => prngS.nextInt(1000) / 1000 - 0.5);
+    const fa = u.map(Math.abs);
+    const ds = fa.reduce((a, b) => a + b * b, 0);
+    const fm = Math.max(...fa);
+    const formula = Math.sqrt(Math.max(0, ds + 1 - 2 * fm));
+    const dists = [];
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (let c = -2; c <= 2; c++) {
+      dists.push(Math.hypot(u[0] - a, u[1] - b, u[2] - c));
+    }
+    dists.sort((x, y) => x - y);
+    near(formula, dists[1], 1e-12, "S01 formula equals brute-force second-nearest cubic distance trial " + t);
   }
 }
 

@@ -34,7 +34,6 @@ export const EXP07_IMPLEMENTATION_VERSION = "1.0.0";
 export const EXP07_ESTIMATED_BYTES_PER_SAMPLE = 1280;
 export const EXP07_MAX_SAMPLES_PREFLIGHT = 20000;
 export const EXP07_SIGMA_GRID_SCALE = 1000000;
-export const EXP07_SIGMA_GRID_TOL = 1e-9;
 
 export const EXP07_F64_REASON_CODES = Object.freeze([
   "NONE",
@@ -75,6 +74,7 @@ export const EXP07_METRIC_SCHEMA = Object.freeze({
     "roundingCvpFail", "babaiCvpFail", "reducedBabaiCvpFail", "exactCvpCvpFail",
     "roundingF64Disagree", "babaiF64Disagree", "reducedBabaiF64Disagree", "anyF64Disagree",
     "roundingF64Reason", "babaiF64Reason", "reducedBabaiF64Reason",
+    "roundingF64ExecutionStatus", "babaiF64ExecutionStatus", "reducedBabaiF64ExecutionStatus",
     "disagreeRoundingVsBabai", "disagreeBabaiVsReduced", "disagreeReducedVsCvp",
     "cvpNodesVisited",
   ]),
@@ -232,15 +232,15 @@ export function ratSqrtToNumber(r) {
   return Math.sqrt(scaled) * Math.pow(2, halfShift);
 }
 
-/* Strict 6-decimal grid check (B24): accepts only finite numbers representable on
- * the 1e-6 integer grid (e.g. 0, 0.000001, 0.15, 0.35, 1.234567, 2) and rejects
- * sub-resolution values like 0.0000001 or half-step 0.0000005.
+/* Strict canonical 6-decimal grid check (B24): x must be a finite Float64 that is
+ * EXACTLY equal to k / 1e6 for a safe integer k (e.g. 0, 0.000001, 0.15, 0.35,
+ * 1.234567, 2). No tolerance: 1e-16, 0.0000005, 0.1500000000000001, and 0.1 + 0.2
+ * are rejected because they are not the canonical 6-decimal Float64 value.
  */
 export function isExactSixDecimalGrid(x) {
   if (typeof x !== "number" || !Number.isFinite(x)) return false;
-  const scaled = x * EXP07_SIGMA_GRID_SCALE;
-  const rounded = Math.round(scaled);
-  return Math.abs(scaled - rounded) <= EXP07_SIGMA_GRID_TOL;
+  const k = Math.round(x * EXP07_SIGMA_GRID_SCALE);
+  return Number.isSafeInteger(k) && x === k / EXP07_SIGMA_GRID_SCALE;
 }
 
 /* Convert a strict 6-decimal parameter (e.g. sigma in [0, 2]) to an exact rational.
@@ -960,31 +960,66 @@ function reduceBasisF64(Bf64) {
   return { B: R, hitIterLimit: k < d && !gsBreakdown, gsBreakdown };
 }
 
+/* N03: Float64 computational status, independent of whether the decoded output
+ * disagrees with cpu-exact. Pipeline failures recorded by the Float64 decoders
+ * (SINGULAR_F64_INVERSION, GRAM_SCHMIDT_BREAKDOWN, REDUCTION_ITERATION_LIMIT) are
+ * kept even when the decoded vector happens to equal the exact result. Output
+ * validity failures (NONINTEGER_OUTPUT, UNSAFE_INTEGER_OUTPUT) are derived from
+ * the decoded Float64 vector itself.
+ */
+export function classifyF64ExecutionStatus(res) {
+  const pre = res && res.failureReason ? res.failureReason : null;
+  if (pre && pre !== "NONE") return pre;
+  const v = res && res.v;
+  if (!Array.isArray(v)) return "NONINTEGER_OUTPUT";
+  for (let i = 0; i < v.length; i++) {
+    const x = v[i];
+    if (typeof x !== "number" || !Number.isFinite(x)) return "NONINTEGER_OUTPUT";
+  }
+  for (let i = 0; i < v.length; i++) {
+    if (!Number.isSafeInteger(Math.round(v[i]))) return "UNSAFE_INTEGER_OUTPUT";
+  }
+  for (let i = 0; i < v.length; i++) {
+    if (Math.abs(v[i] - Math.round(v[i])) > 1e-6) return "NONINTEGER_OUTPUT";
+  }
+  return "NONE";
+}
+
+export const EXP07_F64_EXECUTION_STATUS_CODES = Object.freeze([
+  "NONE",
+  "SINGULAR_F64_INVERSION",
+  "GRAM_SCHMIDT_BREAKDOWN",
+  "REDUCTION_ITERATION_LIMIT",
+  "NONINTEGER_OUTPUT",
+  "UNSAFE_INTEGER_OUTPUT",
+]);
+
 export function classifyF64Disagreement(res, vExact) {
   const vf64 = res && res.v;
   const preReason = res && res.failureReason ? res.failureReason : null;
+  const executionStatus = classifyF64ExecutionStatus(res);
   if (!Array.isArray(vf64) || vf64.length !== vExact.length) {
-    return { disagree: 1, reason: preReason || "NONINTEGER_OUTPUT" };
+    return { disagree: 1, executionStatus, reason: preReason || "NONINTEGER_OUTPUT" };
   }
   for (let i = 0; i < vExact.length; i++) {
     const x = vf64[i];
     if (typeof x !== "number" || !Number.isFinite(x)) {
-      return { disagree: 1, reason: preReason || "NONINTEGER_OUTPUT" };
+      return { disagree: 1, executionStatus, reason: preReason || "NONINTEGER_OUTPUT" };
     }
     const rounded = Math.round(x);
     if (!Number.isSafeInteger(rounded)) {
-      return { disagree: 1, reason: "UNSAFE_INTEGER_OUTPUT" };
+      return { disagree: 1, executionStatus, reason: "UNSAFE_INTEGER_OUTPUT" };
     }
     if (Math.abs(x - rounded) > 1e-6) {
-      return { disagree: 1, reason: "NONINTEGER_OUTPUT" };
+      return { disagree: 1, executionStatus, reason: "NONINTEGER_OUTPUT" };
     }
   }
   for (let i = 0; i < vExact.length; i++) {
     if (BigInt(Math.round(vf64[i])) !== vExact[i]) {
-      return { disagree: 1, reason: preReason || "DIFFERENT_LATTICE_POINT" };
+      return { disagree: 1, executionStatus, reason: preReason || "DIFFERENT_LATTICE_POINT" };
     }
   }
-  return { disagree: 0, reason: "NONE" };
+  return { disagree: 0, executionStatus, reason: "NONE" };
 }
 
 // ------------------------------------------------------------ Sample Execution & Verification
@@ -1176,6 +1211,9 @@ export function executeExp07Sample(ctx) {
     roundingF64Reason: f64R.reason,
     babaiF64Reason: f64B.reason,
     reducedBabaiF64Reason: f64RB.reason,
+    roundingF64ExecutionStatus: f64R.executionStatus,
+    babaiF64ExecutionStatus: f64B.executionStatus,
+    reducedBabaiF64ExecutionStatus: f64RB.executionStatus,
     disagreeRoundingVsBabai,
     disagreeBabaiVsReduced,
     disagreeReducedVsCvp,
@@ -1211,6 +1249,17 @@ function approxRatioSummary(samples, key) {
   };
 }
 
+function countF64ExecutionStatus(samples, statusKey) {
+  const counts = {};
+  for (let i = 0; i < samples.length; i++) {
+    const st = samples[i][statusKey];
+    if (typeof st === "string" && st !== "NONE") counts[st] = (counts[st] || 0) + 1;
+  }
+  const ordered = {};
+  for (const k of Object.keys(counts).sort()) ordered[k] = counts[k];
+  return ordered;
+}
+
 function countF64Reasons(samples, reasonKey) {
   const counts = {};
   for (let i = 0; i < samples.length; i++) {
@@ -1225,7 +1274,7 @@ function countF64Reasons(samples, reasonKey) {
   return ordered;
 }
 
-function cellDecoderSummaryBlock(samples, plantedKey, cvpKey, f64Key, f64ReasonKey, approxKey) {
+function cellDecoderSummaryBlock(samples, plantedKey, cvpKey, f64Key, f64ReasonKey, approxKey, f64StatusKey) {
   const n = samples.length;
   let pf = 0;
   let cf = 0;
@@ -1251,6 +1300,7 @@ function cellDecoderSummaryBlock(samples, plantedKey, cvpKey, f64Key, f64ReasonK
     out.f64DisagreeRate = n > 0 ? f64 / n : 0;
     out.f64DisagreeWilson95 = { low: fWi.low, high: fWi.high };
     out.f64ReasonCounts = countF64Reasons(samples, f64ReasonKey);
+    out.f64ExecutionStatusCounts = countF64ExecutionStatus(samples, f64StatusKey);
   }
   if (approxKey) {
     out.approxRatio = approxRatioSummary(samples, approxKey);
@@ -1258,7 +1308,7 @@ function cellDecoderSummaryBlock(samples, plantedKey, cvpKey, f64Key, f64ReasonK
   return out;
 }
 
-function descriptiveDecoderBlock(samples, plantedKey, cvpKey, f64Key, f64ReasonKey) {
+function descriptiveDecoderBlock(samples, plantedKey, cvpKey, f64Key, f64ReasonKey, f64StatusKey) {
   const n = samples.length;
   let pf = 0;
   let cf = 0;
@@ -1278,6 +1328,7 @@ function descriptiveDecoderBlock(samples, plantedKey, cvpKey, f64Key, f64ReasonK
     out.f64DisagreeCount = f64;
     out.f64DisagreeRate = n > 0 ? f64 / n : 0;
     out.f64ReasonCounts = countF64Reasons(samples, f64ReasonKey);
+    out.f64ExecutionStatusCounts = countF64ExecutionStatus(samples, f64StatusKey);
   }
   return out;
 }
@@ -1386,15 +1437,15 @@ function buildStratifiedCells(samples) {
       decoders: {
         rounding: cellDecoderSummaryBlock(
           rows, "roundingPlantedFail", "roundingCvpFail",
-          "roundingF64Disagree", "roundingF64Reason", "roundingApproxRatio"
+          "roundingF64Disagree", "roundingF64Reason", "roundingApproxRatio", "roundingF64ExecutionStatus"
         ),
         babai: cellDecoderSummaryBlock(
           rows, "babaiPlantedFail", "babaiCvpFail",
-          "babaiF64Disagree", "babaiF64Reason", "babaiApproxRatio"
+          "babaiF64Disagree", "babaiF64Reason", "babaiApproxRatio", "babaiF64ExecutionStatus"
         ),
         reducedBabai: cellDecoderSummaryBlock(
           rows, "reducedBabaiPlantedFail", "reducedBabaiCvpFail",
-          "reducedBabaiF64Disagree", "reducedBabaiF64Reason", "reducedBabaiApproxRatio"
+          "reducedBabaiF64Disagree", "reducedBabaiF64Reason", "reducedBabaiApproxRatio", "reducedBabaiF64ExecutionStatus"
         ),
         exactCvp: cellDecoderSummaryBlock(
           rows, "exactCvpPlantedFail", "exactCvpCvpFail",
@@ -1476,15 +1527,15 @@ export function summarizeExp07(samples, _recipe) {
       decoders: {
         rounding: descriptiveDecoderBlock(
           samples, "roundingPlantedFail", "roundingCvpFail",
-          "roundingF64Disagree", "roundingF64Reason"
+          "roundingF64Disagree", "roundingF64Reason", "roundingF64ExecutionStatus"
         ),
         babai: descriptiveDecoderBlock(
           samples, "babaiPlantedFail", "babaiCvpFail",
-          "babaiF64Disagree", "babaiF64Reason"
+          "babaiF64Disagree", "babaiF64Reason", "babaiF64ExecutionStatus"
         ),
         reducedBabai: descriptiveDecoderBlock(
           samples, "reducedBabaiPlantedFail", "reducedBabaiCvpFail",
-          "reducedBabaiF64Disagree", "reducedBabaiF64Reason"
+          "reducedBabaiF64Disagree", "reducedBabaiF64Reason", "reducedBabaiF64ExecutionStatus"
         ),
         exactCvp: descriptiveDecoderBlock(
           samples, "exactCvpPlantedFail", "exactCvpCvpFail",

@@ -185,18 +185,26 @@ HitInfo evalLattice(vec3 p) {
   float dNode = 1e6;
   float bestErr = 0.0;
 
-  if (uSigma < 0.005 && uSkew < 0.05) {
-    // Fast exact O(1) path for Clean Rhythm (sigma = 0, cubic basis): zero perturbation
+  if (uSigma == 0.0 && uSkew == 0.0) {
+    // Fast exact O(1) path for Clean Rhythm (sigma = 0, cubic basis B = I): zero perturbation.
+    // Nearest site is the rounded cell; the second-nearest site is reached by stepping one
+    // lattice unit along the axis where the fractional offset f is largest:
+    //   d2 = LAT_A * sqrt(|f|^2 + 1 - 2 * max(f)).
     vec3 q = LAT_A * (gB * zNear);
     vec3 v = pL - q;
     float dist = length(v);
     d1 = dist;
     vec3 f = abs(u - zNear);
-    d2 = (1.0 - max(max(f.x, f.y), f.z)) * LAT_A;
+    float fMax = max(max(f.x, f.y), f.z);
+    float dSq = dot(f, f);
+    d1 = LAT_A * sqrt(dSq);
+    d2 = LAT_A * sqrt(max(0.0, dSq + 1.0 - 2.0 * fMax));
     dNode = sdOctahedron(v, 0.21);
     bestErr = 0.0;
   } else {
-    // 3x3x3 integer neighborhood around zNear = round(B^-1 * pL / LAT_A).
+    // 3x3x3 integer neighborhood (27 neighbors) around zNear = round(B^-1 * pL / LAT_A).
+    // This GPU search is a local nearest-site approximation, distinct from the CPU exact
+    // CVP solvers in EXP-07-001.
     // Each site sits at y = LAT_A * (B * z + eAmb) with isotropic bounded ambient error
     // ||eAmb||_2 <= 0.42. At max skew (1.8), max |(B^-1 * eAmb)_i| <= 0.96, so stepping
     // dx,dy,dz in {-1, 0, 1} eliminates cell-boundary popping for d1 and Voronoi d2.
@@ -210,7 +218,10 @@ HitInfo evalLattice(vec3 p) {
           vec3 eRaw = lweGauss3(z);
           vec3 eAmb = eRaw * (0.36 * uSigma);
           float eMag = length(eAmb);
-          if (eMag > 0.42) eAmb *= (0.42 / eMag);
+          if (eMag > 0.42) {
+            eAmb *= (0.42 / eMag);
+            eMag = 0.42;
+          }
           vec3 q = LAT_A * (qxy + gB[2] * float(iz) + eAmb);
           vec3 v = pL - q;
           float dist = length(v);

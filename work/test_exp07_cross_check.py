@@ -497,6 +497,15 @@ def describe_noise_python(sigma, noise_dist):
     return sd, [-b, b]
 
 
+VALID_F64_EXECUTION_STATUSES = {
+    "NONE",
+    "SINGULAR_F64_INVERSION",
+    "GRAM_SCHMIDT_BREAKDOWN",
+    "REDUCTION_ITERATION_LIMIT",
+    "NONINTEGER_OUTPUT",
+    "UNSAFE_INTEGER_OUTPUT",
+}
+
 VALID_F64_REASONS = {
     "NONE",
     "SINGULAR_F64_INVERSION",
@@ -673,6 +682,15 @@ def verify_recipe_against_python(recipe, label, tmpdir, check_exports=True):
         ok(s["roundingF64Reason"] in VALID_F64_REASONS, f"{label}[{s['sampleIndex']}]: roundingF64Reason valid")
         ok(s["babaiF64Reason"] in VALID_F64_REASONS, f"{label}[{s['sampleIndex']}]: babaiF64Reason valid")
         ok(s["reducedBabaiF64Reason"] in VALID_F64_REASONS, f"{label}[{s['sampleIndex']}]: reducedBabaiF64Reason valid")
+        # N03: execution status independent of output disagreement; NONE status implies NONE reason
+        for dk in ("rounding", "babai", "reducedBabai"):
+            st = s[dk + "F64ExecutionStatus"]
+            ok(st in VALID_F64_EXECUTION_STATUSES, f"{label}[{s['sampleIndex']}]: {dk}F64ExecutionStatus valid")
+            if st == "NONE":
+                ok(s[dk + "F64Reason"] in ("NONE", "DIFFERENT_LATTICE_POINT"),
+                   f"{label}[{s['sampleIndex']}]: {dk} clean execution only disagrees via DIFFERENT_LATTICE_POINT")
+            if s[dk + "F64Disagree"] == 0:
+                eq(s[dk + "F64Reason"], "NONE", f"{label}[{s['sampleIndex']}]: {dk} agreement implies reason NONE")
 
         r_pf = 0 if v_round == v_planted else 1
         b_pf = 0 if v_babai == v_planted else 1
@@ -711,6 +729,27 @@ def verify_recipe_against_python(recipe, label, tmpdir, check_exports=True):
         np_dis = numpy_f64_rounding_disagrees(B, y, v_round)
         if np_dis is not None:
             counts["np_f64_r"] += np_dis
+
+    # N03: f64ExecutionStatusCounts recomputed independently per cell and pooled
+    for dec_name in ("rounding", "babai", "reducedBabai"):
+        pooled_exp = {}
+        for smp in samples:
+            st = smp[dec_name + "F64ExecutionStatus"]
+            if st != "NONE":
+                pooled_exp[st] = pooled_exp.get(st, 0) + 1
+        eq(report["summary"]["pooledDescriptive"]["decoders"][dec_name]["f64ExecutionStatusCounts"], pooled_exp,
+           f"{label}: pooled {dec_name} f64ExecutionStatusCounts")
+        for cell in report["summary"]["stratified"]:
+            rows_c = [smp for smp in samples if smp["dim"] == cell["dim"] and smp["baseLattice"] == cell["baseLattice"]
+                      and smp["noiseDistribution"] == cell["noiseDistribution"] and smp["skew"] == cell["skew"]
+                      and smp["sigma"] == cell["sigma"]]
+            exp_c = {}
+            for smp in rows_c:
+                st = smp[dec_name + "F64ExecutionStatus"]
+                if st != "NONE":
+                    exp_c[st] = exp_c.get(st, 0) + 1
+            eq(cell["decoders"][dec_name]["f64ExecutionStatusCounts"], exp_c,
+               f"{label}[{cell['key']}]: {dec_name} f64ExecutionStatusCounts")
 
     # B22 renamed invariants
     inv = report["summary"]["invariants"]
@@ -848,10 +887,37 @@ def verify_exact_voronoi_ties():
         eq(row["oraTies"], 1 << d, f"Node tie-dim{d}: oracle tieCount == 2^{d}")
 
 
+def verify_strict_sigma_grid(tmpdir):
+    """B24 strict canonical 6-decimal sigma grid: CLI must accept/reject the 6 counterexamples."""
+    cases = [
+        ("0.15", True),
+        ("0.000001", True),
+        ("0.0000005", False),
+        ("1e-16", False),
+        ("0.1500000000000001", False),
+        (repr(0.1 + 0.2), False),
+    ]
+    for lit, accept in cases:
+        rec = Path(tmpdir) / "b24-recipe.json"
+        rec.write_text(
+            '{"experimentSchemaVersion": 1, "experimentId": "EXP-07-001", "backend": "cpu-exact", '
+            '"precision": "exact", "seed": 1, "replicates": 1, "sweep": [{"name": "sigma", "values": [' + lit + ']}], '
+            '"parameters": {"dim": 2, "noiseDistribution": "gaussian", "plantedBound": 1, "baseLattice": "cubic"}}',
+            encoding="utf-8",
+        )
+        out = Path(tmpdir) / "b24-report.json"
+        r = run_cli(["experiment", "run", "--recipe", str(rec), "--out", str(out)])
+        if accept:
+            eq(r.returncode, 0, f"B24 strict grid: sigma {lit} accepted by CLI")
+        else:
+            ok(r.returncode != 0 and "6-decimal" in (r.stderr + r.stdout), f"B24 strict grid: sigma {lit} rejected by CLI")
+
+
 def main():
     verify_exact_voronoi_ties()
 
     with tempfile.TemporaryDirectory(prefix="exp07-xcheck-") as tmpdir:
+        verify_strict_sigma_grid(tmpdir)
         # 1. Reference 2D Gauss recipe (48 samples, cubic, gaussian)
         ref_recipe = json.loads(FIXTURE.read_text(encoding="utf-8"))
         rep2d, _ = verify_recipe_against_python(ref_recipe, "ref-2d", tmpdir, check_exports=True)
@@ -960,7 +1026,7 @@ def main():
         print(
             f"PASS test_exp07_cross_check.py: {total_samples} samples across 5 recipes "
             f"(2D Gauss, 3D LLL sheared, 4D LLL sheared + B0 oracle, 3D uniform + near-zero sigma, max-skew=24 F64) "
-            f"+ 2D/3D/4D exact Voronoi ties, {checks} independent Python"
+            f"+ 2D/3D/4D exact Voronoi ties + B24 strict sigma grid, {checks} independent Python"
             f"{'+NumPy' if HAS_NUMPY else ''} assertions passed"
         )
 

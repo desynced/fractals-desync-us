@@ -184,7 +184,7 @@ export const fractals = [
     track: "pqzk",
     slug: "lwe-lattice-horizon",
     title: "LWE Lattice Horizon",
-    subtitle: "3D lattice projection of y = B*z + e with a modulus-q fold, Babai vs nearest-site overlay, and a Primal / Dual Fourier crossfade",
+    subtitle: "3D lattice projection of y = B*z + e with a modulus-q fold, basis-coordinate rounding vs nearest-site overlay, and a Primal / Dual Fourier crossfade",
     year: 2026,
     author: "Joseph Ball",
     family: "3D Post-Quantum / LWE Lattice",
@@ -195,7 +195,7 @@ export const fractals = [
       "Inject hashed error (sigma) to dissolve crystalline periodicity into structured noise, " +
       "shear the unimodular basis (det B = 1) from Good to Bad Basis, tune the modulus q fold, and crossfade continuously " +
       "between Primal lattice space and Dual / Fourier space. Raymarch steps use the Frobenius bound ||B||_2 <= ||B||_F. " +
-      "Babai-style lattice-coordinate rounding is not exact Euclidean CVP on a skewed basis. The live shear has real det(B) = 1, " +
+      "Basis-coordinate rounding is not exact Euclidean CVP on a skewed basis. The live shear has real det(B) = 1, " +
       "distinct from an integer unimodular basis change and from finite-field LWE over Z_q.",
     thumbnail: "/fractals/lwe-lattice-horizon/thumb.webp",
     thumbnailFallback: "/fractals/lwe-lattice-horizon/thumb.png",

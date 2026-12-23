@@ -25,6 +25,9 @@ import {
   isSubResolutionTiming,
   formatFrameMsUi,
   formatFrameMsLatex,
+  resolveTimingValue,
+  QUANTILE_METHOD,
+  FRAME_CLOCK_SOURCE,
 } from "../site/fractals/benchmarks.js";
 
 // 1. Recipe schema & presets validation
@@ -417,4 +420,73 @@ console.log("PASS test_benchmarks.mjs: presets, P50/P95/P99, timer query telemet
   assert.ok(mixedTex.includes("Entry 03 P95 (< timer res)"), "PGFPlots omits censored P95");
   assert.ok(!mixedTex.includes("(1,0.005)"), "PGFPlots must not plot censored 0.005 ms point");
   assert.ok(mixedTex.includes("(2,0.500)"), "PGFPlots still plots resolvable Entry 04 median");
+}
+
+// 12. P0 timing provenance: quantileMethod, clockSource, rawSamples, and resolved-vs-raw censoring
+{
+  assert.equal(QUANTILE_METHOD, "linear-interpolation-r7");
+  assert.equal(FRAME_CLOCK_SOURCE, "performance.now");
+
+  const obs = [0.2, 0.0, 0.1, 0.0];
+  const st = computeTimingStats(obs);
+  assert.equal(st.quantileMethod, QUANTILE_METHOD);
+  assert.deepEqual(st.rawSamples, obs, "rawSamples preserves observed order without sorting");
+
+  const unm = resolveTimingValue(null, 0.1, 0.04);
+  assert.deepEqual(unm, { resolvedMs: null, censored: false, status: "UNMEASURED" });
+  const cens = resolveTimingValue(0.005, 0.1, 0.04);
+  assert.deepEqual(cens, { resolvedMs: null, censored: true, status: "BELOW_TIMER_RESOLUTION" });
+  const okVal = resolveTimingValue(0.25, 0.1, 0.04);
+  assert.deepEqual(okVal, { resolvedMs: 0.25, censored: false, status: "OK" });
+
+  const mixed = Array(19).fill(0).concat([0.1]);
+  const resMs = 0.1;
+  const rep = await runBenchmarkSuite({
+    preset: "quick",
+    cpuIters: 64,
+    frameClockResMs: resMs,
+    recipes: [BENCHMARK_RECIPES[0], BENCHMARK_RECIPES[1]],
+    envOverride: { gl: {}, canvas: null, extTimer: {}, floatFboSupported: true, renderer: "Mock-P0", vendor: "Test" },
+    gpuRunner: async (_env, recipe) => ({
+      executed: true,
+      timingSource: "EXT_disjoint_timer_query_webgl2",
+      gpuTimerSupported: true,
+      timerExtensionAvailable: true,
+      usedFrameClockFallback: false,
+      floatReadbackSupported: true,
+      gridSize: 128,
+      sampleCount: 20,
+      renderedPixels: 16384,
+      numericallySampledPixels: 256,
+      channelsVerified: 1,
+      cpuSubmissionStats: computeTimingStats(mixed),
+      gpuExecutionStats: computeTimingStats([0.04, 0.05, 0.04]),
+      endToEndFrameStats: recipe.entry === "03" ? computeTimingStats(mixed) : computeTimingStats([0.4, 0.5, 0.6]),
+      validTimerQueries: 20,
+      disjointQueries: 0,
+      unavailableQueries: 0,
+      maxResidual: recipe.tolResidual * 0.1,
+      nanInfCount: 0,
+    }),
+  });
+  assert.equal(rep.hardware.clockSource, FRAME_CLOCK_SOURCE);
+  assert.equal(rep.hardware.quantileMethod, QUANTILE_METHOD);
+  assert.equal(rep.hardware.clockResolutionMethod, "explicit-override");
+
+  const r0 = rep.results[0];
+  assert.equal(r0.resolvedMedianFrameMs, null, "censored median resolves to null");
+  assert.equal(r0.resolvedP95FrameMs, null, "censored interpolated P95 (0.005 ms) resolves to null");
+  assert.equal(r0.resolvedP99FrameMs, null, "censored interpolated P99 resolves to null");
+  assert.ok(r0.p95FrameMs > 0 && r0.p95FrameMs < resMs, "raw interpolated P95 preserved in JSON");
+  assert.equal(r0.frameClockTimingQuality.medianStatus, "BELOW_TIMER_RESOLUTION");
+  assert.equal(r0.frameClockTimingQuality.p95Status, "BELOW_TIMER_RESOLUTION");
+  assert.equal(r0.frameClockTimingQuality.quantileMethod, QUANTILE_METHOD);
+  assert.equal(r0.frameClockTimingQuality.clockSource, FRAME_CLOCK_SOURCE);
+  assert.equal(r0.rawSamples.endToEndFrameMs.length, 20);
+  assert.equal(r0.rawSamples.gpuQueryMs.length, 3);
+
+  const r1 = rep.results[1];
+  assert.equal(r1.resolvedMedianFrameMs, 0.5, "resolvable median stays numeric");
+  assert.equal(r1.frameClockTimingQuality.medianStatus, "OK");
+  console.log("PASS P0 timing provenance: quantileMethod, clockSource, rawSamples, resolved-vs-raw censoring verified");
 }

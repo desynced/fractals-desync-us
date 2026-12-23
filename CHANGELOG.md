@@ -2,6 +2,9 @@
 
 ## [1.3.1] - 2026-12-22
 
+- Concept DOI: `10.5281/zenodo.25496500`
+- Version DOI: `10.5281/zenodo.25551215` (`https://doi.org/10.5281/zenodo.25551215`)
+
 WebGL2 lifecycle hardening, sub-resolution timing censoring, and provenance metadata consistency patch on top of v1.3.0.
 
 - WebGL2 context teardown and recovery (P30): audited every WebGL2 context across `site/fractals/invariants.js`, `site/fractals/gpu-verify.js`, `site/fractals/benchmarks.js`, `site/benchmarks.js`, `site/fractals/engine.js`, `site/fractals/a11y.js`, `site/app.js`, and all 14 entry renderers. Added explicit `try ... finally` GPU resource deletion, safe `WEBGL_lose_context?.loseContext()` release (guarded by `!gl.isContextLost()`), canvas backing-store zeroing, `pagehide` / `AbortSignal` cleanup, and rAF pause + remount recovery on `webglcontextlost` / `webglcontextrestored`. Added Playwright regression stress test `work/test_webgl_lifecycle.py`.

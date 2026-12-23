@@ -348,6 +348,8 @@ def main():
 
     # P24: Also execute the deployed-artifact acceptance gate against local site/
     subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_deployed_acceptance.py")], check=True)
+    # P30/P0: Also execute the WebGL2 lifecycle, recovery, and context teardown stress suite
+    subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_webgl_lifecycle.py")], check=True)
 
 
 if __name__ == "__main__":

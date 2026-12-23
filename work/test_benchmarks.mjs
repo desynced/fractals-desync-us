@@ -19,6 +19,8 @@ import {
   runCpuBenchmark,
   runBenchmarkSuite,
   buildBenchmarkLatex,
+  summarizeBenchmarkResults,
+  formatBenchmarkSummary,
 } from "../site/fractals/benchmarks.js";
 
 // 1. Recipe schema & presets validation
@@ -91,13 +93,13 @@ const cpuOnlyReport = await runBenchmarkSuite({
   mode: "cpu-only",
   preset: "quick",
   cpuIters: 256,
-  buildMeta: { assetVersion: "v49", commit: "testsha123", branch: "v1.3-scientific-engine" },
+  buildMeta: { assetVersion: "v50", commit: "testsha123", branch: "v1.3-scientific-engine" },
 });
 assert.equal(cpuOnlyReport.schemaVersion, 2);
 assert.equal(cpuOnlyReport.kind, "fractals-hardware-benchmark");
 assert.equal(cpuOnlyReport.workloadScope, "representative-math-kernels");
 assert.equal(cpuOnlyReport.preset, "quick");
-assert.equal(cpuOnlyReport.provenance.assetVersion, "v49");
+assert.equal(cpuOnlyReport.provenance.assetVersion, "v50");
 assert.equal(cpuOnlyReport.provenance.commit, "testsha123");
 assert.equal(cpuOnlyReport.summary.totalRecipes, BENCHMARK_RECIPES.length);
 assert.equal(cpuOnlyReport.summary.failed, 0);
@@ -204,4 +206,103 @@ assert.ok(tex.includes("\\begin{tabular}"));
 assert.ok(tex.includes("Mandelbox Cathedral DE"));
 assert.ok(tex.includes("P99 (ms)"));
 
-console.log("PASS test_benchmarks.mjs: presets, P50/P95/P99, timer query telemetry, CPU_ONLY/ERROR/PASS paths, distinct residuals, LaTeX verified");
+// 9. P25: aggregate completion is separate from GPU verification
+assert.equal(cpuOnlyReport.summary.completed, 5);
+assert.equal(cpuOnlyReport.summary.gpuPassed, 0, "CPU_ONLY rows must not inflate gpuPassed");
+assert.equal(cpuOnlyReport.summary.cpuOnly, 5);
+assert.equal(cpuOnlyReport.summary.gpuFailed, 0);
+assert.equal(cpuOnlyReport.summary.unverified, 0);
+assert.equal(cpuOnlyReport.summary.errors, 0);
+for (const key of ["completed", "gpuPassed", "gpuFailed", "cpuOnly", "unverified", "errors"]) {
+  assert.ok(Object.prototype.hasOwnProperty.call(cpuOnlyReport.summary, key), "summary has " + key);
+}
+assert.equal(errReport.summary.completed, 5);
+assert.equal(errReport.summary.gpuPassed, 0);
+assert.equal(errReport.summary.errors, 5);
+assert.equal(successReport.summary.completed, 5);
+assert.equal(successReport.summary.gpuPassed, 5);
+
+const unverifiedSummary = summarizeBenchmarkResults([
+  { gpuVerificationStatus: "UNVERIFIED", ok: true },
+  { gpuVerificationStatus: "UNVERIFIED", ok: true },
+  { gpuVerificationStatus: "CPU_ONLY", ok: true },
+  { gpuVerificationStatus: "FAIL", ok: false },
+  { gpuVerificationStatus: "PASS", ok: true },
+]);
+assert.deepEqual(
+  {
+    completed: unverifiedSummary.completed,
+    gpuPassed: unverifiedSummary.gpuPassed,
+    gpuFailed: unverifiedSummary.gpuFailed,
+    cpuOnly: unverifiedSummary.cpuOnly,
+    unverified: unverifiedSummary.unverified,
+    errors: unverifiedSummary.errors,
+  },
+  { completed: 5, gpuPassed: 1, gpuFailed: 1, cpuOnly: 1, unverified: 2, errors: 0 },
+);
+
+const allPassText = formatBenchmarkSummary(Object.assign({ preset: "quick", timingSource: "t" }, successReport.summary));
+assert.ok(allPassText.startsWith("5/5 GPU PASS"), allPassText);
+const cpuOnlyText = formatBenchmarkSummary(Object.assign({ preset: "quick", timingSource: "cpu-only" }, cpuOnlyReport.summary));
+assert.equal(cpuOnlyText, "5/5 workloads completed, 0/5 GPU comparisons verified (5 CPU_ONLY) (quick, cpu-only)");
+assert.ok(!/5\/5 (GPU )?PASS/.test(cpuOnlyText), "CPU_ONLY summary must never claim 5/5 PASS");
+const unverifiedText = formatBenchmarkSummary(Object.assign({ preset: "quick", timingSource: "x" }, unverifiedSummary));
+assert.ok(!/5\/5 (GPU )?PASS/.test(unverifiedText), unverifiedText);
+assert.ok(unverifiedText.includes("1/5 GPU comparisons verified"), unverifiedText);
+
+// 10. P26: adaptive CPU calibration
+for (const r of BENCHMARK_RECIPES) {
+  const res = runCpuBenchmark(r, { preset: "quick" });
+  assert.ok(res.batches >= 1, "batches >= 1 for " + r.id);
+  assert.ok(res.elapsedMs > 0, "elapsedMs > 0 for " + r.id);
+  assert.ok(Number.isFinite(res.opsPerSec) && res.opsPerSec > 0, "finite ops/s for " + r.id);
+  assert.equal(res.cpuTimingStatus, "OK");
+  assert.equal(res.totalOps, res.baseOps * res.batches);
+  assert.ok(Number.isFinite(res.checksum), "live checksum returned for " + r.id);
+}
+// Injected frozen clock: elapsed time stays 0, so throughput must be null, not inflated.
+const frozen = runCpuBenchmark(BENCHMARK_RECIPES[0], { cpuIters: 256, now: () => 0, cpuMaxBatches: 64 });
+assert.equal(frozen.elapsedMs, 0);
+assert.equal(frozen.opsPerSec, null);
+assert.equal(frozen.cpuTimingStatus, "BELOW_TIMER_RESOLUTION");
+assert.equal(frozen.batches, 64, "frozen clock runs until the batch cap");
+assert.ok(Number.isFinite(frozen.checksum));
+
+// Coarse clock that only advances after several batches: calibration doubles work.
+let ticks = 0;
+const coarse = runCpuBenchmark(BENCHMARK_RECIPES[1], {
+  cpuIters: 256,
+  now: () => {
+    ticks += 1;
+    return ticks <= 3 ? 0 : 150;
+  },
+});
+assert.ok(coarse.batches > 1, "calibration increased batches: " + coarse.batches);
+
+// Suite rows carry the CPU calibration metadata and null throughput survives JSON.
+const frozenReport = await runBenchmarkSuite({
+  mode: "cpu-only",
+  cpuIters: 256,
+  now: () => 0,
+  cpuMaxBatches: 8,
+});
+for (const row of frozenReport.results) {
+  assert.equal(row.cpuOpsPerSec, null);
+  assert.equal(row.cpuTimingStatus, "BELOW_TIMER_RESOLUTION");
+  assert.equal(row.cpuBatches, 8);
+  assert.equal(row.cpuSamples, row.cpuTotalOps);
+}
+assert.equal(frozenReport.summary.totalCpuOpsPerSec, 0);
+assert.ok(JSON.stringify(frozenReport).includes("\"cpuOpsPerSec\":null"));
+for (const row of cpuOnlyReport.results) {
+  assert.ok(row.cpuBatches >= 1);
+  assert.ok(row.cpuElapsedMs > 0);
+  assert.equal(row.cpuTimingStatus, "OK");
+}
+
+// 11. Entry 07 terminology
+const e07 = BENCHMARK_RECIPES.find((r) => r.entry === "07");
+assert.equal(e07.title, "Unimodular Shear Lattice - Basis-Coordinate Rounding Residual");
+assert.ok(!/Babai/.test(e07.title + " " + e07.description), "Entry 07 benchmark must not claim Babai nearest-plane");
+
+console.log("PASS test_benchmarks.mjs: presets, P50/P95/P99, timer query telemetry, CPU_ONLY/ERROR/PASS paths, distinct residuals, LaTeX, P25 summary separation, P26 adaptive calibration, Entry 07 label verified");

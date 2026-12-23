@@ -6,18 +6,19 @@ import {
   BENCHMARK_PRESETS,
   runBenchmarkSuite,
   buildBenchmarkLatex,
-} from "/fractals/benchmarks.js?v=49";
+  formatBenchmarkSummary,
+} from "/fractals/benchmarks.js?v=50";
 import {
   buildBibtex,
   copyTextToClipboard,
   downloadTextFile,
   isPinnedCommit,
-} from "/fractals/citation-export.js?v=49";
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=49";
+} from "/fractals/citation-export.js?v=50";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=50";
 
 registerServiceWorker();
 
-const ASSET_VERSION = "v49";
+const ASSET_VERSION = "v50";
 let buildMeta = {
   verificationSchemaVersion: 1,
   assetVersion: ASSET_VERSION,
@@ -51,7 +52,17 @@ function fmtMs(v) {
   return (typeof v === "number" && Number.isFinite(v)) ? v.toFixed(2) : "-";
 }
 
-function fmtOps(v) {
+// P26: frame-clock medians of exactly 0 ms while GPU execution time is positive
+// mean the frame clock resolution was too coarse, not that the pass was free.
+function fmtFrameMs(v, gpuMedianMs) {
+  if (typeof v === "number" && v === 0 && typeof gpuMedianMs === "number" && gpuMedianMs > 0) {
+    return "< timer res";
+  }
+  return fmtMs(v);
+}
+
+function fmtOps(v, timingStatus) {
+  if (timingStatus === "BELOW_TIMER_RESOLUTION" || v === null) return "< timer res (BELOW_TIMER_RESOLUTION)";
   if (typeof v !== "number" || !Number.isFinite(v)) return "-";
   if (v >= 1e6) return (v / 1e6).toFixed(2) + "M";
   if (v >= 1e3) return (v / 1e3).toFixed(1) + "k";
@@ -131,9 +142,10 @@ function renderReport(report) {
       td.textContent = text;
       if (cls) td.className = cls;
     };
-    setCol("p50", fmtMs(r.medianFrameMs));
-    setCol("p95", fmtMs(r.p95FrameMs));
-    setCol("p99", fmtMs(r.p99FrameMs));
+    const gpuMed = r.gpuExecutionMedianMs;
+    setCol("p50", fmtFrameMs(r.medianFrameMs, gpuMed));
+    setCol("p95", fmtFrameMs(r.p95FrameMs, gpuMed));
+    setCol("p99", fmtFrameMs(r.p99FrameMs, gpuMed));
     setCol("samples", String(r.sampleCount != null ? r.sampleCount : 0));
 
     let gpuTxt = "fallback";
@@ -145,7 +157,7 @@ function renderReport(report) {
       gpuTxt = "fallback (ok:" + r.validTimerQueries + ", disj:" + r.disjointQueries + ", unavail:" + r.unavailableQueries + ")";
     }
     setCol("gpu", gpuTxt);
-    setCol("cpu", fmtOps(r.cpuOpsPerSec));
+    setCol("cpu", fmtOps(r.cpuOpsPerSec, r.cpuTimingStatus));
     setCol("cpuRes", fmtRes(r.cpuRepeatabilityResidual));
     setCol("gpuRes", r.gpuCpuAgreementResidual == null ? "n/a" : fmtRes(r.gpuCpuAgreementResidual));
     setCol("coverage", r.renderedPixels + " px / " + r.numericallySampledPixels + " smp / " + r.channelsVerified + " ch");
@@ -192,12 +204,13 @@ if (runBtn) {
       renderReport(report);
       const sum = report.summary;
       if (progressEl) {
-        progressEl.className = sum.failed === 0 ? "status-pass" : "status-fail";
-        progressEl.textContent = sum.passed + "/" + sum.totalRecipes + " PASS (" + sum.preset + ", " + sum.timingSource + ")";
+        const allGpuPass = sum.completed > 0 && sum.gpuPassed === sum.completed;
+        progressEl.className = (sum.gpuFailed > 0 || sum.errors > 0) ? "status-fail" : (allGpuPass ? "status-pass" : "status-idle");
+        progressEl.textContent = formatBenchmarkSummary(sum);
       }
       if (dlBtn) dlBtn.disabled = false;
       if (texBtn) texBtn.disabled = false;
-      announce("Benchmark suite finished: " + sum.passed + " of " + sum.totalRecipes + " passed.");
+      announce("Benchmark suite finished: " + formatBenchmarkSummary(sum));
     } catch (err) {
       if (progressEl) {
         progressEl.className = "status-fail";

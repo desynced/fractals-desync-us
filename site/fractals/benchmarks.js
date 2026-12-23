@@ -188,7 +188,8 @@ float evalScalar(vec3 p) {
 }
 `;
 
-// --- Entry 07: LWE Lattice Basis & Dual ---
+// --- Entry 07: Unimodular Shear Lattice - Basis-Coordinate Rounding Residual ---
+// (inverse-basis coordinates are rounded independently; this is not Gram-Schmidt Babai nearest-plane)
 function cpuLweLattice(p) {
   const skew = 0.45;
   const b1x = 1.0, b1y = 0.0;
@@ -283,8 +284,8 @@ export const BENCHMARK_RECIPES = [
     id: "e07-lwe-lattice-dual",
     entry: "07",
     slug: "lwe-lattice-horizon",
-    title: "LWE Lattice Basis & Dual",
-    description: "2D unimodular shear lattice basis + Babai nearest-plane residual",
+    title: "Unimodular Shear Lattice - Basis-Coordinate Rounding Residual",
+    description: "2D unimodular shear lattice: residual after rounding inverse-basis coordinates independently",
     cpuIters: 8000,
     gpuWarmup: 3,
     gpuPasses: 16,
@@ -413,6 +414,18 @@ function nextAnimationFrame() {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+// P26: Adaptive CPU throughput calibration.
+// The old fixed-size loop used Math.max(elapsed, 0.001), which inflated throughput
+// to billions of ops/sec when the loop finished below timer resolution. Instead,
+// run an initial batch of the base workload and double the number of base passes
+// until the measured elapsed time reaches the calibration target (default 120 ms),
+// bounded by a batch cap and a wall-clock cap so Node/CI and browser runs stay fast.
+export const CPU_CALIBRATION_DEFAULTS = Object.freeze({
+  targetMs: 120,
+  maxWallMs: 300,
+  maxBatches: 4096,
+});
+
 export function runCpuBenchmark(recipe, opts = {}) {
   const preset = resolveBenchmarkPreset(opts.preset);
   const iters = Math.max(64, Number(opts.cpuIters != null ? opts.cpuIters : (opts.preset ? preset.cpuIters : (recipe.cpuIters || 4000))));
@@ -423,6 +436,11 @@ export function runCpuBenchmark(recipe, opts = {}) {
       points.push(gridPoint(ix, iy, n));
     }
   }
+  const clock = typeof opts.now === "function" ? opts.now : nowMs;
+  const targetMs = Number(opts.cpuTargetMs != null ? opts.cpuTargetMs : CPU_CALIBRATION_DEFAULTS.targetMs);
+  const maxWallMs = Number(opts.cpuMaxWallMs != null ? opts.cpuMaxWallMs : CPU_CALIBRATION_DEFAULTS.maxWallMs);
+  const maxBatches = Math.max(1, Math.floor(Number(opts.cpuMaxBatches != null ? opts.cpuMaxBatches : CPU_CALIBRATION_DEFAULTS.maxBatches)));
+
   // Warmup
   let warm = 0;
   for (let i = 0; i < Math.min(64, points.length); i++) warm += recipe.cpuEval(points[i]);
@@ -430,19 +448,36 @@ export function runCpuBenchmark(recipe, opts = {}) {
   let nanInfCount = 0;
   let checksum = 0;
   let maxSelfResidual = 0;
-  const t0 = nowMs();
-  for (let i = 0; i < points.length; i++) {
-    const v = recipe.cpuEval(points[i]);
-    if (!Number.isFinite(v)) {
-      nanInfCount += 1;
-    } else {
-      checksum += v;
+  let batches = 0; // number of base workload passes executed inside the timed window
+  let nextPasses = 1;
+  const baseOps = points.length;
+  const t0 = clock();
+  let t1 = t0;
+  while (true) {
+    // Never exceed the batch cap.
+    const passes = Math.min(nextPasses, maxBatches - batches);
+    for (let b = 0; b < passes; b++) {
+      for (let i = 0; i < baseOps; i++) {
+        const v = recipe.cpuEval(points[i]);
+        if (!Number.isFinite(v)) {
+          nanInfCount += 1;
+        } else {
+          checksum += v;
+        }
+      }
     }
+    batches += passes;
+    t1 = clock();
+    const soFar = t1 - t0;
+    if (soFar >= targetMs) break;
+    if (soFar >= maxWallMs) break;
+    if (batches >= maxBatches) break;
+    nextPasses = passes * 2;
   }
-  const t1 = nowMs();
+  const elapsedMs = Math.max(t1 - t0, 0);
   // Determinism check on 16 probe points
-  const step = Math.max(1, Math.floor(points.length / 16));
-  for (let i = 0; i < points.length; i += step) {
+  const step = Math.max(1, Math.floor(baseOps / 16));
+  for (let i = 0; i < baseOps; i += step) {
     const a = recipe.cpuEval(points[i]);
     const b = recipe.cpuEval(points[i]);
     if (Number.isFinite(a) && Number.isFinite(b)) {
@@ -452,18 +487,27 @@ export function runCpuBenchmark(recipe, opts = {}) {
       nanInfCount += 1;
     }
   }
-  const elapsedMs = Math.max(t1 - t0, 0.001);
-  const totalOps = points.length;
-  const opsPerSec = totalOps / (elapsedMs / 1000);
+  const totalOps = baseOps * batches;
+  // Below timer resolution: report null instead of an inflated throughput.
+  const resolvable = Number.isFinite(elapsedMs) && elapsedMs > 0;
+  const opsPerSec = resolvable ? totalOps / (elapsedMs / 1000) : null;
+  const cpuTimingStatus = resolvable ? "OK" : "BELOW_TIMER_RESOLUTION";
+  // Live checksum: returned to callers so the JS engine cannot eliminate the loop.
+  const liveChecksum = checksum + warm;
   return {
     totalOps,
     samples: totalOps,
+    baseOps,
+    batches,
     elapsedMs,
     opsPerSec,
+    cpuTimingStatus,
+    calibrationTargetMs: targetMs,
+    calibrationReachedTarget: resolvable && elapsedMs >= targetMs,
     maxResidual: maxSelfResidual,
     repeatabilityResidual: maxSelfResidual,
     nanInfCount,
-    checksum: Number.isFinite(checksum + warm) ? checksum : 0,
+    checksum: Number.isFinite(liveChecksum) ? liveChecksum : 0,
     ok: nanInfCount === 0 && maxSelfResidual <= recipe.tolResidual,
   };
 }
@@ -837,6 +881,46 @@ export function classifyGpuVerificationStatus(gpu, gpuError, tolResidual) {
   return gpu.maxResidual <= tolResidual ? "PASS" : "FAIL";
 }
 
+// P25: Separate aggregate workload completion from GPU verification.
+// completed counts finished recipes; gpuPassed counts ONLY rows whose
+// gpuVerificationStatus is "PASS". CPU_ONLY / UNVERIFIED rows never count as GPU passes.
+export function summarizeBenchmarkResults(results) {
+  const rows = Array.isArray(results) ? results : [];
+  const count = (status) => rows.filter((r) => r && r.gpuVerificationStatus === status).length;
+  return {
+    completed: rows.length,
+    gpuPassed: count("PASS"),
+    gpuFailed: count("FAIL"),
+    cpuOnly: count("CPU_ONLY"),
+    unverified: count("UNVERIFIED"),
+    errors: count("ERROR"),
+    // Legacy aliases kept for existing consumers: totalRecipes = completed,
+    // passed = rows whose overall ok flag is true (CPU checks + no GPU failure).
+    totalRecipes: rows.length,
+    passed: rows.filter((r) => r && r.ok).length,
+    failed: rows.filter((r) => !(r && r.ok)).length,
+  };
+}
+
+// Human-readable summary line for /benchmarks. Never prints "N/N PASS" for
+// CPU_ONLY / UNVERIFIED rows.
+export function formatBenchmarkSummary(summary) {
+  const s = summary || {};
+  const completed = Number(s.completed || 0);
+  const gpuPassed = Number(s.gpuPassed || 0);
+  const parts = [];
+  if (s.gpuFailed) parts.push(s.gpuFailed + " GPU FAIL");
+  if (s.cpuOnly) parts.push(s.cpuOnly + " CPU_ONLY");
+  if (s.unverified) parts.push(s.unverified + " UNVERIFIED");
+  if (s.errors) parts.push(s.errors + " ERROR");
+  const suffix = " (" + (s.preset || "quick") + ", " + (s.timingSource || "unknown") + ")";
+  if (completed > 0 && gpuPassed === completed) {
+    return completed + "/" + completed + " GPU PASS (" + completed + "/" + completed + " workloads completed)" + suffix;
+  }
+  return completed + "/" + completed + " workloads completed, " + gpuPassed + "/" + completed
+    + " GPU comparisons verified" + (parts.length ? " (" + parts.join(", ") + ")" : "") + suffix;
+}
+
 export async function runBenchmarkSuite(opts = {}) {
   const mode = opts.mode || "full";
   const preset = resolveBenchmarkPreset(opts.preset);
@@ -945,6 +1029,9 @@ export async function runBenchmarkSuite(opts = {}) {
       cpuTotalOps: cpu.totalOps,
       cpuSamples: cpu.totalOps,
       cpuElapsedMs: cpu.elapsedMs,
+      cpuBatches: cpu.batches,
+      cpuBaseOps: cpu.baseOps,
+      cpuTimingStatus: cpu.cpuTimingStatus,
       cpuRepeatabilityResidual,
       gpuCpuAgreementResidual,
       gpuVerificationStatus,
@@ -973,8 +1060,8 @@ export async function runBenchmarkSuite(opts = {}) {
     : (anyTimer ? "EXT_disjoint_timer_query_webgl2" : "frame-clock-fallback");
   hardware.timingSource = timingSource;
 
-  const passed = results.filter((r) => r.ok).length;
-  const totalCpuOpsPerSec = results.reduce((acc, r) => acc + (r.cpuOpsPerSec || 0), 0);
+  const summary = summarizeBenchmarkResults(results);
+  const totalCpuOpsPerSec = results.reduce((acc, r) => acc + (typeof r.cpuOpsPerSec === "number" ? r.cpuOpsPerSec : 0), 0);
   const meta = opts.buildMeta || {};
 
   return {
@@ -984,20 +1071,17 @@ export async function runBenchmarkSuite(opts = {}) {
     preset: preset.id,
     timestamp: new Date().toISOString(),
     provenance: {
-      assetVersion: meta.assetVersion || "v49",
+      assetVersion: meta.assetVersion || "v50",
       commit: meta.commit || meta.gitCommit || "stamped-at-deploy",
       branch: meta.branch || null,
       url: (typeof location !== "undefined" && location.href) ? location.href : "https://fractals.desync.us/benchmarks",
     },
     hardware,
-    summary: {
-      totalRecipes: results.length,
-      passed,
-      failed: results.length - passed,
+    summary: Object.assign({}, summary, {
       timingSource,
       preset: preset.id,
       totalCpuOpsPerSec,
-    },
+    }),
     results,
   };
 }
@@ -1019,7 +1103,7 @@ export function buildBenchmarkLatex(report) {
   const hw = (report && report.hardware) || {};
   const lines = [
     "% fractals.desync.us Hardware Benchmark Report (LaTeX + PGFPlots)",
-    "% Commit: " + (prov.commit || "stamped-at-deploy") + " | Asset: " + (prov.assetVersion || "v49"),
+    "% Commit: " + (prov.commit || "stamped-at-deploy") + " | Asset: " + (prov.assetVersion || "v50"),
     "% Renderer: " + (hw.renderer || "unknown") + " | Timing: " + (hw.timingSource || "unknown"),
     "% Scope: Representative mathematical kernels (not full raymarched viewer scenes)",
     "% Packages: \\usepackage{booktabs,pgfplots} \\pgfplotsset{compat=1.18}",

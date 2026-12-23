@@ -124,6 +124,12 @@ def main():
             bench_report = page.evaluate("() => window.benchmarkReport")
             assert bench_report["summary"]["totalRecipes"] == 5, "Expected 5 benchmark recipes"
             assert bench_report["summary"]["failed"] == 0, f"Benchmark failures: {bench_report['summary']}"
+            bench_summary = bench_report["summary"]
+            assert bench_summary["completed"] == 5, f"Expected 5 completed workloads: {bench_summary}"
+            assert bench_summary["gpuPassed"] == 5, f"Expected 5 GPU PASS rows: {bench_summary}"
+            assert bench_summary["gpuFailed"] == 0 and bench_summary["cpuOnly"] == 0 and bench_summary["unverified"] == 0 and bench_summary["errors"] == 0, f"Unexpected summary: {bench_summary}"
+            bench_progress = page.inner_text("#benchProgress").strip()
+            assert bench_progress.startswith("5/5 GPU PASS"), f"Summary UI text unexpected: {bench_progress}"
             for r in bench_report["results"]:
                 assert r["gpuExecuted"] is True, f"GPU not executed for {r['id']}"
                 assert r["renderedPixels"] == 16384, f"Expected 16384 renderedPixels for {r['id']}"
@@ -134,6 +140,9 @@ def main():
                 assert r["cpuRepeatabilityResidual"] == 0
                 assert r["gpuCpuAgreementResidual"] is not None and r["gpuCpuAgreementResidual"] <= r["tolResidual"]
                 assert isinstance(r["recipe"]["cpuSamples"], int) and r["recipe"]["cpuSamples"] > 0
+                assert isinstance(r["cpuBatches"], int) and r["cpuBatches"] >= 1, f"cpuBatches missing for {r['id']}"
+                assert r["cpuElapsedMs"] > 0 and r["cpuTimingStatus"] == "OK", f"CPU timing status for {r['id']}: {r['cpuTimingStatus']}"
+                assert isinstance(r["cpuOpsPerSec"], (int, float)) and r["cpuOpsPerSec"] > 0
 
             # Verify DOM rows populated
             dom_rows = page.evaluate("""() => {
@@ -146,6 +155,9 @@ def main():
                 }));
             }""")
             assert len(dom_rows) == 5, f"Expected 5 DOM benchmark rows, got {len(dom_rows)}"
+            dom_titles = page.evaluate("() => Array.from(document.querySelectorAll('#benchTable tbody tr td:nth-child(2) a')).map(a => a.textContent.trim())")
+            assert "Unimodular Shear Lattice - Basis-Coordinate Rounding Residual" in dom_titles, f"Entry 07 label missing: {dom_titles}"
+            assert not any("Babai" in t for t in dom_titles), f"Stale Babai label: {dom_titles}"
             for dr in dom_rows:
                 assert dr["p50"] != "-" and dr["p95"] != "-" and dr["p99"] != "-", f"Unpopulated row: {dr}"
                 assert dr["status"] == "PASS", f"DOM row status not PASS: {dr}"
@@ -221,6 +233,24 @@ def main():
             if not v_page.locator("#compareModeBtn").is_visible():
                 v_page.click("#collapseBtn")
             v_page.wait_for_selector("#compareModeBtn", state="visible", timeout=20000)
+            # The viewer panel slides in (transform transition); wait until it has stopped
+            # moving so Playwright's stability check does not time out on slow CI runners.
+            v_page.wait_for_function(
+                """() => {
+                    const b = document.getElementById('compareModeBtn');
+                    if (!b) return false;
+                    const r = b.getBoundingClientRect();
+                    const key = [r.x, r.y, r.width, r.height].map(v => v.toFixed(2)).join(',');
+                    const prev = window.__cmpBtnRect;
+                    if (!prev || prev.key !== key) {
+                        window.__cmpBtnRect = { key, t: performance.now() };
+                        return false;
+                    }
+                    return performance.now() - prev.t >= 250;
+                }""",
+                timeout=20000,
+                polling=100,
+            )
             v_page.click("#compareModeBtn")
             v_page.wait_for_selector("#compareOverlay", timeout=15000)
             # Wait a few frames for initial Snapshot A capture

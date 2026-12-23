@@ -1,9 +1,9 @@
 /* fractals.desync.us - directory index + SPA router with FLIP transitions. */
-import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=49";
-import { clearHash } from "./fractals/hash-state.js?v=49";
-import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=49";
-import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=49";
-import { registerServiceWorker } from "./fractals/a11y.js?v=49";
+import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=50";
+import { clearHash } from "./fractals/hash-state.js?v=50";
+import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=50";
+import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=50";
+import { registerServiceWorker } from "./fractals/a11y.js?v=50";
 
 const BIBTEX = [
   "@misc{ball2026fractals,",

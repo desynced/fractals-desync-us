@@ -89,10 +89,10 @@ Evidence taxonomy from the roadmap (Section 2.1), kept separate from run status:
 
 | ID | Entry | Slug | Scope tag (registry) | Planned packet | Status |
 |---|---|---|---|---|---|
-| `EXP-01-001` | 01 Twin-Spiral Kleinian Column | `twin-spiral-kleinian-column` | `limit-set-geometry` | P4 | `NOT_IMPLEMENTED` |
-| `EXP-02-001` | 02 Henon-Atanh Bifolium Totem | `henon-atanh-bifolium-totem` | `orbit-dynamics` | P4 | `NOT_IMPLEMENTED` |
-| `EXP-03-001` | 03 3D Mandelbox Cathedral | `mandelbox-cathedral` | `escape-time-distance` | P2 | `NOT_IMPLEMENTED` |
-| `EXP-04-001` | 04 4D Quaternion Julia | `quaternion-julia-4d` | `escape-time-distance` | P2 | `NOT_IMPLEMENTED` |
+| `EXP-01-001` | 01 Twin-Spiral Kleinian Column | `twin-spiral-kleinian-column` | `limit-set-geometry` | P2 | `IMPLEMENTED` |
+| `EXP-02-001` | 02 Henon-Atanh Bifolium Totem | `henon-atanh-bifolium-totem` | `orbit-dynamics` | P2 | `IMPLEMENTED` |
+| `EXP-03-001` | 03 3D Mandelbox Cathedral | `mandelbox-cathedral` | `escape-time-distance` | P2 | `IMPLEMENTED` |
+| `EXP-04-001` | 04 4D Quaternion Julia | `quaternion-julia-4d` | `escape-time-distance` | P2 | `IMPLEMENTED` |
 | `EXP-05-001` | 05 Apollonian Crystal Tunnel | `apollonian-crystal-tunnel` | `sphere-inversion-geometry` | P4 | `NOT_IMPLEMENTED` |
 | `EXP-06-001` | 06 Hyperbolic H3 Modular Honeycomb | `hyperbolic-modular-honeycomb` | `modular-group-geometry` | P4 | `NOT_IMPLEMENTED` |
 | `EXP-07-001` | 07 LWE Lattice Horizon | `lwe-lattice-horizon` | `lattice-decoding` | P2 | `IMPLEMENTED` |
@@ -106,33 +106,33 @@ Evidence taxonomy from the roadmap (Section 2.1), kept separate from run status:
 
 Questions below are quoted from the implementation plan where Section 4 states a "Question". Where it does not, the question is phrased from the experiment title and marked "(phrased from title)". Scope tags are the registry values. References and negative controls are the planned ones from Sections 4 and 5 of the plan.
 
-### EXP-01-001: Limit-set deformation and dimension convergence
+### EXP-01-001: Limit-set deformation and dimension convergence (Mobius word equivalence)
 
-- Status: `NOT_IMPLEMENTED` (planned in P4).
+- Status: `IMPLEMENTED` (P2, `site/fractals/experiments/entries/exp01_kleinian.js`). Exact BigInt `SL(2, Z[i])` / `PSL(2, Z[i])` Mobius word ground truth vs IEEE-754 Float64 and Float32 (`Math.fround`) matrix multiplication; verified by `work/test_exp01_kleinian.mjs` and `work/test_exp01_cross_check.py`.
 - Question: how does a specified family's numerical dimension estimate change under deformation? The current hybrid shader is not automatically an exact group limit set.
 - Scope tag: `limit-set-geometry`.
 - Planned independent reference: independent Python complex / mpmath reference for generator action, determinant and projective normalization, composition inverse, and fixed points; known elementary fixtures (finite orbit dimension 0, straight line about 1, filled grid about 2).
 - Negative controls: wrong inverse or denominator, omitted inverse exclusion, viewport cropping.
 
-### EXP-02-001: Bifurcation and stability atlas
+### EXP-02-001: Bifurcation and stability atlas (Complex branch-cut discontinuity)
 
-- Status: `NOT_IMPLEMENTED` (planned in P4).
+- Status: `IMPLEMENTED` (P2, `site/fractals/experiments/entries/exp02_henon_atanh.js`). Zero-transcendental algebraic/series complex `atanh` (using only `+, -, *, /, Math.sqrt, Math.abs`) plus independent BigInt `2^80` fixed-point reference and Python `cmath.atanh` cross-check (`work/test_exp02_cross_check.py`) distinguishing intrinsic principal-branch discontinuities on `(-inf, -1]` and `[1, +inf)` from Float64/Float32 precision artifacts.
 - Question: which dynamical regimes occur in actual recurrence and which are branch/sampling artifacts?
 - Scope tag: `orbit-dynamics`.
 - Planned independent reference: independent high-precision complex evaluation and finite differences away from cuts; analytic `g = 0` fixture reducing to `-z^2 + c`; stable fixed point `c = 0`, `z0 = 0`.
 - Negative controls: incorrect derivative mutation, missed branch masking, branch-cut approach and near `beta * z = +/-1` cases.
 
-### EXP-03-001: Distance-estimator boundary sensitivity
+### EXP-03-001: Distance-estimator boundary sensitivity (Mandelbox DE reliability atlas)
 
-- Status: `NOT_IMPLEMENTED` (planned in P2).
+- Status: `IMPLEMENTED` (P2, `site/fractals/experiments/entries/exp03_mandelbox.js`). Compares raw and fudge-factored Float64/Float32 sphere-tracing distance estimators against an independent high-precision dense-ray + bisection reference surface distance (explicitly a high-precision ray-subdivision reference comparison, not a rigorous interval enclosure); verified by `work/test_exp03_mandelbox.mjs` and `work/test_exp03_cross_check.py`.
 - Question (phrased from title): how sensitive is the Mandelbox distance estimator and its derivative near fold boundaries, across Float32, Float64, and high-precision references?
 - Scope tag: `escape-time-distance`.
 - Planned independent reference: independently coded Float64 / mpmath component functions with analytic single-fold fixtures; the high-precision finite-iteration ray reference is not an exact distance-to-fractal oracle.
 - Negative controls: mutated twist sign or radius branch.
 
-### EXP-04-001: Full real Jacobian versus scalar derivative bound
+### EXP-04-001: Full real Jacobian versus scalar derivative bound (Quaternion Julia)
 
-- Status: `NOT_IMPLEMENTED` (planned in P2).
+- Status: `IMPLEMENTED` (P2, `site/fractals/experiments/entries/exp04_quat_julia.js`). Propagates the exact 4x4 real Jacobian `J_{n+1} = (L(q_n) + R(q_n)) J_n` vs the scalar derivative bound `d_{n+1} = 2 |q_n| d_n`, cross-checked against central finite differences, independent Python `L(q) + R(q)` construction, and a high-precision ray-subdivision reference (`work/test_exp04_quat_julia.mjs`, `work/test_exp04_cross_check.py`).
 - Question (phrased from title): how does the propagated full real 4x4 Jacobian compare with the existing scalar derivative bound and DE proxy?
 - Scope tag: `escape-time-distance`.
 - Planned independent reference: independent Python quaternion / matrix implementation with SVD and central differences; literature reference Hart, Sandin, Kauffman, Ray Tracing Deterministic 3-D Fractals (1989).

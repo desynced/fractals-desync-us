@@ -376,6 +376,13 @@ def run(base_url):
             assert exp07_rep and exp07_rep["status"] == "PASS" and exp07_rep["completedSamples"] == 48, exp07_rep
             assert exp07_rep["recipeHash"] == cli_exp07["recipeHash"], "EXP-07-001 /research recipeHash != CLI"
             assert exp07_rep["resultHash"] == cli_exp07["resultHash"], "EXP-07-001 /research resultHash != CLI"
+            # B25 lifecycle (1): smoke fixture followed by EXP-07-001 preserves isolated smoke report & exports
+            smoke_after = page.evaluate("""() => ({ status: window.fractalsResearch.getStatus(), rep: window.fractalsResearch.getLastReport(), expJson: window.fractalsResearch.getLastExport('json'), exp07Detail: document.querySelector('[data-exp-detail="EXP-07-001"]').textContent })""")
+            assert smoke_after["status"] == "PASS" and smoke_after["rep"]["experimentId"] == "EXP-00-SMOKE", smoke_after
+            assert smoke_after["rep"]["recipeHash"] == cli_smoke["recipeHash"], "B25 smoke recipeHash contaminated after EXP-07-001"
+            assert smoke_after["rep"]["resultHash"] == cli_hash, "B25 smoke resultHash contaminated after EXP-07-001"
+            assert json.loads(smoke_after["expJson"])["resultHash"] == cli_hash, "B25 smoke export contaminated"
+            assert "pooled descriptive" in smoke_after["exp07Detail"] and "cells:12" in smoke_after["exp07Detail"] and "undefined" not in smoke_after["exp07Detail"], smoke_after["exp07Detail"]
             exp07_json = page.evaluate("() => window.fractalsResearch.getExperimentExport('EXP-07-001', 'json')")
             exp07_csv = page.evaluate("() => window.fractalsResearch.getExperimentExport('EXP-07-001', 'csv')")
             exp07_tex = page.evaluate("() => window.fractalsResearch.getExperimentExport('EXP-07-001', 'tex')")
@@ -568,6 +575,100 @@ def run(base_url):
             assert prov_cancel["reason"] == "cancelled" and prov_cancel["workers"] == 0, prov_cancel
             p_prov.close()
             print("    PASS B16 pre-aborted signal & cancel during provenance fetch -> INCOMPLETE, 0 workers")
+
+            # B25 lifecycle suite (2)-(5): cancel during provenance with startedAtMs, replacement run, navigate away, stale callback isolation
+            print("9b/10 B25 /research per-card lifecycle suite (5/5 tests)...")
+            p_b25 = context.new_page()
+            p_b25.on("pageerror", lambda err: page_errors.append(str(err)))
+            p_b25.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
+            delay_enabled = {"on": True}
+            def _b25_delay_meta(route):
+                if delay_enabled["on"]:
+                    time.sleep(0.35)
+                route.continue_()
+            p_b25.route("**/build-meta.json*", _b25_delay_meta)
+            p_b25.goto(base + "/research", wait_until="domcontentloaded")
+            p_b25.wait_for_function("() => !!window.fractalsResearch", timeout=15000)
+
+            # B25 (2): cancel EXP-07-001 during provenance fetch -> synthetic INCOMPLETE with startedAtMs (elapsedMs >= 0)
+            b25_prov = p_b25.evaluate("""async () => {
+                window.fractalsResearch.clearProvenanceCache();
+                const p = window.fractalsResearch.runExperimentById('EXP-07-001');
+                await new Promise(r => setTimeout(r, 30));
+                const cancelled = window.fractalsResearch.cancelExperiment('EXP-07-001');
+                const rep = await p;
+                return { cancelled, rep, workers: window.fractalsResearch.getActiveWorkerCount(), slot: window.fractalsResearch.getSlotState('EXP-07-001') };
+            }""")
+            assert b25_prov["cancelled"] is True and b25_prov["rep"]["status"] == "INCOMPLETE", b25_prov
+            assert b25_prov["rep"]["manifest"]["incompleteReason"] == "cancelled", b25_prov["rep"]["manifest"]
+            assert isinstance(b25_prov["rep"].get("elapsedMs"), (int, float)) and b25_prov["rep"]["elapsedMs"] >= 0, b25_prov["rep"]
+            assert b25_prov["workers"] == 0 and b25_prov["slot"]["status"] == "INCOMPLETE", b25_prov
+            iv_prov = verify_reports_integrity([b25_prov["rep"]])[0]
+            assert iv_prov["ok"] and iv_prov["hashMatches"], iv_prov
+
+            # B25 (5): stale callbacks from a superseded smoke provenance fetch cannot overwrite EXP-07-001's report
+            b25_stale = p_b25.evaluate("""async () => {
+                window.fractalsResearch.clearProvenanceCache();
+                const pSmoke = window.fractalsResearch.runSmoke();
+                await new Promise(r => setTimeout(r, 20));
+                const pExp07 = window.fractalsResearch.runExperimentById('EXP-07-001');
+                const [rSmoke, rExp07] = await Promise.all([pSmoke, pExp07]);
+                return {
+                    rSmoke,
+                    rExp07Hash: rExp07 && rExp07.resultHash,
+                    rExp07Status: rExp07 && rExp07.status,
+                    cardRepHash: window.fractalsResearch.getExperimentReport('EXP-07-001').resultHash,
+                    smokeSlot: window.fractalsResearch.getSlotState('smoke'),
+                    exp07Slot: window.fractalsResearch.getSlotState('EXP-07-001'),
+                };
+            }""")
+            assert b25_stale["rSmoke"] is None or b25_stale["rSmoke"].get("status") == "INCOMPLETE", "B25 superseded smoke must resolve null or INCOMPLETE: %r" % (b25_stale["rSmoke"],)
+            assert b25_stale["rExp07Status"] == "PASS" and b25_stale["rExp07Hash"] == cli_exp07["resultHash"], b25_stale
+            assert b25_stale["cardRepHash"] == cli_exp07["resultHash"], b25_stale
+            assert b25_stale["smokeSlot"]["hasReport"] is False, b25_stale["smokeSlot"]
+
+            # B25 (3): replacement run on EXP-07-001 supersedes prior run cleanly via runGeneration
+            delay_enabled["on"] = False
+            b25_repl = p_b25.evaluate("""async () => {
+                const bigRecipe = {
+                    experimentSchemaVersion: 1,
+                    experimentId: 'EXP-07-001',
+                    backend: 'cpu-exact',
+                    precision: 'exact',
+                    seed: 99999,
+                    replicates: 12,
+                    sweep: [{ name: 'skew', values: [0, 1, 2, 4] }, { name: 'sigma', values: [0, 0.2] }],
+                    parameters: { dim: 3, noiseDistribution: 'gaussian', plantedBound: 2, baseLattice: 'sheared' },
+                };
+                const genBefore = window.fractalsResearch.getSlotState('EXP-07-001').runGeneration;
+                const p1 = window.fractalsResearch.runExperimentById('EXP-07-001', { recipe: bigRecipe }).catch(() => null);
+                const p2 = window.fractalsResearch.runExperimentById('EXP-07-001');
+                const [, r2] = await Promise.all([p1, p2]);
+                const slotAfter = window.fractalsResearch.getSlotState('EXP-07-001');
+                return { genBefore, genAfter: slotAfter.runGeneration, r2Hash: r2 && r2.resultHash, storedHash: window.fractalsResearch.getExperimentReport('EXP-07-001').resultHash };
+            }""")
+            assert b25_repl["genAfter"] >= b25_repl["genBefore"] + 2, b25_repl
+            assert b25_repl["r2Hash"] == cli_exp07["resultHash"] and b25_repl["storedHash"] == cli_exp07["resultHash"], b25_repl
+
+            # B25 (4): navigate away during active execution -> clean teardown, zero uncaught errors
+            p_b25.evaluate("""() => {
+                window.fractalsResearch.runExperimentById('EXP-07-001', {
+                    recipe: {
+                        experimentSchemaVersion: 1,
+                        experimentId: 'EXP-07-001',
+                        backend: 'cpu-exact',
+                        precision: 'exact',
+                        seed: 12345,
+                        replicates: 10,
+                        sweep: [{ name: 'skew', values: [0, 1, 2, 4] }, { name: 'sigma', values: [0.15, 0.35] }],
+                        parameters: { dim: 3, noiseDistribution: 'gaussian', plantedBound: 2, baseLattice: 'sheared' },
+                    }
+                }).catch(() => {});
+            }""")
+            p_b25.goto(base + "/labs", wait_until="domcontentloaded")
+            p_b25.wait_for_selector("button[data-theme-set='paper']", timeout=10000)
+            p_b25.close()
+            print("    PASS B25 /research 5/5 lifecycle tests (isolation, provenance cancel + startedAtMs, replacement run, navigate away, stale callback guard)")
 
             # 10/10 Portal theme-toggle click test (/teach, /labs, /verify, /benchmarks, /research)
             print("10/10 Portal theme-toggle click test (Paper / Terminal / Slate)...")

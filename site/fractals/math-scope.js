@@ -189,7 +189,7 @@ export const MATH_SCOPE = {
     equations: [
       "Unimodular basis B(skew) with det(B) = 1 and dual B* = B^{-T}.",
       "Ambient-noise LWE samples y = B * z + e with isotropic bounded hashed error e of scale sigma.",
-      "Babai-style rounding uses B^{-1}; dual view uses the Fourier reciprocal lattice.",
+      "Basis-coordinate rounding uses B^{-1}; dual view uses the Fourier reciprocal lattice.",
       "Research experiment EXP-07-001 studies exact integer unimodular shears B = B_0 * U (|det U| = 1) with true ambient noise y = B*z + e across coordinate rounding, Babai nearest-plane, Gauss/LLL-reduced Babai, and exact CVP enumeration.",
     ],
     mathml: [
@@ -202,13 +202,13 @@ export const MATH_SCOPE = {
       "Write B = U L with unimodular triangular factors, so det(U) = det(L) = 1 and therefore det(B) = 1.",
       "The dual basis is defined by B* = B^{-T}, which is the unique matrix satisfying B^T B* = I.",
       "Indeed B^T B* = B^T (B^{-1})^T = (B^{-1} B)^T = I.",
-      "Babai-style rounding maps a target t to B * round(B^{-1} t). That lattice-coordinate approximation is not exact Euclidean closest-vector CVP on a skewed basis.",
+      "Basis-coordinate rounding maps a target t to B * round(B^{-1} t). That lattice-coordinate approximation is not exact Euclidean closest-vector CVP on a skewed basis.",
       "Isotropic ambient hashed error e of scale sigma perturbs lattice sites y = B * z + e directly in ambient space; that noise is a numerical model, not part of the dual identity.",
       "The live shear has det(B) = 1 as a real matrix. That is distinct from an integer unimodular basis change in GL(3, Z), and distinct from finite-field LWE over Z_q.",
     ],
     exactNote: "Exact algebraic identity: det(B) = 1, B* = B^{-T}, and dual orthogonality B^T B* = I.",
     numericNote: "Finite-precision evaluation: IEEE-754 float64 CPU checks at 1e-12, and WebGL2 float32 Voronoi distances, modulus-q fold shading, and hashed Gaussian-like error. Raymarch steps use the Frobenius bound ||B||_2 <= ||B||_F.",
-    disclosure: "The real det(B) = 1 shear, dual basis, and Babai-style coordinate rounding are linear algebra on this teaching slice. Babai-style rounding is not exact Euclidean CVP for skewed bases. Integer unimodular basis changes and finite-field LWE over Z_q are different objects. Gaussian-like hashed error, modulus-q fold shading, and Voronoi distances are a numerical model. This is a 3D teaching slice, not a production LWE cryptosystem.",
+    disclosure: "The real det(B) = 1 shear, dual basis, and basis-coordinate rounding are linear algebra on this teaching slice. Basis-coordinate rounding is not exact Euclidean CVP for skewed bases. Integer unimodular basis changes and finite-field LWE over Z_q are different objects. Gaussian-like hashed error, modulus-q fold shading, and Voronoi distances are a numerical model. This is a 3D teaching slice, not a production LWE cryptosystem.",
     citations: [
       "Regev, O. (2005). On lattices, learning with errors, random linear codes, and cryptography. STOC 2005.",
       "NIST (2024). FIPS 203: Module-Lattice-Based Key-Encapsulation Mechanism Standard (ML-KEM).",

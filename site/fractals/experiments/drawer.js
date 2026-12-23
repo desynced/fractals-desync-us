@@ -275,14 +275,18 @@ export function mountExperimentDrawer(host, opts) {
 
   function formatResearchSummary(rep) {
     const s = rep && rep.summary;
-    if (!s || !s.decoders || !s.conditionNumber) return "";
-    const d = s.decoders;
+    const pooled = s && s.pooledDescriptive;
+    const d = pooled && pooled.decoders;
+    if (!s || !d || !s.conditionNumber) return "";
     const kMin = typeof s.conditionNumber.min === "number" ? s.conditionNumber.min.toFixed(1) : "-";
     const kMax = typeof s.conditionNumber.max === "number" ? s.conditionNumber.max.toFixed(1) : "-";
-    const f64Count = s.pairedDisagreement && s.pairedDisagreement.anyF64VsExact ? s.pairedDisagreement.anyF64VsExact.count : 0;
+    const cells = Array.isArray(s.stratified) ? s.stratified.length : 0;
+    const f64Count = pooled.pairedDisagreement && pooled.pairedDisagreement.anyF64VsExact
+      ? pooled.pairedDisagreement.anyF64VsExact.count : 0;
     return "recipeHash " + (rep.recipeHash || "-").slice(0, 12) +
+      " | cells:" + cells +
       " | kappaF [" + kMin + ", " + kMax + "]" +
-      " | plantedFail R:" + d.rounding.plantedFailCount + " B:" + d.babai.plantedFailCount +
+      " | pooled descriptive plantedFail R:" + d.rounding.plantedFailCount + " B:" + d.babai.plantedFailCount +
       " Red:" + d.reducedBabai.plantedFailCount + " CVP:" + d.exactCvp.plantedFailCount +
       " | cvpFail R:" + d.rounding.cvpFailCount + " B:" + d.babai.cvpFailCount +
       " Red:" + d.reducedBabai.cvpFailCount + " CVP:" + d.exactCvp.cvpFailCount +

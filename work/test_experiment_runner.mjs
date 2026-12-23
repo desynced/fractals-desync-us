@@ -937,8 +937,10 @@ console.log("H5 B16/B17 lifecycle, 5-phase injected clock & supervisory timeout:
   }
   ok(drawerSrc.includes("snapshotRecipeForDispatch(recipe)") && researchSrc.includes("snapshotRecipeForDispatch(recipe)"),
     "H6 B19 drawer and /research snapshot through validated snapshotRecipeForDispatch");
-  ok(drawerSrc.includes("activeRunCleanup") && researchSrc.includes("activeRunCleanup"),
+  ok(drawerSrc.includes("activeRunCleanup") && (researchSrc.includes("activeRunCleanup") || researchSrc.includes("slot.cleanup")),
     "H6 B19 superseded drawer and /research runs release external abort listeners");
+  ok(researchSrc.includes("createPortalExecutionController"),
+    "B25 /research uses headless per-slot execution controller");
 
   // ---- B20: 6th injected-clock test, deadline exceeded after validation before publication
   const makeWallRecipe6 = (maxWallMs) => {

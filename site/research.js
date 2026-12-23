@@ -1,8 +1,9 @@
-/* /research portal scaffold for fractals.desync.us v1.4 (Packet P1c).
+/* /research portal for fractals.desync.us v1.4 (Packets P1c / P2).
  * Renders the 14 registered research experiments from listResearchExperiments()
- * with honest NOT_IMPLEMENTED status badges, and runs the deterministic smoke
- * fixture EXP-00-SMOKE in a module Web Worker via createExperimentWorkerClient.
- * Directly routable only: no top navigation links point here in P1.
+ * with honest IMPLEMENTED / NOT_IMPLEMENTED status badges, and runs live
+ * experiments and the deterministic smoke fixture EXP-00-SMOKE in a module Web
+ * Worker through a headless per-slot execution controller (B25).
+ * Directly routable only: no top navigation links point here in P1/P2.
  * Zero storage: no localStorage, sessionStorage, or cookies. Plain ASCII.
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
@@ -35,6 +36,338 @@ function downloadText(text, filename, mime) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+function monoNow() {
+  if (typeof performance !== "undefined" && performance && typeof performance.now === "function") return performance.now();
+  return Date.now();
+}
+
+const PROVENANCE_FETCH_TIMEOUT_MS = 2500;
+let cachedBuildMeta = null;
+
+function fetchBuildMetaOnce(runSignal) {
+  if (cachedBuildMeta) return Promise.resolve(cachedBuildMeta);
+  if (runSignal && runSignal.aborted) return Promise.resolve(null);
+  if (typeof fetch !== "function") return Promise.resolve(null);
+  const fetchController = new AbortController();
+  const timer = setTimeout(() => fetchController.abort(), PROVENANCE_FETCH_TIMEOUT_MS);
+  const onRunAbort = () => fetchController.abort();
+  if (runSignal) runSignal.addEventListener("abort", onRunAbort, { once: true });
+  return fetch("/build-meta.json", { cache: "no-store", signal: fetchController.signal })
+    .then((r) => (r && r.ok ? r.json() : null))
+    .then((j) => {
+      if (j) cachedBuildMeta = j;
+      return j;
+    })
+    .catch(() => null)
+    .finally(() => {
+      clearTimeout(timer);
+      if (runSignal) runSignal.removeEventListener("abort", onRunAbort);
+    });
+}
+
+function provenanceFromMeta(j) {
+  return {
+    commit: j && typeof j.commit === "string" ? j.commit : null,
+    assetVersion: j && typeof j.assetVersion === "string" ? j.assetVersion : null,
+    releaseStatus: j && typeof j.releaseStatus === "string" ? j.releaseStatus : null,
+    build: j && typeof j.version === "string" ? j.version : null,
+  };
+}
+
+function loadBuildProvenance(runSignal) {
+  return fetchBuildMetaOnce(runSignal).then(provenanceFromMeta);
+}
+
+function formatExpSummary(rep) {
+  const s = rep && rep.summary;
+  const pooled = s && s.pooledDescriptive;
+  const d = pooled && pooled.decoders;
+  if (!s || !d || !s.conditionNumber) return "";
+  const kMin = typeof s.conditionNumber.min === "number" ? s.conditionNumber.min.toFixed(1) : "-";
+  const kMax = typeof s.conditionNumber.max === "number" ? s.conditionNumber.max.toFixed(1) : "-";
+  const cells = Array.isArray(s.stratified) ? s.stratified.length : 0;
+  const f64 = pooled.pairedDisagreement && pooled.pairedDisagreement.anyF64VsExact
+    ? pooled.pairedDisagreement.anyF64VsExact.count : 0;
+  return "recipeHash " + (rep.recipeHash || "-").slice(0, 12) +
+    " | cells:" + cells +
+    " | kappaF [" + kMin + ", " + kMax + "]" +
+    " | pooled descriptive plantedFail R:" + d.rounding.plantedFailCount + " B:" + d.babai.plantedFailCount +
+    " Red:" + d.reducedBabai.plantedFailCount + " CVP:" + d.exactCvp.plantedFailCount +
+    " | cvpFail R:" + d.rounding.cvpFailCount + " B:" + d.babai.cvpFailCount +
+    " Red:" + d.reducedBabai.cvpFailCount + " CVP:" + d.exactCvp.cvpFailCount +
+    " | f64Disagree:" + f64;
+}
+
+/* Headless execution controller separate from DOM/UI consumers (B25).
+ * Each slot (the smoke panel or an individual research card) owns isolated
+ * { runGeneration, abortController, status, progress, lastReport, cleanup }
+ * state. Single-active-worker policy: starting a run in any slot cancels any
+ * previously running slot cleanly without mutating any other slot's stored
+ * lastReport or export state.
+ */
+function createPortalExecutionController() {
+  const slots = new Map();
+  const listeners = new Map();
+  let client = null;
+  let activeSlotId = null;
+
+  function ensureClient() {
+    if (!client || client.disposed) client = createExperimentWorkerClient();
+    return client;
+  }
+
+  function ensureSlot(slotId) {
+    let slot = slots.get(slotId);
+    if (!slot) {
+      slot = {
+        slotId,
+        runGeneration: 0,
+        abortController: null,
+        status: "IDLE",
+        progress: 0,
+        lastReport: null,
+        lastError: null,
+        cleanup: null,
+      };
+      slots.set(slotId, slot);
+    }
+    return slot;
+  }
+
+  function notify(slotId) {
+    const slot = ensureSlot(slotId);
+    const fn = listeners.get(slotId);
+    if (typeof fn === "function") fn(slot);
+  }
+
+  function subscribe(slotId, fn) {
+    ensureSlot(slotId);
+    listeners.set(slotId, fn);
+    notify(slotId);
+  }
+
+  function abortSlotRun(slot, invalidateGeneration) {
+    if (invalidateGeneration) slot.runGeneration++;
+    if (slot.abortController && !slot.abortController.signal.aborted) {
+      slot.abortController.abort();
+    }
+    slot.abortController = null;
+    if (slot.cleanup) {
+      const fn = slot.cleanup;
+      slot.cleanup = null;
+      try { fn(); } catch (_) { /* ignore */ }
+    }
+    if (activeSlotId === slot.slotId) {
+      activeSlotId = null;
+      if (client) {
+        try { client.cancel(); } catch (_) { /* ignore */ }
+      }
+    }
+  }
+
+  function runInSlot(slotId, recipe, runOpts = {}) {
+    const startedAt = new Date().toISOString();
+    const startedAtMs = monoNow();
+
+    // B19: validate ORIGINAL recipe before cloning or disturbing any active run.
+    let recipeSnapshot;
+    try {
+      recipeSnapshot = snapshotRecipeForDispatch(recipe);
+    } catch (err) {
+      return Promise.reject(err);
+    }
+
+    // Enforce bounded single-active-worker policy without clobbering other slots' reports.
+    if (activeSlotId && activeSlotId !== slotId) {
+      const prev = slots.get(activeSlotId);
+      if (prev) {
+        abortSlotRun(prev, true);
+        if (prev.status === "RUNNING") {
+          prev.status = prev.lastReport && prev.lastReport.status ? prev.lastReport.status : "IDLE";
+          notify(prev.slotId);
+        }
+      }
+    }
+
+    const slot = ensureSlot(slotId);
+    // Replacement run in the same slot supersedes prior generation immediately.
+    if (slot.abortController || slot.cleanup) {
+      abortSlotRun(slot, false);
+    }
+
+    const myGen = ++slot.runGeneration;
+    const runController = new AbortController();
+    slot.abortController = runController;
+    activeSlotId = slotId;
+
+    const externalSignal = runOpts && runOpts.signal ? runOpts.signal : null;
+    let detachExternal = null;
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        runController.abort();
+      } else {
+        const onExtAbort = () => runController.abort();
+        externalSignal.addEventListener("abort", onExtAbort, { once: true });
+        detachExternal = () => externalSignal.removeEventListener("abort", onExtAbort);
+      }
+    }
+
+    const cleanup = () => {
+      if (detachExternal) {
+        const d = detachExternal;
+        detachExternal = null;
+        try { d(); } catch (_) { /* ignore */ }
+      }
+      if (slot.abortController === runController) slot.abortController = null;
+      if (slot.cleanup === cleanup) slot.cleanup = null;
+      if (activeSlotId === slotId && slot.runGeneration === myGen) activeSlotId = null;
+    };
+    slot.cleanup = cleanup;
+
+    slot.lastReport = null;
+    slot.lastError = null;
+    slot.progress = 0;
+
+    if (runController.signal.aborted) {
+      return buildSyntheticIncompleteReport(recipeSnapshot, {
+        startedAt,
+        startedAtMs,
+        executionMode: "worker",
+        runtimeProvenance: cachedBuildMeta ? provenanceFromMeta(cachedBuildMeta) : undefined,
+        incompleteReason: "cancelled",
+        warning: "run cancelled before dispatch",
+      }).then((rep) => {
+        cleanup();
+        if (myGen === slot.runGeneration) {
+          slot.lastReport = rep;
+          slot.status = rep && rep.status ? rep.status : "INCOMPLETE";
+          slot.progress = rep && rep.sampleCount ? (rep.completedSamples || 0) / rep.sampleCount : 0;
+          notify(slotId);
+        }
+        return rep;
+      }, (err) => {
+        cleanup();
+        throw err;
+      });
+    }
+
+    const c = ensureClient();
+    slot.status = "RUNNING";
+    notify(slotId);
+
+    return loadBuildProvenance(runController.signal).then((runtimeProvenance) => {
+      if (myGen !== slot.runGeneration) return null;
+      if (runController.signal.aborted) {
+        return buildSyntheticIncompleteReport(recipeSnapshot, {
+          startedAt,
+          startedAtMs,
+          executionMode: "worker",
+          runtimeProvenance,
+          incompleteReason: "cancelled",
+          warning: "run cancelled during provenance loading",
+        });
+      }
+      return c.run(recipeSnapshot, {
+        signal: runController.signal,
+        startedAt,
+        startedAtMs,
+        runtimeProvenance,
+        onProgress: (p) => {
+          if (myGen !== slot.runGeneration || runController.signal.aborted) return;
+          if (p && typeof p.fraction === "number") {
+            slot.progress = p.fraction;
+            notify(slotId);
+          }
+        },
+      });
+    }).then((rep) => {
+      cleanup();
+      if (myGen !== slot.runGeneration) return rep;
+      if (rep) {
+        slot.lastReport = rep;
+        slot.status = rep.status || "FAIL";
+        slot.progress = rep.sampleCount ? (rep.completedSamples || 0) / rep.sampleCount : 0;
+      } else {
+        slot.status = "IDLE";
+      }
+      notify(slotId);
+      return rep;
+    }, (err) => {
+      cleanup();
+      if (myGen !== slot.runGeneration) throw err;
+      slot.lastReport = null;
+      slot.lastError = String(err && err.message ? err.message : err);
+      slot.status = "FAIL";
+      notify(slotId);
+      throw err;
+    });
+  }
+
+  function cancelSlot(slotId) {
+    const slot = slots.get(slotId);
+    if (!slot || (!slot.abortController && slot.status !== "RUNNING")) return false;
+    let cancelled = false;
+    if (slot.abortController && !slot.abortController.signal.aborted) {
+      slot.abortController.abort();
+      cancelled = true;
+    }
+    if (activeSlotId === slotId && client && client.cancel()) cancelled = true;
+    return cancelled;
+  }
+
+  function cancelActive() {
+    if (!activeSlotId) return false;
+    return cancelSlot(activeSlotId);
+  }
+
+  function teardown() {
+    for (const slot of slots.values()) {
+      abortSlotRun(slot, true);
+      if (slot.status === "RUNNING") {
+        slot.status = slot.lastReport && slot.lastReport.status ? slot.lastReport.status : "IDLE";
+      }
+    }
+    activeSlotId = null;
+    if (client) {
+      try { client.dispose(); } catch (_) { /* ignore */ }
+    }
+    for (const slotId of slots.keys()) notify(slotId);
+  }
+
+  return {
+    subscribe,
+    runInSlot,
+    cancelSlot,
+    cancelActive,
+    teardown,
+    getSlot: (slotId) => ensureSlot(slotId),
+    getActiveWorkerCount: () => (client && client.hasWorker ? 1 : 0),
+    getReport: (slotId) => {
+      const s = slots.get(slotId);
+      return s && s.lastReport ? JSON.parse(JSON.stringify(s.lastReport)) : null;
+    },
+    exportReport: (slotId, fmt) => {
+      const s = slots.get(slotId);
+      const rep = s && s.lastReport;
+      if (!rep) return null;
+      if (fmt === "csv") return exportReportCsv(rep);
+      if (fmt === "tex") return exportReportLatex(rep);
+      return exportReportJson(rep);
+    },
+    getSlotSnapshot: (slotId) => {
+      const s = ensureSlot(slotId);
+      return {
+        slotId: s.slotId,
+        runGeneration: s.runGeneration,
+        status: s.status,
+        progress: s.progress,
+        hasReport: !!s.lastReport,
+        resultHash: s.lastReport && s.lastReport.resultHash ? s.lastReport.resultHash : "",
+      };
+    },
+  };
 }
 
 function renderResearchGrid() {
@@ -83,68 +416,30 @@ function renderResearchGrid() {
       const jsB = el("button", { type: "button", "data-exp-json": e.id, disabled: "" }, "[ download json ]");
       const csB = el("button", { type: "button", "data-exp-csv": e.id, disabled: "" }, "[ download csv ]");
       const txB = el("button", { type: "button", "data-exp-tex": e.id, disabled: "" }, "[ download tex ]");
-      const pr = el("progress", { "data-exp-progress": e.id, max: "1", value: "0", "aria-label": e.id + " run progress" });
-      const stB = el("span", { className: "research-badge research-badge-idle", "data-exp-status": e.id, role: "status", "aria-live": "polite" }, "IDLE");
       row.appendChild(runB);
       row.appendChild(canB);
       row.appendChild(jsB);
       row.appendChild(csB);
       row.appendChild(txB);
-      row.appendChild(pr);
-      row.appendChild(stB);
       box.appendChild(row);
-      const hLine = el("p", { className: "research-hash" });
-      hLine.appendChild(el("span", { className: "research-label" }, "resultHash "));
-      hLine.appendChild(el("code", { "data-exp-hash": e.id }, "-"));
-      box.appendChild(hLine);
+      const pr = el("progress", { className: "research-progress", "data-exp-progress": e.id, max: "1", value: "0" });
+      box.appendChild(pr);
+      const meta = el("dl", { className: "research-smoke-meta" });
+      meta.appendChild(el("dt", null, "Run status"));
+      const stDd = el("dd");
+      stDd.appendChild(el("span", { className: "research-badge research-badge-idle", "data-exp-status": e.id }, "IDLE"));
+      meta.appendChild(stDd);
+      meta.appendChild(el("dt", null, "resultHash"));
+      const hashDd = el("dd");
+      hashDd.appendChild(el("code", { "data-exp-hash": e.id }, "-"));
+      meta.appendChild(hashDd);
+      box.appendChild(meta);
       box.appendChild(el("p", { className: "research-note", "data-exp-detail": e.id, role: "status", "aria-live": "polite" }, ""));
       card.appendChild(box);
     }
     grid.appendChild(card);
   }
   grid.setAttribute("data-count", String(list.length));
-}
-
-function monoNow() {
-  if (typeof performance !== "undefined" && performance && typeof performance.now === "function") return performance.now();
-  return Date.now();
-}
-
-const PROVENANCE_FETCH_TIMEOUT_MS = 2500;
-let cachedBuildMeta = null;
-
-function fetchBuildMetaOnce(runSignal) {
-  if (cachedBuildMeta) return Promise.resolve(cachedBuildMeta);
-  if (runSignal && runSignal.aborted) return Promise.resolve(null);
-  if (typeof fetch !== "function") return Promise.resolve(null);
-  const fetchController = new AbortController();
-  const timer = setTimeout(() => fetchController.abort(), PROVENANCE_FETCH_TIMEOUT_MS);
-  const onRunAbort = () => fetchController.abort();
-  if (runSignal) runSignal.addEventListener("abort", onRunAbort, { once: true });
-  return fetch("/build-meta.json", { cache: "no-store", signal: fetchController.signal })
-    .then((r) => (r && r.ok ? r.json() : null))
-    .then((j) => {
-      if (j) cachedBuildMeta = j;
-      return j;
-    })
-    .catch(() => null)
-    .finally(() => {
-      clearTimeout(timer);
-      if (runSignal) runSignal.removeEventListener("abort", onRunAbort);
-    });
-}
-
-function provenanceFromMeta(j) {
-  return {
-    commit: j && typeof j.commit === "string" ? j.commit : null,
-    assetVersion: j && typeof j.assetVersion === "string" ? j.assetVersion : null,
-    releaseStatus: j && typeof j.releaseStatus === "string" ? j.releaseStatus : null,
-    build: j && typeof j.version === "string" ? j.version : null,
-  };
-}
-
-function loadBuildProvenance(runSignal) {
-  return fetchBuildMetaOnce(runSignal).then(provenanceFromMeta);
 }
 
 function stampBuild() {
@@ -157,7 +452,7 @@ function stampBuild() {
   });
 }
 
-function mountSmokePanel() {
+function mountPortal() {
   const panel = $("smokePanel");
   if (!panel) return;
   const runBtn = $("smokeRunBtn");
@@ -169,259 +464,95 @@ function mountSmokePanel() {
   const hashEl = $("smokeResultHash");
   const detail = $("smokeDetail");
 
-  let client = null;
-  let running = false;
-  let seq = 0;
-  let activeRunController = null;
-  let activeRunCleanup = null;
-  let lastReport = null;
-  let status = "IDLE";
+  const SMOKE_SLOT = "smoke";
+  const controller = createPortalExecutionController();
 
-  function activeWorkers() { return client && client.hasWorker ? 1 : 0; }
-  function syncAttrs() {
-    panel.setAttribute("data-status", status);
-    panel.setAttribute("data-result-hash", lastReport && lastReport.resultHash ? lastReport.resultHash : "");
-    panel.setAttribute("data-active-workers", String(activeWorkers()));
-  }
-  function setStatus(next) {
-    status = next;
-    badge.textContent = next;
-    badge.className = "research-badge research-badge-" + next.toLowerCase().replace(/_/g, "-");
-    syncAttrs();
-  }
-  function setRunning(on) {
-    running = on;
-    runBtn.disabled = on;
-    cancelBtn.disabled = !on;
-  }
-  function ensureClient() {
-    if (!client || client.disposed) client = createExperimentWorkerClient();
-    return client;
-  }
-  function showReport(rep) {
-    lastReport = rep;
-    const st = rep && rep.status ? rep.status : "FAIL";
-    setStatus(st);
-    hashEl.textContent = rep && rep.resultHash ? rep.resultHash : "-";
-    const parts = [];
-    if (rep) {
-      parts.push(rep.experimentId + ": completed " + (rep.completedSamples || 0) + " / " + (rep.sampleCount || 0) + " samples");
-      if (rep.warnings && rep.warnings.length) parts.push(rep.warnings.join(" | "));
-    }
-    detail.textContent = parts.join(". ");
+  controller.subscribe(SMOKE_SLOT, (slot) => {
+    const isRunning = slot.status === "RUNNING";
+    const rep = slot.lastReport;
+    runBtn.disabled = isRunning;
+    cancelBtn.disabled = !isRunning;
     jsonBtn.disabled = !rep;
     csvBtn.disabled = !rep;
-    prog.value = rep && rep.sampleCount ? (rep.completedSamples || 0) / rep.sampleCount : 0;
-    syncAttrs();
-  }
-  function runRecipe(recipe, runOpts = {}) {
-    const startedAt = new Date().toISOString();
-    const startedAtMs = monoNow();
-    // B19: validate the ORIGINAL recipe before any cloning or snapshotting, so
-    // { unknownField: undefined }, NaN / Infinity, sparse arrays, and cycles
-    // are rejected exactly as direct runExperiment() rejects them. The
-    // snapshot is the validated normalized recipe without derived fields.
-    let recipeSnapshot;
-    let recipeError = null;
-    try {
-      recipeSnapshot = snapshotRecipeForDispatch(recipe);
-    } catch (err) {
-      recipeError = err;
+    badge.textContent = slot.status;
+    badge.className = "research-badge research-badge-" + slot.status.toLowerCase().replace(/_/g, "-");
+    hashEl.textContent = rep && rep.resultHash ? rep.resultHash : "-";
+    prog.value = slot.progress;
+    if (slot.lastError) {
+      detail.textContent = slot.lastError;
+    } else if (rep) {
+      const parts = [rep.experimentId + ": completed " + (rep.completedSamples || 0) + " / " + (rep.sampleCount || 0) + " samples"];
+      if (rep.warnings && rep.warnings.length) parts.push(rep.warnings.join(" | "));
+      detail.textContent = parts.join(". ");
+    } else if (!isRunning) {
+      detail.textContent = "";
     }
-    if (recipeError) {
-      // B19: reject invalid input without disturbing a currently active run.
-      return Promise.reject(recipeError);
-    }
-    if (activeRunController && !activeRunController.signal.aborted) {
-      activeRunController.abort();
-    }
-    // B19: a superseded run releases its external abort listener immediately
-    // instead of waiting for its (possibly pending) settlement.
-    if (activeRunCleanup) {
-      const prevCleanup = activeRunCleanup;
-      activeRunCleanup = null;
-      prevCleanup();
-    }
-    const my = ++seq;
+    panel.setAttribute("data-status", slot.status);
+    panel.setAttribute("data-result-hash", rep && rep.resultHash ? rep.resultHash : "");
+    panel.setAttribute("data-active-workers", String(controller.getActiveWorkerCount()));
+  });
 
-    // B16: Create a run-specific AbortController synchronously before
-    // provenance fetch, Worker creation, or dispatch.
-    const runController = new AbortController();
-    activeRunController = runController;
-    const externalSignal = runOpts && runOpts.signal ? runOpts.signal : null;
-    let detachExternal = null;
-    if (externalSignal) {
-      if (externalSignal.aborted) {
-        runController.abort();
-      } else {
-        const onExtAbort = () => runController.abort();
-        externalSignal.addEventListener("abort", onExtAbort, { once: true });
-        detachExternal = () => externalSignal.removeEventListener("abort", onExtAbort);
+  function bindCardSlot(expId) {
+    controller.subscribe(expId, (slot) => {
+      const box = document.querySelector('[data-live-experiment="' + expId + '"]');
+      if (!box) return;
+      const runB = box.querySelector('[data-exp-run]');
+      const canB = box.querySelector('[data-exp-cancel]');
+      const jsB = box.querySelector('[data-exp-json]');
+      const csB = box.querySelector('[data-exp-csv]');
+      const txB = box.querySelector('[data-exp-tex]');
+      const pr = box.querySelector('[data-exp-progress]');
+      const stB = box.querySelector('[data-exp-status]');
+      const hashC = box.querySelector('[data-exp-hash]');
+      const detP = box.querySelector('[data-exp-detail]');
+      const isRunning = slot.status === "RUNNING";
+      const rep = slot.lastReport;
+      if (runB) runB.disabled = isRunning;
+      if (canB) canB.disabled = !isRunning;
+      if (jsB) jsB.disabled = !rep;
+      if (csB) csB.disabled = !rep;
+      if (txB) txB.disabled = !rep;
+      if (stB) {
+        stB.textContent = slot.status;
+        stB.className = "research-badge research-badge-" + slot.status.toLowerCase().replace(/_/g, "-");
       }
-    }
-    const cleanup = () => {
-      if (detachExternal) {
-        const d = detachExternal;
-        detachExternal = null;
-        try { d(); } catch (_) { /* ignore */ }
+      box.setAttribute("data-run-status", slot.status);
+      box.setAttribute("data-result-hash", rep && rep.resultHash ? rep.resultHash : "");
+      if (hashC) hashC.textContent = rep && rep.resultHash ? rep.resultHash : "-";
+      if (pr) pr.value = slot.progress;
+      if (detP) {
+        if (slot.lastError) {
+          detP.textContent = slot.lastError;
+        } else if (rep) {
+          const extra = formatExpSummary(rep);
+          const parts = [rep.experimentId + ": completed " + (rep.completedSamples || 0) + " / " + (rep.sampleCount || 0) + " samples"];
+          if (extra) parts.push(extra);
+          if (rep.warnings && rep.warnings.length) parts.push(rep.warnings.join(" | "));
+          detP.textContent = parts.join(". ");
+        } else if (!isRunning) {
+          detP.textContent = "";
+        }
       }
-      if (activeRunController === runController) activeRunController = null;
-      if (activeRunCleanup === cleanup) activeRunCleanup = null;
-    };
-    activeRunCleanup = cleanup;
-
-
-    lastReport = null;
-    hashEl.textContent = "-";
-    jsonBtn.disabled = true;
-    csvBtn.disabled = true;
-    detail.textContent = "";
-    prog.value = 0;
-
-    if (runController.signal.aborted) {
-      setRunning(false);
-      return buildSyntheticIncompleteReport(recipeSnapshot, {
-        startedAt,
-        startedAtMs,
-        executionMode: "worker",
-        runtimeProvenance: cachedBuildMeta ? provenanceFromMeta(cachedBuildMeta) : undefined,
-        incompleteReason: "cancelled",
-        warning: "run cancelled before dispatch",
-      }).then((rep) => {
-        cleanup();
-        if (my === seq) showReport(rep);
-        return rep;
-      }, (err) => {
-        cleanup();
-        throw err;
-      });
-    }
-
-    const c = ensureClient();
-    setRunning(true);
-    setStatus("RUNNING");
-    return loadBuildProvenance(runController.signal).then((runtimeProvenance) => {
-      if (my !== seq) return null;
-      if (runController.signal.aborted) {
-        return buildSyntheticIncompleteReport(recipeSnapshot, {
-          startedAt,
-          executionMode: "worker",
-          runtimeProvenance,
-          incompleteReason: "cancelled",
-          warning: "run cancelled during provenance loading",
-        });
-      }
-      return c.run(recipeSnapshot, {
-        signal: runController.signal,
-        startedAt,
-        startedAtMs,
-        runtimeProvenance,
-        onProgress: (p) => { if (my === seq && running && !runController.signal.aborted && p && typeof p.fraction === "number") prog.value = p.fraction; },
-      });
-    }).then((rep) => {
-      cleanup();
-      if (my !== seq) return rep;
-      setRunning(false);
-      if (rep) showReport(rep);
-      return rep;
-    }, (err) => {
-      cleanup();
-      if (my !== seq) throw err;
-      setRunning(false);
-      lastReport = null;
-      setStatus("FAIL");
-      detail.textContent = String(err && err.message ? err.message : err);
-      throw err;
+      panel.setAttribute("data-active-workers", String(controller.getActiveWorkerCount()));
     });
   }
-  function cancelRun() {
-    if (!running && !activeRunController) return false;
-    let cancelled = false;
-    if (activeRunController && !activeRunController.signal.aborted) {
-      activeRunController.abort();
-      cancelled = true;
-    }
-    if (client && client.cancel()) cancelled = true;
-    return cancelled;
+
+  for (const e of listResearchExperiments()) {
+    if (e.implemented) bindCardSlot(e.id);
   }
 
-  runBtn.addEventListener("click", () => { runRecipe(createDefaultRecipe(SMOKE_EXPERIMENT.id)).catch(() => {}); });
-  cancelBtn.addEventListener("click", () => { cancelRun(); });
+  runBtn.addEventListener("click", () => {
+    controller.runInSlot(SMOKE_SLOT, createDefaultRecipe(SMOKE_EXPERIMENT.id)).catch(() => {});
+  });
+  cancelBtn.addEventListener("click", () => { controller.cancelSlot(SMOKE_SLOT); });
   jsonBtn.addEventListener("click", () => {
-    if (lastReport) downloadText(exportReportJson(lastReport), lastReport.experimentId + "-report.json", "application/json");
+    const rep = controller.getReport(SMOKE_SLOT);
+    if (rep) downloadText(exportReportJson(rep), rep.experimentId + "-report.json", "application/json");
   });
   csvBtn.addEventListener("click", () => {
-    if (lastReport) downloadText(exportReportCsv(lastReport), lastReport.experimentId + "-results.csv", "text/csv");
+    const rep = controller.getReport(SMOKE_SLOT);
+    if (rep) downloadText(exportReportCsv(rep), rep.experimentId + "-results.csv", "text/csv");
   });
-
-  const cardReports = Object.create(null);
-
-  function formatExpSummary(rep) {
-    const s = rep && rep.summary;
-    if (!s || !s.decoders || !s.conditionNumber) return "";
-    const d = s.decoders;
-    const kMin = typeof s.conditionNumber.min === "number" ? s.conditionNumber.min.toFixed(1) : "-";
-    const kMax = typeof s.conditionNumber.max === "number" ? s.conditionNumber.max.toFixed(1) : "-";
-    const f64 = s.pairedDisagreement && s.pairedDisagreement.anyF64VsExact ? s.pairedDisagreement.anyF64VsExact.count : 0;
-    return "recipeHash " + (rep.recipeHash || "-").slice(0, 12) +
-      " | kappaF [" + kMin + ", " + kMax + "]" +
-      " | plantedFail R:" + d.rounding.plantedFailCount + " B:" + d.babai.plantedFailCount +
-      " Red:" + d.reducedBabai.plantedFailCount + " CVP:" + d.exactCvp.plantedFailCount +
-      " | cvpFail R:" + d.rounding.cvpFailCount + " B:" + d.babai.cvpFailCount +
-      " Red:" + d.reducedBabai.cvpFailCount + " CVP:" + d.exactCvp.cvpFailCount +
-      " | f64Disagree:" + f64;
-  }
-
-  function runLiveCard(expId, opts = {}) {
-    const box = document.querySelector('[data-live-experiment="' + expId + '"]');
-    const runB = box ? box.querySelector('[data-exp-run]') : null;
-    const canB = box ? box.querySelector('[data-exp-cancel]') : null;
-    const jsB = box ? box.querySelector('[data-exp-json]') : null;
-    const csB = box ? box.querySelector('[data-exp-csv]') : null;
-    const txB = box ? box.querySelector('[data-exp-tex]') : null;
-    const pr = box ? box.querySelector('[data-exp-progress]') : null;
-    const stB = box ? box.querySelector('[data-exp-status]') : null;
-    const hashC = box ? box.querySelector('[data-exp-hash]') : null;
-    const detP = box ? box.querySelector('[data-exp-detail]') : null;
-    if (runB) runB.disabled = true;
-    if (canB) canB.disabled = false;
-    if (jsB) jsB.disabled = true;
-    if (csB) csB.disabled = true;
-    if (txB) txB.disabled = true;
-    if (stB) { stB.textContent = "RUNNING"; stB.className = "research-badge research-badge-running"; }
-    if (box) box.setAttribute("data-run-status", "RUNNING");
-    if (pr) pr.value = 0;
-    const recipe = opts && opts.recipe ? opts.recipe : createDefaultRecipe(expId);
-    return runRecipe(recipe, opts).then((rep) => {
-      if (runB) runB.disabled = false;
-      if (canB) canB.disabled = true;
-      if (!rep) return rep;
-      cardReports[expId] = rep;
-      const st = rep.status || "FAIL";
-      if (stB) { stB.textContent = st; stB.className = "research-badge research-badge-" + st.toLowerCase().replace(/_/g, "-"); }
-      if (box) {
-        box.setAttribute("data-run-status", st);
-        box.setAttribute("data-result-hash", rep.resultHash || "");
-      }
-      if (hashC) hashC.textContent = rep.resultHash || "-";
-      if (pr) pr.value = rep.sampleCount ? (rep.completedSamples || 0) / rep.sampleCount : 0;
-      if (detP) {
-        const extra = formatExpSummary(rep);
-        detP.textContent = rep.experimentId + ": completed " + (rep.completedSamples || 0) + " / " + (rep.sampleCount || 0) + " samples" + (extra ? ". " + extra : "");
-      }
-      if (jsB) jsB.disabled = false;
-      if (csB) csB.disabled = false;
-      if (txB) txB.disabled = false;
-      return rep;
-    }, (err) => {
-      if (runB) runB.disabled = false;
-      if (canB) canB.disabled = true;
-      if (stB) { stB.textContent = "FAIL"; stB.className = "research-badge research-badge-fail"; }
-      if (box) box.setAttribute("data-run-status", "FAIL");
-      if (detP) detP.textContent = String(err && err.message ? err.message : err);
-      throw err;
-    });
-  }
 
   const gridEl = $("researchGrid");
   if (gridEl) {
@@ -429,75 +560,63 @@ function mountSmokePanel() {
       const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
       if (!btn) return;
       const runId = btn.getAttribute("data-exp-run");
-      if (runId) { runLiveCard(runId).catch(() => {}); return; }
-      if (btn.getAttribute("data-exp-cancel")) { cancelRun(); return; }
+      if (runId) {
+        controller.runInSlot(runId, createDefaultRecipe(runId)).catch(() => {});
+        return;
+      }
+      const canId = btn.getAttribute("data-exp-cancel");
+      if (canId) {
+        controller.cancelSlot(canId);
+        return;
+      }
       const jsId = btn.getAttribute("data-exp-json");
-      if (jsId && cardReports[jsId]) {
-        downloadText(exportReportJson(cardReports[jsId]), jsId + "-report.json", "application/json");
+      if (jsId) {
+        const out = controller.exportReport(jsId, "json");
+        if (out) downloadText(out, jsId + "-report.json", "application/json");
         return;
       }
       const csId = btn.getAttribute("data-exp-csv");
-      if (csId && cardReports[csId]) {
-        downloadText(exportReportCsv(cardReports[csId]), csId + "-results.csv", "text/csv");
+      if (csId) {
+        const out = controller.exportReport(csId, "csv");
+        if (out) downloadText(out, csId + "-results.csv", "text/csv");
         return;
       }
       const txId = btn.getAttribute("data-exp-tex");
-      if (txId && cardReports[txId]) {
-        downloadText(exportReportLatex(cardReports[txId]), txId + "-report.tex", "application/x-tex");
+      if (txId) {
+        const out = controller.exportReport(txId, "tex");
+        if (out) downloadText(out, txId + "-report.tex", "application/x-tex");
       }
     });
   }
 
-  function teardown() {
-    seq++;
-    running = false;
-    if (activeRunController && !activeRunController.signal.aborted) {
-      activeRunController.abort();
-    }
-    activeRunController = null;
-    if (activeRunCleanup) {
-      const prevCleanup = activeRunCleanup;
-      activeRunCleanup = null;
-      try { prevCleanup(); } catch (_) { /* ignore */ }
-    }
-    if (client) {
-      try { client.dispose(); } catch (_) { /* ignore */ }
-    }
-    syncAttrs();
-  }
-  window.addEventListener("pagehide", teardown);
+  window.addEventListener("pagehide", () => controller.teardown());
 
   window.fractalsResearch = {
     smokeExperimentId: SMOKE_EXPERIMENT.id,
-    getStatus: () => status,
-    getActiveWorkerCount: () => activeWorkers(),
-    getLastReport: () => (lastReport ? JSON.parse(JSON.stringify(lastReport)) : null),
-    getLastExport: (fmt) => {
-      if (!lastReport) return null;
-      if (fmt === "csv") return exportReportCsv(lastReport);
-      if (fmt === "tex") return exportReportLatex(lastReport);
-      return exportReportJson(lastReport);
+    getStatus: () => controller.getSlot(SMOKE_SLOT).status,
+    getActiveWorkerCount: () => controller.getActiveWorkerCount(),
+    getLastReport: () => controller.getReport(SMOKE_SLOT),
+    getLastExport: (fmt) => controller.exportReport(SMOKE_SLOT, fmt),
+    runExperimentById: (id, opts = {}) => {
+      const recipe = opts && opts.recipe ? opts.recipe : createDefaultRecipe(id);
+      return controller.runInSlot(id, recipe, opts);
     },
-    runExperimentById: (id, opts) => runLiveCard(id, opts),
-    getExperimentReport: (id) => (cardReports[id] ? JSON.parse(JSON.stringify(cardReports[id])) : null),
-    getExperimentExport: (id, fmt) => {
-      const rep = cardReports[id];
-      if (!rep) return null;
-      if (fmt === "csv") return exportReportCsv(rep);
-      if (fmt === "tex") return exportReportLatex(rep);
-      return exportReportJson(rep);
-    },
-    runSmoke: (o) => runRecipe(
+    cancelExperiment: (id) => controller.cancelSlot(id),
+    getExperimentReport: (id) => controller.getReport(id),
+    getExperimentExport: (id, fmt) => controller.exportReport(id, fmt),
+    getSlotState: (slotId) => controller.getSlotSnapshot(slotId),
+    runSmoke: (o = {}) => controller.runInSlot(
+      SMOKE_SLOT,
       o && o.recipe ? o.recipe : createDefaultRecipe(SMOKE_EXPERIMENT.id),
       o && o.signal ? { signal: o.signal } : {},
     ),
-    cancel: () => cancelRun(),
-    teardown,
+    cancel: () => controller.cancelActive(),
+    clearProvenanceCache: () => { cachedBuildMeta = null; },
+    teardown: () => controller.teardown(),
     researchCount: () => listResearchExperiments().length,
   };
-  syncAttrs();
 }
 
 renderResearchGrid();
-mountSmokePanel();
+mountPortal();
 stampBuild();

@@ -44,7 +44,7 @@ RESEARCH_EXPERIMENTS.forEach((e, i) => {
   eq(e.slug, entry.slug, "slug matches directory " + n);
   eq(e.title, entry.title, "title matches directory " + n);
   eq(e.entryUrl, "/" + entry.slug, "entryUrl " + n);
-  eq(e.status, "NOT_IMPLEMENTED", "research status " + n);
+  eq(e.status, n === "07" ? "IMPLEMENTED" : "NOT_IMPLEMENTED", "research status " + n);
   ok(typeof e.scopeTag === "string" && e.scopeTag.length > 0, "scopeTag " + n);
   ok(Array.isArray(e.backends) && e.backends.length > 0, "backends " + n);
   for (const b of e.backends) ok(SUPPORTED_BACKENDS.includes(b), "backend known " + b);
@@ -986,8 +986,8 @@ console.log("H4 B13 deterministic reconstruction & sweep tuple: ok");
   }
 
   // Unimplemented experiments strictly constrained to NOT_IMPLEMENTED with no fabricated summary metrics
-  const niBase = await runExperiment(createDefaultRecipe("EXP-07-001"));
-  ok(verifyExperimentReportIntegrity(niBase).ok, "H4 B14 EXP-07-001 NOT_IMPLEMENTED valid");
+  const niBase = await runExperiment(createDefaultRecipe("EXP-08-001"));
+  ok(verifyExperimentReportIntegrity(niBase).ok, "H4 B14 EXP-08-001 NOT_IMPLEMENTED valid");
   for (const badStatus of ["FAIL", "SKIPPED", "UNSUPPORTED", "INCONCLUSIVE", "INCOMPLETE"]) {
     const ns = h4Clone(niBase);
     ns.status = badStatus;
@@ -1131,7 +1131,7 @@ console.log("H5 B10 provenance incompleteReason & trust: ok");
 // Reverse-mutation check: every targeted defect must be actively caught by validators
 {
   const baseSmoke = await runExperiment(getDefaultSmokeRecipe());
-  const baseNi = await runExperiment(createDefaultRecipe("EXP-07-001"));
+  const baseNi = await runExperiment(createDefaultRecipe("EXP-08-001"));
   const cl = (o) => JSON.parse(JSON.stringify(o));
   const rh = (rep) => { rep.resultHash = computeDeterministicResultHash(rep); return rep; };
   const mutations = [

@@ -12,6 +12,22 @@
 import { fractals } from "../registry.js";
 import { createPrng } from "./prng.js";
 import { welfordSummary, kahanSumValues, quantileR7, compareResiduals } from "./stats.js";
+import {
+  EXP07_ID,
+  EXP07_IMPLEMENTATION_VERSION,
+  EXP07_PARAMETER_SCHEMA,
+  EXP07_SWEEP_SCHEMA,
+  EXP07_METRIC_SCHEMA,
+  EXP07_DEFAULT_BUDGET,
+  buildDefaultExp07Recipe,
+  executeExp07Sample,
+  summarizeExp07,
+  evaluateExp07Status,
+  validateExp07Sweep,
+  estimateExp07Workload,
+  verifyExp07Sample,
+  verifyExp07Summary,
+} from "./entries/exp07_lwe.js";
 
 export const EXPERIMENT_STATUSES = Object.freeze([
   "PASS",
@@ -58,7 +74,7 @@ const RESEARCH_PLAN = [
   { n: "04", scopeTag: "escape-time-distance", backends: ["cpu-f64", "webgl2-f32"], plannedPacket: "P2" },
   { n: "05", scopeTag: "sphere-inversion-geometry", backends: ["cpu-f64", "cpu-mpmath"], plannedPacket: "P4" },
   { n: "06", scopeTag: "modular-group-geometry", backends: ["cpu-f64", "cpu-exact"], plannedPacket: "P4" },
-  { n: "07", scopeTag: "lattice-decoding", backends: ["cpu-f64", "cpu-exact"], plannedPacket: "P2" },
+  { n: "07", scopeTag: "lattice-decoding", backends: ["cpu-exact", "cpu-f64"], plannedPacket: "P2" },
   { n: "08", scopeTag: "delay-embedding-dynamics", backends: ["cpu-f64"], plannedPacket: "P4" },
   { n: "09", scopeTag: "isogeny-graph", backends: ["cpu-exact", "cpu-f64"], plannedPacket: "P3" },
   { n: "10", scopeTag: "trace-map-surface", backends: ["cpu-f64", "cpu-mpmath"], plannedPacket: "P2" },
@@ -465,15 +481,43 @@ function defaultPrecisionFor(backend) {
     : "float64";
 }
 
+function exp07ParamsValidator(params, path, report) {
+  return validateParamsAgainstSchema(EXP07_PARAMETER_SCHEMA, params, path, report);
+}
+
+const IMPLEMENTED_RESEARCH_ENTRIES = Object.assign(Object.create(null), {
+  [EXP07_ID]: Object.freeze({
+    status: "IMPLEMENTED",
+    implemented: true,
+    allowedStatuses: SMOKE_ALLOWED_STATUSES,
+    implementationVersion: EXP07_IMPLEMENTATION_VERSION,
+    defaultBudget: EXP07_DEFAULT_BUDGET,
+    defaultRecipe: buildDefaultExp07Recipe,
+    estimateWorkload: estimateExp07Workload,
+    parameterSchema: EXP07_PARAMETER_SCHEMA,
+    paramsSchema: EXP07_PARAMETER_SCHEMA,
+    sweepSchema: EXP07_SWEEP_SCHEMA,
+    metricSchema: EXP07_METRIC_SCHEMA,
+    validateParams: exp07ParamsValidator,
+    validateSweep: validateExp07Sweep,
+    executeSample: executeExp07Sample,
+    summarize: summarizeExp07,
+    evaluateStatus: evaluateExp07Status,
+    verifySample: verifyExp07Sample,
+    verifySummary: verifyExp07Summary,
+  }),
+});
+
 function buildResearchExperiment(plan) {
   const entry = entryForIndex(plan.n);
   if (!entry) {
     throw new Error("experiments/registry.js: no directory entry with index " + plan.n);
   }
   const id = "EXP-" + plan.n + "-001";
+  const impl = Object.hasOwn(IMPLEMENTED_RESEARCH_ENTRIES, id) ? IMPLEMENTED_RESEARCH_ENTRIES[id] : null;
   const primaryBackend = plan.backends[0];
   const primaryPrecision = defaultPrecisionFor(primaryBackend);
-  const defaultRecipe = () => ({
+  const defaultRecipe = impl ? impl.defaultRecipe : () => ({
     experimentSchemaVersion: 1,
     experimentId: id,
     backend: primaryBackend,
@@ -483,7 +527,7 @@ function buildResearchExperiment(plan) {
     sweep: [],
     budget: Object.assign({}, DEFAULT_RESEARCH_BUDGET),
   });
-  return Object.freeze({
+  const base = {
     id,
     entryNumber: plan.n,
     entryId: entry.id,
@@ -492,24 +536,31 @@ function buildResearchExperiment(plan) {
     entryUrl: "/" + entry.slug,
     scopeTag: plan.scopeTag,
     backends: Object.freeze(plan.backends.slice()),
-    defaultBudget: DEFAULT_RESEARCH_BUDGET,
-    status: "NOT_IMPLEMENTED",
-    implemented: false,
-    allowedStatuses: UNIMPLEMENTED_ALLOWED_STATUSES,
-    implementationVersion: "0.0.0-not-implemented",
+    defaultBudget: impl ? impl.defaultBudget : DEFAULT_RESEARCH_BUDGET,
+    status: impl ? impl.status : "NOT_IMPLEMENTED",
+    implemented: impl ? true : false,
+    allowedStatuses: impl ? impl.allowedStatuses : UNIMPLEMENTED_ALLOWED_STATUSES,
+    implementationVersion: impl ? impl.implementationVersion : "0.0.0-not-implemented",
     defaultRecipeVersion: DEFAULT_RECIPE_VERSION,
     defaultRecipe,
-    estimateWorkload: defaultWorkloadEstimate,
+    estimateWorkload: impl ? impl.estimateWorkload : defaultWorkloadEstimate,
     isSmokeFixture: false,
-    parameterSchema: NO_PARAMS_SCHEMA,
-    paramsSchema: NO_PARAMS_SCHEMA,
-    sweepSchema: UNIMPLEMENTED_SWEEP_SCHEMA,
-    metricSchema: UNIMPLEMENTED_METRIC_SCHEMA,
-    validateParams: noParamsValidator,
-    verifySample: verifyUnimplementedSample,
-    verifySummary: verifyUnimplementedSummary,
+    parameterSchema: impl ? impl.parameterSchema : NO_PARAMS_SCHEMA,
+    paramsSchema: impl ? impl.paramsSchema : NO_PARAMS_SCHEMA,
+    sweepSchema: impl ? impl.sweepSchema : UNIMPLEMENTED_SWEEP_SCHEMA,
+    metricSchema: impl ? impl.metricSchema : UNIMPLEMENTED_METRIC_SCHEMA,
+    validateParams: impl ? impl.validateParams : noParamsValidator,
+    verifySample: impl ? impl.verifySample : verifyUnimplementedSample,
+    verifySummary: impl ? impl.verifySummary : verifyUnimplementedSummary,
     extensions: Object.freeze({ plannedPacket: plan.plannedPacket }),
-  });
+  };
+  if (impl) {
+    base.validateSweep = impl.validateSweep;
+    base.executeSample = impl.executeSample;
+    base.summarize = impl.summarize;
+    base.evaluateStatus = impl.evaluateStatus;
+  }
+  return Object.freeze(base);
 }
 
 export const RESEARCH_EXPERIMENTS = Object.freeze(RESEARCH_PLAN.map(buildResearchExperiment));

@@ -574,17 +574,33 @@ export async function runExperiment(recipeInput, options = {}) {
     throw new ExperimentRecipeError([{ path: "$.replicates", code: "SAMPLE_BUDGET_EXCEEDED", message: "samples exceed budget" }]);
   }
 
-  if (!exp || !exp.isSmokeFixture) {
+  const useSmoke = !!(exp && exp.isSmokeFixture);
+  const hasRegistryExec = !!(exp && exp.implemented && typeof exp.executeSample === "function" && typeof exp.summarize === "function");
+  if (!useSmoke && !hasRegistryExec) {
     report.status = "NOT_IMPLEMENTED";
     report.warnings.push(recipe.experimentId + " is registered but not implemented in this build; no samples were computed.");
     report.summary = { implemented: false, plannedPacket: exp && exp.extensions ? exp.extensions.plannedPacket : null };
     return finalize(report, options, exp, t0, startedAt, clock, null, null);
   }
-  if (recipe.backend !== "cpu-f64") {
+  if (!Array.isArray(exp.backends) || !exp.backends.includes(recipe.backend)) {
     report.status = "UNSUPPORTED";
-    report.warnings.push("backend " + recipe.backend + " is not supported by the smoke fixture");
+    report.warnings.push("backend " + recipe.backend + " is not supported by " + recipe.experimentId);
     return finalize(report, options, exp, t0, startedAt, clock, null, null);
   }
+  const runSample = useSmoke
+    ? (ctx) => smokeSample(ctx.recipe, ctx.recipeHash, ctx.point, ctx.replicateIndex, ctx.sampleIndex, ctx.replicates)
+    : exp.executeSample;
+  const runSummarize = useSmoke ? summarizeSmoke : exp.summarize;
+  const runEvaluateStatus = useSmoke
+    ? (summary) => {
+        const rc = summary && summary.residualCheck;
+        return rc && rc.pass
+          ? { status: "PASS", errors: [], warnings: [] }
+          : { status: "FAIL", errors: ["smoke residual check failed"], warnings: [] };
+      }
+    : (typeof exp.evaluateStatus === "function"
+        ? exp.evaluateStatus
+        : () => ({ status: "PASS", errors: [], warnings: [] }));
 
   // Preflight memory & experiment-specific workload check before allocating slots.
   const preflight = preflightExperimentWorkload(recipe, exp, options);
@@ -632,7 +648,17 @@ export async function runExperiment(recipeInput, options = {}) {
       const sweepIndex = Math.floor(linear / replicates);
       const rep = linear % replicates;
       const point = indexer.at(sweepIndex);
-      slots[linear] = smokeSample(recipe, recipeHash, point, rep, linear, replicates);
+      const sampleSeed = deriveSampleSeed(recipeHash, point.indexTuple, rep);
+      slots[linear] = runSample({
+        recipe,
+        recipeHash,
+        point,
+        sweepIndex,
+        replicateIndex: rep,
+        sampleIndex: linear,
+        replicates,
+        sampleSeed,
+      });
       completed++;
       inSlice++;
     }
@@ -663,14 +689,14 @@ export async function runExperiment(recipeInput, options = {}) {
     incompleteReason = "cancelled";
     report.status = "INCOMPLETE";
     report.warnings.push("run cancelled after " + samples.length + " of " + total + " samples");
-    report.summary = samples.length ? summarizeSmoke(samples, recipe) : {};
+    report.summary = samples.length ? runSummarize(samples, recipe) : {};
   } else if (timedOut) {
     incompleteReason = "timeout";
     report.status = "INCOMPLETE";
     report.warnings.push("wall-clock budget maxWallMs " + maxWallMs + " exceeded after " + samples.length + " of " + total + " samples");
-    report.summary = samples.length ? summarizeSmoke(samples, recipe) : {};
+    report.summary = samples.length ? runSummarize(samples, recipe) : {};
   } else {
-    report.summary = summarizeSmoke(samples, recipe);
+    report.summary = runSummarize(samples, recipe);
     // Phase (d): Check abort and deadline during finalization after summarization (B17).
     if (signal && signal.aborted) {
       cancelled = true;
@@ -683,9 +709,14 @@ export async function runExperiment(recipeInput, options = {}) {
       report.status = "INCOMPLETE";
       report.warnings.push("wall-clock budget maxWallMs " + maxWallMs + " exceeded during finalization after " + samples.length + " of " + total + " samples");
     } else {
-      const rc = report.summary.residualCheck;
-      report.status = rc && rc.pass ? "PASS" : "FAIL";
-      if (report.status === "FAIL") report.errors.push("smoke residual check failed");
+      const verdict = runEvaluateStatus(report.summary, samples, recipe);
+      report.status = verdict && verdict.status ? verdict.status : "PASS";
+      if (verdict && Array.isArray(verdict.errors)) {
+        for (const e of verdict.errors) report.errors.push(e);
+      }
+      if (verdict && Array.isArray(verdict.warnings)) {
+        for (const w of verdict.warnings) report.warnings.push(w);
+      }
     }
   }
   // Phase (e): finalize() checks deadline & abort again before terminal publication.

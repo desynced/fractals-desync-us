@@ -132,11 +132,16 @@ ok(DEFAULT_SMOKE_RECIPE.experimentId === "EXP-00-SMOKE", "canonical smoke recipe
   eq(rep2.completedSamples, 0, "pre-aborted run has no samples");
 }
 
-// ------------------------------------------------------------ NOT_IMPLEMENTED
+// ------------------------------------------------------------ EXP-07-001 IMPLEMENTED; other 13 NOT_IMPLEMENTED
 for (const e of listResearchExperiments()) {
   const rep = await runExperiment({ experimentSchemaVersion: 1, experimentId: e.id, backend: e.backends[0] });
-  eq(rep.status, "NOT_IMPLEMENTED", e.id + " is NOT_IMPLEMENTED");
-  eq(rep.completedSamples, 0, e.id + " computed no samples");
+  if (e.id === "EXP-07-001") {
+    eq(rep.status, "PASS", e.id + " is PASS");
+    ok(rep.completedSamples > 0, e.id + " computed samples");
+  } else {
+    eq(rep.status, "NOT_IMPLEMENTED", e.id + " is NOT_IMPLEMENTED");
+    eq(rep.completedSamples, 0, e.id + " computed no samples");
+  }
   ok(validateExperimentReport(rep).ok, e.id + " report schema valid");
 }
 {
@@ -333,7 +338,7 @@ function cli(args) {
   writeFileSync(badRecipe, JSON.stringify({ experimentSchemaVersion: 1, experimentId: "EXP-00-SMOKE", bogus: 1 }));
   ok(cli(["experiment", "run", "--recipe", badRecipe]).status !== 0, "invalid recipe non-zero");
   const ni = join(TMP, "ni.json");
-  writeFileSync(ni, JSON.stringify({ experimentSchemaVersion: 1, experimentId: "EXP-07-001" }));
+  writeFileSync(ni, JSON.stringify({ experimentSchemaVersion: 1, experimentId: "EXP-08-001" }));
   const niRun = cli(["experiment", "run", "--recipe", ni]);
   eq(niRun.status, 0, "not implemented recipe runs");
   eq(JSON.parse(niRun.stdout).status, "NOT_IMPLEMENTED", "cli reports NOT_IMPLEMENTED");
@@ -435,6 +440,10 @@ function cli(args) {
     ok(verifyExperimentReportIntegrity(rep).ok, "B07 defaultRecipe report passes full integrity for " + exp.id);
     if (exp.isSmokeFixture) {
       eq(rep.status, "PASS", "B07 smoke defaultRecipe returns PASS");
+    } else if (exp.implemented) {
+      eq(rep.status, "PASS", "B07 " + exp.id + " defaultRecipe returns PASS");
+      ok(rep.completedSamples > 0, "B07 " + exp.id + " computes samples");
+      eq(exp.extensions.plannedPacket, expectedPackets[exp.entryNumber], "B07 " + exp.id + " plannedPacket matches Section 1.2");
     } else {
       eq(rep.status, "NOT_IMPLEMENTED", "B07 " + exp.id + " defaultRecipe returns NOT_IMPLEMENTED (not schema error)");
       eq(rep.completedSamples, 0, "B07 " + exp.id + " computes 0 samples");

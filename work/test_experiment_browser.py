@@ -261,7 +261,9 @@ def run_all_viewer_presets(browser, base, tmpdir, build_meta, page_errors, conso
                 arg=slug, timeout=60000)
             opts = page.evaluate("""() => Array.from(document.querySelectorAll('#experimentPreset option')).map(o => o.value + '|' + o.textContent)""")
             assert len(opts) == 2 and opts[0].startswith("smoke|"), (slug, opts)
-            assert opts[1].startswith("research|") and exp_id in opts[1] and "NOT_IMPLEMENTED" in opts[1], (slug, opts)
+            is_impl = exp_id == "EXP-07-001"
+            expected_label = "IMPLEMENTED" if is_impl else "NOT_IMPLEMENTED"
+            assert opts[1].startswith("research|") and exp_id in opts[1] and expected_label in opts[1], (slug, opts)
             page.evaluate("""() => {
               const sel = document.getElementById('experimentPreset');
               sel.value = 'research';
@@ -274,16 +276,21 @@ def run_all_viewer_presets(browser, base, tmpdir, build_meta, page_errors, conso
             rep = page.evaluate("async () => { await window.__presetP; return window.fractalsExperimentDrawer.getLastReport(); }")
             assert rep and "error" not in rep, (slug, rep)
             assert rep["experimentId"] == exp_id, (slug, rep["experimentId"], exp_id)
-            assert rep["status"] == "NOT_IMPLEMENTED", (slug, rep["status"])
-            assert rep["completedSamples"] == 0 and rep["results"] == [], (slug, rep["completedSamples"])
-            assert page.evaluate("() => document.getElementById('experimentDrawer').getAttribute('data-status')") == "NOT_IMPLEMENTED", slug
+            if is_impl:
+                assert rep["status"] == "PASS", (slug, rep["status"])
+                assert rep["completedSamples"] > 0 and len(rep["results"]) == rep["completedSamples"], (slug, rep["completedSamples"])
+                assert page.evaluate("() => document.getElementById('experimentDrawer').getAttribute('data-status')") == "PASS", slug
+            else:
+                assert rep["status"] == "NOT_IMPLEMENTED", (slug, rep["status"])
+                assert rep["completedSamples"] == 0 and rep["results"] == [], (slug, rep["completedSamples"])
+                assert page.evaluate("() => document.getElementById('experimentDrawer').getAttribute('data-status')") == "NOT_IMPLEMENTED", slug
             cli_rep = cli_default_report(exp_id, tmpdir)
             assert rep["resultHash"] == cli_rep["resultHash"], (slug, "browser resultHash differs from CLI")
             assert rep["recipeHash"] == cli_rep["recipeHash"], (slug, "browser recipeHash differs from CLI")
             check_browser_provenance(rep, build_meta, slug)
             collected.append(rep)
-            print("    %s /%s: NOT_IMPLEMENTED, 0 samples, resultHash == CLI, provenance ok (%.2fs)"
-                  % (exp_id, slug, time.perf_counter() - t0))
+            print("    %s /%s: %s, %d samples, resultHash == CLI, provenance ok (%.2fs)"
+                  % (exp_id, slug, rep["status"], rep["completedSamples"], time.perf_counter() - t0))
         live = list(page.workers)
         assert len(live) <= 1, "unexpected worker buildup across viewers: %r" % [w.url for w in live]
     finally:
@@ -343,7 +350,8 @@ def run(base_url):
             ids = [c["id"] for c in cards]
             assert ids == ["EXP-%02d-001" % i for i in range(1, 15)], ids
             for c in cards:
-                assert c["status"] == "NOT_IMPLEMENTED" and c["badge"] == "NOT_IMPLEMENTED", c
+                exp_status = "IMPLEMENTED" if c["id"] == "EXP-07-001" else "NOT_IMPLEMENTED"
+                assert c["status"] == exp_status and c["badge"] == exp_status, c
                 assert c["href"] and c["href"].startswith("/"), c
                 assert "Scope" in c["text"] and "Backends" in c["text"] and "Budget" in c["text"], c
             assert page.title().startswith("Research Portal"), page.title()

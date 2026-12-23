@@ -22,6 +22,7 @@ import {
   f64WalkDistribution,
   classifyF64WalkExecutionStatus,
   classifyF64WalkDisagreement,
+  summarizeExp09,
   evaluateExp09Status,
 } from "../site/fractals/experiments/entries/exp09_isogeny.js";
 import {
@@ -206,11 +207,46 @@ function near(a, b, tol, msg) {
   ok(rep1.summary.pooledDescriptive.autWithinThresholdCount > rep1.summary.pooledDescriptive.unifWithinThresholdCount,
     "Aut-weighted stationary law achieves strictly more mixed samples than naive uniform");
 
-  // Fault injection: tampering with a sample breaks integrity
-  const tampered = structuredClone(rep1);
-  tampered.results[0].tvAutExact += 0.01;
-  tampered.resultHash = computeDeterministicResultHash(tampered);
-  ok(!verifyExperimentReportIntegrity(tampered).ok, "tampered sample rejected by verifyExp09Summary");
+  // B26 adversarial test (a): modify a scientific sample -> recalculate summary -> recalculate resultHash -> must reject with SAMPLE_INCONSISTENT
+  const tamperedFull = structuredClone(rep1);
+  tamperedFull.results[0].tvAutExact = tamperedFull.results[0].tvAutExact > 0.5
+    ? tamperedFull.results[0].tvAutExact - 0.01
+    : tamperedFull.results[0].tvAutExact + 0.01;
+  tamperedFull.summary = summarizeExp09(tamperedFull.results, tamperedFull.recipe);
+  tamperedFull.resultHash = computeDeterministicResultHash(tamperedFull);
+  const tamperedCheck = verifyExperimentReportIntegrity(tamperedFull);
+  ok(!tamperedCheck.ok, "B26(a): tampered sample with recomputed summary and resultHash rejected");
+  ok(tamperedCheck.errors.some((e) => e.code === "SAMPLE_INCONSISTENT"),
+    "B26(a): rejection specifically reports SAMPLE_INCONSISTENT");
+
+  // B26 adversarial test (b): separately forge sampleSeed -> recalculate summary and resultHash -> must reject
+  const forgedSeed = structuredClone(rep1);
+  const origSeed = forgedSeed.results[0].seed;
+  forgedSeed.results[0].seed = (origSeed.startsWith("0") ? "1" : "0") + origSeed.slice(1);
+  forgedSeed.summary = summarizeExp09(forgedSeed.results, forgedSeed.recipe);
+  forgedSeed.resultHash = computeDeterministicResultHash(forgedSeed);
+  const seedCheck = verifyExperimentReportIntegrity(forgedSeed);
+  ok(!seedCheck.ok, "B26(b): forged sampleSeed with recomputed summary and resultHash rejected");
+
+  // N08: coordinate-wise Float64 walk residual catches coordinate drift even when scalar TV matches
+  const gN08 = buildSupersingularGraphExact(47);
+  const exWalkN08 = exactWalkDistribution(gN08, 0, 2);
+  const f64WalkN08 = f64WalkDistribution(gN08, 0, 2);
+  const fakeDist = Float64Array.from(f64WalkN08.dist);
+  fakeDist[0] += 1e-6;
+  fakeDist[1] -= 1e-6;
+  const fakeRes = Object.assign({}, f64WalkN08, { dist: fakeDist });
+  const disN08 = classifyF64WalkDisagreement(fakeRes, exWalkN08.tvAutExact, exWalkN08.dist);
+  ok(disN08.maxCoordProbResidual >= 1e-6 - 1e-12, "N08: maxCoordProbResidual captures coordinate-wise drift");
+  eq(disN08.disagrees, true, "N08: coordinate-wise drift triggers f64WalkDisagrees even with matching scalar TV");
+
+  // N09: unconverged Jacobi spectrum fails strict verified-spectrum invariant
+  const unconvergedSpec = computeSymmetricSpectrum(gN08, { maxSweeps: 0 });
+  eq(unconvergedSpec.converged, false, "N09: maxSweeps=0 reports jacobiConverged=false");
+  eq(unconvergedSpec.executionStatus, "JACOBI_ITERATION_LIMIT", "N09: unconverged Jacobi reports JACOBI_ITERATION_LIMIT");
+  const unconvSum = structuredClone(rep1.summary);
+  unconvSum.invariants.allJacobiConverged = false;
+  eq(evaluateExp09Status(unconvSum).status, "FAIL", "N09: unconverged Jacobi evaluates to FAIL");
 
   // Workload budget rejection
   const huge = createDefaultRecipe(EXP09_ID);

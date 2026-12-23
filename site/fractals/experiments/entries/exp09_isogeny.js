@@ -130,6 +130,7 @@ export const EXP09_METRIC_SCHEMA = Object.freeze({
     ramanujanSatisfied: Object.freeze({ type: "boolean" }),
     eigenResidual: Object.freeze({ type: "float64", min: 0 }),
     orthoResidual: Object.freeze({ type: "float64", min: 0 }),
+    jacobiConverged: Object.freeze({ type: "boolean" }),
     tvAutExact: Object.freeze({ type: "float64", min: 0, max: 1 }),
     tvUnifExact: Object.freeze({ type: "float64", min: 0, max: 1 }),
     l2PiExact: Object.freeze({ type: "float64", min: 0 }),
@@ -137,6 +138,7 @@ export const EXP09_METRIC_SCHEMA = Object.freeze({
     exactWithinRamanujanBound: Object.freeze({ type: "boolean" }),
     tvAutF64: Object.freeze({ type: "float64", min: 0 }),
     f64TvAbsDiff: Object.freeze({ type: "float64", min: 0 }),
+    maxCoordProbResidual: Object.freeze({ type: "float64", min: 0 }),
     f64WalkExecutionStatus: Object.freeze({ type: "string" }),
     f64WalkDisagrees: Object.freeze({ type: "boolean" }),
     f64WalkDisagreeReason: Object.freeze({ type: "string" }),
@@ -1138,18 +1140,39 @@ export function classifyF64WalkExecutionStatus(f64Res) {
   return "OK";
 }
 
-export function classifyF64WalkDisagreement(f64Res, tvAutExact, tol = 1e-12) {
+export function classifyF64WalkDisagreement(f64Res, tvAutExact, exactDist = null, tol = 1e-12) {
   if (f64Res.nonFinite) {
-    return { disagrees: true, reason: "NONFINITE_VALUE", absDiff: Number.POSITIVE_INFINITY };
+    return {
+      disagrees: true,
+      reason: "NONFINITE_VALUE",
+      absDiff: Number.POSITIVE_INFINITY,
+      maxCoordProbResidual: Number.POSITIVE_INFINITY,
+    };
   }
   const absDiff = Math.abs(f64Res.tvAutF64 - tvAutExact);
-  if (absDiff <= tol) {
-    return { disagrees: false, reason: "NONE", absDiff };
+  let maxCoordProbResidual = 0;
+  if (Array.isArray(exactDist) && f64Res.dist && f64Res.dist.length === exactDist.length) {
+    for (let i = 0; i < exactDist.length; i++) {
+      const fVal = f64Res.dist[i];
+      if (!Number.isFinite(fVal)) {
+        return {
+          disagrees: true,
+          reason: "NONFINITE_VALUE",
+          absDiff: Number.POSITIVE_INFINITY,
+          maxCoordProbResidual: Number.POSITIVE_INFINITY,
+        };
+      }
+      const d = Math.abs(fVal - ratToNumber(exactDist[i]));
+      if (d > maxCoordProbResidual) maxCoordProbResidual = d;
+    }
+  }
+  if (absDiff <= tol && maxCoordProbResidual <= tol) {
+    return { disagrees: false, reason: "NONE", absDiff, maxCoordProbResidual };
   }
   if (f64Res.massDrift > f64Res.massTol) {
-    return { disagrees: true, reason: "MASS_DRIFT", absDiff };
+    return { disagrees: true, reason: "MASS_DRIFT", absDiff, maxCoordProbResidual };
   }
-  return { disagrees: true, reason: "FLOATING_ROUNDING_DRIFT", absDiff };
+  return { disagrees: true, reason: "FLOATING_ROUNDING_DRIFT", absDiff, maxCoordProbResidual };
 }
 
 /* ---- Read-only deterministic per-prime bundle cache ---- */
@@ -1316,7 +1339,7 @@ export function executeExp09Sample(ctx) {
   const exactWalk = exactWalkDistribution(graph, startVertex, walkSteps);
   const f64Walk = f64WalkDistribution(graph, startVertex, walkSteps);
   const f64WalkExecutionStatus = classifyF64WalkExecutionStatus(f64Walk);
-  const f64Dis = classifyF64WalkDisagreement(f64Walk, exactWalk.tvAutExact);
+  const f64Dis = classifyF64WalkDisagreement(f64Walk, exactWalk.tvAutExact, exactWalk.dist);
 
   // Exact Ramanujan mixing upper bound: 0.5 * (2*sqrt(2)/3)^t * sqrt(1/pi(start) - 1)
   const piStart = graph.piF64[startVertex];
@@ -1346,8 +1369,11 @@ export function executeExp09Sample(ctx) {
   const empTvAut = 0.5 * empSumAut;
   const empTvUnif = 0.5 * empSumUnif;
 
-  const autWithinThreshold = exactWalk.tvAutExact <= tvThreshold;
-  const unifWithinThreshold = exactWalk.tvUnifExact <= tvThreshold;
+  // N07: exact rational TV threshold comparison against canonical 6-decimal tvThreshold.
+  const tvThresholdInt = BigInt(Math.round(tvThreshold * EXP09_TV_THRESHOLD_GRID_SCALE));
+  const tvScaleBig = BigInt(EXP09_TV_THRESHOLD_GRID_SCALE);
+  const autWithinThreshold = exactWalk.tvAutRat.n * tvScaleBig <= tvThresholdInt * exactWalk.tvAutRat.d;
+  const unifWithinThreshold = exactWalk.tvUnifRat.n * tvScaleBig <= tvThresholdInt * exactWalk.tvUnifRat.d;
   const empWithinThreshold = empTvAut <= tvThreshold;
   const empBeatsUnif = empTvAut < empTvUnif;
 
@@ -1378,6 +1404,7 @@ export function executeExp09Sample(ctx) {
     ramanujanSatisfied: spectrum.ramanujanSatisfied,
     eigenResidual: spectrum.eigenResidual,
     orthoResidual: spectrum.orthoResidual,
+    jacobiConverged: spectrum.converged,
     tvAutExact: exactWalk.tvAutExact,
     tvUnifExact: exactWalk.tvUnifExact,
     l2PiExact: exactWalk.l2PiExact,
@@ -1385,6 +1412,7 @@ export function executeExp09Sample(ctx) {
     exactWithinRamanujanBound,
     tvAutF64: f64Walk.tvAutF64,
     f64TvAbsDiff: Number.isFinite(f64Dis.absDiff) ? f64Dis.absDiff : 1,
+    maxCoordProbResidual: Number.isFinite(f64Dis.maxCoordProbResidual) ? f64Dis.maxCoordProbResidual : 1,
     f64WalkExecutionStatus,
     f64WalkDisagrees: f64Dis.disagrees,
     f64WalkDisagreeReason: f64Dis.reason,
@@ -1460,11 +1488,13 @@ export function summarizeExp09(samples, _recipe) {
   let allVeluOracleMatch = true;
   let allPiReversibleExact = true;
   let allRamanujanSatisfied = true;
+  let allJacobiConverged = true;
   let allSpectralResidualsOk = true;
   let allExactWithinRamanujanTvBound = true;
   let maxEigenResidual = 0;
   let maxOrthoResidual = 0;
   let maxF64TvDiff = 0;
+  let maxF64CoordProbResidual = 0;
   let minRamanujanMargin = Number.POSITIVE_INFINITY;
 
   let autWithinThresholdCount = 0;
@@ -1486,12 +1516,16 @@ export function summarizeExp09(samples, _recipe) {
     if (!s.veluOracleMatch) allVeluOracleMatch = false;
     if (!s.piReversibleExact) allPiReversibleExact = false;
     if (!s.ramanujanSatisfied) allRamanujanSatisfied = false;
-    if (s.eigenResidual > 1e-10 || s.orthoResidual > 1e-10) allSpectralResidualsOk = false;
+    if (!s.jacobiConverged) allJacobiConverged = false;
+    if (!s.jacobiConverged || s.f64SpectralExecutionStatus !== "OK" || s.eigenResidual > 1e-10 || s.orthoResidual > 1e-10) {
+      allSpectralResidualsOk = false;
+    }
     if (!s.exactWithinRamanujanBound) allExactWithinRamanujanTvBound = false;
 
     if (s.eigenResidual > maxEigenResidual) maxEigenResidual = s.eigenResidual;
     if (s.orthoResidual > maxOrthoResidual) maxOrthoResidual = s.orthoResidual;
     if (s.f64TvAbsDiff > maxF64TvDiff) maxF64TvDiff = s.f64TvAbsDiff;
+    if (s.maxCoordProbResidual > maxF64CoordProbResidual) maxF64CoordProbResidual = s.maxCoordProbResidual;
     if (s.ramanujanMargin < minRamanujanMargin) minRamanujanMargin = s.ramanujanMargin;
 
     if (s.autWithinThreshold) autWithinThresholdCount++;
@@ -1535,11 +1569,13 @@ export function summarizeExp09(samples, _recipe) {
     let walkExecFail = 0;
     let specExecFail = 0;
     let maxDiff = 0;
+    let maxCoordRes = 0;
     for (let i = 0; i < rows.length; i++) {
       if (rows[i].f64WalkDisagrees) walkDisagreeCount++;
       if (rows[i].f64WalkExecutionStatus !== "OK") walkExecFail++;
       if (rows[i].f64SpectralExecutionStatus !== "OK") specExecFail++;
       if (rows[i].f64TvAbsDiff > maxDiff) maxDiff = rows[i].f64TvAbsDiff;
+      if (rows[i].maxCoordProbResidual > maxCoordRes) maxCoordRes = rows[i].maxCoordProbResidual;
     }
     return {
       key: g.key,
@@ -1570,6 +1606,7 @@ export function summarizeExp09(samples, _recipe) {
         walkExecutionFailureCount: walkExecFail,
         spectralExecutionFailureCount: specExecFail,
         maxAbsTvDiff: maxDiff,
+        maxCoordProbResidual: maxCoordRes,
       },
     };
   });
@@ -1600,11 +1637,13 @@ export function summarizeExp09(samples, _recipe) {
       allVeluOracleMatch,
       allPiReversibleExact,
       allRamanujanSatisfied,
+      allJacobiConverged,
       allSpectralResidualsOk,
       allExactWithinRamanujanTvBound,
       maxEigenResidual,
       maxOrthoResidual,
       maxF64TvDiff,
+      maxF64CoordProbResidual,
       minRamanujanMargin: samples.length > 0 ? minRamanujanMargin : 0,
     },
   };
@@ -1623,6 +1662,7 @@ export function evaluateExp09Status(summary) {
     !inv.allVeluOracleMatch ||
     !inv.allPiReversibleExact ||
     !inv.allRamanujanSatisfied ||
+    !inv.allJacobiConverged ||
     !inv.allSpectralResidualsOk ||
     !inv.allExactWithinRamanujanTvBound
   ) {
@@ -1666,11 +1706,15 @@ export function verifyExp09Sample(s, ctx, reportError) {
   if (!EXP09_F64_SPECTRAL_EXECUTION_STATUS_CODES.includes(s.f64SpectralExecutionStatus)) {
     reportError(sp + ".f64SpectralExecutionStatus", "INVALID_STATUS_CODE", "unknown f64SpectralExecutionStatus");
   }
-  if (ctx && ctx.recipe && ctx.point && ctx.expectedSeed) {
+  if (ctx && ctx.identityValid && ctx.recipe && ctx.expectedSweepValues && ctx.expectedSeed) {
     const expected = executeExp09Sample({
       recipe: ctx.recipe,
-      point: ctx.point,
-      replicateIndex: ctx.replicateIndex,
+      point: {
+        sweepIndex: ctx.expectedSweepIndex,
+        indexTuple: ctx.expectedSweepTuple,
+        values: ctx.expectedSweepValues,
+      },
+      replicateIndex: ctx.expectedReplicateIndex,
       sampleIndex: ctx.expectedSampleIndex,
       replicates: ctx.recipe.replicates,
       sampleSeed: ctx.expectedSeed,

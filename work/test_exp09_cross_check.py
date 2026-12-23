@@ -22,6 +22,7 @@ Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import subprocess
@@ -379,16 +380,70 @@ def build_independent_graph_py(p: int):
     lam_star = float(np.max(np.abs(eigs[1:])))
     assert lam_star <= RAMANUJAN_BOUND + 1e-11, f"Ramanujan violated for p={p}: {lam_star}"
 
+    adj_list = [[v for v in range(n) for _ in range(adj[u][v])] for u in range(n)]
     return {
         "p": p,
         "verts": verts,
         "n": n,
         "half_orders": half_orders,
         "adj": adj,
+        "adj_list": adj_list,
         "pi": pi,
         "P": P,
         "lam_star": lam_star,
     }
+
+
+MASK64 = (1 << 64) - 1
+SPLITMIX_GAMMA = 0x9E3779B97F4A7C15
+PCG_MULT = 6364136223846793005
+TWO32 = 4294967296
+
+
+def splitmix64_next(state: int) -> int:
+    s = (state + SPLITMIX_GAMMA) & MASK64
+    z = s
+    z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & MASK64
+    z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & MASK64
+    z = z ^ (z >> 31)
+    return z & MASK64
+
+
+def derive_sample_seed_py(recipe_hash: str, sweep_tuple: list[int], rep: int) -> str:
+    msg = (
+        f"fractals-exp-sample-v1|recipe={recipe_hash}"
+        f"|sweep={','.join(str(x) for x in sweep_tuple)}|rep={rep}"
+    )
+    digest = hashlib.sha256(msg.encode("utf-8")).hexdigest()
+    mixed = splitmix64_next(int(digest[:16], 16))
+    return f"{mixed:016x}"
+
+
+class Pcg32Py:
+    def __init__(self, seed_hex: str, stream: int = 1):
+        seed64 = int(seed_hex, 16) & MASK64
+        inc = ((stream << 1) | 1) & MASK64
+        self.inc = inc
+        self.state = 0
+        self._step()
+        self.state = (self.state + seed64) & MASK64
+        self._step()
+
+    def _step(self) -> int:
+        old = self.state
+        self.state = (old * PCG_MULT + self.inc) & MASK64
+        return old
+
+    def next_uint32(self) -> int:
+        old = self._step()
+        xorshifted = (((old >> 18) ^ old) >> 27) & 0xFFFFFFFF
+        rot = (old >> 59) & 31
+        if rot == 0:
+            return xorshifted
+        return ((xorshifted >> rot) | ((xorshifted << (32 - rot)) & 0xFFFFFFFF)) & 0xFFFFFFFF
+
+    def next_float(self) -> float:
+        return self.next_uint32() / TWO32
 
 
 def exact_walk_py(g, start_vertex: int, steps: int):
@@ -409,7 +464,26 @@ def exact_walk_py(g, start_vertex: int, steps: int):
     tv_aut = sum(abs(cur[i] - pi[i]) for i in range(n)) / 2
     tv_unif = sum(abs(cur[i] - unif) for i in range(n)) / 2
     l2_sq = sum((cur[i] - pi[i]) ** 2 / pi[i] for i in range(n))
-    return float(tv_aut), float(tv_unif), math.sqrt(float(l2_sq))
+    return cur, tv_aut, tv_unif, math.sqrt(float(l2_sq))
+
+
+def f64_walk_py(g, start_vertex: int, steps: int):
+    n = g["n"]
+    cur = [0.0] * n
+    cur[start_vertex] = 1.0
+    for _ in range(steps):
+        nxt = [0.0] * n
+        for u in range(n):
+            c = cur[u]
+            if c == 0.0:
+                continue
+            share = c / 3.0
+            for v in g["adj_list"][u]:
+                nxt[v] += share
+        cur = nxt
+    pi_f = [float(x) for x in g["pi"]]
+    tv_f64 = 0.5 * sum(abs(cur[i] - pi_f[i]) for i in range(n))
+    return cur, tv_f64
 
 
 def wilson_95(k: int, n: int):
@@ -448,14 +522,28 @@ def verify_report(rep: dict, graph_cache: dict) -> int:
     samples = rep["results"]
     assert len(samples) > 0
 
+    recipe_hash = rep["recipeHash"]
+    # Independently derive full sample outcomes from recipe -> seed -> PRNG -> graph/walk/thresholds (B34)
+    indep_rows = []
     for s in samples:
         p = s["prime"]
         if p not in graph_cache:
             graph_cache[p] = build_independent_graph_py(p)
         g = graph_cache[p]
-        assert s["vertexCount"] == g["n"]
-        assert s["expectedVertexCount"] == g["n"]
-        u = s["startVertex"]
+        n = g["n"]
+        expected_seed = derive_sample_seed_py(recipe_hash, s["sweepIndexTuple"], s["replicateIndex"])
+        assert s["seed"] == expected_seed, (s["seed"], expected_seed)
+        prng = Pcg32Py(expected_seed)
+
+        if s["startMode"] == "exceptional":
+            exc = [i for i in range(n) if g["half_orders"][i] > 1]
+            pool = exc if exc else [0]
+            u = pool[int(math.floor(prng.next_float() * len(pool))) % len(pool)]
+        else:
+            u = int(math.floor(prng.next_float() * n)) % n
+        assert s["startVertex"] == u, (s["startVertex"], u)
+        assert s["vertexCount"] == n
+        assert s["expectedVertexCount"] == n
         assert s["startJKey"] == f"{g['verts'][u][0]},{g['verts'][u][1]}"
         assert s["startAutHalfOrder"] == g["half_orders"][u]
         assert s["massFormulaExact"] is True
@@ -463,19 +551,61 @@ def verify_report(rep: dict, graph_cache: dict) -> int:
         assert s["veluOracleMatch"] is True
         assert s["piReversibleExact"] is True
         assert s["ramanujanSatisfied"] is True
+        assert s["jacobiConverged"] is True
         assert abs(s["lambdaStar"] - g["lam_star"]) < 1e-11, (s["lambdaStar"], g["lam_star"])
-        tv_aut, tv_unif, l2_pi = exact_walk_py(g, u, s["walkSteps"])
-        assert abs(s["tvAutExact"] - tv_aut) < 1e-13, (s["tvAutExact"], tv_aut)
-        assert abs(s["tvUnifExact"] - tv_unif) < 1e-13, (s["tvUnifExact"], tv_unif)
+
+        exact_dist, tv_aut_rat, tv_unif_rat, l2_pi = exact_walk_py(g, u, s["walkSteps"])
+        assert abs(s["tvAutExact"] - float(tv_aut_rat)) < 1e-13, (s["tvAutExact"], float(tv_aut_rat))
+        assert abs(s["tvUnifExact"] - float(tv_unif_rat)) < 1e-13, (s["tvUnifExact"], float(tv_unif_rat))
         assert abs(s["l2PiExact"] - l2_pi) < 1e-12, (s["l2PiExact"], l2_pi)
         assert s["exactWithinRamanujanBound"] is True
+
+        # N08: independent Float64 walk & coordinate-wise probability residual
+        f64_dist, tv_f64 = f64_walk_py(g, u, s["walkSteps"])
+        max_coord = max(abs(f64_dist[i] - float(exact_dist[i])) for i in range(n))
+        assert abs(s["tvAutF64"] - tv_f64) < 1e-13
+        assert abs(s["maxCoordProbResidual"] - max_coord) < 1e-13
+
+        # Independent empirical Monte Carlo walks from the same PRNG stream
+        emp_walks = s["empiricalWalks"]
+        counts = [0] * n
+        for _ in range(emp_walks):
+            cur = u
+            for _step in range(s["walkSteps"]):
+                choice = int(math.floor(prng.next_float() * 3)) % 3
+                cur = g["adj_list"][cur][choice]
+            counts[cur] += 1
+        pi_f = [float(x) for x in g["pi"]]
+        inv_n = 1.0 / n
+        emp_tv_aut = 0.5 * sum(abs(counts[i] / emp_walks - pi_f[i]) for i in range(n))
+        emp_tv_unif = 0.5 * sum(abs(counts[i] / emp_walks - inv_n) for i in range(n))
+        assert abs(s["empTvAut"] - emp_tv_aut) < 1e-13
+        assert abs(s["empTvUnif"] - emp_tv_unif) < 1e-13
+
+        # N07: exact rational threshold comparisons
+        tv_thresh_rat = Fraction(round(s["tvThreshold"] * 1_000_000), 1_000_000)
+        aut_within = tv_aut_rat <= tv_thresh_rat
+        unif_within = tv_unif_rat <= tv_thresh_rat
+        emp_within = emp_tv_aut <= s["tvThreshold"]
+        emp_beats = emp_tv_aut < emp_tv_unif
+        assert s["autWithinThreshold"] is aut_within
+        assert s["unifWithinThreshold"] is unif_within
+        assert s["empWithinThreshold"] is emp_within
+        assert s["empBeatsUnif"] is emp_beats
+
+        indep_rows.append({
+            "key": f"p={p}|t={s['walkSteps']}|start={s['startMode']}|tv={s['tvThreshold']}|walks={emp_walks}",
+            "autWithinThreshold": aut_within,
+            "unifWithinThreshold": unif_within,
+            "empWithinThreshold": emp_within,
+            "empBeatsUnif": emp_beats,
+        })
         checks += 1
 
-    # Independently recompute stratified summary & Wilson 95% CIs + paired discordance
+    # Independently recompute stratified summary & Wilson 95% CIs + paired discordance from indep_rows
     by_cell: dict[str, list] = {}
-    for s in samples:
-        key = f"p={s['prime']}|t={s['walkSteps']}|start={s['startMode']}|tv={s['tvThreshold']}|walks={s['empiricalWalks']}"
-        by_cell.setdefault(key, []).append(s)
+    for r in indep_rows:
+        by_cell.setdefault(r["key"], []).append(r)
 
     summary = rep["summary"]
     assert summary["count"] == len(samples)
@@ -504,12 +634,13 @@ def verify_report(rep: dict, graph_cache: dict) -> int:
             assert abs(blk["pairedRateDiff"] - ((n10 - n01) / n)) < 1e-15
         checks += 1
 
-    # Pooled descriptive counts
+    # Pooled descriptive counts from independently derived rows
     pd = summary["pooledDescriptive"]
-    assert pd["autWithinThresholdCount"] == sum(1 for s in samples if s["autWithinThreshold"])
-    assert pd["unifWithinThresholdCount"] == sum(1 for s in samples if s["unifWithinThreshold"])
-    assert pd["empWithinThresholdCount"] == sum(1 for s in samples if s["empWithinThreshold"])
-    assert pd["empBeatsUnifCount"] == sum(1 for s in samples if s["empBeatsUnif"])
+    assert pd["autWithinThresholdCount"] == sum(1 for r in indep_rows if r["autWithinThreshold"])
+    assert pd["unifWithinThresholdCount"] == sum(1 for r in indep_rows if r["unifWithinThreshold"])
+    assert pd["empWithinThresholdCount"] == sum(1 for r in indep_rows if r["empWithinThreshold"])
+    assert pd["empBeatsUnifCount"] == sum(1 for r in indep_rows if r["empBeatsUnif"])
+    assert summary["invariants"]["allJacobiConverged"] is True
     checks += 1
     return checks
 

@@ -102,7 +102,7 @@ Evidence taxonomy from the roadmap (Section 2.1), kept separate from run status:
 | `EXP-11-001` | 11 HQC / Quasi-Cyclic Syndrome Decoding | `hqc-syndrome-decoding` | `syndrome-decoding` | P3 | `IMPLEMENTED` |
 | `EXP-12-001` | 12 ZK-STARK / FRI Polynomial Folding | `fri-polynomial-folding` | `polynomial-folding` | P2 | `IMPLEMENTED` |
 | `EXP-13-001` | 13 Genus-2 / Superspecial Richelot Isogenies and Humbert Slice | `genus2-richelot-humbert` | `genus2-isogeny-graph` | P3 | `IMPLEMENTED` |
-| `EXP-14-001` | 14 Multivariate Quadratic Trapdoor (UOV / MAYO) | `multivariate-quadric-trapdoor` | `multivariate-quadric` | P3 | `NOT_IMPLEMENTED` |
+| `EXP-14-001` | 14 Multivariate Quadratic Trapdoor (UOV / MAYO) | `multivariate-quadric-trapdoor` | `multivariate-quadric` | P3 | `IMPLEMENTED` |
 
 Questions below are quoted from the implementation plan where Section 4 states a "Question". Where it does not, the question is phrased from the experiment title and marked "(phrased from title)". Scope tags are the registry values. References and negative controls are the planned ones from Sections 4 and 5 of the plan.
 
@@ -265,13 +265,24 @@ Questions below are quoted from the implementation plan where Section 4 states a
   python3 work/test_exp13_cross_check.py
   ```
 
-### EXP-14-001: Finite-field Oil-system rank and solvability
+### EXP-14-001: Finite-field Oil-system rank and solvability (UOV and MAYO)
 
-- Status: `NOT_IMPLEMENTED` (planned in P3).
-- Question (phrased from title): what rank and solvability distributions do the finite-field Oil linear systems of a toy UOV model show?
-- Scope tag: `multivariate-quadric`.
-- Planned independent reference: independent Sage finite-field multiplication, inversion, irreducibility, rank / solve, and polynomial composition; exhaustive small-field rank distribution fixture.
-- Negative controls: nonzero Oil-Oil coefficient, wrong `T` inverse, symmetric cancellation in characteristic 2, incompatible right-hand side.
+- Status: `IMPLEMENTED` (Packet P3, `site/fractals/experiments/entries/exp14_uov_mayo.js`, version `1.0.0`).
+- **1. What is being measured:** Exact finite-field `F_q` (`q in {17, 31, 61, 127}`) UOV (`v=5, o=4, m=4, k=1`) and MAYO (`v=5, o=2, m=4, k=2`) trapdoor signing rank, solvability, vinegar-retry recovery, oil-subspace vanishing `U^T P_i U = 0`, and real-slice `U_R^T P_{R,i} U_R = 0` exact-rational vs Float64 Frobenius residual. Explicitly contrasts with Entry 14's WebGL2 viewer, which renders a real-valued `R^3 / R^4` slice of `U^T P_i U = 0` rather than finite-field `F_q` signing. Separates stratified per-cell statistics (`summary.stratified` with per-cell Wilson 95% CIs and directional paired discordance `firstTryVsRetry` and `unwhippedVsWhipped`) from descriptive-only `summary.pooledDescriptive` counts.
+- **2. Model equation and scope:** Exact `BigInt` modular arithmetic over odd primes `q in {17, 31, 61, 127}`. Secret central forms `F_i` have strictly vanishing Oil-Oil block `M_OO = 0`; secret invertible twist `T in GL_n(F_q)` hides the oil basis `U = T^{-1}[0; I_o]` inside public forms `P_i = T^T F_i T`. In UOV (`k=1, o=m`), fixing vinegar `v_vec` yields an `m x o` linear system `L(v_vec) o_vec = t - F(v_vec, 0)`. In MAYO (`k=2, o < m, k*o = m`), unwhipped `k=1` has `rank <= o < m`, while whipped `P^*(x_1, x_2) = E_{11} P(x_1) + E_{12} P'(x_1, x_2) + E_{22} P(x_2)` yields a full-rank `m x (k*o)` linear system. Real-slice counterpart uses exact unimodular integer `T_R = L R` (`det = 1`) over `Q` vs Float64 with strict canonical 6-decimal `f64ResidualTol` and N03 independent `f64ExecutionStatus` vs `f64Disagrees`. Scope tags: `EXACT ALGEBRA` (`cpu-exact`), `NUMERICAL MODEL` (Float64 real-slice residual).
+- **3. Independent baseline and reference:** Three independent layers: (a) expanded public quadratic evaluation oracle `P(s) == t` (UOV) and whipped `P^*(s_1, s_2) == t` (MAYO) using ONLY `P_i` and `E` (zero access to `T, F, U`), (b) polar & Kipnis-Shamir differential oracle verifying `P_i(u_a) == 0`, `P_i(u_a + u_b) == 0`, and `U^T (P_i + P_i^T) U == 0 (mod q)`, and (c) first-principles Python cross-check (`work/test_exp14_cross_check.py`) using `pow(a, -1, q)` and `fractions.Fraction` across `q in {17, 31, 61, 127}`.
+- **4. Recipe and stopping rule:** Default reviewed recipe `work/fixtures/exp14-reference-recipe.json`: `backend: "cpu-exact"`, `precision: "exact"`, `seed: 12345`, `replicates: 6`, `sweep: [{name: "schemeMode", values: ["uov", "mayo"]}, {name: "q", values: [17, 31]}]`, `parameters: {maxVinegarRetries: 6, f64ResidualTol: 0.0001}` (24 samples across 4 stratified cells).
+- **5. Verified reference result (24 samples, 4 stratified cells, default recipe):** `status: PASS`, `recipeHash: 104ba2176f128f33cfeea7dbf39967b4373a636f775b71329510ba8c5410e469`, `resultHash: ac4f53ea1134ac642a64d5a04acda6066af5e3db67b3f000077ba1eb625f9f47` (browser Web Worker == Node CLI bit-for-bit). In MAYO cells, `unwhippedVsWhipped` shows `n01 = 6/6, pairedRateDiff = -1.0` (unwhipped `k=1` never reaches full rank, whipped `k=2` reaches 6/6 full rank and 6/6 public verification). In UOV `q=17`, `firstTrySolved = 5/6`, `retrySolved = 6/6`, `publicVerifyPass = 6/6`. Real-slice exact rational vanishes identically (`24/24`), while `maxF64RealOilResidual = 1.630156e-7 < 0.0001`.
+- **6. Controls and limitations:** Positive controls: `uov` and `mayo` across `q in {17, 31, 61, 127}`. Negative controls / adversarial mutation tests in `work/test_exp14_uov_mayo.mjs`: (a) injecting nonzero Oil-Oil entry `F[0][v][v] = 1n` caught by independent oil oracle, (b) corrupting `T^{-1}` caught by independent public `P(s) == t` oracle, (c) zeroing MAYO emulator `E_{12}` caught by whipped public oracle, (d) tampering with `publicVerifyPass` caught by `evaluateExp14Status` (`FAIL`) and `verifyExperimentReportIntegrity`, plus N03 `NONFINITE_VALUE`/`NEGATIVE_VALUE` checks and 5 strict CLI rejections.
+- **7. Artifacts and provenance:** Source `site/fractals/experiments/entries/exp14_uov_mayo.js`, fixture `work/fixtures/exp14-reference-recipe.json`, Node tests `work/test_exp14_uov_mayo.mjs`, Python cross-check `work/test_exp14_cross_check.py`.
+- **8. Reproduce this experiment:**
+  ```bash
+  node cli/fractals-cli.mjs experiment run --recipe work/fixtures/exp14-reference-recipe.json --out exp14-report.json
+  node cli/fractals-cli.mjs experiment validate exp14-report.json
+  node cli/fractals-cli.mjs experiment export exp14-report.json --format tex --out exp14-report.tex
+  node work/test_exp14_uov_mayo.mjs
+  python3 work/test_exp14_cross_check.py
+  ```
 
 ## 6. Baseline dataset catalogue (planned)
 
@@ -295,6 +306,7 @@ The roadmap (Section 3.1) lists the planned baseline artifact per instrument. No
 | 14 UOV / MAYO | Exact toy quadratic forms, Oil linear-system rank and solvability |
 
 If exact local structure is the only defensible scope (especially 13), that is released rather than a false claim of a complete graph.
+
 
 
 

@@ -96,6 +96,23 @@ import {
   verifyExp13Sample,
   verifyExp13Summary,
 } from "./entries/exp13_richelot.js";
+import {
+  EXP14_ID,
+  EXP14_IMPLEMENTATION_VERSION,
+  EXP14_DEFAULT_BUDGET,
+  EXP14_PARAMETER_SCHEMA,
+  EXP14_SWEEP_SCHEMA,
+  EXP14_METRIC_SCHEMA,
+  buildDefaultExp14Recipe,
+  estimateExp14Workload,
+  validateExp14Params,
+  validateExp14Sweep,
+  executeExp14Sample,
+  summarizeExp14,
+  evaluateExp14Status,
+  verifyExp14Sample,
+  verifyExp14Summary,
+} from "./entries/exp14_uov_mayo.js";
 
 export const EXPERIMENT_STATUSES = Object.freeze([
   "PASS",
@@ -573,6 +590,11 @@ function exp13ParamsValidator(params, path, report) {
     validateExp13Params(params, path, report);
 }
 
+function exp14ParamsValidator(params, path, report) {
+  return validateParamsAgainstSchema(EXP14_PARAMETER_SCHEMA, params, path, report) +
+    validateExp14Params(params, path, report);
+}
+
 const IMPLEMENTED_RESEARCH_ENTRIES = Object.assign(Object.create(null), {
   [EXP07_ID]: Object.freeze({
     status: "IMPLEMENTED",
@@ -673,6 +695,26 @@ const IMPLEMENTED_RESEARCH_ENTRIES = Object.assign(Object.create(null), {
     evaluateStatus: evaluateExp13Status,
     verifySample: verifyExp13Sample,
     verifySummary: verifyExp13Summary,
+  }),
+  [EXP14_ID]: Object.freeze({
+    status: "IMPLEMENTED",
+    implemented: true,
+    allowedStatuses: SMOKE_ALLOWED_STATUSES,
+    implementationVersion: EXP14_IMPLEMENTATION_VERSION,
+    defaultBudget: EXP14_DEFAULT_BUDGET,
+    defaultRecipe: buildDefaultExp14Recipe,
+    estimateWorkload: estimateExp14Workload,
+    parameterSchema: EXP14_PARAMETER_SCHEMA,
+    paramsSchema: EXP14_PARAMETER_SCHEMA,
+    sweepSchema: EXP14_SWEEP_SCHEMA,
+    metricSchema: EXP14_METRIC_SCHEMA,
+    validateParams: exp14ParamsValidator,
+    validateSweep: validateExp14Sweep,
+    executeSample: executeExp14Sample,
+    summarize: summarizeExp14,
+    evaluateStatus: evaluateExp14Status,
+    verifySample: verifyExp14Sample,
+    verifySummary: verifyExp14Summary,
   }),
 });
 
@@ -817,6 +859,7 @@ export function createDefaultRecipe(experimentId) {
   }
   return exp.defaultRecipe();
 }
+
 
 
 

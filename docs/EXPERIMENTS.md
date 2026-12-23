@@ -338,7 +338,7 @@ EXP-10-001 10 fricke-vogt-quasicrystal-cavity trace-map-surface NOT_IMPLEMENTED 
 EXP-11-001 11 hqc-syndrome-decoding syndrome-decoding IMPLEMENTED P3 ["cpu-exact"]
 EXP-12-001 12 fri-polynomial-folding polynomial-folding IMPLEMENTED P2 ["cpu-exact"]
 EXP-13-001 13 genus2-richelot-humbert genus2-isogeny-graph IMPLEMENTED P3 ["cpu-exact","cpu-f64"]
-EXP-14-001 14 multivariate-quadric-trapdoor multivariate-quadric NOT_IMPLEMENTED P3 ["cpu-exact","cpu-f64"]
+EXP-14-001 14 multivariate-quadric-trapdoor multivariate-quadric IMPLEMENTED P3 ["cpu-exact","cpu-f64"]
 EXP-00-SMOKE null null engine-smoke PASS P1 ["cpu-f64"]
 ```
 
@@ -558,6 +558,7 @@ Mounted by `site/fractals/viewer-tools.js` in every viewer, next to `[ compare ]
 - Zero telemetry: no experiment data leaves the device. Exports are local Blob downloads.
 - Non-blocking: browser runs execute in a Web Worker. If Worker construction fails, the inline fallback yields between time-bounded slices, so cancellation stays responsive.
 - Offline: `site/sw.js` precaches `/research`, `/research.html`, `research.js`, `research.css`, and all nine experiment modules for the zero-telemetry offline classroom mode.
+
 
 
 

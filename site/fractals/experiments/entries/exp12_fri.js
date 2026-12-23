@@ -357,7 +357,7 @@ export function exactSoundnessBound(exactDist, domainSize, rateDenom, queryCount
   // Convert BigInt fraction to Float64 with full 53-bit precision
   const shift = 64n;
   const scaled = (num << shift) / den;
-  return Number(scaled) * Math.pow(2, -64);
+  return Number(scaled) * (1 / 18446744073709551616);
 }
 
 /* N03 pattern: Float64 soundness bound execution status strictly independent of disagreement. */
@@ -493,7 +493,8 @@ export function executeExp12Sample(ctx) {
 
   const p = BigInt(prime);
   const degreeBound = domainSize / rateDenom;
-  const foldRounds = Math.round(Math.log2(degreeBound));
+  let foldRounds = 0;
+  for (let d = degreeBound; d > 1; d >>= 1) foldRounds++;
   const { omega, rootOrderExact } = findPrimitiveRootOfUnity(prime, domainSize);
   const dom0 = buildDomainPowersFp(omega, domainSize, p);
 
@@ -590,7 +591,9 @@ export function executeExp12Sample(ctx) {
   const soundnessBoundExact = exactSoundnessBound(exactHammingDistance, domainSize, rateDenom, queryCount);
   const rho = 1 / rateDenom;
   const udr = (1 - rho) / 2;
-  const soundnessBoundF64 = Math.pow(1 - Math.min(relativeDistance, udr), queryCount);
+  const baseF64 = 1 - Math.min(relativeDistance, udr);
+  let soundnessBoundF64 = 1;
+  for (let qi = 0; qi < queryCount; qi++) soundnessBoundF64 *= baseF64;
   const boundDiag = classifyF64BoundDiagnostics(soundnessBoundF64, soundnessBoundExact);
 
   return {
@@ -881,5 +884,6 @@ export function verifyExp12Summary(r, _ctx, reportError) {
     reportError("$.status", "STATUS_MISMATCH", "EXP-12-001 reports PASS while invariants evaluate to " + expectedEval.status);
   }
 }
+
 
 

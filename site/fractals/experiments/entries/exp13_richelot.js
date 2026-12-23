@@ -639,7 +639,7 @@ export function executeExp13Sample(ctx) {
   }
 
   // Exact rational vs Float64 1-step split fraction diagnostic (N03)
-  const seedSplitFracExact = Number((BigInt(seedSplitCount) << 64n) / 15n) * Math.pow(2, -64);
+  const seedSplitFracExact = Number((BigInt(seedSplitCount) << 64n) / 15n) * (1 / 18446744073709551616);
   const seedSplitFracF64 = seedSplitCount / 15;
   const probDiag = classifyF64ProbDiagnostics(seedSplitFracF64, seedSplitFracExact);
 
@@ -911,3 +911,4 @@ export function verifyExp13Summary(r, _ctx, reportError) {
     reportError("$.status", "STATUS_MISMATCH", "EXP-13-001 reports PASS while invariants evaluate to " + expectedEval.status);
   }
 }
+

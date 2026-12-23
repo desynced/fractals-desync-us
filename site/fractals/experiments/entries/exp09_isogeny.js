@@ -257,7 +257,7 @@ export function ratToNumber(r) {
   // Scale to 64-bit integer quotient for full IEEE-754 precision.
   const shift = 64n;
   const scaled = (num << shift) / den;
-  const v = Number(scaled) * Math.pow(2, -64);
+  const v = Number(scaled) * (1 / 18446744073709551616);
   return neg ? -v : v;
 }
 
@@ -1320,7 +1320,9 @@ export function executeExp09Sample(ctx) {
 
   // Exact Ramanujan mixing upper bound: 0.5 * (2*sqrt(2)/3)^t * sqrt(1/pi(start) - 1)
   const piStart = graph.piF64[startVertex];
-  const ramanujanTvBound = 0.5 * Math.pow(RAMANUJAN_BOUND, walkSteps) * Math.sqrt(Math.max(0, (1 / piStart) - 1));
+  let ramPow = 1;
+  for (let s = 0; s < walkSteps; s++) ramPow *= RAMANUJAN_BOUND;
+  const ramanujanTvBound = 0.5 * ramPow * Math.sqrt(Math.max(0, (1 / piStart) - 1));
   const exactWithinRamanujanBound = exactWalk.tvAutExact <= ramanujanTvBound + 1e-12;
 
   // Empirical Monte Carlo ensemble of empiricalWalks independent t-step walks.
@@ -1711,3 +1713,4 @@ export function verifyExp09Summary(r, _ctx, reportError) {
     reportError("$.status", "STATUS_MISMATCH", "EXP-09-001 reports PASS while invariants evaluate to " + expectedEval.status);
   }
 }
+

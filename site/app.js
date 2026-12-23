@@ -1,9 +1,9 @@
 /* fractals.desync.us - directory index + SPA router with FLIP transitions. */
-import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=44";
-import { clearHash } from "./fractals/hash-state.js?v=44";
-import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=44";
-import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=44";
-import { registerServiceWorker } from "./fractals/a11y.js?v=44";
+import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=45";
+import { clearHash } from "./fractals/hash-state.js?v=45";
+import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=45";
+import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=45";
+import { registerServiceWorker } from "./fractals/a11y.js?v=45";
 
 const BIBTEX = [
   "@misc{ball2026fractals,",
@@ -30,6 +30,7 @@ const TRACK_IDS = TRACKS.map((t) => t.id);
 
 let current = null;      // { entry, instance, module }
 let busy = false;
+let pendingJumpSlug = null;
 let lastOpenedSlug = null;
 let activeTrack = "all";
 let activeView = "grid";
@@ -500,6 +501,7 @@ async function openFractal(entry, { animateIt = true, sourceCard = null } = {}) 
     indexEl.classList.remove("is-leaving");
     if (media) media.style.visibility = "";
     busy = false;
+    flushPendingJump();
   }
 }
 
@@ -553,6 +555,7 @@ async function closeToIndex({ animateIt = true } = {}) {
     if (card) card.querySelector(".card-media").style.visibility = "";
     showIndex(slug);
     busy = false;
+    flushPendingJump();
   }
 }
 
@@ -611,14 +614,38 @@ document.addEventListener("click", (e) => {
 });
 
 window.addEventListener("popstate", () => { applyRoute(true); });
-window.addEventListener("fractals-jump", (e) => {
-  const slug = e && e.detail && e.detail.slug;
-  if (!slug || busy) return;
+function syncEntrySwitch() {
+  const sel = document.getElementById("entrySwitch");
+  if (sel && current && current.entry && sel.value !== current.entry.slug) {
+    sel.value = current.entry.slug;
+  }
+}
+
+function executeJump(slug) {
+  if (!slug) { syncEntrySwitch(); return false; }
+  if (busy) { pendingJumpSlug = slug; return true; }
   const entry = bySlug(slug);
-  if (!entry) return;
+  if (!entry) { syncEntrySwitch(); return false; }
+  if (current && current.entry && current.entry.slug === entry.slug) {
+    syncEntrySwitch();
+    return false;
+  }
   try { history.pushState({ spa: true }, "", "/" + entry.slug); } catch (_) {}
   clearHash();
   applyRoute(false);
+  return true;
+}
+
+function flushPendingJump() {
+  if (busy || !pendingJumpSlug) return;
+  const next = pendingJumpSlug;
+  pendingJumpSlug = null;
+  executeJump(next);
+}
+
+window.addEventListener("fractals-jump", (e) => {
+  const slug = e && e.detail && e.detail.slug;
+  executeJump(slug);
 });
 
 /* --------------------------------------------------------- Keyboard ---- */

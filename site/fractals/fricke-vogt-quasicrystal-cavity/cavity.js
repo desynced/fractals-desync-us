@@ -4,13 +4,13 @@
  * and accumulate a local Lyapunov stretch of the surface-tangent Jacobian.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=44";
-import { createHashState } from "../hash-state.js?v=44";
+import { PANEL_HTML } from "./panel.js?v=45";
+import { createHashState } from "../hash-state.js?v=45";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
-  updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=44";
+  updateHint, GLSL_HEAT, GLSL_SAFEGUARDED_BISECT, GLSL_DOUBLE_FLOAT, halton2,
+} from "../engine.js?v=45";
 
 export const VIEW_PRESETS = [
   { name: "Cayley Pinch (V = 0)", invC: 0.00, clipR: 2.45, dist: 4.55, yaw: 0.72, pitch: 0.38, target: [0.00, 0.00, 0.00], zoom: 1.00 },
@@ -282,6 +282,8 @@ vec3 debugRamp(float t) {
 }
 
 ${GLSL_HEAT}
+${GLSL_SAFEGUARDED_BISECT}
+${GLSL_DOUBLE_FLOAT}
 
 bool marchSurface(vec3 ro, vec3 rd, int maxSteps, out float tHit, out vec3 pHit) {
   float clipR = max(uClipR, 1.20);
@@ -307,20 +309,15 @@ bool marchSurface(vec3 ro, vec3 rd, int maxSteps, out float tHit, out vec3 pHit)
     float stepSafe = (glen < 0.28) ? 0.42 : 0.68;
     float step = clamp(de * stepSafe, 0.00085, 0.078);
 
-    bool crossed = (fPrev * f) <= 0.0;
+    bool crossed = bracketCrossed(fPrev, f);
     if (crossed) {
       float ta = tPrev;
       float tb = t;
       float fa = fPrev;
-      for (int k = 0; k < 10; k++) {
+      for (int k = 0; k < 6; k++) {
         float tm = 0.5 * (ta + tb);
         float fm = fieldF(ro + rd * tm);
-        if (fa * fm <= 0.0) {
-          tb = tm;
-        } else {
-          ta = tm;
-          fa = fm;
-        }
+        bisectAdvance(ta, tb, fa, tm, fm);
       }
       tHit = 0.5 * (ta + tb);
       pHit = ro + rd * tHit;

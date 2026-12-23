@@ -7,8 +7,8 @@
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { getActiveHashState } from "./hash-state.js?v=44";
-import { stepsFor, tourFor } from "./tours-data.js?v=44";
+import { getActiveHashState } from "./hash-state.js?v=45";
+import { stepsFor, tourFor } from "./tours-data.js?v=45";
 
 export const MORPH_MS = 1200;
 export const PHASE_PROMPT = 0;

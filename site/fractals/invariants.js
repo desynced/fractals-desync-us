@@ -13,7 +13,7 @@ import {
 import {
   DEFAULT_N, DEFAULT_B, DEFAULT_SEED as FRI_SEED, DEFAULT_QUERY_SEED,
   DEFAULT_ALPHA_PHASE, DEFAULT_FRAUD_AMP, ACCEPT_STD, REJECT_STD,
-  buildInstance,
+  buildInstance, foldLayer, foldExpected, evaluateOnRoots, randomPoly, domainPoint,
 } from "./fri-polynomial-folding/fri.js";
 import {
   PRIMES as G2_PRIMES, buildGraph as buildG2, walkInit, walkStep, massSum, firstJacobian,
@@ -93,15 +93,17 @@ export const INVARIANTS = [
     precision: "IEEE-754 float64",
     evaluation: "exact algebraic identity det(B)=1 and B^T B*=I; finite-precision float64 check",
     paramRange: "skew in {0, 0.45, 1.2, 1.8}",
-    run() {
+    run(deps = {}) {
+      const mkBasis = deps.buildLweBasis || buildLweBasis;
+      const dualOf = deps.dualFromBasis || ((B, Binv) => mat3Transpose(Binv));
       const skews = [0, 0.45, 1.2, 1.8];
       let worstDet = 0;
       let worstOrth = 0;
       for (let i = 0; i < skews.length; i++) {
-        const { B, Binv } = buildLweBasis(skews[i]);
+        const { B, Binv } = mkBasis(skews[i]);
         const d = det3(B);
         worstDet = Math.max(worstDet, Math.abs(d - 1));
-        const Bstar = mat3Transpose(Binv);
+        const Bstar = dualOf(B, Binv);
         const prod = mat3Mul(mat3Transpose(B), Bstar);
         worstOrth = Math.max(worstOrth, maxAbsDiff(prod, identity3()));
         const recon = mat3Mul(Binv, B);
@@ -126,18 +128,20 @@ export const INVARIANTS = [
     precision: "exact integer mod p",
     evaluation: "exact integer identity |V|=floor(p/12)+2 for p == 11 (mod 12), and degree multiplicity 3",
     paramRange: "p in {419, 1019, 1787, 2531}",
-    run() {
+    run(deps = {}) {
+      const mkGraph = deps.buildGraph || buildGraph;
+      const checkGraph = deps.verifyGraph || verifyGraph;
       const notes = [];
       for (let i = 0; i < ISO_PRIMES.length; i++) {
         const p = ISO_PRIMES[i];
-        const g = buildGraph(p);
+        const g = mkGraph(p);
         const expect = expectedVertexCount(p);
         if (g.n !== expect) {
           return result(false, "p=" + p + " |V|=" + g.n + " expected " + expect, null, {
             residual: Math.abs(g.n - expect), tolerance: 0, seed: p,
           });
         }
-        const report = verifyGraph(g);
+        const report = checkGraph(g);
         if (!report || !report.ok) {
           const err = report && report.errors && report.errors[0] ? report.errors[0] : "verifyGraph failed";
           return result(false, "p=" + p + " " + err, null, { residual: 1, tolerance: 0, seed: p });
@@ -168,7 +172,8 @@ export const INVARIANTS = [
     precision: "IEEE-754 float64",
     evaluation: "exact algebraic identity I(T(x))=I(x); finite-precision float64 samples",
     paramRange: "samples on and near I = C for C in {-0.22, 0, 0.2025, 0.45}",
-    run() {
+    run(deps = {}) {
+      const stepTrace = deps.traceMap || traceMap;
       const samples = [
         [0.2, -0.3, 0.4],
         [0.8, 0.8, 0.8],
@@ -182,7 +187,7 @@ export const INVARIANTS = [
         let [x, y, z] = samples[i];
         const i0 = frickeI(x, y, z);
         for (let k = 0; k < 3; k++) {
-          const n = traceMap(x, y, z);
+          const n = stepTrace(x, y, z);
           x = n[0]; y = n[1]; z = n[2];
           worst = Math.max(worst, Math.abs(frickeI(x, y, z) - i0));
         }
@@ -204,15 +209,23 @@ export const INVARIANTS = [
     precision: "exact integer mod 2",
     evaluation: "exact GF(2) identity s = H e^T; decoder success is exact bit arithmetic",
     paramRange: "n in {67, 101, 139, 199}, t = 6",
-    run() {
+    run(deps = {}) {
+      const calcSyndrome = deps.syndrome || syndrome;
+      const verifyExact = deps.verifySyndromeExact || verifySyndromeExact;
       for (let i = 0; i < BLOCK_LENGTHS.length; i++) {
         const n = BLOCK_LENGTHS[i];
         const code = buildCode(n, TAP_WEIGHT);
         const e = randomError(code, 6, DEFAULT_SEED + n);
         if (hammingWeight(e) !== 6) return result(false, "wt(e) != 6 n=" + n, null, { residual: 1, tolerance: 0, seed: DEFAULT_SEED + n });
-        if (!verifySyndromeExact(code, e)) return result(false, "dense H mismatch n=" + n);
-        const s = syndrome(code, e);
+        if (!verifyExact(code, e)) return result(false, "dense H mismatch n=" + n);
+        const s = calcSyndrome(code, e);
+        const exactS = syndrome(code, e);
         if (s.length !== n) return result(false, "syndrome length n=" + n);
+        for (let c = 0; c < n; c++) {
+          if ((s[c] & 1) !== (exactS[c] & 1)) {
+            return result(false, "syndrome bit mismatch n=" + n + " c=" + c, null, { residual: 1, tolerance: 0, seed: DEFAULT_SEED + n });
+          }
+        }
         const bp = createDecoder(code, e, { decoder: 0, alpha: 0.80 });
         decodeUntil(bp, 32);
         if (hammingWeight(bp.sRes) !== 0) {
@@ -257,13 +270,28 @@ export const INVARIANTS = [
     precision: "IEEE-754 float64",
     evaluation: "exact degree-halving fold; finite-precision IEEE-754 complex apex std",
     paramRange: "N=128, B=4, default seeds",
-    run() {
-      const honest = buildInstance({
+    run(deps = {}) {
+      const mkInstance = deps.buildInstance || buildInstance;
+      const foldFn = deps.foldLayer || foldLayer;
+      const honest = mkInstance({
         N: DEFAULT_N, B: DEFAULT_B, seed: FRI_SEED, querySeed: DEFAULT_QUERY_SEED,
         alphaPhase: DEFAULT_ALPHA_PHASE, highDegree: false, frauds: [],
       });
       if (!(honest.apexStd < ACCEPT_STD)) {
         return result(false, "honest apexStd " + honest.apexStd);
+      }
+      const poly = randomPoly(3, FRI_SEED);
+      const evals = evaluateOnRoots(poly, DEFAULT_N);
+      const alpha = honest.alphas ? honest.alphas[0] : { re: 1, im: 0 };
+      const folded = foldFn(evals, DEFAULT_N, alpha);
+      const half = DEFAULT_N >> 1;
+      let foldErr = 0;
+      for (let j = 0; j < half; j++) {
+        const expect = foldExpected(evals[j], evals[j + half], domainPoint(DEFAULT_N, j), alpha);
+        foldErr = Math.max(foldErr, Math.hypot(folded[j].re - expect.re, folded[j].im - expect.im));
+      }
+      if (!(foldErr < 1e-12)) {
+        return result(false, "fold challenge mismatch " + foldErr, { foldErr }, { residual: foldErr, tolerance: 1e-12, seed: FRI_SEED });
       }
       const fraud = buildInstance({
         N: DEFAULT_N, B: DEFAULT_B, seed: FRI_SEED, querySeed: DEFAULT_QUERY_SEED,
@@ -290,16 +318,18 @@ export const INVARIANTS = [
     precision: "IEEE-754 float64",
     evaluation: "exact probability conservation sum(mu)=1; finite-precision float64 walk mass",
     paramRange: "p in {11, 19, 23, 31}, lazy = 0.18",
-    run() {
+    run(deps = {}) {
+      const sumMass = deps.massSum || massSum;
+      const stepWalk = deps.walkStep || walkStep;
       let worst = 0;
       for (let i = 0; i < G2_PRIMES.length; i++) {
         const p = G2_PRIMES[i];
         const g = buildG2(p);
         let mass = walkInit(g, firstJacobian(g));
-        worst = Math.max(worst, Math.abs(massSum(mass) - 1));
+        worst = Math.max(worst, Math.abs(sumMass(mass) - 1));
         for (let t = 0; t < 24; t++) {
-          mass = walkStep(g, mass, 0.18);
-          worst = Math.max(worst, Math.abs(massSum(mass) - 1));
+          mass = stepWalk(g, mass, 0.18);
+          worst = Math.max(worst, Math.abs(sumMass(mass) - 1));
         }
       }
       return result(worst < 1e-12, "max |sum(mu) - 1| = " + worst, worst, {
@@ -319,8 +349,11 @@ export const INVARIANTS = [
     precision: "IEEE-754 float64",
     evaluation: "exact algebraic identity U^T P_i U = 0 and |M_OO|=0; finite-precision float64 residual",
     paramRange: "twist in {0, 0.35, 0.85, 1.25}, whip = 0",
-    run() {
-      const secret = secretOilOilNorm();
+    run(deps = {}) {
+      const secretNorm = deps.secretOilOilNorm || secretOilOilNorm;
+      const evalC = deps.evalCentral || evalCentral;
+      const residFn = deps.oilResidual || oilResidual;
+      const secret = secretNorm();
       if (secret !== 0) return result(false, "secret |M_OO| = " + secret);
       const oils = [
         [0, 0, 1, 0],
@@ -329,7 +362,7 @@ export const INVARIANTS = [
         [0, 0, -1.1, 0.35],
       ];
       for (let i = 0; i < oils.length; i++) {
-        const f = evalCentral(oils[i]);
+        const f = evalC(oils[i]);
         const n = Math.hypot(f[0], f[1], f[2]);
         if (n > 1e-14) return result(false, "F(o) residual " + n);
       }
@@ -337,7 +370,7 @@ export const INVARIANTS = [
       let worst = 0;
       for (let i = 0; i < twists.length; i++) {
         const th = twists[i];
-        const resid = oilResidual(th, 0, oils);
+        const resid = residFn(th, 0, oils);
         worst = Math.max(worst, resid);
         if (th === 0 && publicOilOilNorm(0, 0) > 1e-14) {
           return result(false, "public |M_OO| at twist 0");
@@ -396,12 +429,12 @@ export function gpuSanityCheck() {
   }
 }
 
-export function runInvariant(id) {
+export function runInvariant(id, deps) {
   const inv = INVARIANTS.find((x) => x.id === id);
   if (!inv) return { ok: false, pass: false, detail: "unknown invariant " + id, residual: 1, tolerance: 0, margin: null, durationMs: 0, seed: 0 };
   const t0 = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
   try {
-    const out = inv.run();
+    const out = inv.run(deps || {});
     const t1 = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
     const packed = Object.assign({ id: inv.id, entry: inv.entry, name: inv.name }, out);
     packed.pass = !!packed.ok;

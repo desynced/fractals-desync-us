@@ -1,3 +1,4 @@
+import { createKahanAccumulator } from "../numerical.js";
 /* Exact superspecial genus-2 Richelot (2,2)-isogeny graph over F_{p^2}.
  * Primes p = 11, 19, 23, 31 with p = 3 (mod 4), so F_{p^2} = F_p[i], i^2 = -1.
  * Jacobian vertices are Igusa-Clebsch isomorphism classes. A vanishing Richelot
@@ -1297,15 +1298,15 @@ export function walkStep(g, mass, lazy) {
 }
 
 export function massSum(mass) {
-  let s = 0;
-  for (let i = 0; i < mass.length; i++) s += mass[i];
-  return s;
+  const acc = createKahanAccumulator(0);
+  for (let i = 0; i < mass.length; i++) acc.add(mass[i]);
+  return acc.value();
 }
 
 export function splitMass(g, mass) {
-  let s = 0;
-  for (let i = 0; i < g.n; i++) if (g.verts[i].kind === "E") s += mass[i];
-  return s;
+  const acc = createKahanAccumulator(0);
+  for (let i = 0; i < g.n; i++) if (g.verts[i].kind === "E") acc.add(mass[i]);
+  return acc.value();
 }
 
 export function firstJacobian(g) {

@@ -2,7 +2,7 @@
  * Every fractal module exports: mount(host, opts) -> { unmount() }, plus presets / defaults / controls.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { mount as mountLwe, DEFAULTS, PRESETS } from "./lwe.js?v=44";
+import { mount as mountLwe, DEFAULTS, PRESETS } from "./lwe.js?v=45";
 
 export const defaults = DEFAULTS;
 export const presets = { views: PRESETS };

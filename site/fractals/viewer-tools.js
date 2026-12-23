@@ -1,11 +1,15 @@
 /* Shared in-viewer tools for fractals.desync.us.
- * Preset switcher, named snapshots, Reset, and optional performance HUD.
+ * Preset switcher, named snapshots, Reset, paired exact numeric inputs with
+ * domain units, Import/Export Recipe JSON (1-to-1 with CLI), numerical
+ * reliability reporting, and optional performance HUD.
  * Zero storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { fractals } from "./registry.js?v=44";
-import { getActiveHashState } from "./hash-state.js?v=44";
-import { snapshotsFor } from "./snapshots.js?v=44";
+import { fractals } from "./registry.js?v=45";
+import { getActiveHashState } from "./hash-state.js?v=45";
+import { snapshotsFor } from "./snapshots.js?v=45";
+import { assessParameterReliability, unitForParam } from "./numerical.js?v=45";
+import { buildRecipeObject, parseRecipeJson } from "./recipe.js?v=45";
 
 function prefersReducedMotion() {
   try {
@@ -18,6 +22,23 @@ function prefersReducedMotion() {
 const GLIDE_MS = 720;
 const CAMERA_KEYS = {
   zoom: 1, panX: 1, panY: 1, yawOff: 1, pitchOff: 1, zFree: 1,
+};
+
+const ZOOM_BOUNDS = {
+  "twin-spiral-kleinian-column": [0.45, 24.0],
+  "henon-atanh-bifolium-totem": [0.2, 60.0],
+  "mandelbox-cathedral": [0.45, 4.5],
+  "quaternion-julia-4d": [0.45, 4.2],
+  "apollonian-crystal-tunnel": [0.55, 2.4],
+  "hyperbolic-modular-honeycomb": [0.45, 4.5],
+  "lwe-lattice-horizon": [0.55, 2.4],
+  "delay-differential-silk-attractor": [0.45, 4.2],
+  "supersingular-isogeny-expander": [0.45, 3.8],
+  "fricke-vogt-quasicrystal-cavity": [0.45, 4.8],
+  "hqc-syndrome-decoding": [0.45, 3.6],
+  "fri-polynomial-folding": [0.45, 3.6],
+  "genus2-richelot-humbert": [0.45, 3.6],
+  "multivariate-quadric-trapdoor": [0.45, 4.8],
 };
 
 let hudOn = false;
@@ -111,6 +132,7 @@ export function glideToState(target) {
       glideRaf = 0;
       if (hs.pauseWrites) hs.pauseWrites(false);
       if (hs.flush) hs.flush();
+      try { window.dispatchEvent(new Event("fractals-live-apply")); } catch (_) {}
     }
   }
   glideRaf = requestAnimationFrame(frame);
@@ -225,6 +247,74 @@ function injectHeader(host) {
   else bar.appendChild(wrap);
 }
 
+function clampVal(v, lo, hi) {
+  if (lo != null && v < lo) return lo;
+  if (hi != null && v > hi) return hi;
+  return v;
+}
+
+function isLogZoomSlider(slug, key, slider) {
+  if (key !== "zoom" || !slider) return false;
+  const mn = parseFloat(slider.min);
+  const mx = parseFloat(slider.max);
+  return mn === 0 && mx === 1 && !!ZOOM_BOUNDS[slug];
+}
+
+function sliderToNumericValue(slug, key, slider) {
+  const raw = parseFloat(slider.value);
+  if (!Number.isFinite(raw)) return 0;
+  if (isLogZoomSlider(slug, key, slider)) {
+    const zb = ZOOM_BOUNDS[slug];
+    const z = Math.exp(Math.log(zb[0]) + raw * (Math.log(zb[1]) - Math.log(zb[0])));
+    return Number(z.toFixed(3));
+  }
+  return raw;
+}
+
+function numericBoundsForSlider(slug, key, slider) {
+  if (isLogZoomSlider(slug, key, slider)) {
+    const zb = ZOOM_BOUNDS[slug];
+    return { min: zb[0], max: zb[1], step: 0.01 };
+  }
+  const min = parseFloat(slider.min);
+  const max = parseFloat(slider.max);
+  const step = parseFloat(slider.step);
+  return {
+    min: Number.isFinite(min) ? min : -1e6,
+    max: Number.isFinite(max) ? max : 1e6,
+    step: Number.isFinite(step) && step > 0 ? step : 0.01,
+  };
+}
+
+function numericToSliderValue(slug, key, val, slider) {
+  if (isLogZoomSlider(slug, key, slider)) {
+    const zb = ZOOM_BOUNDS[slug];
+    const z = clampVal(val, zb[0], zb[1]);
+    return clampVal((Math.log(z) - Math.log(zb[0])) / (Math.log(zb[1]) - Math.log(zb[0])), 0, 1);
+  }
+  const mn = parseFloat(slider.min);
+  const mx = parseFloat(slider.max);
+  return clampVal(val, Number.isFinite(mn) ? mn : val, Number.isFinite(mx) ? mx : val);
+}
+
+function formatNumInput(v, step) {
+  if (!Number.isFinite(v)) return "";
+  const dec = step && step < 1 ? Math.min(6, Math.max(1, Math.ceil(-Math.log10(step)))) : 0;
+  const s = v.toFixed(dec);
+  if (s.indexOf(".") >= 0) return s.replace(/0+$/, "").replace(/\.$/, "");
+  return s;
+}
+
+function downloadJson(obj, filename) {
+  const blob = new Blob([JSON.stringify(obj, null, 2) + "\n"], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
 function injectPanel(host) {
   const body = host.querySelector("#panelBody") || host.querySelector(".panel-body");
   if (!body || host.querySelector("#snapshotSeg")) return;
@@ -234,7 +324,7 @@ function injectPanel(host) {
   section.className = "group";
   section.id = "snapshotGroup";
   const title = document.createElement("h2");
-  title.textContent = "Snapshots";
+  title.textContent = "Snapshots & Recipe";
   section.appendChild(title);
   const seg = document.createElement("div");
   seg.className = "seg";
@@ -253,6 +343,45 @@ function injectPanel(host) {
   reset.title = "Restore default camera and parameters";
   seg.appendChild(reset);
   section.appendChild(seg);
+
+  const recipeRow = document.createElement("div");
+  recipeRow.className = "actions recipe-actions";
+  recipeRow.innerHTML =
+    '<button type="button" class="btn" id="exportRecipeBtn" title="Export 1-to-1 CLI/viewer Recipe JSON">[ export recipe ]</button>' +
+    '<button type="button" class="btn" id="importRecipeBtn" title="Import Recipe JSON from file or clipboard">[ import recipe ]</button>' +
+    '<input type="file" id="importRecipeFile" accept="application/json,.json" hidden>';
+  section.appendChild(recipeRow);
+
+  const importBox = document.createElement("div");
+  importBox.id = "recipeImportBox";
+  importBox.className = "recipe-import-box";
+  importBox.hidden = true;
+  importBox.innerHTML =
+    '<div class="recipe-import-bar">' +
+      '<button type="button" class="btn" id="pickRecipeFileBtn">[ load .json file ]</button>' +
+      '<button type="button" class="btn" id="applyRecipeBtn">[ apply JSON ]</button>' +
+      '<button type="button" class="btn" id="closeRecipeBoxBtn">[ close ]</button>' +
+    '</div>' +
+    '<textarea id="recipeJsonText" class="recipe-json-text" rows="4" spellcheck="false" aria-label="Paste Recipe JSON" placeholder="Paste fractals.desync.us recipe JSON here..."></textarea>' +
+    '<div id="recipeStatus" class="recipe-status" role="status" aria-live="polite"></div>';
+  section.appendChild(importBox);
+
+  const relBox = document.createElement("div");
+  relBox.id = "reliabilityBadge";
+  relBox.className = "reliability-badge reliability-nominal";
+  relBox.setAttribute("role", "status");
+  relBox.setAttribute("aria-live", "polite");
+  relBox.textContent = "Reliability: NOMINAL";
+  section.appendChild(relBox);
+
+  const warnBox = document.createElement("div");
+  warnBox.id = "paramWarn";
+  warnBox.className = "param-warn";
+  warnBox.hidden = true;
+  warnBox.setAttribute("role", "status");
+  warnBox.setAttribute("aria-live", "polite");
+  section.appendChild(warnBox);
+
   const hudRow = document.createElement("div");
   hudRow.className = "row";
   hudRow.innerHTML = '<label for="perfHudBtn">Perf HUD</label>';
@@ -278,9 +407,181 @@ function injectHud(host) {
   host.appendChild(el);
 }
 
+function updateReliability(host, slug) {
+  const badge = host.querySelector("#reliabilityBadge");
+  if (!badge) return;
+  const report = assessParameterReliability(slug, readMath());
+  badge.textContent = "Reliability: " + report.summary;
+  badge.className = "reliability-badge reliability-" + report.status;
+  badge.title = report.warnings.length ? report.warnings.join(" | ") : "Parameters within well-conditioned range";
+}
+
+function showParamWarning(host, text) {
+  const el = host.querySelector("#paramWarn");
+  if (!el) return;
+  if (!text) {
+    el.hidden = true;
+    el.textContent = "";
+    return;
+  }
+  el.hidden = false;
+  el.textContent = text;
+}
+
+function pairNumericInputs(host, slug, on) {
+  const sliders = host.querySelectorAll('.slider-row input[type="range"]');
+  const pairs = [];
+
+  sliders.forEach((slider) => {
+    const row = slider.closest(".slider-row");
+    if (!row || row.querySelector("input.num-input")) return;
+    const key = slider.getAttribute("data-range") || slider.id || "";
+    const bounds = numericBoundsForSlider(slug, key, slider);
+    const unit = unitForParam(key);
+
+    const wrap = document.createElement("span");
+    wrap.className = "num-input-wrap";
+
+    const num = document.createElement("input");
+    num.type = "number";
+    num.className = "num-input";
+    num.inputMode = "decimal";
+    num.min = String(bounds.min);
+    num.max = String(bounds.max);
+    num.step = String(bounds.step);
+    num.setAttribute("data-num-for", key);
+    const lbl = row.querySelector("label");
+    const lblText = lbl ? lbl.textContent.trim() : key;
+    num.setAttribute("aria-label", lblText + " numeric value" + (unit ? " (" + unit + ")" : ""));
+    num.value = formatNumInput(sliderToNumericValue(slug, key, slider), bounds.step);
+    wrap.appendChild(num);
+
+    if (unit) {
+      const u = document.createElement("span");
+      u.className = "param-unit";
+      u.textContent = unit;
+      wrap.appendChild(u);
+    }
+
+    const valSpan = row.querySelector(".val");
+    if (valSpan && valSpan.nextSibling) row.insertBefore(wrap, valSpan.nextSibling);
+    else row.insertBefore(wrap, slider);
+
+    const syncFromSlider = () => {
+      if (document.activeElement === num) return;
+      num.value = formatNumInput(sliderToNumericValue(slug, key, slider), bounds.step);
+    };
+
+    const commitNumeric = (clampAndNotify) => {
+      const raw = String(num.value || "").trim();
+      if (!raw) return;
+      const parsed = Number(raw);
+      if (!Number.isFinite(parsed)) {
+        if (clampAndNotify) {
+          showParamWarning(host, lblText + ": enter a finite number");
+          syncFromSlider();
+        }
+        return;
+      }
+      let nextVal = parsed;
+      if (parsed < bounds.min || parsed > bounds.max) {
+        nextVal = clampVal(parsed, bounds.min, bounds.max);
+        showParamWarning(
+          host,
+          lblText + " clamped from " + parsed + " to [" + bounds.min + ", " + bounds.max + "]"
+        );
+        if (clampAndNotify) num.value = formatNumInput(nextVal, bounds.step);
+      } else {
+        showParamWarning(host, "");
+      }
+      const nextSlider = numericToSliderValue(slug, key, nextVal, slider);
+      if (Number(slider.value) !== nextSlider) {
+        slider.value = String(nextSlider);
+        slider.dispatchEvent(new Event("input", { bubbles: true }));
+        slider.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      updateReliability(host, slug);
+    };
+
+    on(slider, "input", () => {
+      syncFromSlider();
+      showParamWarning(host, "");
+      updateReliability(host, slug);
+    });
+    on(slider, "change", () => {
+      syncFromSlider();
+      updateReliability(host, slug);
+    });
+    on(num, "input", () => commitNumeric(false));
+    on(num, "change", () => commitNumeric(true));
+    on(num, "blur", () => commitNumeric(true));
+    on(num, "keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        commitNumeric(true);
+        num.blur();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        syncFromSlider();
+        num.blur();
+      }
+    });
+
+    pairs.push({ slider, num, syncFromSlider });
+  });
+
+  const syncAll = () => {
+    for (let i = 0; i < pairs.length; i++) pairs[i].syncFromSlider();
+    updateReliability(host, slug);
+  };
+
+  on(window, "fractals-live-apply", syncAll);
+  on(window, "hashchange", () => setTimeout(syncAll, 0));
+  setTimeout(syncAll, 0);
+  return syncAll;
+}
+
+function applyImportedRecipe(host, slug, rawText, syncAll) {
+  const status = host.querySelector("#recipeStatus");
+  const parsed = parseRecipeJson(rawText, { expectedSlug: slug });
+  if (!parsed.ok) {
+    if (status) {
+      status.textContent = "Error: " + parsed.error;
+      status.className = "recipe-status is-error";
+    }
+    return false;
+  }
+  const hs = getActiveHashState();
+  const params = parsed.recipe.params || {};
+  if (hs && typeof hs.applyLive === "function") {
+    const dest = Object.assign({}, readMath(), params);
+    hs.applyLive(dest);
+    if (hs.flush) hs.flush();
+    try { window.dispatchEvent(new Event("fractals-live-apply")); } catch (_) {}
+  } else {
+    Object.keys(params).forEach((k) => {
+      const slider = host.querySelector('[data-range="' + k + '"]') || host.querySelector("#" + k);
+      if (slider && typeof params[k] === "number") {
+        slider.value = String(numericToSliderValue(slug, k, params[k], slider));
+        slider.dispatchEvent(new Event("input", { bubbles: true }));
+        slider.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+  }
+  if (syncAll) syncAll();
+  if (status) {
+    const warn = parsed.warnings.length ? " (" + parsed.warnings[0] + ")" : "";
+    status.textContent = "Applied recipe for " + slug + warn;
+    status.className = "recipe-status is-ok";
+  }
+  return true;
+}
+
 export function mountViewerTools(host, opts) {
   if (!host) return;
   const signal = opts && opts.signal;
+  const slug = currentSlug();
   injectHeader(host);
   injectPanel(host);
   injectHud(host);
@@ -290,7 +591,7 @@ export function mountViewerTools(host, opts) {
   };
   const sel = host.querySelector("#entrySwitch");
   on(sel, "change", () => { if (sel) jumpToSlug(sel.value); });
-  const shots = snapshotsFor(currentSlug());
+  const shots = snapshotsFor(slug);
   host.querySelectorAll("#snapshotSeg [data-snapshot]").forEach((btn) => {
     on(btn, "click", () => {
       const id = btn.dataset.snapshot;
@@ -304,6 +605,55 @@ export function mountViewerTools(host, opts) {
   });
   on(host.querySelector("#resetSnapBtn"), "click", () => { glideToState(defaultState()); });
   on(host.querySelector("#perfHudBtn"), "click", () => { togglePerfHud(host); });
+
+  const syncAll = pairNumericInputs(host, slug, on);
+
+  const exportBtn = host.querySelector("#exportRecipeBtn");
+  on(exportBtn, "click", () => {
+    const hs = getActiveHashState();
+    if (hs && hs.flush) hs.flush();
+    const state = readMath();
+    const recipe = buildRecipeObject({
+      slug: slug,
+      state: state,
+      params: state,
+      hash: location.hash === "#" ? "" : (location.hash || ""),
+    });
+    downloadJson(recipe, slug + "-recipe.json");
+  });
+
+  const importBtn = host.querySelector("#importRecipeBtn");
+  const importBox = host.querySelector("#recipeImportBox");
+  const fileInput = host.querySelector("#importRecipeFile");
+  const pickFileBtn = host.querySelector("#pickRecipeFileBtn");
+  const applyBtn = host.querySelector("#applyRecipeBtn");
+  const closeBoxBtn = host.querySelector("#closeRecipeBoxBtn");
+  const jsonText = host.querySelector("#recipeJsonText");
+
+  on(importBtn, "click", () => {
+    if (importBox) {
+      importBox.hidden = !importBox.hidden;
+      if (!importBox.hidden && jsonText) jsonText.focus();
+    }
+  });
+  on(closeBoxBtn, "click", () => { if (importBox) importBox.hidden = true; });
+  on(pickFileBtn, "click", () => { if (fileInput) fileInput.click(); });
+  on(fileInput, "change", () => {
+    const file = fileInput && fileInput.files && fileInput.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const txt = String(reader.result || "");
+      if (jsonText) jsonText.value = txt;
+      applyImportedRecipe(host, slug, txt, syncAll);
+    };
+    reader.readAsText(file);
+    fileInput.value = "";
+  });
+  on(applyBtn, "click", () => {
+    if (jsonText) applyImportedRecipe(host, slug, jsonText.value, syncAll);
+  });
+
   if (signal) {
     signal.addEventListener("abort", () => {
       cancelGlide();

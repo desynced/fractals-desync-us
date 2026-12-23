@@ -42,8 +42,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=44">
-<link rel="stylesheet" href="/doc-theme.css?v=44">
+<link rel="stylesheet" href="/styles.css?v=45">
+<link rel="stylesheet" href="/doc-theme.css?v=45">
 <style>
   body.verify-page { overflow: auto; }
   .verify-wrap {
@@ -98,8 +98,8 @@
 <main class="verify-wrap">
   <section class="verify-card">
     <h1>verify / mathematical invariants</h1>
-    <p>This page runs the same <code>site/fractals/invariants.js</code> suite used by the Node CI runner. Source revision <code>?v=44</code>.</p>
-    <p id="buildStamp">asset v38 / commit pending / verificationSchemaVersion 1</p>
+    <p>This page runs the same <code>site/fractals/invariants.js</code> suite used by the Node CI runner. Source revision <code>?v=45</code>.</p>
+    <p id="buildStamp">asset v45 / commit pending / verificationSchemaVersion 1</p>
     <p>Passing invariant tests provide reproducible verification of these specific mathematical properties, not formal proof of complete algorithmic correctness.</p>
     <p>Exact algebraic identity means a mathematical theorem, such as det(B) = 1, I(T(x)) = I(x), s = H e^T over GF(2), FRI degree-halving, and U^T P_i U = 0. Finite-precision numerical evaluation means IEEE-754 float64 on this CPU suite and WebGL2 float32 in the live shaders.</p>
     <p class="verify-note">100% client-side execution with zero tracking or accounts reduces privacy friction for classroom and lecture use. That local execution does not automatically waive every university's institutional review.</p>
@@ -142,9 +142,42 @@
       <tbody></tbody>
     </table>
     </div>
+    <h2 id="lean-proofs">Formal Lean 4 proofs (pure core, zero sorry)</h2>
+    <p>Machine-checked formal proofs of core algebraic identities backing Entries 07, 10, 11, and 14 live in <a href="https://github.com/desynced/fractals-desync-us/tree/main/lean"><code>lean/FractalsProofs.lean</code></a>. They compile with pure Lean 4 core only (no Mathlib download), and GitHub Actions workflow <a href="https://github.com/desynced/fractals-desync-us/actions/workflows/verify-lean.yml"><code>verify-lean.yml</code></a> enforces zero <code>sorry</code>, zero <code>admit</code>, and zero custom axioms on every push and pull request. These proofs formally verify the exact algebraic identities below; live WebGL2 rendering remains finite-precision float32.</p>
+    <table class="scope-sum" id="leanTable">
+      <thead>
+        <tr>
+          <th>Entry</th>
+          <th>Theorem(s) in <code>lean/FractalsProofs.lean</code></th>
+          <th>Formal Statement</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>07</td>
+          <td><code>unimodular_shear2_det_one</code>, <code>unimodular_shear2_preserves_det</code>, <code>unimodular_shear3_preserves_det</code></td>
+          <td>Unimodular elementary shear matrices have det = 1 and preserve 2x2 and 3x3 integer determinants identically.</td>
+        </tr>
+        <tr>
+          <td>10</td>
+          <td><code>vieta_involution</code>, <code>vieta_preserves_fricke</code>, <code>trace_map_preserves_fricke</code></td>
+          <td>Vieta involution (x, y, z) -&gt; (2yz - x, y, z) is self-inverse and preserves x^2 + y^2 + z^2 - 2xyz identically over Int, as does the cyclic Fibonacci trace map T(x, y, z) = (y, z, 2yz - x).</td>
+        </tr>
+        <tr>
+          <td>11</td>
+          <td><code>gf2_xor_involution</code>, <code>vecXor_involution</code>, <code>gf2_dot_xor_linear</code>, <code>gf2_syndrome_linear</code></td>
+          <td>GF(2) XOR is an involution on bits and bit-vectors, and binary linear code syndrome H * (e1 xor e2) = H * e1 xor H * e2 is identically linear.</td>
+        </tr>
+        <tr>
+          <td>14</td>
+          <td><code>uov_oil_vanishes</code>, <code>uov_oil_linear_in_oil</code></td>
+          <td>UOV / MAYO central quadratic form with zero Oil-Oil block vanishes identically on the Oil subspace (v = 0) and is linear in Oil variables when Vinegar variables are fixed.</td>
+        </tr>
+      </tbody>
+    </table>
   </section>
 </main>
-<script type="module" src="/doc-theme.js?v=44"></script>
-<script type="module" src="/verify.js?v=44"></script>
+<script type="module" src="/doc-theme.js?v=45"></script>
+<script type="module" src="/verify.js?v=45"></script>
 </body>
 </html>

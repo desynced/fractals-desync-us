@@ -1,14 +1,14 @@
 /* Public /verify page for fractals.desync.us. Plain ASCII. */
-import { INVARIANTS, runInvariant, runAllInvariants, gpuSanityCheck } from "/fractals/invariants.js?v=47";
-import { allScopeEntries } from "/fractals/math-scope.js?v=47";
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=47";
-import { GPU_KERNELS, runGpuVerification } from "/fractals/gpu-verify.js?v=47";
-import { buildBibtex, buildLatexBundle, copyTextToClipboard, downloadTextFile } from "/fractals/citation-export.js?v=47";
+import { INVARIANTS, runInvariant, runAllInvariants, gpuSanityCheck } from "/fractals/invariants.js?v=48";
+import { allScopeEntries } from "/fractals/math-scope.js?v=48";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=48";
+import { GPU_KERNELS, runGpuVerification, runGpuMutationTests } from "/fractals/gpu-verify.js?v=48";
+import { buildBibtex, buildLatexBundle, copyTextToClipboard, downloadTextFile, pinnedGitHubUrl, isPinnedCommit } from "/fractals/citation-export.js?v=48";
 
 registerServiceWorker();
 
 const VERIFICATION_SCHEMA_VERSION = 1;
-const ASSET_VERSION = "v47";
+const ASSET_VERSION = "v48";
 
 let buildMeta = {
   verificationSchemaVersion: VERIFICATION_SCHEMA_VERSION,
@@ -61,7 +61,7 @@ INVARIANTS.forEach((inv) => {
     "<td>" + inv.precision + "</td>" +
     "<td>" + (inv.evaluation || "") + "</td>" +
     "<td>" + inv.paramRange + "</td>" +
-    "<td>?v=47</td>" +
+    "<td>?v=48</td>" +
     "<td class=\"resid\" data-resid=\"" + inv.id + "\">-</td>" +
     "<td class=\"status-idle\" data-status=\"" + inv.id + "\">idle</td>" +
     "<td><button type=\"button\" data-test=\"" + inv.id + "\">[ TEST ]</button></td>";
@@ -80,7 +80,7 @@ gpuRow.innerHTML =
   "<td>GPU RGBA8</td>" +
   "<td>finite-precision GPU render smoke check</td>" +
   "<td>8x8 canvas</td>" +
-  "<td>?v=47</td>" +
+  "<td>?v=48</td>" +
   "<td class=\"resid\" data-resid=\"gpu-webgl2-readback\">-</td>" +
   "<td class=\"status-idle\" data-status=\"gpu-webgl2-readback\">idle</td>" +
   "<td><button type=\"button\" data-test=\"gpu-webgl2-readback\">[ TEST ]</button></td>";
@@ -212,7 +212,7 @@ document.getElementById("downloadReportBtn").addEventListener("click", downloadR
 const copyBibtexBtn = document.getElementById("copyBibtexBtn");
 if (copyBibtexBtn) {
   copyBibtexBtn.addEventListener("click", async () => {
-    const ok = await copyTextToClipboard(buildBibtex());
+    const ok = await copyTextToClipboard(buildBibtex({ commit: isPinnedCommit(buildMeta.commit) ? buildMeta.commit : null }));
     setExportStatus(ok ? "Copied BibTeX" : "Clipboard unavailable");
     announce(ok ? "Copied BibTeX citation" : "Clipboard unavailable");
   });
@@ -276,13 +276,17 @@ function paintGpuReport(report) {
     hwEl.textContent = "GPU hardware: " + report.hardware.renderer
       + " | vendor: " + report.hardware.vendor
       + " | " + report.hardware.glVersion
-      + " | RGBA32F FBO: " + (report.hardware.floatFboSupported ? "supported" : "unsupported");
+      + " | RGBA32F FBO: " + (report.hardware.floatColorBuffer ? "supported" : "unsupported")
+      + (report.shaderSourceHash ? " | kernel hash: " + report.shaderSourceHash : "");
   }
   const sumEl = document.getElementById("gpuSummary");
   if (sumEl) {
     if (report.overallStatus === "PASS") {
-      sumEl.textContent = "PASS " + report.summary.passed + " / " + report.summary.total + " (" + report.summary.totalSamples + " samples)";
+      sumEl.textContent = "PASS " + report.summary.passed + " / " + report.summary.total + " (" + report.summary.executedSamples + "/" + report.summary.plannedSamples + " samples)";
       sumEl.className = "status-pass";
+    } else if (report.overallStatus === "PARTIAL") {
+      sumEl.textContent = "PARTIAL " + report.summary.passed + " passed, " + report.summary.skipped + " skipped (" + report.summary.executedSamples + "/" + report.summary.plannedSamples + " samples)";
+      sumEl.className = "status-idle";
     } else if (report.overallStatus === "SKIPPED") {
       sumEl.textContent = "SKIPPED (" + (report.reason || "unsupported") + ")";
       sumEl.className = "status-idle";
@@ -311,8 +315,9 @@ function paintGpuReport(report) {
 
 function executeGpuVerify() {
   const report = runGpuVerification({
-    buildMeta,
     assetVersion: buildMeta.assetVersion || ASSET_VERSION,
+    commit: isPinnedCommit(buildMeta.commit) ? buildMeta.commit : "local-unpinned",
+    branch: buildMeta.branch || "v1.3-scientific-engine",
   });
   window.gpuVerifyReport = report;
   paintGpuReport(report);
@@ -335,6 +340,7 @@ window.verifyPage = {
   runAll: () => document.getElementById("runAllBtn").click(),
   downloadReport,
   runGpuVerification: executeGpuVerify,
+  runGpuMutationTests: () => runGpuMutationTests(),
   downloadGpuReport,
 };
 

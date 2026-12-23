@@ -159,7 +159,7 @@ function mackeyGlass(tau, steps, seed) {
     const idx1 = (head - i0 - 1 + histLen * 4) % histLen;
     return hist[idx0] * (1 - frac) + hist[idx1] * frac;
   }
-  const meanAcc = createKahanAccumulator(0);
+  const meanAcc = createKahanAccumulator(0, { strict: true });
   const totalSub = steps * substeps;
   for (let i = 0; i < totalSub; i++) {
     const xd0 = sampleFrac(delayExact);
@@ -203,7 +203,12 @@ export function runKernel(entry, params, seed) {
   const out = runKernelCore(entry, params, seed);
   const rel = assessParameterReliability(entry.slug, params || {});
   out.reliabilityStatus = rel.status;
-  out.conditionNumber = rel.conditionNumber;
+  out.reliabilityMetricKind = rel.metricKind;
+  if (rel.metricKind === "frobenius-condition-number") {
+    out.frobeniusConditionNumber = rel.frobeniusConditionNumber;
+  } else {
+    out.heuristicNumericalSensitivity = rel.sensitivityIndex;
+  }
   return out;
 }
 

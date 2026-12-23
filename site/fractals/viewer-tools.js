@@ -5,12 +5,12 @@
  * Zero storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { fractals } from "./registry.js?v=47";
-import { getActiveHashState } from "./hash-state.js?v=47";
-import { snapshotsFor } from "./snapshots.js?v=47";
-import { assessParameterReliability, unitForParam } from "./numerical.js?v=47";
-import { buildRecipeObject, parseRecipeJson } from "./recipe.js?v=47";
-import { mountCompareMode } from "./compare-mode.js?v=47";
+import { fractals } from "./registry.js?v=48";
+import { getActiveHashState } from "./hash-state.js?v=48";
+import { snapshotsFor } from "./snapshots.js?v=48";
+import { assessParameterReliability, unitForParam } from "./numerical.js?v=48";
+import { buildRecipeObject, parseRecipeJson, applyRecipeToState } from "./recipe.js?v=48";
+import { mountCompareMode } from "./compare-mode.js?v=48";
 
 function prefersReducedMotion() {
   try {
@@ -46,6 +46,31 @@ let hudOn = false;
 let hudTimer = 0;
 let glideRaf = 0;
 let glideToken = 0;
+let cachedBuildMeta = null;
+let buildMetaPromise = null;
+
+function fetchBuildMetaOnce() {
+  if (cachedBuildMeta) return Promise.resolve(cachedBuildMeta);
+  if (buildMetaPromise) return buildMetaPromise;
+  if (typeof fetch !== "function") {
+    cachedBuildMeta = { assetVersion: "v48", commit: null };
+    return Promise.resolve(cachedBuildMeta);
+  }
+  buildMetaPromise = fetch("/build-meta.json", { cache: "no-store" })
+    .then((r) => (r && r.ok ? r.json() : null))
+    .then((j) => {
+      cachedBuildMeta = {
+        assetVersion: (j && j.assetVersion) || "v48",
+        commit: (j && j.commit && j.commit !== "stamped-at-deploy") ? String(j.commit) : null,
+      };
+      return cachedBuildMeta;
+    })
+    .catch(() => {
+      cachedBuildMeta = { assetVersion: "v48", commit: null };
+      return cachedBuildMeta;
+    });
+  return buildMetaPromise;
+}
 
 function currentSlug() {
   const path = (location.pathname || "").replace(/\/+$/, "");
@@ -370,7 +395,8 @@ function injectPanel(host) {
   importBox.innerHTML =
     '<div class="recipe-import-bar">' +
       '<button type="button" class="btn" id="pickRecipeFileBtn">[ load .json file ]</button>' +
-      '<button type="button" class="btn" id="applyRecipeBtn">[ apply JSON ]</button>' +
+      '<button type="button" class="btn" id="applyRecipeBtn" title="Reset to defaults first, then apply recipe">[ restore experiment ]</button>' +
+      '<button type="button" class="btn" id="patchRecipeBtn" title="Merge recipe overrides into current state">[ apply patch ]</button>' +
       '<button type="button" class="btn" id="closeRecipeBoxBtn">[ close ]</button>' +
     '</div>' +
     '<textarea id="recipeJsonText" class="recipe-json-text" rows="4" spellcheck="false" aria-label="Paste Recipe JSON" placeholder="Paste fractals.desync.us recipe JSON here..."></textarea>' +
@@ -561,28 +587,55 @@ function pairNumericInputs(host, slug, on) {
   return syncAll;
 }
 
-function applyImportedRecipe(host, slug, rawText, syncAll) {
+function buildFieldSpecs(host, slug) {
+  const hs = getActiveHashState();
+  const specs = {};
+  const fields = (hs && hs.fields) ? hs.fields : [];
+  for (let i = 0; i < fields.length; i++) {
+    const f = fields[i];
+    const slider = host ? (host.querySelector('[data-range="' + f.key + '"]') || host.querySelector("#" + f.key)) : null;
+    const isInt = f.type === "int" || f.type === "enum";
+    let min = null;
+    let max = null;
+    if (slider && slider.type === "range") {
+      const b = numericBoundsForSlider(slug, f.key, slider);
+      min = b.min;
+      max = b.max;
+    }
+    specs[f.key] = { type: f.type || "float", integer: isInt, min: min, max: max };
+  }
+  return Object.keys(specs).length ? specs : null;
+}
+
+function applyImportedRecipe(host, slug, rawText, syncAll, mode = "restore") {
   const status = host.querySelector("#recipeStatus");
-  const parsed = parseRecipeJson(rawText, { expectedSlug: slug });
+  if (currentSlug() !== slug) {
+    return { ok: false, error: "Active instrument changed before recipe could be applied" };
+  }
+  const fieldSpecs = buildFieldSpecs(host, slug);
+  const parsed = parseRecipeJson(rawText, { expectedSlug: slug, fieldSpecs: fieldSpecs });
   if (!parsed.ok) {
     if (status) {
       status.textContent = "Error: " + parsed.error;
       status.className = "recipe-status is-error";
     }
-    return false;
+    return { ok: false, error: parsed.error };
   }
   const hs = getActiveHashState();
   const params = parsed.recipe.params || {};
+  const defaults = defaultState();
+  const current = readMath();
+  const dest = applyRecipeToState(defaults, current, params, mode);
   if (hs && typeof hs.applyLive === "function") {
-    const dest = Object.assign({}, readMath(), params);
+    cancelGlide();
     hs.applyLive(dest);
     if (hs.flush) hs.flush();
     try { window.dispatchEvent(new Event("fractals-live-apply")); } catch (_) {}
   } else {
-    Object.keys(params).forEach((k) => {
+    Object.keys(dest).forEach((k) => {
       const slider = host.querySelector('[data-range="' + k + '"]') || host.querySelector("#" + k);
-      if (slider && typeof params[k] === "number") {
-        slider.value = String(numericToSliderValue(slug, k, params[k], slider));
+      if (slider && typeof dest[k] === "number") {
+        slider.value = String(numericToSliderValue(slug, k, dest[k], slider));
         slider.dispatchEvent(new Event("input", { bubbles: true }));
         slider.dispatchEvent(new Event("change", { bubbles: true }));
       }
@@ -591,10 +644,11 @@ function applyImportedRecipe(host, slug, rawText, syncAll) {
   if (syncAll) syncAll();
   if (status) {
     const warn = parsed.warnings.length ? " (" + parsed.warnings[0] + ")" : "";
-    status.textContent = "Applied recipe for " + slug + warn;
+    const verb = mode === "patch" ? "Patched" : "Restored";
+    status.textContent = verb + " recipe for " + slug + warn;
     status.className = "recipe-status is-ok";
   }
-  return true;
+  return { ok: true, mode: mode, recipe: parsed.recipe, state: readMath() };
 }
 
 export function mountViewerTools(host, opts) {
@@ -636,17 +690,30 @@ export function mountViewerTools(host, opts) {
     },
   });
 
-  const exportBtn = host.querySelector("#exportRecipeBtn");
-  on(exportBtn, "click", () => {
+  // Warm build-meta cache in background (zero storage)
+  fetchBuildMetaOnce();
+
+  function buildCurrentRecipe(metaOverride) {
     const hs = getActiveHashState();
     if (hs && hs.flush) hs.flush();
     const state = readMath();
-    const recipe = buildRecipeObject({
+    const meta = metaOverride || cachedBuildMeta || { assetVersion: "v48", commit: null };
+    return buildRecipeObject({
       slug: slug,
       state: state,
       params: state,
+      assetVersion: meta.assetVersion || "v48",
+      commit: meta.commit || null,
       hash: location.hash === "#" ? "" : (location.hash || ""),
     });
+  }
+
+  const exportBtn = host.querySelector("#exportRecipeBtn");
+  on(exportBtn, "click", async () => {
+    const meta = await fetchBuildMetaOnce();
+    if (signal && signal.aborted) return;
+    if (currentSlug() !== slug) return;
+    const recipe = buildCurrentRecipe(meta);
     downloadJson(recipe, slug + "-recipe.json");
   });
 
@@ -655,6 +722,7 @@ export function mountViewerTools(host, opts) {
   const fileInput = host.querySelector("#importRecipeFile");
   const pickFileBtn = host.querySelector("#pickRecipeFileBtn");
   const applyBtn = host.querySelector("#applyRecipeBtn");
+  const patchBtn = host.querySelector("#patchRecipeBtn");
   const closeBoxBtn = host.querySelector("#closeRecipeBoxBtn");
   const jsonText = host.querySelector("#recipeJsonText");
 
@@ -670,17 +738,42 @@ export function mountViewerTools(host, opts) {
     const file = fileInput && fileInput.files && fileInput.files[0];
     if (!file) return;
     const reader = new FileReader();
+    const onAbort = () => {
+      try { if (reader.readyState === 1) reader.abort(); } catch (_) {}
+    };
+    if (signal) {
+      if (signal.aborted) return;
+      signal.addEventListener("abort", onAbort, { once: true });
+    }
     reader.onload = () => {
+      if (signal) signal.removeEventListener("abort", onAbort);
+      if ((signal && signal.aborted) || currentSlug() !== slug) return;
       const txt = String(reader.result || "");
       if (jsonText) jsonText.value = txt;
-      applyImportedRecipe(host, slug, txt, syncAll);
+      applyImportedRecipe(host, slug, txt, syncAll, "restore");
+    };
+    reader.onerror = () => {
+      if (signal) signal.removeEventListener("abort", onAbort);
+    };
+    reader.onabort = () => {
+      if (signal) signal.removeEventListener("abort", onAbort);
     };
     reader.readAsText(file);
     fileInput.value = "";
   });
   on(applyBtn, "click", () => {
-    if (jsonText) applyImportedRecipe(host, slug, jsonText.value, syncAll);
+    if (jsonText) applyImportedRecipe(host, slug, jsonText.value, syncAll, "restore");
   });
+  on(patchBtn, "click", () => {
+    if (jsonText) applyImportedRecipe(host, slug, jsonText.value, syncAll, "patch");
+  });
+
+  window.fractalsViewerTools = {
+    slug: slug,
+    readMath: () => readMath(),
+    exportRecipe: async () => buildCurrentRecipe(await fetchBuildMetaOnce()),
+    importRecipe: (rawText, mode = "restore") => applyImportedRecipe(host, slug, rawText, syncAll, mode),
+  };
 
   if (signal) {
     signal.addEventListener("abort", () => {

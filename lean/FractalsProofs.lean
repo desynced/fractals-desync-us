@@ -1,6 +1,8 @@
 /-
   Pure Lean 4 core formal proofs of core algebraic identities for
   fractals.desync.us (Entries 07, 10, 11, and 14).
+  12 principal displayed theorems (18 theorem declarations total: 16 public, 2 private).
+  Domains: Int (Entries 07, 10, 14) and Bool / List Bool (Entry 11).
   Zero external dependencies (no Mathlib), complete machine-checked proofs.
   Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
 -/
@@ -203,8 +205,9 @@ theorem gf2_syndrome_linear (H : List (List Bool)) (e1 e2 : List Bool)
 
 /- ==========================================================================
    Entry 14: UOV / MAYO Multivariate Quadric Trapdoor
-   Quadratic form with zero Oil-Oil block vanishes identically on Oil
-   subspace and is linear in Oil variables when Vinegar variables are fixed.
+   Over Int, the quadratic form with zero Oil-Oil block vanishes identically
+   on the Oil subspace (v = 0) and exhibits fixed-Vinegar affine dependence
+   on Oil variables (the centered map o -> Q(v, o) - Q(v, 0) is additive).
    ========================================================================== -/
 
 def uovQuad (a00 a01 a02 a03 a11 a12 a13 : Int) (v1 v2 o1 o2 : Int) : Int :=

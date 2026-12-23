@@ -4,13 +4,14 @@
  * and continuous 4D seed/W-slice morphing.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=47";
-import { createHashState } from "../hash-state.js?v=47";
+import { PANEL_HTML } from "./panel.js?v=48";
+import { GLSL_KERNEL_ROT2, GLSL_KERNEL_QUATERNION } from "../glsl-kernels.js?v=48";
+import { createHashState } from "../hash-state.js?v=48";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=47";
+} from "../engine.js?v=48";
 
 export const VIEW_PRESETS = [
   { name: "Hero Sculpture", dist: 3.10, yaw: 0.62, pitch: 0.26, target: [0.52, 0.0, 0.0] },
@@ -72,24 +73,8 @@ uniform vec2 uTileOrigin;
 uniform vec2 uFullRes;
 int gSteps;
 
-mat2 rot2(float a) {
-  float c = cos(a), s = sin(a);
-  return mat2(c, -s, s, c);
-}
-
-vec4 qSquare(vec4 q) {
-  return vec4(
-    q.x * q.x - dot(q.yzw, q.yzw),
-    2.0 * q.x * q.yzw
-  );
-}
-
-vec4 qMul(vec4 a, vec4 b) {
-  return vec4(
-    a.x * b.x - dot(a.yzw, b.yzw),
-    a.x * b.yzw + b.x * a.yzw + cross(a.yzw, b.yzw)
-  );
-}
+${GLSL_KERNEL_ROT2}
+${GLSL_KERNEL_QUATERNION}
 
 // Curated 4D quaternion Julia constant loop - always rich, sculptural, never vanishes
 vec4 getSeedC() {

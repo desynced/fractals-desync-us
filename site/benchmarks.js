@@ -1,13 +1,13 @@
 /* Public /benchmarks hardware lab page for fractals.desync.us.
  * Zero client-side storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { BENCHMARK_RECIPES, runBenchmarkSuite, buildBenchmarkLatex } from "/fractals/benchmarks.js?v=47";
-import { buildBibtex, copyTextToClipboard, downloadTextFile } from "/fractals/citation-export.js?v=47";
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=47";
+import { BENCHMARK_RECIPES, runBenchmarkSuite, buildBenchmarkLatex } from "/fractals/benchmarks.js?v=48";
+import { buildBibtex, copyTextToClipboard, downloadTextFile, isPinnedCommit } from "/fractals/citation-export.js?v=48";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=48";
 
 registerServiceWorker();
 
-const ASSET_VERSION = "v47";
+const ASSET_VERSION = "v48";
 let buildMeta = {
   verificationSchemaVersion: 1,
   assetVersion: ASSET_VERSION,

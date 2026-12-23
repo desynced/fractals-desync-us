@@ -6,7 +6,7 @@
  * Zero client-side storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-export const BENCHMARK_SCHEMA_VERSION = 1;
+export const BENCHMARK_SCHEMA_VERSION = 2;
 
 const FULLSCREEN_VERT =
   "#version 300 es\n" +
@@ -26,7 +26,7 @@ function fract(x) {
 function rot2(a, x, y) {
   const c = Math.cos(a);
   const s = Math.sin(a);
-  return [c * x - s * y, s * x + c * y];
+  return [c * x + s * y, -s * x + c * y];
 }
 
 // --- Deterministic coordinate mapping for grid index (ix, iy) in [0, N) ---
@@ -327,7 +327,7 @@ export function computeTimingStats(samplesMs) {
     .filter((v) => typeof v === "number" && Number.isFinite(v) && v >= 0)
     .sort((a, b) => a - b);
   if (clean.length === 0) {
-    return { count: 0, minMs: null, medianMs: null, p95Ms: null, maxMs: null, meanMs: null };
+    return { count: 0, minMs: null, medianMs: null, p95Ms: null, p99Ms: null, maxMs: null, meanMs: null };
   }
   let sum = 0;
   for (let i = 0; i < clean.length; i++) sum += clean[i];
@@ -336,6 +336,7 @@ export function computeTimingStats(samplesMs) {
     minMs: clean[0],
     medianMs: computePercentile(clean, 50),
     p95Ms: computePercentile(clean, 95),
+    p99Ms: computePercentile(clean, 99),
     maxMs: clean[clean.length - 1],
     meanMs: sum / clean.length,
   };
@@ -528,22 +529,36 @@ function runGpuRecipe(env, recipe, opts = {}) {
   const grid = Number(opts.gridSize || recipe.gridSize || 128);
   const warmup = Number(opts.gpuWarmup != null ? opts.gpuWarmup : (recipe.gpuWarmup || 3));
   const passes = Number(opts.gpuPasses != null ? opts.gpuPasses : (recipe.gpuPasses || 16));
+  const dpr = typeof window !== "undefined" && window.devicePixelRatio ? window.devicePixelRatio : 1;
 
   if (!gl) {
+    const empty = computeTimingStats([]);
     return {
       executed: false,
       timingSource: "cpu-only",
       gpuTimerSupported: false,
       floatReadbackSupported: false,
-      frameStats: computeTimingStats([]),
-      gpuTimerStats: computeTimingStats([]),
+      canvasResolution: grid + "x" + grid,
+      dpr,
+      sampleCount: 0,
+      shaderCompileMs: null,
+      timeToFirstFrameMs: null,
+      cpuSubmissionStats: empty,
+      gpuExecutionStats: empty,
+      endToEndFrameStats: empty,
+      frameStats: empty,
+      gpuTimerStats: empty,
       discardedDisjoint: 0,
       maxResidual: null,
       nanInfCount: 0,
     };
   }
 
+  const tStart = nowMs();
+  const tCompile0 = nowMs();
   const prog = compileProgram(gl, buildBenchFragment(recipe, floatFboSupported));
+  const shaderCompileMs = Math.max(0, nowMs() - tCompile0);
+
   const vao = gl.createVertexArray();
   const tex = gl.createTexture();
   const fbo = gl.createFramebuffer();
@@ -576,18 +591,23 @@ function runGpuRecipe(env, recipe, opts = {}) {
   gl.uniform1f(gl.getUniformLocation(prog, "uGrid"), grid);
   gl.bindVertexArray(vao);
 
-  // Clear any prior disjoint flag before timing
   if (extTimer) {
     gl.getParameter(extTimer.GPU_DISJOINT_EXT);
   }
 
-  // Warmup passes
-  for (let w = 0; w < warmup; w++) {
+  // First rendered frame establishes time-to-first-frame
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.finish();
+  const timeToFirstFrameMs = Math.max(0, nowMs() - tStart);
+
+  // Remaining warmup passes
+  for (let w = 1; w < warmup; w++) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.finish();
   }
 
-  const frameSamples = [];
+  const cpuSubmissionSamples = [];
+  const endToEndFrameSamples = [];
   const timerRecords = [];
   for (let p = 0; p < passes; p++) {
     let q = null;
@@ -600,9 +620,11 @@ function runGpuRecipe(env, recipe, opts = {}) {
     if (extTimer && q) {
       gl.endQuery(extTimer.TIME_ELAPSED_EXT);
     }
+    const tSubmit = nowMs();
     gl.finish();
     const t1 = nowMs();
-    frameSamples.push(Math.max(0, t1 - t0));
+    cpuSubmissionSamples.push(Math.max(0, tSubmit - t0));
+    endToEndFrameSamples.push(Math.max(0, t1 - t0));
 
     if (extTimer && q) {
       let available = false;
@@ -621,6 +643,7 @@ function runGpuRecipe(env, recipe, opts = {}) {
   let nanInfCount = 0;
   if (floatFboSupported) {
     const pixels = new Float32Array(grid * grid * 4);
+    pixels.fill(NaN);
     gl.readPixels(0, 0, grid, grid, gl.RGBA, gl.FLOAT, pixels);
     maxResidual = 0;
     const stride = Math.max(1, Math.floor(grid / 16));
@@ -647,19 +670,28 @@ function runGpuRecipe(env, recipe, opts = {}) {
   gl.deleteProgram(prog);
 
   const filtered = filterTimerQuerySamples(timerRecords);
-  const frameStats = computeTimingStats(frameSamples);
-  const gpuTimerStats = computeTimingStats(filtered.validMs);
-  const timingSource = (extTimer && gpuTimerStats.count > 0)
+  const cpuSubmissionStats = computeTimingStats(cpuSubmissionSamples);
+  const endToEndFrameStats = computeTimingStats(endToEndFrameSamples);
+  const gpuExecutionStats = computeTimingStats(filtered.validMs);
+  const timingSource = (extTimer && gpuExecutionStats.count > 0)
     ? "EXT_disjoint_timer_query_webgl2"
-    : "frame-clock-fallback";
+    : "frame-clock-fallback (EXT_disjoint_timer_query_webgl2 unavailable)";
 
   return {
     executed: true,
     timingSource,
     gpuTimerSupported: Boolean(extTimer),
     floatReadbackSupported: floatFboSupported,
-    frameStats,
-    gpuTimerStats,
+    canvasResolution: grid + "x" + grid,
+    dpr,
+    sampleCount: passes,
+    shaderCompileMs,
+    timeToFirstFrameMs,
+    cpuSubmissionStats,
+    gpuExecutionStats,
+    endToEndFrameStats,
+    frameStats: endToEndFrameStats,
+    gpuTimerStats: gpuExecutionStats,
     discardedDisjoint: filtered.discardedDisjoint,
     maxResidual,
     nanInfCount,
@@ -724,8 +756,31 @@ export async function runBenchmarkSuite(opts = {}) {
       title: recipe.title,
       description: recipe.description,
       tolResidual: recipe.tolResidual,
+      canvasResolution: gpu.canvasResolution,
+      dpr: gpu.dpr,
+      sampleCount: gpu.sampleCount,
+      recipe: {
+        id: recipe.id,
+        entry: recipe.entry,
+        slug: recipe.slug,
+        gridSize: Number(opts.gridSize || recipe.gridSize || 128),
+        gpuPasses: Number(opts.gpuPasses != null ? opts.gpuPasses : (recipe.gpuPasses || 16)),
+        cpuSamples: cpu.samples,
+      },
+      shaderCompileMs: gpu.shaderCompileMs,
+      timeToFirstFrameMs: gpu.timeToFirstFrameMs,
+      cpuSubmissionMedianMs: gpu.cpuSubmissionStats.medianMs,
+      cpuSubmissionP95Ms: gpu.cpuSubmissionStats.p95Ms,
+      cpuSubmissionP99Ms: gpu.cpuSubmissionStats.p99Ms,
+      gpuExecutionMedianMs: gpu.gpuExecutionStats.medianMs,
+      gpuExecutionP95Ms: gpu.gpuExecutionStats.p95Ms,
+      gpuExecutionP99Ms: gpu.gpuExecutionStats.p99Ms,
+      endToEndMedianMs: gpu.endToEndFrameStats.medianMs,
+      endToEndP95Ms: gpu.endToEndFrameStats.p95Ms,
+      endToEndP99Ms: gpu.endToEndFrameStats.p99Ms,
       medianFrameMs: gpu.frameStats.medianMs,
       p95FrameMs: gpu.frameStats.p95Ms,
+      p99FrameMs: gpu.frameStats.p99Ms,
       gpuTimerMedianMs: gpu.gpuTimerStats.medianMs,
       gpuTimerP95Ms: gpu.gpuTimerStats.p95Ms,
       timingSource: gpu.timingSource,

@@ -15,6 +15,14 @@ import { buildRecipeObject, parseRecipeJson, recipeToCliParams } from "../site/f
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
+function readBuildMeta() {
+  try {
+    return JSON.parse(readFileSync(join(ROOT, "site/build-meta.json"), "utf8"));
+  } catch (_) {
+    return { assetVersion: "v48", commit: null };
+  }
+}
+
 process.stdout.on("error", (err) => {
   if (err && (err.code === "EPIPE" || err.code === "EOF")) process.exit(0);
 });
@@ -133,11 +141,14 @@ function cmdRecipe(opts) {
     const n = Number(v);
     params[k] = Number.isFinite(n) && String(v).trim() !== "" ? n : v;
   });
+  const meta = readBuildMeta();
   const recipe = buildRecipeObject({
     slug: entry.slug,
     entry: entry.entry,
     params: params,
     seed: opts.seed == null ? 1 : opts.seed,
+    assetVersion: meta.assetVersion || "v48",
+    commit: meta.commit && meta.commit !== "stamped-at-deploy" ? meta.commit : null,
   });
   writeOut(JSON.stringify(recipe, null, 2) + "\n");
   return 0;

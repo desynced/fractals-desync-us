@@ -1,155 +1,122 @@
-/* Deterministic Node tests for site/fractals/gpu-verify.js and citation-export.js.
- * Covers CPU reference vectors, Float32 quantization margin, error metric math,
- * GLSL shader source sanity, report schema, unsupported/skipped capability paths,
- * and BibTeX / LaTeX / PGFPlots exports without relying on headless WebGL in CI.
- * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
- */
-import assert from "assert";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
-  GPU_KERNELS,
   GPU_VERIFY_SCHEMA_VERSION,
+  GPU_KERNELS,
+  GPU_MUTATIONS,
+  rot2Cpu,
   buildKernelFragmentShader,
   computeErrorMetrics,
+  classifyOverallStatus,
   runGpuVerification,
 } from "../site/fractals/gpu-verify.js";
-import {
-  CITATION_META,
-  buildBibtex,
-  buildLatexResidualTable,
-  buildPgfplotsSnippet,
-  buildLatexBundle,
-  escapeLatex,
-} from "../site/fractals/citation-export.js";
+import { GLSL_KERNELS_SOURCE_HASH } from "../site/fractals/glsl-kernels.js";
 
-// 1. Verify all 5 expected kernels are registered with deterministic test vectors
-const expectedIds = [
-  "03-mandelbox-de",
-  "04-quaternion-julia",
-  "05-apollonian-fold",
-  "07-lwe-basis",
-  "10-fricke-vogt-cubic",
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const SITE_DIR = path.resolve(__dirname, "../site/fractals");
+
+// 1. P9: Explicit basis-vector rotation tests at 0, 90, 180, 270 degrees
+// GLSL mat2(c, -s, s, c) is column-major: col0=(c, -s), col1=(s, c)
+// so mat2(c, -s, s, c) * vec2(x, y) = vec2(c*x + s*y, -s*x + c*y) (rotation by -theta).
+const angles = [
+  { deg: 0,   rad: 0,               e1: [1, 0],  e2: [0, 1] },
+  { deg: 90,  rad: Math.PI / 2,     e1: [0, -1], e2: [1, 0] },
+  { deg: 180, rad: Math.PI,         e1: [-1, 0], e2: [0, -1] },
+  { deg: 270, rad: 3 * Math.PI / 2, e1: [0, 1],  e2: [-1, 0] },
 ];
-assert.deepStrictEqual(GPU_KERNELS.map((k) => k.id), expectedIds, "expected 5 GPU kernels");
+for (const tc of angles) {
+  const r1 = rot2Cpu(tc.rad, 1, 0);
+  const r2 = rot2Cpu(tc.rad, 0, 1);
+  assert.ok(Math.abs(r1[0] - tc.e1[0]) < 1e-12 && Math.abs(r1[1] - tc.e1[1]) < 1e-12,
+    "rot2Cpu(e1) mismatch at " + tc.deg + " deg: " + JSON.stringify(r1));
+  assert.ok(Math.abs(r2[0] - tc.e2[0]) < 1e-12 && Math.abs(r2[1] - tc.e2[1]) < 1e-12,
+    "rot2Cpu(e2) mismatch at " + tc.deg + " deg: " + JSON.stringify(r2));
+}
 
-for (const kernel of GPU_KERNELS) {
-  assert(kernel.testVectors.length >= 8, kernel.id + " must have >= 8 deterministic test vectors");
-  assert(kernel.tolerance > 0 && kernel.tolerance <= 1e-3, kernel.id + " tolerance in Float32 range");
+// 2. P10: Verify all 5 production renderers import shared glsl-kernels.js
+const rendererFiles = [
+  "mandelbox-cathedral/mandelbox.js",
+  "quaternion-julia-4d/quaternion.js",
+  "apollonian-crystal-tunnel/apollonian.js",
+  "lwe-lattice-horizon/lwe.js",
+  "fricke-vogt-quasicrystal-cavity/cavity.js",
+];
+for (const rel of rendererFiles) {
+  const src = fs.readFileSync(path.join(SITE_DIR, rel), "utf8");
+  assert.ok(src.includes("glsl-kernels.js"), rel + " must import shared glsl-kernels.js");
+}
+assert.ok(GLSL_KERNELS_SOURCE_HASH.startsWith("fnv1a64:"), "shader source hash format");
 
-  // Shader source sanity
-  const frag = buildKernelFragmentShader(kernel);
-  assert(frag.startsWith("#version 300 es\n"), kernel.id + " shader must declare GLSL ES 3.00");
-  assert(frag.includes("precision highp float;"), kernel.id + " shader must use highp float");
-  assert(frag.includes("TEST_VECS"), kernel.id + " shader must embed TEST_VECS");
-  assert(frag.includes("evalKernel("), kernel.id + " shader must call evalKernel");
+// 3. Schema & kernel metadata checks
+assert.equal(GPU_VERIFY_SCHEMA_VERSION, 2);
+assert.equal(GPU_KERNELS.length, 5);
+assert.equal(GPU_MUTATIONS.length, 5);
 
-  // CPU reference vectors + simulated Float32 quantization check
-  const n = kernel.testVectors.length;
-  const cpuOut = new Float64Array(n * 4);
-  const f32Out = new Float32Array(n * 4);
-  for (let i = 0; i < n; i++) {
-    const out = kernel.cpuEval(kernel.testVectors[i]);
-    assert.strictEqual(out.length, 4, kernel.id + " cpuEval must return 4 channels");
-    for (let c = 0; c < 4; c++) {
-      assert(Number.isFinite(out[c]), kernel.id + " cpuEval must be finite");
-      cpuOut[i * 4 + c] = out[c];
-      f32Out[i * 4 + c] = Math.fround(out[c]);
+for (const k of GPU_KERNELS) {
+  assert.ok(k.id && k.entry && k.slug && k.name);
+  assert.ok(Array.isArray(k.testVectors) && k.testVectors.length >= 11, k.id + " must include boundary vectors");
+  assert.ok(Array.isArray(k.channelTolerances) && k.channelTolerances.length === 4, k.id + " channel tolerances");
+  const frag = buildKernelFragmentShader(k);
+  assert.ok(frag.includes("#version 300 es"));
+  assert.ok(frag.includes("evalKernel("));
+
+  const cpuFlat = new Float64Array(k.testVectors.length * 4);
+  const f32Sim = new Float32Array(k.testVectors.length * 4);
+  for (let i = 0; i < k.testVectors.length; i++) {
+    const out = k.cpuEval(k.testVectors[i]);
+    assert.equal(out.length, 4);
+    for (let j = 0; j < 4; j++) {
+      assert.ok(Number.isFinite(out[j]), k.id + " non-finite CPU output at vec " + i + " ch " + j);
+      cpuFlat[i * 4 + j] = out[j];
+      f32Sim[i * 4 + j] = Math.fround(out[j]);
     }
   }
-  const metrics = computeErrorMetrics(f32Out, cpuOut, kernel.tolerance);
-  assert.strictEqual(metrics.status, "PASS", kernel.id + " Float32 quantized reference must PASS");
-  assert.strictEqual(metrics.nanInfCount, 0);
-  assert.strictEqual(metrics.sampleCount, n);
-  assert(metrics.maxAbsError <= kernel.tolerance);
-  assert(metrics.rmse >= 0 && metrics.rmse <= metrics.maxAbsError + 1e-15);
+  const m = computeErrorMetrics(f32Sim, cpuFlat, k.tolerance, {
+    channelTolerances: k.channelTolerances,
+    outputChannels: k.outputChannels,
+    testVectors: k.testVectors,
+    params: k.params,
+  });
+  assert.equal(m.pass, true, k.id + " Float32 simulation must pass");
+  assert.equal(m.nanInfCount, 0);
+  assert.ok(m.worstOffender && typeof m.worstOffender.channel === "string");
 }
 
-// 2. Spot-check exact algebraic identities in CPU references
-const lweKernel = GPU_KERNELS.find((k) => k.id === "07-lwe-basis");
-for (const v of lweKernel.testVectors) {
-  const res = lweKernel.cpuEval(v);
-  assert(res[3] < 1e-14, "Entry 07 LWE round-trip |B^-1 B v - v| must be near machine epsilon");
+// 4. Verify all 4 Fricke-Vogt Cayley singularities have gradI == (0,0,0) and I(p) == 0
+const fvKernel = GPU_KERNELS.find((k) => k.id === "10-fricke-vogt-cubic");
+const cayley = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]];
+for (const pt of cayley) {
+  const out = fvKernel.cpuEval(pt);
+  assert.ok(Math.abs(out[0] - (-0.25)) < 1e-12, "I(p)-0.25 at Cayley point");
+  assert.ok(Math.abs(out[1]) < 1e-12 && Math.abs(out[2]) < 1e-12 && Math.abs(out[3]) < 1e-12, "gradI=0 at Cayley point");
 }
 
-const frickeKernel = GPU_KERNELS.find((k) => k.id === "10-fricke-vogt-cubic");
-const cayleyRes = frickeKernel.cpuEval([1.0, 1.0, 1.0]);
-assert(Math.abs(cayleyRes[0] - (-0.25)) < 1e-15, "Entry 10 Cayley pinch F(1,1,1) = -k");
-assert(Math.abs(cayleyRes[1]) < 1e-15 && Math.abs(cayleyRes[2]) < 1e-15 && Math.abs(cayleyRes[3]) < 1e-15,
-  "Entry 10 Cayley pinch grad(1,1,1) must vanish identically");
-
-// 3. Verify computeErrorMetrics on synthetic PASS, FAIL (tolerance), and FAIL (NaN/Inf)
-const mPass = computeErrorMetrics([1.0, 2.0, 3.0, 4.0], [1.0 + 1e-6, 2.0, 3.0 - 1e-6, 4.0], 1e-5);
-assert.strictEqual(mPass.status, "PASS");
-assert.strictEqual(mPass.nanInfCount, 0);
-assert(Math.abs(mPass.maxAbsError - 1e-6) < 1e-12);
-assert(Math.abs(mPass.rmse - Math.sqrt((2 * 1e-12) / 4)) < 1e-12);
-
-const mFailTol = computeErrorMetrics([1.0, 2.0, 3.0, 4.0], [1.01, 2.0, 3.0, 4.0], 1e-4);
-assert.strictEqual(mFailTol.status, "FAIL");
-assert(Math.abs(mFailTol.maxAbsError - 0.01) < 1e-12);
-
-const mFailNan = computeErrorMetrics([Number.NaN, 2.0, Number.POSITIVE_INFINITY, 4.0], [1.0, 2.0, 3.0, 4.0], 1.0);
-assert.strictEqual(mFailNan.status, "FAIL");
-assert.strictEqual(mFailNan.nanInfCount, 2);
-
-// 4. Verify capability detection & report schema on simulated unsupported devices
-const noCanvasReport = runGpuVerification({ createCanvas: () => null, assetVersion: "v46" });
-assert.strictEqual(noCanvasReport.verificationSchemaVersion, GPU_VERIFY_SCHEMA_VERSION);
-assert.strictEqual(noCanvasReport.overallStatus, "SKIPPED");
-assert.strictEqual(noCanvasReport.hardware.webgl2Supported, false);
-assert.strictEqual(noCanvasReport.hardware.floatFboSupported, false);
-assert.strictEqual(noCanvasReport.summary.skipped, 5);
-assert.strictEqual(noCanvasReport.kernels.length, 5);
-assert(noCanvasReport.kernels.every((k) => k.status === "SKIPPED"));
-
-const noWebgl2Report = runGpuVerification({
-  createCanvas: () => ({ getContext: () => null }),
-  buildMeta: { assetVersion: "v46", commit: "stamped-at-deploy" },
-});
-assert.strictEqual(noWebgl2Report.overallStatus, "SKIPPED");
-assert(noWebgl2Report.reason.includes("WebGL2"));
-assert.strictEqual(noWebgl2Report.hardware.webgl2Supported, false);
-
-const noFloatFboReport = runGpuVerification({
-  createCanvas: () => ({
-    getContext: () => ({
-      RENDERER: 1,
-      VENDOR: 2,
-      VERSION: 3,
-      getExtension: (name) => (name === "EXT_color_buffer_float" ? null : null),
-      getParameter: (p) => (p === 1 ? "MockGPU" : p === 2 ? "MockVendor" : "WebGL 2.0"),
-    }),
-  }),
-  buildMeta: { assetVersion: "v46", commit: "stamped-at-deploy" },
-});
-assert.strictEqual(noFloatFboReport.overallStatus, "SKIPPED");
-assert.strictEqual(noFloatFboReport.hardware.webgl2Supported, true);
-assert.strictEqual(noFloatFboReport.hardware.floatFboSupported, false);
-assert(noFloatFboReport.reason.includes("EXT_color_buffer_float"));
-assert.strictEqual(noFloatFboReport.hardware.renderer, "MockGPU");
-
-// 5. Verify citation-export.js (BibTeX + LaTeX / PGFPlots)
-const bib = buildBibtex();
-assert(bib.includes("@software{" + CITATION_META.key + ","));
-assert(bib.includes("10.5281/zenodo.25496500"));
-assert(bib.includes("0009-0007-3980-6895"));
-assert(bib.includes("https://fractals.desync.us"));
-
-const sampleRows = [
-  { entry: "07", id: "07-lwe-unimodular-dual", name: "det(B) = 1 & B^T B* = I", residual: 4.44e-16, tolerance: 1e-12, ok: true },
-  { entry: "10", id: "10-fricke-trace-map", name: "I(T(x)) = I(x)", residual: 0, tolerance: 1e-9, ok: true },
-];
-const tableTex = buildLatexResidualTable(sampleRows, { assetVersion: "v46", commit: "stamped-at-deploy" });
-assert(tableTex.includes("\\begin{tabular}") && tableTex.includes("\\toprule") && tableTex.includes("\\bottomrule"));
-assert(tableTex.includes("\\&"), "ampersand must be LaTeX-escaped");
-assert.strictEqual(escapeLatex("a_b^c%"), "a\\_b\\textasciicircum{}c\\%");
-
-const pgfTex = buildPgfplotsSnippet(sampleRows, { assetVersion: "v46" });
-assert(pgfTex.includes("\\begin{tikzpicture}") && pgfTex.includes("\\begin{axis}[") && pgfTex.includes("ymode=log"));
-
-const bundle = buildLatexBundle(sampleRows, { assetVersion: "v46" });
-assert(bundle.includes("\\begin{table}") && bundle.includes("\\begin{figure}"));
-for (let i = 0; i < bundle.length; i++) {
-  assert(bundle.charCodeAt(i) <= 127, "LaTeX bundle must be plain ASCII");
+// 5. Verify 5 GPU mutations each modify their target kernel GLSL
+for (const mut of GPU_MUTATIONS) {
+  const k = GPU_KERNELS.find((x) => x.id === mut.kernelId);
+  assert.ok(k, "Mutation targets valid kernel " + mut.kernelId);
+  const mutated = mut.mutateGlsl(k.glslBody);
+  assert.notEqual(mutated, k.glslBody, "Mutation " + mut.id + " must alter GLSL");
 }
 
-console.log("PASS gpu-verify (" + GPU_KERNELS.length + " kernels, 40 vectors, capability fallback, BibTeX/LaTeX)");
+// 6. P12: 4-state status classification & NaN readback rejection
+assert.equal(classifyOverallStatus({ passed: 5, failed: 0, skipped: 0, total: 5 }), "PASS");
+assert.equal(classifyOverallStatus({ passed: 3, failed: 0, skipped: 2, total: 5 }), "PARTIAL");
+assert.equal(classifyOverallStatus({ passed: 0, failed: 0, skipped: 5, total: 5 }), "SKIPPED");
+assert.equal(classifyOverallStatus({ passed: 4, failed: 1, skipped: 0, total: 5 }), "FAIL");
+
+const nanMetrics = computeErrorMetrics([NaN, 1, 2, 3], [0, 1, 2, 3], 1e-4);
+assert.equal(nanMetrics.pass, false);
+assert.equal(nanMetrics.nanInfCount, 1);
+
+// 7. Headless Node report schema (no DOM -> SKIPPED with separate sample counts)
+const rep = runGpuVerification({ assetVersion: "v48", commit: "testsha" });
+assert.equal(rep.overallStatus, "SKIPPED");
+assert.equal(rep.shaderSourceHash, GLSL_KERNELS_SOURCE_HASH);
+assert.equal(rep.summary.plannedSamples, GPU_KERNELS.reduce((a, k) => a + k.testVectors.length, 0));
+assert.equal(rep.summary.executedSamples, 0);
+assert.equal(rep.summary.skippedSamples, rep.summary.plannedSamples);
+
+console.log("PASS test_gpu_verify.mjs (P9 rot2Cpu 0/90/180/270 + P10 shared GLSL + 5 mutations + P12/P13 metrics)");

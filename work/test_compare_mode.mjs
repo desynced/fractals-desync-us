@@ -12,6 +12,9 @@ import {
   clampWipeRatio,
   stepWipeRatio,
   defaultComparePair,
+  SCIENTIFIC_COMPARE_PAIRS,
+  CAMERA_SYNC_KEYS,
+  syncCameraIntoStates,
   createCompareController,
 } from "../site/fractals/compare-mode.js";
 
@@ -66,4 +69,30 @@ assert.equal(cleaned, 1);
 ctrl.destroy();
 assert.equal(cleaned, 1, "destroy cleanup is idempotent");
 
-console.log("PASS compare-mode: wipe clamping/stepping, all 14 A/B snapshot pairs, capture/swap, and teardown verified");
+// 4. Phase 3 safeguards: scientific A/B pairs for all 14 entries, synchronized cameras, zero cross-contamination
+assert.equal(Object.keys(SCIENTIFIC_COMPARE_PAIRS).length, 14, "scientific A/B pair for every entry");
+assert.equal(SCIENTIFIC_COMPARE_PAIRS["lwe-lattice-horizon"].stateA.sigma, 0);
+assert.ok(SCIENTIFIC_COMPARE_PAIRS["lwe-lattice-horizon"].stateB.sigma > 0.2);
+assert.equal(SCIENTIFIC_COMPARE_PAIRS["fri-polynomial-folding"].stateA.fraudAmp, 0);
+assert.ok(SCIENTIFIC_COMPARE_PAIRS["fri-polynomial-folding"].stateB.fraudAmp > 0.5);
+assert.equal(SCIENTIFIC_COMPARE_PAIRS["multivariate-quadric-trapdoor"].stateA.twist, 0);
+assert.ok(SCIENTIFIC_COMPARE_PAIRS["multivariate-quadric-trapdoor"].stateB.twist > 0.5);
+
+const lweCtrl = createCompareController({ slug: "lwe-lattice-horizon" });
+lweCtrl.syncCameras({ zoom: 1.45, yawOff: 0.3, pitchOff: -0.1, sigma: 999 });
+const synced = lweCtrl.getState();
+assert.equal(synced.stateA.zoom, 1.45);
+assert.equal(synced.stateB.zoom, 1.45);
+assert.equal(synced.stateA.yawOff, 0.3);
+assert.equal(synced.stateB.yawOff, 0.3);
+// Camera sync MUST NOT contaminate mathematical parameters
+assert.equal(synced.stateA.sigma, 0.0);
+assert.equal(synced.stateB.sigma, 0.38);
+
+// Mutating returned stateA must not cross-contaminate internal stateA or stateB
+synced.stateA.sigma = 42;
+assert.equal(lweCtrl.getState().stateA.sigma, 0.0);
+assert.equal(lweCtrl.getState().stateB.sigma, 0.38);
+assert.ok(CAMERA_SYNC_KEYS.includes("zoom"));
+
+console.log("PASS compare-mode: wipe clamping/stepping, 14 scientific A/B pairs, synced cameras, zero cross-contamination, teardown verified");

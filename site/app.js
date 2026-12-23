@@ -1,9 +1,9 @@
 /* fractals.desync.us - directory index + SPA router with FLIP transitions. */
-import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=47";
-import { clearHash } from "./fractals/hash-state.js?v=47";
-import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=47";
-import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=47";
-import { registerServiceWorker } from "./fractals/a11y.js?v=47";
+import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=48";
+import { clearHash } from "./fractals/hash-state.js?v=48";
+import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=48";
+import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=48";
+import { registerServiceWorker } from "./fractals/a11y.js?v=48";
 
 const BIBTEX = [
   "@misc{ball2026fractals,",
@@ -30,7 +30,10 @@ const TRACK_IDS = TRACKS.map((t) => t.id);
 
 let current = null;      // { entry, instance, module }
 let busy = false;
-let pendingJumpSlug = null;
+let navGen = 0;
+let navAbort = null;
+let navPending = null;
+let navDraining = false;
 let lastOpenedSlug = null;
 let activeTrack = "all";
 let activeView = "grid";
@@ -396,13 +399,33 @@ function coverTransform(from, to) {
   return `translate(${dx}px, ${dy}px) scale(${s})`;
 }
 
-async function animate(el, frames, opts) {
+async function animate(el, frames, opts, signal) {
+  if (signal && signal.aborted) return null;
   const a = el.animate(frames, opts);
+  const onAbort = () => { try { a.cancel(); } catch (_) {} };
+  if (signal) signal.addEventListener("abort", onAbort, { once: true });
   // Never let a stalled animation clock hold the router: fall back to a timer.
   const dur = (opts && opts.duration) || 0;
   const guard = sleep(dur + 400).then(() => { try { a.finish(); } catch (_) {} });
   try { await Promise.race([a.finished, guard]); } catch (_) {}
+  if (signal) signal.removeEventListener("abort", onAbort);
   return a;
+}
+
+function abortableSleep(ms, signal) {
+  if (!signal) return sleep(ms);
+  if (signal.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const id = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    function onAbort() {
+      clearTimeout(id);
+      resolve();
+    }
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 function snapshotURL(instance) {
@@ -412,22 +435,42 @@ function snapshotURL(instance) {
   return null;
 }
 
+function syncEntrySwitch() {
+  const sel = document.getElementById("entrySwitch");
+  if (sel && current && current.entry && sel.value !== current.entry.slug) {
+    sel.value = current.entry.slug;
+  }
+}
+
 /* --------------------------------------------------------- Mounting ---- */
-async function mountFractal(entry) {
+async function mountFractal(entry, gen, signal) {
   const module = await entry.load();
+  if ((gen != null && gen !== navGen) || (signal && signal.aborted)) {
+    return null;
+  }
+  if (current) unmountFractal();
   stage.hidden = false;
   stage.dataset.slug = entry.slug;
-  const instance = module.mount(stage, { onBack: () => goIndex(true) });
-  current = { entry, instance, module };
+  const instance = module.mount(stage, { onBack: () => goIndex(true), signal: signal || null });
+  if ((gen != null && gen !== navGen) || (signal && signal.aborted)) {
+    try { module.unmount ? module.unmount(instance) : instance.unmount(); } catch (_) {}
+    stage.hidden = true;
+    stage.replaceChildren();
+    document.body.classList.remove("in-viewer");
+    return null;
+  }
+  current = { entry, instance, module, gen: gen || navGen };
   document.body.classList.add("in-viewer");
   setRouteLabel(entry);
+  syncEntrySwitch();
   return instance;
 }
+
 async function remountCurrent() {
   if (!current) return null;
   const entry = current.entry;
   unmountFractal();
-  return mountFractal(entry);
+  return mountFractal(entry, navGen, navAbort ? navAbort.signal : null);
 }
 
 function unmountFractal() {
@@ -448,9 +491,7 @@ function showIndex(focusSlug) {
 }
 
 /* ------------------------------------------------------------ Open ----- */
-async function openFractal(entry, { animateIt = true, sourceCard = null } = {}) {
-  if (busy || current) return;
-  busy = true;
+async function openFractal(entry, { animateIt = true, sourceCard = null, gen = navGen, signal = null } = {}) {
   lastOpenedSlug = entry.slug;
   const card = sourceCard || cardFor(entry.slug);
   const media = card && !indexEl.hidden ? card.querySelector(".card-media") : null;
@@ -468,7 +509,8 @@ async function openFractal(entry, { animateIt = true, sourceCard = null } = {}) 
       media.style.visibility = "hidden";
       indexEl.classList.add("is-leaving");
     }
-    const instance = await mountFractal(entry);
+    const instance = await mountFractal(entry, gen, signal);
+    if (!instance || gen !== navGen || (signal && signal.aborted)) return;
     if (!doAnim) {
       indexEl.hidden = true;
       if (animateIt && !reduceMotion.matches) {
@@ -478,37 +520,38 @@ async function openFractal(entry, { animateIt = true, sourceCard = null } = {}) 
     }
     stage.style.opacity = "0";
     await nextFrame();
-    const to = rectOf(flip); // flip currently at `from`; destination is the viewport
+    if (gen !== navGen || (signal && signal.aborted)) return;
     const dest = { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
     const grow = animate(flip, [
       { left: from.left + "px", top: from.top + "px", width: from.width + "px", height: from.height + "px" },
       { left: "0px", top: "0px", width: dest.width + "px", height: dest.height + "px" },
-    ], { duration: 720, easing: EASE, fill: "forwards" });
-    await Promise.all([grow, sleep(380)]);
-    // crossfade from the static preview to the live render underneath
+    ], { duration: 720, easing: EASE, fill: "forwards" }, signal);
+    await Promise.all([grow, abortableSleep(380, signal)]);
+    if (gen !== navGen || (signal && signal.aborted)) return;
     instance.render && instance.render();
     stage.style.opacity = "";
-    const reveal = animate(stage, [{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: "ease-in-out", fill: "forwards" });
-    const fade = animate(flip, [{ opacity: 1 }, { opacity: 0 }], { duration: 360, easing: "ease-in-out", fill: "forwards" });
+    const reveal = animate(stage, [{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: "ease-in-out", fill: "forwards" }, signal);
+    const fade = animate(flip, [{ opacity: 1 }, { opacity: 0 }], { duration: 360, easing: "ease-in-out", fill: "forwards" }, signal);
     await Promise.all([reveal, fade]);
     stage.getAnimations().forEach((a) => a.cancel());
     flip.getAnimations().forEach((a) => a.cancel());
   } finally {
+    flip.getAnimations().forEach((a) => a.cancel());
     flip.hidden = true;
     flipImg.removeAttribute("src");
     stage.style.opacity = "";
-    indexEl.hidden = true;
+    if (current) indexEl.hidden = true;
     indexEl.classList.remove("is-leaving");
     if (media) media.style.visibility = "";
-    busy = false;
-    flushPendingJump();
   }
 }
 
 /* ------------------------------------------------------------ Back ----- */
-async function closeToIndex({ animateIt = true } = {}) {
-  if (busy || !current) return;
-  busy = true;
+async function closeToIndex({ animateIt = true, gen = navGen, signal = null } = {}) {
+  if (!current) {
+    showIndex(lastOpenedSlug);
+    return;
+  }
   const slug = current.entry.slug;
   try {
     ensureSlugVisible(slug);
@@ -530,8 +573,11 @@ async function closeToIndex({ animateIt = true } = {}) {
     placeFlip(from);
     flip.hidden = false;
     flip.style.opacity = "0";
-    // fade chrome + live canvas into the snapshot overlay
-    await animate(flip, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-in-out", fill: "forwards" }).then(() => {});
+    await animate(flip, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-in-out", fill: "forwards" }, signal);
+    if (gen !== navGen || (signal && signal.aborted)) {
+      unmountFractal();
+      return;
+    }
     flip.style.opacity = "1";
     flip.getAnimations().forEach((a) => a.cancel());
     unmountFractal();
@@ -539,38 +585,81 @@ async function closeToIndex({ animateIt = true } = {}) {
     const shrink = animate(flip, [
       { left: "0px", top: "0px", width: from.width + "px", height: from.height + "px" },
       { left: to.left + "px", top: to.top + "px", width: to.width + "px", height: to.height + "px" },
-    ], { duration: 680, easing: EASE, fill: "forwards" });
+    ], { duration: 680, easing: EASE, fill: "forwards" }, signal);
     indexEl.classList.remove("is-returning");
     indexEl.classList.add("is-shown");
     await shrink;
     media.style.visibility = "";
-    await animate(flip, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: "ease-in-out", fill: "forwards" });
+    if (gen !== navGen || (signal && signal.aborted)) return;
+    await animate(flip, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: "ease-in-out", fill: "forwards" }, signal);
   } finally {
     flip.getAnimations().forEach((a) => a.cancel());
     flip.hidden = true;
     flipImg.removeAttribute("src");
-    if (current) unmountFractal();
     indexEl.classList.remove("is-returning", "is-shown");
     const card = cardFor(slug);
-    if (card) card.querySelector(".card-media").style.visibility = "";
-    showIndex(slug);
-    busy = false;
-    flushPendingJump();
+    if (card && card.querySelector(".card-media")) card.querySelector(".card-media").style.visibility = "";
+    if (gen === navGen && (!signal || !signal.aborted)) {
+      if (current) unmountFractal();
+      showIndex(slug);
+    }
   }
 }
 
-/* ------------------------------------------------------- Navigation ---- */
-function navigate(url, push = true) {
-  if (push) history.pushState({ spa: true }, "", url);
-  return applyRoute(true);
+/* ------------------------------------------- Unified Navigation Queue -- */
+// Single scheduler for dropdown, popstate, directory links, [ ] hotkeys, and direct URLs.
+// Latest requested route always wins; stale in-flight mounts abort cleanly via navGen + AbortController.
+function scheduleRoute(opts = {}) {
+  navGen += 1;
+  if (navAbort) {
+    try { navAbort.abort(); } catch (_) {}
+  }
+  navAbort = new AbortController();
+  navPending = {
+    gen: navGen,
+    signal: navAbort.signal,
+    animateIt: opts.animateIt !== false,
+    sourceCard: opts.sourceCard || null,
+  };
+  if (!navDraining) {
+    return drainNavigation();
+  }
+  return Promise.resolve();
 }
 
-async function applyRoute(animateIt) {
+async function drainNavigation() {
+  if (navDraining) return;
+  navDraining = true;
+  busy = true;
+  try {
+    while (navPending) {
+      const req = navPending;
+      navPending = null;
+      await applyRouteNow(req);
+    }
+  } finally {
+    navDraining = false;
+    busy = false;
+    syncEntrySwitch();
+  }
+}
+
+async function applyRouteNow(req) {
+  const { gen, signal, animateIt, sourceCard } = req;
+  if (gen !== navGen || signal.aborted) return;
   const r = routeFromPath(location.pathname);
   if (r.kind === "fractal") {
-    if (current && current.entry.slug === r.entry.slug) return;
+    if (current && current.entry.slug === r.entry.slug) {
+      syncEntrySwitch();
+      return;
+    }
     if (current) unmountFractal();
-    await openFractal(r.entry, { animateIt: animateIt && !indexEl.hidden });
+    await openFractal(r.entry, {
+      animateIt: animateIt && !indexEl.hidden,
+      sourceCard,
+      gen,
+      signal,
+    });
   } else {
     if (r.kind === "missing" && location.pathname !== "/") {
       history.replaceState(history.state, "", indexURL(activeTrack, activeView));
@@ -580,20 +669,27 @@ async function applyRoute(animateIt) {
     if (urlTrack !== activeTrack) setTrack(urlTrack, { syncURL: false });
     if (urlView !== activeView) setView(urlView, { syncURL: false, scroll: urlView === "lineage" });
     normalizeIndexURL();
-    if (current) await closeToIndex({ animateIt });
+    if (current) await closeToIndex({ animateIt, gen, signal });
     else showIndex(lastOpenedSlug);
-    // The directory never carries fractal settings in its URL.
-    clearHash();
+    if (gen === navGen && !signal.aborted) clearHash();
   }
 }
 
+function applyRoute(animateIt) {
+  return scheduleRoute({ animateIt: !!animateIt });
+}
+
+function navigate(url, push = true) {
+  if (push) history.pushState({ spa: true }, "", url);
+  return scheduleRoute({ animateIt: true });
+}
+
 function goIndex(fromUI) {
-  if (busy) return;
   if (history.state && history.state.spa && history.state.from === "index") {
     history.back();
   } else {
     history.pushState({ spa: true }, "", indexURL(activeTrack, activeView));
-    applyRoute(true);
+    scheduleRoute({ animateIt: true });
   }
 }
 
@@ -601,46 +697,33 @@ document.addEventListener("click", (e) => {
   const a = e.target.closest("a[data-link]");
   if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
-  if (busy) return;
   const href = a.getAttribute("href") || "";
   const url = new URL(href, location.href);
   if (a.classList.contains("card") || a.classList.contains("lineage-node") || a.classList.contains("lineage-open")) {
     if (a.classList.contains("lineage-node") && !previewLineageNode(a)) return;
     history.pushState({ spa: true, from: "index" }, "", url.pathname);
-    applyRoute(true);
+    scheduleRoute({ animateIt: true, sourceCard: a.classList.contains("card") ? a : null });
   } else if (url.pathname === "/") {
     if (current) goIndex(true);
   }
 });
 
-window.addEventListener("popstate", () => { applyRoute(true); });
-function syncEntrySwitch() {
-  const sel = document.getElementById("entrySwitch");
-  if (sel && current && current.entry && sel.value !== current.entry.slug) {
-    sel.value = current.entry.slug;
-  }
-}
+window.addEventListener("popstate", () => {
+  scheduleRoute({ animateIt: true });
+});
 
 function executeJump(slug) {
   if (!slug) { syncEntrySwitch(); return false; }
-  if (busy) { pendingJumpSlug = slug; return true; }
   const entry = bySlug(slug);
   if (!entry) { syncEntrySwitch(); return false; }
-  if (current && current.entry && current.entry.slug === entry.slug) {
+  if (current && current.entry && current.entry.slug === entry.slug && !navDraining) {
     syncEntrySwitch();
     return false;
   }
   try { history.pushState({ spa: true }, "", "/" + entry.slug); } catch (_) {}
   clearHash();
-  applyRoute(false);
+  scheduleRoute({ animateIt: false });
   return true;
-}
-
-function flushPendingJump() {
-  if (busy || !pendingJumpSlug) return;
-  const next = pendingJumpSlug;
-  pendingJumpSlug = null;
-  executeJump(next);
 }
 
 window.addEventListener("fractals-jump", (e) => {
@@ -693,6 +776,8 @@ requestAnimationFrame(() => document.body.classList.add("ready"));
 window.fractalsApp = {
   get current() { return current; },
   get busy() { return busy; },
+  get navGen() { return navGen; },
+  navigate: (url, push = true) => navigate(url, push),
   get track() { return activeTrack; },
   get view() { return activeView; },
   registry: fractals,

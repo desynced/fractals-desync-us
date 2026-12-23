@@ -2,7 +2,7 @@
  * Every fractal module exports: mount(host, opts) -> { unmount() }, plus presets / defaults / controls.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { mount as mountMandelbox, DEFAULTS, VIEW_PRESETS } from "./mandelbox.js?v=47";
+import { mount as mountMandelbox, DEFAULTS, VIEW_PRESETS } from "./mandelbox.js?v=48";
 
 export const defaults = DEFAULTS;
 export const presets = { views: VIEW_PRESETS };

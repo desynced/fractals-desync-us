@@ -1,17 +1,28 @@
 /* Shared numerical accuracy, compensated summation, safeguarded bisection,
  * emulated double-float (hi + lo) GLSL helpers, parameter domain units,
- * and condition-number / reliability reporting for fractals.desync.us.
+ * and mathematical conditioning / reliability reporting for fractals.desync.us.
  * Zero DOM, zero storage, pure ES module (Node + browser).
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-export function createKahanAccumulator(initial) {
-  let sum = Number.isFinite(initial) ? Number(initial) : 0;
+export function createKahanAccumulator(initial, options) {
+  const strict = !!(options && options.strict);
+  const initRaw = initial == null ? 0 : Number(initial);
+  let hadNonFinite = !Number.isFinite(initRaw);
+  let sum = hadNonFinite ? (strict ? NaN : 0) : initRaw;
   let comp = 0;
   return {
     add(value) {
       const v = Number(value);
-      if (!Number.isFinite(v)) return sum;
+      if (!Number.isFinite(v)) {
+        hadNonFinite = true;
+        if (strict) {
+          sum = NaN;
+          comp = NaN;
+        }
+        return sum;
+      }
+      if (strict && !Number.isFinite(sum)) return NaN;
       const y = v - comp;
       const t = sum + y;
       comp = (t - sum) - y;
@@ -24,15 +35,20 @@ export function createKahanAccumulator(initial) {
     compensation() {
       return comp;
     },
+    hadNonFinite() {
+      return hadNonFinite;
+    },
     reset(next) {
-      sum = Number.isFinite(next) ? Number(next) : 0;
+      const raw = next == null ? 0 : Number(next);
+      hadNonFinite = !Number.isFinite(raw);
+      sum = hadNonFinite ? (strict ? NaN : 0) : raw;
       comp = 0;
     },
   };
 }
 
-export function kahanSum(values) {
-  const acc = createKahanAccumulator(0);
+export function kahanSum(values, options) {
+  const acc = createKahanAccumulator(0, options);
   if (!values) return 0;
   for (let i = 0; i < values.length; i++) acc.add(values[i]);
   return acc.value();
@@ -45,28 +61,63 @@ export function safeguardedBisect(fn, ta, tb, fa, fb, steps) {
   let va = fa == null ? fn(a) : Number(fa);
   let vb = fb == null ? fn(b) : Number(fb);
   if (!Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(va) || !Number.isFinite(vb)) {
-    return { t: a, f: va, bracketed: false, iterations: 0, width: Math.abs(b - a) };
+    return {
+      t: a,
+      f: va,
+      bracketed: false,
+      converged: false,
+      nonFiniteMidpoint: false,
+      iterations: 0,
+      width: Math.abs(b - a),
+    };
   }
-  if (va === 0) return { t: a, f: 0, bracketed: true, iterations: 0, width: 0 };
-  if (vb === 0) return { t: b, f: 0, bracketed: true, iterations: 0, width: 0 };
-  if (va * vb > 0) {
+  if (va === 0) {
+    return { t: a, f: 0, bracketed: true, converged: true, nonFiniteMidpoint: false, iterations: 0, width: 0 };
+  }
+  if (vb === 0) {
+    return { t: b, f: 0, bracketed: true, converged: true, nonFiniteMidpoint: false, iterations: 0, width: 0 };
+  }
+  // Use Math.sign to avoid va * vb underflow to 0 on tiny nonzero values.
+  if (Math.sign(va) === Math.sign(vb)) {
     const pickA = Math.abs(va) <= Math.abs(vb);
     return {
       t: pickA ? a : b,
       f: pickA ? va : vb,
       bracketed: false,
+      converged: false,
+      nonFiniteMidpoint: false,
       iterations: 0,
       width: Math.abs(b - a),
     };
   }
+  let executed = 0;
   for (let k = 0; k < nSteps; k++) {
     const mid = 0.5 * (a + b);
     const vm = fn(mid);
-    if (!Number.isFinite(vm)) break;
-    if (vm === 0) {
-      return { t: mid, f: 0, bracketed: true, iterations: k + 1, width: 0 };
+    executed += 1;
+    if (!Number.isFinite(vm)) {
+      return {
+        t: mid,
+        f: vm,
+        bracketed: true,
+        converged: false,
+        nonFiniteMidpoint: true,
+        iterations: executed,
+        width: Math.abs(b - a),
+      };
     }
-    if ((va <= 0 && vm <= 0) || (va >= 0 && vm >= 0)) {
+    if (vm === 0) {
+      return {
+        t: mid,
+        f: 0,
+        bracketed: true,
+        converged: true,
+        nonFiniteMidpoint: false,
+        iterations: executed,
+        width: 0,
+      };
+    }
+    if (Math.sign(va) === Math.sign(vm)) {
       a = mid;
       va = vm;
     } else {
@@ -75,18 +126,21 @@ export function safeguardedBisect(fn, ta, tb, fa, fb, steps) {
     }
   }
   const t = 0.5 * (a + b);
+  const ft = fn(t);
   return {
     t: t,
-    f: fn(t),
+    f: ft,
     bracketed: true,
-    iterations: nSteps,
+    converged: Number.isFinite(ft),
+    nonFiniteMidpoint: !Number.isFinite(ft),
+    iterations: executed,
     width: Math.abs(b - a),
   };
 }
 
 export const GLSL_SAFEGUARDED_BISECT = `
 // Safeguarded bisection bracket update for 3D implicit raymarching.
-// Caller verifies sign change (fa * fb <= 0.0) before running 6 refinement steps.
+// Caller verifies sign change before running 6 refinement steps.
 bool bracketCrossed(float fa, float fb) {
   return (fa <= 0.0 && fb >= 0.0) || (fa >= 0.0 && fb <= 0.0);
 }
@@ -281,90 +335,178 @@ function finiteNum(v, fallback) {
   return Number.isFinite(n) ? n : fallback;
 }
 
-// Domain-specific condition-number and numerical reliability estimator.
+// Exact Frobenius condition number kappa_F(B) = ||B||_F * ||B^-1||_F
+// for Entry 07's production unimodular shear basis B = U * L.
+export function lweFrobeniusConditionNumber(skew) {
+  const s = finiteNum(skew, 0);
+  const U = [
+    1.0, 0.0, 0.0,
+    0.62 * s, 1.0, 0.0,
+    0.34 * s, 0.52 * s, 1.0,
+  ];
+  const L = [
+    1.0, 0.28 * s, -0.18 * s,
+    0.0, 1.0, 0.32 * s,
+    0.0, 0.0, 1.0,
+  ];
+  const Uinv = [
+    1.0, 0.0, 0.0,
+    -0.62 * s, 1.0, 0.0,
+    -0.34 * s + 0.3224 * s * s, -0.52 * s, 1.0,
+  ];
+  const Linv = [
+    1.0, -0.28 * s, 0.18 * s + 0.0896 * s * s,
+    0.0, 1.0, -0.32 * s,
+    0.0, 0.0, 1.0,
+  ];
+  const mul3 = (A, B) => {
+    const out = new Array(9).fill(0);
+    for (let col = 0; col < 3; col++) {
+      for (let row = 0; row < 3; row++) {
+        let sum = 0;
+        for (let k = 0; k < 3; k++) sum += A[k * 3 + row] * B[col * 3 + k];
+        out[col * 3 + row] = sum;
+      }
+    }
+    return out;
+  };
+  const frob = (M) => {
+    let ss = 0;
+    for (let i = 0; i < 9; i++) ss += M[i] * M[i];
+    return Math.sqrt(ss);
+  };
+  const B = mul3(U, L);
+  const Binv = mul3(Linv, Uinv);
+  const normB = frob(B);
+  const normBinv = frob(Binv);
+  return {
+    normF_B: normB,
+    normF_Binv: normBinv,
+    kappaF: normB * normBinv,
+  };
+}
+
+// Entry 10's 4 tetrahedral Cayley singularities (x*y*z = +1, gradI = 0).
+export const FRICKE_CAYLEY_SINGULARITIES = Object.freeze([
+  [1, 1, 1],
+  [1, -1, -1],
+  [-1, 1, -1],
+  [-1, -1, 1],
+]);
+
+// Domain-specific mathematical conditioning (Entry 07 exact Frobenius kappa_F(B))
+// and explicitly labeled heuristic numerical sensitivity indicators for other entries.
 export function assessParameterReliability(slug, state) {
   const s = state || {};
   const warnings = [];
-  let cond = 1.0;
 
   if (slug === "lwe-lattice-horizon") {
-    const skew = Math.abs(finiteNum(s.skew, 0.45));
-    // Shear matrix cond(B) grows ~ 1 + 2.4*s + 1.8*s^2 + 0.6*s^3
-    cond = 1 + 2.4 * skew + 1.8 * skew * skew + 0.6 * skew * skew * skew;
-    if (skew >= 1.5) warnings.push("High unimodular shear (skew=" + skew.toFixed(2) + ") amplifies float32 lattice rounding");
-    else if (skew >= 1.15) warnings.push("Moderate lattice conditioning (skew=" + skew.toFixed(2) + ")");
-  } else if (slug === "fricke-vogt-quasicrystal-cavity") {
+    const skew = finiteNum(s.skew, 0.45);
+    const { normF_B, normF_Binv, kappaF } = lweFrobeniusConditionNumber(skew);
+    if (Math.abs(skew) >= 1.5) {
+      warnings.push("High unimodular shear (skew=" + skew.toFixed(2) + ", kappa_F(B)=" + kappaF.toFixed(2) + ") amplifies float32 lattice rounding");
+    } else if (Math.abs(skew) >= 1.15) {
+      warnings.push("Moderate lattice conditioning (skew=" + skew.toFixed(2) + ", kappa_F(B)=" + kappaF.toFixed(2) + ")");
+    }
+    let status = "nominal";
+    if (kappaF >= 12 || warnings.length >= 2) status = "extreme";
+    else if (kappaF >= 5.5 || warnings.length === 1) status = "caution";
+    const summary = status === "nominal"
+      ? "NOMINAL (kappa_F(B) = " + kappaF.toFixed(2) + ")"
+      : status.toUpperCase() + " (kappa_F(B) = " + kappaF.toFixed(2) + "): " + (warnings[0] || "elevated matrix condition number");
+    return {
+      slug: slug,
+      status: status,
+      metricKind: "frobenius-condition-number",
+      metricLabel: "kappa_F(B)",
+      frobeniusConditionNumber: Number(kappaF.toFixed(6)),
+      normF_B: Number(normF_B.toFixed(6)),
+      normF_Binv: Number(normF_Binv.toFixed(6)),
+      value: Number(kappaF.toFixed(6)),
+      warnings: warnings,
+      summary: summary,
+    };
+  }
+
+  let sensitivity = 1.0;
+
+  if (slug === "fricke-vogt-quasicrystal-cavity") {
     const invC = finiteNum(s.invC, 0);
     const depth = finiteNum(s.depth, 14);
     const pinchDist = Math.abs(invC);
-    cond = 1 + (pinchDist < 0.04 ? 25 / Math.max(0.005, pinchDist + 0.005) : 1 / (pinchDist + 0.1)) + Math.max(0, depth - 14) * 3.5;
-    if (pinchDist < 0.015) warnings.push("Near Cayley pinch singularity (C ~ 0); gradient vanishes at (+-1,+-1,+-1)");
+    sensitivity = 1 + (pinchDist < 0.04 ? 25 / Math.max(0.005, pinchDist + 0.005) : 1 / (pinchDist + 0.1)) + Math.max(0, depth - 14) * 3.5;
+    if (pinchDist < 0.015) {
+      warnings.push("Near Cayley pinch singularity (C ~ 0); gradient vanishes at the 4 tetrahedral points with x*y*z = +1: (1,1,1), (1,-1,-1), (-1,1,-1), (-1,-1,1)");
+    }
     if (depth >= 21) warnings.push("High trace-map depth (" + Math.round(depth) + " iter) amplifies Lyapunov float32 drift");
   } else if (slug === "mandelbox-cathedral") {
     const minR = finiteNum(s.minR, 0.48);
     const scale = finiteNum(s.scale, -1.94);
-    cond = (1 / Math.max(0.05, minR * minR)) + Math.abs(scale) * 2;
+    sensitivity = (1 / Math.max(0.05, minR * minR)) + Math.abs(scale) * 2;
     if (minR < 0.22) warnings.push("Small minR (" + minR.toFixed(3) + ") creates steep sphere-fold inversion derivatives");
     if (scale > -1.62 || scale < -2.45) warnings.push("Extreme fold scale (" + scale.toFixed(3) + ") nears DE instability");
   } else if (slug === "henon-atanh-bifolium-totem") {
     const gain = finiteNum(s.gain, 1.0);
-    cond = 1 / Math.max(0.05, 1.9 - gain);
+    sensitivity = 1 / Math.max(0.05, 1.9 - gain);
     if (gain >= 1.55) warnings.push("High gain (" + gain.toFixed(3) + ") approaches atanh(+/-1) pole");
   } else if (slug === "delay-differential-silk-attractor") {
     const tau = finiteNum(s.tau, 1.85);
     const damp = finiteNum(s.damp, 1.0);
-    cond = (tau / Math.max(0.15, damp)) * 3.2;
+    sensitivity = (tau / Math.max(0.15, damp)) * 3.2;
     if (damp < 0.35) warnings.push("Low damping (" + damp.toFixed(2) + ") increases stiff chaotic divergence");
     if (tau > 2.8) warnings.push("Long delay tau (" + tau.toFixed(2) + ") increases attractor dimension and phase sensitivity");
   } else if (slug === "hqc-syndrome-decoding") {
     const errT = finiteNum(s.errT, 6);
-    cond = 1 + errT * 0.8;
+    sensitivity = 1 + errT * 0.8;
     if (errT >= 22) warnings.push("Error weight t=" + Math.round(errT) + " exceeds clean iterative decoding threshold");
   } else if (slug === "multivariate-quadric-trapdoor") {
     const twist = Math.abs(finiteNum(s.twist, 1.08));
     const whip = finiteNum(s.whip, 0);
-    cond = 1 + twist * 4.5 + whip * 6.0;
+    sensitivity = 1 + twist * 4.5 + whip * 6.0;
     if (twist < 0.03) warnings.push("Near-zero twist exposes exact secret Oil frame (M_OO = 0)");
     if (whip > 0.9) warnings.push("Strong MAYO whipping (" + whip.toFixed(2) + ") increases public quadric curvature");
   } else if (slug === "hyperbolic-modular-honeycomb") {
     const thick = finiteNum(s.thick, 0.05);
     const cusp = finiteNum(s.cusp, 0.52);
-    cond = (0.1 / Math.max(0.005, thick)) + (cusp > 0.85 ? 18 : 2);
+    sensitivity = (0.1 / Math.max(0.005, thick)) + (cusp > 0.85 ? 18 : 2);
     if (thick < 0.018) warnings.push("Very thin geodesic struts (" + thick.toFixed(3) + ") may undersample at distance");
   } else if (slug === "apollonian-crystal-tunnel") {
     const invScale = finiteNum(s.invScale, 1.28);
-    cond = 1 + Math.abs(invScale - 1.28) * 35;
+    sensitivity = 1 + Math.abs(invScale - 1.28) * 35;
     if (invScale < 1.1 || invScale > 1.48) warnings.push("Extreme inversion scale (" + invScale.toFixed(3) + ") approaches degenerate gasket limit");
   } else if (slug === "quaternion-julia-4d") {
     const wslice = Math.abs(finiteNum(s.wslice, 0));
-    cond = 1 + wslice * 14;
+    sensitivity = 1 + wslice * 14;
     if (wslice > 0.48) warnings.push("High 4D W-slice (" + wslice.toFixed(3) + ") nears disconnected dust boundary");
   } else if (slug === "fri-polynomial-folding") {
     const fraudAmp = finiteNum(s.fraudAmp, 0);
-    cond = 1 + fraudAmp * 12;
+    sensitivity = 1 + fraudAmp * 12;
     if (fraudAmp > 1.5) warnings.push("Large corruption amplitude (" + fraudAmp.toFixed(2) + ") saturates discrepancy scale");
   } else if (slug === "supersingular-isogeny-expander" || slug === "genus2-richelot-humbert") {
     const lazy = finiteNum(s.lazy, 0.18);
-    cond = 1 / Math.max(0.08, 1 - lazy);
+    sensitivity = 1 / Math.max(0.08, 1 - lazy);
     if (lazy > 0.75) warnings.push("High laziness (" + lazy.toFixed(2) + ") slows Markov mixing significantly");
   } else {
     const zoom = finiteNum(s.zoom, 1.0);
-    cond = Math.max(1, zoom);
+    sensitivity = Math.max(1, zoom);
     if (zoom > 16) warnings.push("Deep zoom (" + zoom.toFixed(1) + "x) approaches float32 coordinate precision limit");
   }
 
   let status = "nominal";
-  if (cond >= 40 || warnings.length >= 2) status = "extreme";
-  else if (cond >= 12 || warnings.length === 1) status = "caution";
+  if (sensitivity >= 40 || warnings.length >= 2) status = "extreme";
+  else if (sensitivity >= 12 || warnings.length === 1) status = "caution";
 
   const summary = status === "nominal"
-    ? "NOMINAL (cond ~ " + cond.toFixed(1) + ")"
-    : status.toUpperCase() + " (cond ~ " + cond.toFixed(1) + "): " + (warnings[0] || "elevated numerical sensitivity");
+    ? "NOMINAL (heuristic numerical sensitivity = " + sensitivity.toFixed(1) + ")"
+    : status.toUpperCase() + " (heuristic numerical sensitivity = " + sensitivity.toFixed(1) + "): " + (warnings[0] || "elevated numerical sensitivity");
 
   return {
     slug: slug || "",
     status: status,
-    conditionNumber: Number(cond.toFixed(3)),
+    metricKind: "heuristic-numerical-sensitivity",
+    metricLabel: "heuristic numerical sensitivity",
+    sensitivityIndex: Number(sensitivity.toFixed(3)),
+    value: Number(sensitivity.toFixed(3)),
     warnings: warnings,
     summary: summary,
   };

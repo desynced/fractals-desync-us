@@ -4,12 +4,13 @@
  * HDR optical bloom, AgX tone mapping, and progressive temporal subpixel AA + DoF bokeh.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=47";
-import { createHashState } from "../hash-state.js?v=47";
+import { PANEL_HTML } from "./panel.js?v=48";
+import { GLSL_KERNEL_ROT2, GLSL_KERNEL_APOLLONIAN } from "../glsl-kernels.js?v=48";
+import { createHashState } from "../hash-state.js?v=48";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, bindStandardHotkeys, exportHiResPNG, stampName,
   toggleFullscreen, injectModePanel, mountChrome, updateHint, GLSL_HEAT, GLSL_AGX,
-} from "../engine.js?v=47";
+} from "../engine.js?v=48";
 
 export const VIEW_PRESETS = [
   { name: "Infinite Nave",    zOff: 0.0,  xOff: 0.00, yOff: 0.00, yaw: 0.00,  pitch: 0.02, zoom: 1.00, focus: 2.65 },
@@ -92,10 +93,8 @@ uniform sampler2D uPrevTex;
 int gSteps;
 float gInvScale;
 
-mat2 rot2(float a) {
-  float c = cos(a), s = sin(a);
-  return mat2(c, -s, s, c);
-}
+${GLSL_KERNEL_ROT2}
+${GLSL_KERNEL_APOLLONIAN}
 
 vec2 tunnelPath(float z) {
   return vec2(
@@ -124,11 +123,8 @@ float mapDE(vec3 p) {
 
   for (int i = 0; i < 9; i++) {
     if (i >= iters) break;
-    z = -1.0 + 2.0 * fract(0.5 * z + 0.5);
-    float r2 = dot(z, z);
-    float k = uInvScale / max(r2, 0.065);
-    z *= k;
-    sc *= k;
+    float r2;
+    apollonianStep(z, sc, uInvScale, r2);
     trap.x = min(trap.x, r2);
     trap.y = min(trap.y, abs(z.x) + abs(z.y));
     trap.z = min(trap.z, abs(z.z));
@@ -157,11 +153,8 @@ float mapFast(vec3 p) {
   int iters = (uQual == 0) ? 6 : 7;
   for (int i = 0; i < 7; i++) {
     if (i >= iters) break;
-    z = -1.0 + 2.0 * fract(0.5 * z + 0.5);
-    float r2 = dot(z, z);
-    float k = uInvScale / max(r2, 0.065);
-    z *= k;
-    sc *= k;
+    float r2;
+    apollonianStep(z, sc, uInvScale, r2);
   }
   float dArch = 0.24 * min(abs(z.y), abs(z.x)) / sc;
   float dRib  = (0.26 * length(z.xy) - 0.015) / sc;

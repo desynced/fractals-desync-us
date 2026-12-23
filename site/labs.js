@@ -1,11 +1,27 @@
 /* Printable labs page for fractals.desync.us. Plain ASCII. */
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=47";
-import { INVARIANTS, runAllInvariants } from "/fractals/invariants.js?v=47";
-import { buildBibtex, buildLatexBundle, copyTextToClipboard, downloadTextFile } from "/fractals/citation-export.js?v=47";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=48";
+import { INVARIANTS, runAllInvariants } from "/fractals/invariants.js?v=48";
+import { buildBibtex, buildLatexBundle, copyTextToClipboard, downloadTextFile, isPinnedCommit } from "/fractals/citation-export.js?v=48";
 
 registerServiceWorker();
 
 let lastResults = null;
+let buildMeta = { assetVersion: "v48", commit: null };
+
+async function loadBuildMeta() {
+  try {
+    const res = await fetch("/build-meta.json", { cache: "no-store" });
+    if (res.ok) {
+      const json = await res.json();
+      if (json && typeof json === "object") {
+        buildMeta = {
+          assetVersion: json.assetVersion || "v48",
+          commit: isPinnedCommit(json.commit) ? json.commit : null,
+        };
+      }
+    }
+  } catch (_) {}
+}
 
 const tbody = document.querySelector("#labsResidTable tbody");
 if (tbody) {
@@ -23,7 +39,7 @@ if (tbody) {
 }
 
 function formatResidual(v) {
-  if (v == null || !Number.isFinite(Number(v))) return "-";
+  if (v == null || !Number.isFinite(Number(v))) return "N/A";
   const r = Number(v);
   if (r === 0) return "0";
   if (Math.abs(r) < 1e-3) return r.toExponential(2);
@@ -62,7 +78,10 @@ function currentLabsLatex() {
   const invById = {};
   INVARIANTS.forEach((inv) => { invById[inv.id] = inv; });
   const enriched = results.map((r) => Object.assign({}, invById[r.id] || {}, r));
-  return buildLatexBundle(enriched, { assetVersion: "v47", commit: "stamped-at-deploy" });
+  return buildLatexBundle(enriched, {
+    assetVersion: buildMeta.assetVersion || "v48",
+    commit: buildMeta.commit,
+  });
 }
 
 const btn = document.getElementById("labsRunBtn");
@@ -71,7 +90,7 @@ if (btn) btn.addEventListener("click", runLabsChecks);
 const bibBtn = document.getElementById("labsCopyBibtexBtn");
 if (bibBtn) {
   bibBtn.addEventListener("click", async () => {
-    const ok = await copyTextToClipboard(buildBibtex());
+    const ok = await copyTextToClipboard(buildBibtex({ commit: buildMeta.commit }));
     setLabsExportStatus(ok ? "Copied BibTeX" : "Clipboard unavailable");
     announce(ok ? "Copied BibTeX citation" : "Clipboard unavailable");
   });
@@ -94,3 +113,5 @@ if (dlBtn) {
     announce("Downloaded LaTeX PGFPlots file");
   });
 }
+
+loadBuildMeta();

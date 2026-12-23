@@ -4,13 +4,14 @@
  * accumulated volumetric light shafts.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=47";
-import { createHashState } from "../hash-state.js?v=47";
+import { PANEL_HTML } from "./panel.js?v=48";
+import { GLSL_KERNEL_ROT2, GLSL_KERNEL_MANDELBOX } from "../glsl-kernels.js?v=48";
+import { createHashState } from "../hash-state.js?v=48";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=47";
+} from "../engine.js?v=48";
 
 export const VIEW_PRESETS = [
   { name: "Cathedral Nave", dist: 5.35, yaw: 0.56, pitch: 0.30, target: [0.0, 0.0, 0.0] },
@@ -69,10 +70,8 @@ uniform vec2 uTileOrigin;
 uniform vec2 uFullRes;
 int gSteps;
 
-mat2 rot2(float a) {
-  float c = cos(a), s = sin(a);
-  return mat2(c, -s, s, c);
-}
+${GLSL_KERNEL_ROT2}
+${GLSL_KERNEL_MANDELBOX}
 
 // Returns vec2(DE, trapMetric), outputs full orbit trap in outTrap
 vec4 gTrap;
@@ -92,25 +91,8 @@ float mapDE(vec3 p) {
 
   for (int i = 0; i < 13; i++) {
     if (i >= maxIter) break;
-    // Box fold
-    z = clamp(z, -1.0, 1.0) * 2.0 - z;
-    // Sphere fold
-    float r2 = dot(z, z);
-    if (r2 < minR2) {
-      float t = fixedR2 / minR2;
-      z *= t;
-      dr *= t;
-    } else if (r2 < fixedR2) {
-      float t = fixedR2 / r2;
-      z *= t;
-      dr *= t;
-    }
-    if (doTwist) {
-      z.xy = rXY * z.xy;
-      z.yz = rYZ * z.yz;
-    }
-    z = z * s + p;
-    dr = dr * abs(s) + 1.0;
+    float r2;
+    mandelboxStep(z, dr, p, s, minR2, doTwist, rXY, rYZ, r2);
 
     trap.x = min(trap.x, r2);
     trap.y = min(trap.y, abs(z.y));

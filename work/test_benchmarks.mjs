@@ -16,7 +16,7 @@ import {
 } from "../site/fractals/benchmarks.js";
 
 // 1. Recipe schema validation
-assert.equal(BENCHMARK_SCHEMA_VERSION, 1);
+assert.equal(BENCHMARK_SCHEMA_VERSION, 2);
 assert.ok(BENCHMARK_RECIPES.length >= 5, "expected at least 5 benchmark recipes");
 const ids = new Set();
 for (const r of BENCHMARK_RECIPES) {
@@ -43,6 +43,7 @@ assert.equal(stats.medianMs, 3.0);
 assert.equal(stats.maxMs, 5.0);
 assert.equal(stats.meanMs, 3.0);
 assert.ok(stats.p95Ms >= 4.5 && stats.p95Ms <= 5.0);
+assert.ok(stats.p99Ms >= stats.p95Ms && stats.p99Ms <= 5.0, 'p99Ms must be >= p95Ms');
 
 // 3. Disjoint timer query filtering
 const filtered = filterTimerQuerySamples([
@@ -70,15 +71,26 @@ for (const r of BENCHMARK_RECIPES) {
 const report = await runBenchmarkSuite({
   mode: "cpu-only",
   cpuIters: 256,
-  buildMeta: { assetVersion: "v47", commit: "testsha123", branch: "v1.3-scientific-engine" },
+  buildMeta: { assetVersion: "v48", commit: "testsha123", branch: "v1.3-scientific-engine" },
 });
-assert.equal(report.schemaVersion, 1);
+assert.equal(report.schemaVersion, 2);
 assert.equal(report.kind, "fractals-hardware-benchmark");
-assert.equal(report.provenance.assetVersion, "v47");
+assert.equal(report.provenance.assetVersion, "v48");
 assert.equal(report.provenance.commit, "testsha123");
 assert.equal(report.summary.totalRecipes, BENCHMARK_RECIPES.length);
 assert.equal(report.summary.failed, 0);
 assert.equal(report.hardware.timingSource, "cpu-only");
+for (const row of report.results) {
+  assert.ok("p99FrameMs" in row, "p99FrameMs field present");
+  assert.ok("shaderCompileMs" in row, "shaderCompileMs field present");
+  assert.ok("timeToFirstFrameMs" in row, "timeToFirstFrameMs field present");
+  assert.ok("cpuSubmissionMedianMs" in row, "cpuSubmissionMedianMs field present");
+  assert.ok("gpuExecutionMedianMs" in row, "gpuExecutionMedianMs field present");
+  assert.ok("endToEndMedianMs" in row, "endToEndMedianMs field present");
+  assert.ok(typeof row.canvasResolution === "string" && row.canvasResolution.includes("x"), "canvasResolution recorded");
+  assert.ok(typeof row.dpr === "number" && row.dpr > 0, "dpr recorded");
+  assert.ok(row.recipe && row.recipe.id === row.id, "recipe metadata recorded");
+}
 
 const tex = buildBenchmarkLatex(report);
 assert.ok(tex.includes("\\begin{table}"));

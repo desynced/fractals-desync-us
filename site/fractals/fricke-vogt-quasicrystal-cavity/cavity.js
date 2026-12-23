@@ -4,13 +4,14 @@
  * and accumulate a local Lyapunov stretch of the surface-tangent Jacobian.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=47";
-import { createHashState } from "../hash-state.js?v=47";
+import { PANEL_HTML } from "./panel.js?v=48";
+import { GLSL_KERNEL_FRICKE_VOGT } from "../glsl-kernels.js?v=48";
+import { createHashState } from "../hash-state.js?v=48";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_SAFEGUARDED_BISECT, GLSL_DOUBLE_FLOAT, halton2,
-} from "../engine.js?v=47";
+} from "../engine.js?v=48";
 
 export const VIEW_PRESETS = [
   { name: "Cayley Pinch (V = 0)", invC: 0.00, clipR: 2.45, dist: 4.55, yaw: 0.72, pitch: 0.38, target: [0.00, 0.00, 0.00], zoom: 1.00 },
@@ -74,18 +75,7 @@ float gEscape;
 float gLyap;
 float gGrad;
 
-float invariantI(vec3 p) {
-  return p.x * p.x + p.y * p.y + p.z * p.z - 2.0 * p.x * p.y * p.z - 1.0;
-}
-
-vec3 gradI(vec3 p) {
-  // Exact gradient of I(x,y,z) = x^2 + y^2 + z^2 - 2xyz - 1.
-  return vec3(
-    2.0 * p.x - 2.0 * p.y * p.z,
-    2.0 * p.y - 2.0 * p.x * p.z,
-    2.0 * p.z - 2.0 * p.x * p.y
-  );
-}
+${GLSL_KERNEL_FRICKE_VOGT}
 
 vec3 surfaceNormal(vec3 p, vec3 rd) {
   vec3 g = gradI(p);

@@ -5,7 +5,7 @@
  * Zero client-side storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { snapshotsFor } from "./snapshots.js?v=47";
+import { snapshotsFor } from "./snapshots.js?v=48";
 
 export const DEFAULT_WIPE_RATIO = 0.5;
 export const MIN_WIPE_RATIO = 0.02;
@@ -26,14 +26,133 @@ export function stepWipeRatio(ratio, delta) {
   return clampWipeRatio(base + d);
 }
 
+export const CAMERA_SYNC_KEYS = Object.freeze([
+  "view", "zoom", "panX", "panY", "yawOff", "pitchOff", "zFree",
+]);
+
+// Curated scientific A/B comparison pairs across all 14 instruments (same camera, distinct math).
+export const SCIENTIFIC_COMPARE_PAIRS = Object.freeze({
+  "twin-spiral-kleinian-column": {
+    labelA: "Symmetric Mobius",
+    stateA: { cjRe: 0.2816, cjIm: 0.0094, breath: 0.0 },
+    labelB: "Perturbed Spiral",
+    stateB: { cjRe: 0.3400, cjIm: 0.0420, breath: 0.55 },
+  },
+  "henon-atanh-bifolium-totem": {
+    labelA: "Mild Nonlinearity",
+    stateA: { gain: 0.85, warp: 0.15 },
+    labelB: "Near-Pole Fold",
+    stateB: { gain: 1.45, warp: 0.65 },
+  },
+  "mandelbox-cathedral": {
+    labelA: "Standard Fold (s=-1.94)",
+    stateA: { scale: -1.94, minR: 0.48, twist: 0.10 },
+    labelB: "Deep Twisting Vault",
+    stateB: { scale: -2.18, minR: 0.32, twist: 0.36 },
+  },
+  "quaternion-julia-4d": {
+    labelA: "Zero W-Slice (w=0)",
+    stateA: { wslice: 0.0, rotXW: 0.20 },
+    labelB: "4D Cross-Section (w=0.38)",
+    stateB: { wslice: 0.38, rotXW: 0.85 },
+  },
+  "apollonian-crystal-tunnel": {
+    labelA: "Canonical Gasket (1.28)",
+    stateA: { invScale: 1.28, twist: 0.38 },
+    labelB: "Tight Inversion (1.42)",
+    stateB: { invScale: 1.42, twist: 0.72 },
+  },
+  "hyperbolic-modular-honeycomb": {
+    labelA: "Cusp Horizon",
+    stateA: { cusp: 0.52, thick: 0.05 },
+    labelB: "Deep Geodesic Lattice",
+    stateB: { cusp: 0.82, thick: 0.03 },
+  },
+  "lwe-lattice-horizon": {
+    labelA: "Clean Rhythm (sigma=0)",
+    stateA: { sigma: 0.00, skew: 0.45, dualMix: 0.0 },
+    labelB: "LWE Noise (sigma=0.38)",
+    stateB: { sigma: 0.38, skew: 0.45, dualMix: 0.0 },
+  },
+  "delay-differential-silk-attractor": {
+    labelA: "Periodic Limit (tau=1.2)",
+    stateA: { tau: 1.20, damp: 1.15 },
+    labelB: "Chaotic Attractor (tau=2.4)",
+    stateB: { tau: 2.40, damp: 0.65 },
+  },
+  "supersingular-isogeny-expander": {
+    labelA: "Fast Mixing (lazy=0.05)",
+    stateA: { lazy: 0.05, curve: 0.45 },
+    labelB: "Lazy Walk (lazy=0.55)",
+    stateB: { lazy: 0.55, curve: 0.45 },
+  },
+  "fricke-vogt-quasicrystal-cavity": {
+    labelA: "Cayley Pinch (C=0)",
+    stateA: { invC: 0.00, depth: 14 },
+    labelB: "Closed Pillow (C=-0.22)",
+    stateB: { invC: -0.22, depth: 18 },
+  },
+  "hqc-syndrome-decoding": {
+    labelA: "Clean Decode (t=4)",
+    stateA: { errT: 4 },
+    labelB: "High Error Weight (t=18)",
+    stateB: { errT: 18 },
+  },
+  "fri-polynomial-folding": {
+    labelA: "Honest Low-Degree (fraud=0)",
+    stateA: { fraudAmp: 0.0, foldFocus: 0 },
+    labelB: "Corrupted Witness (fraud=0.85)",
+    stateB: { fraudAmp: 0.85, foldFocus: 2 },
+  },
+  "genus2-richelot-humbert": {
+    labelA: "Rapid Richelot Mixing",
+    stateA: { lazy: 0.05 },
+    labelB: "Slow Lazy Diffusion",
+    stateB: { lazy: 0.60 },
+  },
+  "multivariate-quadric-trapdoor": {
+    labelA: "Secret Oil Frame (twist=0)",
+    stateA: { twist: 0.00, whip: 0.0 },
+    labelB: "Public Twisted Basis (twist=1.08)",
+    stateB: { twist: 1.08, whip: 0.35 },
+  },
+});
+
+function cloneState(s) {
+  return Object.assign({}, s || {});
+}
+
+export function syncCameraIntoStates(cameraState, stateA, stateB) {
+  const cam = cameraState || {};
+  const nextA = cloneState(stateA);
+  const nextB = cloneState(stateB);
+  for (let i = 0; i < CAMERA_SYNC_KEYS.length; i++) {
+    const k = CAMERA_SYNC_KEYS[i];
+    if (Object.prototype.hasOwnProperty.call(cam, k) && cam[k] !== undefined) {
+      nextA[k] = cam[k];
+      nextB[k] = cam[k];
+    }
+  }
+  return { stateA: nextA, stateB: nextB };
+}
+
 export function defaultComparePair(slug) {
+  const sci = SCIENTIFIC_COMPARE_PAIRS[slug];
+  if (sci) {
+    return {
+      stateA: cloneState(sci.stateA),
+      labelA: sci.labelA,
+      stateB: cloneState(sci.stateB),
+      labelB: sci.labelB,
+    };
+  }
   const shots = snapshotsFor(slug);
   const a = shots[0] || { id: "overview", name: "State A", state: {} };
   const b = shots[1] || shots[0] || { id: "detail", name: "State B", state: {} };
   return {
-    stateA: Object.assign({}, a.state || {}),
+    stateA: cloneState(a.state),
     labelA: a.name || "State A",
-    stateB: Object.assign({}, b.state || {}),
+    stateB: cloneState(b.state),
     labelB: b.name || "State B",
   };
 }
@@ -95,10 +214,17 @@ export function createCompareController(opts = {}) {
     return getState();
   }
 
+  function syncCameras(cameraState) {
+    const synced = syncCameraIntoStates(cameraState, state.stateA, state.stateB);
+    state.stateA = synced.stateA;
+    state.stateB = synced.stateB;
+    return getState();
+  }
+
   function swap() {
-    const tmpS = state.stateA;
+    const tmpS = cloneState(state.stateA);
     const tmpL = state.labelA;
-    state.stateA = state.stateB;
+    state.stateA = cloneState(state.stateB);
     state.labelA = state.labelB;
     state.stateB = tmpS;
     state.labelB = tmpL;
@@ -125,6 +251,7 @@ export function createCompareController(opts = {}) {
     stepRatio,
     captureA,
     captureB,
+    syncCameras,
     swap,
     onCleanup,
     destroy,
@@ -219,6 +346,7 @@ export function mountCompareMode(host, deps) {
   }
 
   function renderWipeUI() {
+    if (deps && typeof deps.readMath === "function") ctrl.syncCameras(deps.readMath());
     const st = ctrl.getState();
     const pct = (st.ratio * 100).toFixed(2) + "%";
     const rightInset = ((1 - st.ratio) * 100).toFixed(2) + "%";

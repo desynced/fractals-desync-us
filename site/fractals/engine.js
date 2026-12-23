@@ -4,13 +4,13 @@
  * and a 5-second 30fps loop recorder. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=52";
-import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=52";
-import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=52";
-import { mountViewerTools, togglePerfHud, viewerToolsHotkeys } from "./viewer-tools.js?v=52";
-import { GLSL_SAFEGUARDED_BISECT, GLSL_DOUBLE_FLOAT, kahanSum, createKahanAccumulator, safeguardedBisect, assessParameterReliability } from "./numerical.js?v=52";
+import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=53";
+import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=53";
+import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=53";
+import { mountViewerTools, togglePerfHud, viewerToolsHotkeys } from "./viewer-tools.js?v=53";
+import { GLSL_SAFEGUARDED_BISECT, GLSL_DOUBLE_FLOAT, kahanSum, createKahanAccumulator, safeguardedBisect, assessParameterReliability } from "./numerical.js?v=53";
 
-export const ASSET_V = "52";
+export const ASSET_V = "53";
 export { prefersReducedMotion };
 export const MODE_ART = 0;
 export const MODE_MATH = 1;
@@ -287,17 +287,23 @@ export function createGpuLoop(opts) {
   const alive = opts.alive;
   const shouldHalt = opts.shouldHalt;
 
+  function isGlContextLost() {
+    if (typeof document === "undefined") return false;
+    const stageEl = document.getElementById("stage");
+    return Boolean(stageEl && stageEl.dataset && stageEl.dataset.glLost === "1");
+  }
+
   function tick(now) {
     rafId = 0;
-    if (!alive()) { running = false; return; }
+    if (!alive() || isGlContextLost()) { running = false; return; }
     frame(now);
-    if (!alive()) { running = false; return; }
+    if (!alive() || isGlContextLost()) { running = false; return; }
     if (shouldHalt && shouldHalt()) { running = false; return; }
     rafId = requestAnimationFrame(tick);
   }
 
   function start() {
-    if (running || !alive()) return;
+    if (running || !alive() || isGlContextLost()) return;
     running = true;
     rafId = requestAnimationFrame(tick);
   }

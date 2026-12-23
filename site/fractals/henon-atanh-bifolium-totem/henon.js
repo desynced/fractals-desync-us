@@ -4,13 +4,13 @@
  * No hard-cut regions, no pixel stipple. Same viewer architecture as entry 01 (scoped DOM,
  * AbortController listeners, unmount frees the GL context). MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=52";
-import { createHashState } from "../hash-state.js?v=52";
+import { PANEL_HTML } from "./panel.js?v=53";
+import { createHashState } from "../hash-state.js?v=53";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=52";
+} from "../engine.js?v=53";
 
 export const VIEW_PRESETS = [
   { name: "Full Totem", center: [-0.45, 0.0], zoom: 1.0 },
@@ -788,8 +788,11 @@ void main(){
         if (accum) accum.dispose();
         if (program) gl.deleteProgram(program);
         if (vao) gl.deleteVertexArray(vao);
-        const lose = gl && gl.getExtension("WEBGL_lose_context");
-        if (lose) lose.loseContext();
+        if (gl && !gl.isContextLost()) {
+          const lose = gl.getExtension("WEBGL_lose_context");
+          if (lose) lose.loseContext();
+        }
+        if (canvas) { canvas.width = 0; canvas.height = 0; }
       } catch (_) {}
       els.forEach((e) => e.remove());
       host.classList.remove("ui-hidden");

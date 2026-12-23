@@ -3,17 +3,17 @@
  * elliptic-product nodes on H_1 and gold splitting bridges.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=52";
-import { createHashState } from "../hash-state.js?v=52";
+import { PANEL_HTML } from "./panel.js?v=53";
+import { createHashState } from "../hash-state.js?v=53";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=52";
+} from "../engine.js?v=53";
 import {
   PRIMES, buildGraph, walkInit, walkStep, massSum, splitMass,
   firstJacobian, firstProduct, humbertHeight,
-} from "./richelot.js?v=52";
+} from "./richelot.js?v=53";
 
 export const VIEW_PRESETS = [
   { name: "Humbert Wall Overview", prime: 1, cam: 0, opacity: 0.52, wall: true, splitHi: true, impulse: "jac" },
@@ -1290,8 +1290,11 @@ ${PANEL_HTML}
         };
         dropMesh(nodeMesh); dropMesh(edgeMesh); dropMesh(ringGpu); dropMesh(memMesh);
         gl.deleteVertexArray(blitVao);
-        const lose = gl.getExtension("WEBGL_lose_context");
-        if (lose) lose.loseContext();
+        if (gl && !gl.isContextLost()) {
+          const lose = gl.getExtension("WEBGL_lose_context");
+          if (lose) lose.loseContext();
+        }
+        if (canvas) { canvas.width = 0; canvas.height = 0; }
       } catch (_) {}
       els.forEach((e) => e.remove());
       host.classList.remove("ui-hidden");

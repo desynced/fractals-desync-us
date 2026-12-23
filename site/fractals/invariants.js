@@ -415,15 +415,31 @@ export function gpuSanityCheck() {
     canvas.height = 8;
     const gl = canvas.getContext("webgl2", { preserveDrawingBuffer: true });
     if (!gl) {
+      canvas.width = 0;
+      canvas.height = 0;
       return { ok: true, skipped: true, id: "gpu-webgl2-readback", entry: "GPU", name: "WebGL2 readback", layer: "Shader / GPU Render", detail: "WebGL2 unavailable; skipped" };
     }
-    gl.viewport(0, 0, 8, 8);
-    gl.clearColor(0, 1, 0, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    const px = new Uint8Array(4);
-    gl.readPixels(4, 4, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    const ok = px[0] === 0 && px[1] === 255 && px[2] === 0 && px[3] === 255;
-    return { ok, skipped: false, id: "gpu-webgl2-readback", entry: "GPU", name: "WebGL2 readback", layer: "Shader / GPU Render", detail: "rgba " + Array.from(px).join(",") };
+    try {
+      gl.viewport(0, 0, 8, 8);
+      gl.clearColor(0, 1, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      const px = new Uint8Array(4);
+      gl.readPixels(4, 4, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const ok = px[0] === 0 && px[1] === 255 && px[2] === 0 && px[3] === 255;
+      return { ok, skipped: false, id: "gpu-webgl2-readback", entry: "GPU", name: "WebGL2 readback", layer: "Shader / GPU Render", detail: "rgba " + Array.from(px).join(",") };
+    } finally {
+      try {
+        if (!gl.isContextLost()) {
+          if (gl && !gl.isContextLost()) {
+            const lose = gl.getExtension("WEBGL_lose_context");
+            if (lose) lose.loseContext();
+          }
+          if (canvas) { canvas.width = 0; canvas.height = 0; }
+        }
+      } catch (_) {}
+      canvas.width = 0;
+      canvas.height = 0;
+    }
   } catch (err) {
     return { ok: false, skipped: false, id: "gpu-webgl2-readback", entry: "GPU", name: "WebGL2 readback", layer: "Shader / GPU Render", detail: String(err && err.message ? err.message : err) };
   }

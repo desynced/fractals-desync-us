@@ -649,6 +649,77 @@ function detectWebgl2Env() {
   return { gl, canvas, extTimer, floatFboSupported, renderer, vendor };
 }
 
+function releaseBenchmarkGlEnv(env) {
+  if (!env) return;
+  try {
+    if (env.gl && !env.gl.isContextLost()) {
+      env.gl.flush();
+      const lose = env.gl.getExtension("WEBGL_lose_context");
+      if (lose) lose.loseContext();
+    }
+  } catch (_) {}
+  if (env.canvas) {
+    try {
+      env.canvas.width = 0;
+      env.canvas.height = 0;
+    } catch (_) {}
+  }
+}
+
+// P29: Probe effective performance.now() timer resolution (ms) and combine with
+// observed positive sample floor so sub-resolution interpolated quantiles
+// (e.g. 0.005 ms from a 0/1-tick mix on a 0.1 ms clock) are censored consistently.
+export function estimateFrameClockResolutionMs(samples) {
+  let minPositive = Infinity;
+  if (typeof performance !== "undefined" && typeof performance.now === "function") {
+    const start = performance.now();
+    let prev = start;
+    let ticks = 0;
+    for (let i = 0; i < 4000 && ticks < 8; i++) {
+      const cur = performance.now();
+      const dt = cur - prev;
+      if (dt > 0) {
+        if (dt < minPositive) minPositive = dt;
+        ticks += 1;
+        prev = cur;
+      }
+      if (cur - start > 3.0) break;
+    }
+  }
+  if (Array.isArray(samples)) {
+    for (let i = 0; i < samples.length; i++) {
+      const v = samples[i];
+      if (typeof v === "number" && Number.isFinite(v) && v > 0 && v < minPositive) {
+        minPositive = v;
+      }
+    }
+  }
+  if (!Number.isFinite(minPositive) || minPositive <= 0) return 0.005;
+  return minPositive;
+}
+
+// P29: Unified sub-resolution censoring rule used across UI, LaTeX, and PGFPlots.
+export function isSubResolutionTiming(v, frameClockResMs, gpuMedianMs) {
+  if (typeof v !== "number" || !Number.isFinite(v)) return false;
+  const res = (typeof frameClockResMs === "number" && Number.isFinite(frameClockResMs) && frameClockResMs > 0)
+    ? frameClockResMs
+    : 0;
+  const hasPositiveGpu = typeof gpuMedianMs === "number" && Number.isFinite(gpuMedianMs) && gpuMedianMs > 0;
+  if (v <= 0) return hasPositiveGpu || res > 0;
+  if (res > 0 && v < res) return true;
+  return false;
+}
+
+export function formatFrameMsUi(v, frameClockResMs, gpuMedianMs) {
+  if (isSubResolutionTiming(v, frameClockResMs, gpuMedianMs)) return "< timer res";
+  return (typeof v === "number" && Number.isFinite(v)) ? v.toFixed(2) : "-";
+}
+
+export function formatFrameMsLatex(v, frameClockResMs, gpuMedianMs) {
+  if (isSubResolutionTiming(v, frameClockResMs, gpuMedianMs)) return "\\textless{} timer res";
+  return fmtNum(v, 2);
+}
+
 // P22: Collect pending EXT_disjoint_timer_query_webgl2 queries asynchronously across animation frames.
 async function collectPendingTimerQueries(gl, extTimer, pendingQueries, maxWaitFrames = 8) {
   const remaining = pendingQueries.slice();
@@ -709,12 +780,19 @@ async function runGpuRecipe(env, recipe, opts = {}) {
 
   const tStart = nowMs();
   const tCompile0 = nowMs();
-  const prog = compileProgram(gl, buildBenchFragment(recipe, floatFboSupported));
+  let prog = null;
+  let vao = null;
+  let tex = null;
+  let fbo = null;
+  const pendingQueries = [];
+  let queriesCollected = false;
+  try {
+  prog = compileProgram(gl, buildBenchFragment(recipe, floatFboSupported));
   const shaderCompileMs = Math.max(0, nowMs() - tCompile0);
 
-  const vao = gl.createVertexArray();
-  const tex = gl.createTexture();
-  const fbo = gl.createFramebuffer();
+  vao = gl.createVertexArray();
+  tex = gl.createTexture();
+  fbo = gl.createFramebuffer();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
@@ -761,7 +839,6 @@ async function runGpuRecipe(env, recipe, opts = {}) {
 
   const cpuSubmissionSamples = [];
   const endToEndFrameSamples = [];
-  const pendingQueries = [];
   for (let p = 0; p < passes; p++) {
     let q = null;
     if (extTimer) {
@@ -784,6 +861,7 @@ async function runGpuRecipe(env, recipe, opts = {}) {
   const timerRecords = (extTimer && pendingQueries.length > 0)
     ? await collectPendingTimerQueries(gl, extTimer, pendingQueries, 8)
     : [];
+  queriesCollected = true;
 
   let maxResidual = null;
   let nanInfCount = 0;
@@ -813,13 +891,6 @@ async function runGpuRecipe(env, recipe, opts = {}) {
       }
     }
   }
-
-  gl.bindVertexArray(null);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.deleteFramebuffer(fbo);
-  gl.deleteTexture(tex);
-  gl.deleteVertexArray(vao);
-  gl.deleteProgram(prog);
 
   const filtered = filterTimerQuerySamples(timerRecords);
   const cpuSubmissionStats = computeTimingStats(cpuSubmissionSamples);
@@ -856,6 +927,25 @@ async function runGpuRecipe(env, recipe, opts = {}) {
     maxResidual,
     nanInfCount,
   });
+  } finally {
+    try {
+      if (gl && !gl.isContextLost()) {
+        if (!queriesCollected) {
+          for (let qi = 0; qi < pendingQueries.length; qi++) {
+            gl.deleteQuery(pendingQueries[qi]);
+          }
+        }
+        gl.useProgram(null);
+        gl.bindVertexArray(null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        if (fbo) gl.deleteFramebuffer(fbo);
+        if (tex) gl.deleteTexture(tex);
+        if (vao) gl.deleteVertexArray(vao);
+        if (prog) gl.deleteProgram(prog);
+      }
+    } catch (_) {}
+  }
 }
 
 export function collectHardwareInfo(env) {
@@ -933,8 +1023,21 @@ export async function runBenchmarkSuite(opts = {}) {
       : detectWebgl2Env());
   const recipes = Array.isArray(opts.recipes) && opts.recipes.length ? opts.recipes : BENCHMARK_RECIPES;
   const results = [];
+  const frameClockResMs = (typeof opts.frameClockResMs === "number" && Number.isFinite(opts.frameClockResMs) && opts.frameClockResMs > 0)
+    ? opts.frameClockResMs
+    : estimateFrameClockResolutionMs();
+  const hardware = collectHardwareInfo(env);
+  hardware.frameClockResMs = frameClockResMs;
+  const signal = opts.signal || null;
+  const onAbortOrHide = () => {
+    if (env && !opts.envOverride) releaseBenchmarkGlEnv(env);
+  };
+  if (typeof window !== "undefined") window.addEventListener("pagehide", onAbortOrHide);
+  if (signal) signal.addEventListener("abort", onAbortOrHide, { once: true });
 
+  try {
   for (let i = 0; i < recipes.length; i++) {
+    if (signal && signal.aborted) break;
     const recipe = recipes[i];
     if (onProgress) onProgress(i, recipes.length, recipe);
     const cpu = runCpuBenchmark(recipe, opts);
@@ -1016,6 +1119,13 @@ export async function runBenchmarkSuite(opts = {}) {
       medianFrameMs: gpu.frameStats.medianMs,
       p95FrameMs: gpu.frameStats.p95Ms,
       p99FrameMs: gpu.frameStats.p99Ms,
+      frameClockResMs,
+      frameClockTimingQuality: {
+        frameClockResMs,
+        medianCensored: isSubResolutionTiming(gpu.frameStats.medianMs, frameClockResMs, gpu.gpuExecutionStats.medianMs),
+        p95Censored: isSubResolutionTiming(gpu.frameStats.p95Ms, frameClockResMs, gpu.gpuExecutionStats.medianMs),
+        p99Censored: isSubResolutionTiming(gpu.frameStats.p99Ms, frameClockResMs, gpu.gpuExecutionStats.medianMs),
+      },
       gpuTimerMedianMs: gpu.gpuTimerStats.medianMs,
       gpuTimerP95Ms: gpu.gpuTimerStats.p95Ms,
       timingSource: gpu.timingSource,
@@ -1048,12 +1158,11 @@ export async function runBenchmarkSuite(opts = {}) {
     }
   }
 
-  if (env && env.gl && !opts.envOverride) {
-    const lose = env.gl.getExtension("WEBGL_lose_context");
-    if (lose) lose.loseContext();
+  } finally {
+    if (typeof window !== "undefined") window.removeEventListener("pagehide", onAbortOrHide);
+    if (signal) signal.removeEventListener("abort", onAbortOrHide);
+    if (env && !opts.envOverride) releaseBenchmarkGlEnv(env);
   }
-
-  const hardware = collectHardwareInfo(env);
   const anyTimer = results.some((r) => r.timingSource === "EXT_disjoint_timer_query_webgl2");
   const timingSource = !hardware.webgl2Supported
     ? "cpu-only"
@@ -1097,14 +1206,7 @@ function fmtNum(v, digits = 3) {
   return v.toFixed(digits);
 }
 
-function isBelowTimerResFrame(v, gpuMedianMs) {
-  return typeof v === "number" && v === 0 && typeof gpuMedianMs === "number" && gpuMedianMs > 0;
-}
 
-function fmtLatexFrameMs(v, gpuMedianMs) {
-  if (isBelowTimerResFrame(v, gpuMedianMs)) return "\\textless{} timer res";
-  return fmtNum(v, 2);
-}
 
 export function buildBenchmarkLatex(report) {
   const rows = (report && Array.isArray(report.results)) ? report.results : [];
@@ -1136,24 +1238,28 @@ export function buildBenchmarkLatex(report) {
       : (typeof r.cpuOpsPerSec === "number" && Number.isFinite(r.cpuOpsPerSec)
         ? (r.cpuOpsPerSec / 1000).toFixed(1)
         : "--");
+    const rowResMs = (typeof r.frameClockResMs === "number" && r.frameClockResMs > 0)
+      ? r.frameClockResMs
+      : ((typeof hw.frameClockResMs === "number" && hw.frameClockResMs > 0) ? hw.frameClockResMs : 0);
+    const gpuMed = r.gpuTimerMedianMs != null ? r.gpuTimerMedianMs : r.gpuExecutionMedianMs;
     const res = typeof r.gpuCpuAgreementResidual === "number" ? r.gpuCpuAgreementResidual.toExponential(2) : "--";
     lines.push(
       texEscape(r.entry) + " & " +
       texEscape(r.title) + " & " +
-      fmtLatexFrameMs(r.medianFrameMs, r.gpuTimerMedianMs) + " & " +
-      fmtLatexFrameMs(r.p95FrameMs, r.gpuTimerMedianMs) + " & " +
-      fmtLatexFrameMs(r.p99FrameMs, r.gpuTimerMedianMs) + " & " +
+      formatFrameMsLatex(r.medianFrameMs, rowResMs, gpuMed) + " & " +
+      formatFrameMsLatex(r.p95FrameMs, rowResMs, gpuMed) + " & " +
+      formatFrameMsLatex(r.p99FrameMs, rowResMs, gpuMed) + " & " +
       fmtNum(r.gpuTimerMedianMs, 2) + " & " +
       kops + " & " +
       res + " & " +
       texEscape(r.gpuVerificationStatus || (r.ok ? "PASS" : "FAIL")) + " \\\\"
     );
-    if (isBelowTimerResFrame(r.medianFrameMs, r.gpuTimerMedianMs)) {
+    if (isSubResolutionTiming(r.medianFrameMs, rowResMs, gpuMed)) {
       omittedBelowRes.push("Entry " + r.entry + " P50 (< timer res)");
     } else if (typeof r.medianFrameMs === "number" && Number.isFinite(r.medianFrameMs)) {
       medCoords.push("(" + (i + 1) + "," + r.medianFrameMs.toFixed(3) + ")");
     }
-    if (isBelowTimerResFrame(r.p95FrameMs, r.gpuTimerMedianMs)) {
+    if (isSubResolutionTiming(r.p95FrameMs, rowResMs, gpuMed)) {
       omittedBelowRes.push("Entry " + r.entry + " P95 (< timer res)");
     } else if (typeof r.p95FrameMs === "number" && Number.isFinite(r.p95FrameMs)) {
       p95Coords.push("(" + (i + 1) + "," + r.p95FrameMs.toFixed(3) + ")");

@@ -1,17 +1,17 @@
 /* fractals.desync.us - directory index + SPA router with FLIP transitions. */
-import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=52";
-import { clearHash } from "./fractals/hash-state.js?v=52";
-import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=52";
-import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=52";
-import { registerServiceWorker } from "./fractals/a11y.js?v=52";
+import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=53";
+import { clearHash } from "./fractals/hash-state.js?v=53";
+import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=53";
+import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=53";
+import { registerServiceWorker } from "./fractals/a11y.js?v=53";
 
 const BIBTEX = [
   "@misc{ball2026fractals,",
-  "  author = {Joseph Ball},",
+  "  author = {Ball, Joseph Daniel},",
   "  title = {fractals.desync.us},",
   "  year = {2026},",
   "  url = {https://fractals.desync.us},",
-  "  note = {Interactive WebGL2 mathematical directory, version v40}",
+  "  note = {Interactive WebGL2 mathematical directory, version 1.3.1}",
   "}",
   "",
 ].join("\n");
@@ -475,8 +475,13 @@ async function remountCurrent() {
 
 function unmountFractal() {
   if (!current) return;
+  const prevCanvas = current.instance && current.instance.canvas;
   try { current.module.unmount ? current.module.unmount(current.instance) : current.instance.unmount(); } catch (_) {}
+  if (prevCanvas) {
+    try { prevCanvas.width = 0; prevCanvas.height = 0; } catch (_) {}
+  }
   current = null;
+  delete stage.dataset.glLost;
   stage.hidden = true;
   stage.replaceChildren();
   document.body.classList.remove("in-viewer");
@@ -710,6 +715,10 @@ document.addEventListener("click", (e) => {
 
 window.addEventListener("popstate", () => {
   scheduleRoute({ animateIt: true });
+});
+
+window.addEventListener("pagehide", () => {
+  unmountFractal();
 });
 
 function executeJump(slug) {

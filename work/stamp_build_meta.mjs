@@ -56,7 +56,7 @@ function git(args) {
 }
 
 const CONCEPT_DOI = "10.5281/zenodo.25496500";
-const RELEASE_VERSION = "1.3.0";
+const RELEASE_VERSION = "1.3.1";
 
 // Release status: explicit --release-status preview|release wins; otherwise the
 // checked-out branch decides (main -> release, any other branch or detached HEAD -> preview).
@@ -72,6 +72,22 @@ function resolveReleaseStatus(branch) {
     return explicit;
   }
   return branch === "main" ? "release" : "preview";
+}
+
+function resolveVersionDoi() {
+  const args = process.argv.slice(2);
+  let explicit = undefined;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--version-doi") explicit = args[i + 1];
+    else if (args[i].startsWith("--version-doi=")) explicit = args[i].slice("--version-doi=".length);
+  }
+  if (explicit === undefined) return null;
+  const trimmed = String(explicit || "").trim();
+  if (!trimmed || trimmed.toLowerCase() === "null") return null;
+  if (!/^10\.\d{4,9}\/\S+$/.test(trimmed)) {
+    fail("--version-doi must be a valid DOI (10.xxxx/...) or null, got " + trimmed);
+  }
+  return trimmed;
 }
 
 function check() {
@@ -117,12 +133,12 @@ function stamp() {
   meta.releaseStatus = resolveReleaseStatus(branch);
   meta.version = RELEASE_VERSION;
   meta.conceptDoi = CONCEPT_DOI;
-  if (!("versionDoi" in meta)) meta.versionDoi = null;
+  meta.versionDoi = resolveVersionDoi();
   writeFileSync(META, JSON.stringify(meta, null, 2) + "\n");
-  console.log("stamped " + sha + " on " + branch + " releaseStatus " + meta.releaseStatus);
+  console.log("stamped " + sha + " on " + branch + " releaseStatus " + meta.releaseStatus + " versionDoi " + String(meta.versionDoi));
 }
 
 const arg = process.argv[2] || "--check";
 if (arg === "--check") check();
 else if (arg === "--stamp") stamp();
-else fail("usage: node work/stamp_build_meta.mjs --check|--stamp [--release-status preview|release]");
+else fail("usage: node work/stamp_build_meta.mjs --check|--stamp [--release-status preview|release] [--version-doi <doi|null>]");

@@ -347,7 +347,8 @@ def main():
             assert "frozen 2D" in cmp_info["tagAText"] and cmp_info["tagAMode"] == "frozen-2d-snapshot", f"Tag A mismatch: {cmp_info}"
             assert "WebGL2" in cmp_info["tagBText"] and cmp_info["tagBMode"] == "live-webgl2", f"Tag B mismatch: {cmp_info}"
             assert cmp_info["canvasAWidth"] > 0, f"Snapshot A canvas not captured: {cmp_info}"
-            v_page.click('[data-cmp="exit"]')
+            # force=True: same SwiftShader rAF starvation workaround as compareModeBtn above.
+            v_page.click('[data-cmp="exit"]', force=True)
             v_page.wait_for_function("() => !document.getElementById('compareOverlay')", timeout=10000)
             v_ctx.close()
             print("  PASS Viewer: dropdown switch + Snapshot A (frozen 2D) / Live B (WebGL2) compare verified")

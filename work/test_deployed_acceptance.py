@@ -286,7 +286,8 @@ def main():
                 timeout=20000,
                 polling=100,
             )
-            v_page.click("#compareModeBtn")
+            # Bounding-box stability was verified above; force=True avoids SwiftShader rAF starvation in Playwright's stability loop.
+            v_page.click("#compareModeBtn", force=True)
             v_page.wait_for_selector("#compareOverlay", timeout=15000)
             # Wait a few frames for initial Snapshot A capture
             v_page.wait_for_timeout(400)

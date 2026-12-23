@@ -17,6 +17,7 @@ import {
 import { createPrng, deriveSampleSeed } from "../site/fractals/experiments/prng.js";
 import {
   canonicalJson, sha256Hex, computeRecipeHash, computeDeterministicResultHash, createRunManifest,
+  INCOMPLETE_REASONS, PROVENANCE_TRUST_LEVELS,
 } from "../site/fractals/experiments/provenance.js";
 import {
   welfordSummary, kahanSumValues, quantileR7, wilsonInterval, zeroFailureUpperBound, compareResiduals,
@@ -1085,5 +1086,74 @@ console.log("H4 B15 stats exact boundary & underflow: ok");
   }
 }
 console.log("H4 B18 Float64 vs discrete integer separation: ok");
+
+// ==================================================================== Pass H5
+// B10: incompleteReason vs cancelled separation & provenance trust labeling
+{
+  ok(INCOMPLETE_REASONS.includes("cancelled") && INCOMPLETE_REASONS.includes("timeout")
+    && INCOMPLETE_REASONS.includes("resource_limit") && INCOMPLETE_REASONS.includes("interrupted"),
+    "H5 B10 INCOMPLETE_REASONS exports all 4 reasons");
+  ok(PROVENANCE_TRUST_LEVELS.includes("authoritative") && PROVENANCE_TRUST_LEVELS.includes("self-reported")
+    && PROVENANCE_TRUST_LEVELS.includes("unknown"), "H5 B10 PROVENANCE_TRUST_LEVELS exported");
+
+  const mTimeout = createRunManifest({ incompleteReason: "timeout", commitSource: "runtime-provenance", provenanceTrust: "authoritative", authoritative: true });
+  eq(mTimeout.incompleteReason, "timeout", "H5 B10 timeout incompleteReason preserved");
+  eq(mTimeout.cancelled, false, "H5 B10 timeout is NOT conflated with cancelled");
+  eq(mTimeout.provenanceTrust, "authoritative", "H5 B10 authoritative trust preserved");
+  eq(mTimeout.authoritative, true, "H5 B10 authoritative flag true");
+
+  const mCancel = createRunManifest({ incompleteReason: "cancelled", commitSource: "caller-fallback", provenanceTrust: "self-reported", authoritative: false });
+  eq(mCancel.incompleteReason, "cancelled", "H5 B10 cancelled incompleteReason preserved");
+  eq(mCancel.cancelled, true, "H5 B10 cancelled flag true for cancelled");
+  eq(mCancel.provenanceTrust, "self-reported", "H5 B10 self-reported trust preserved");
+  eq(mCancel.authoritative, false, "H5 B10 authoritative flag false for caller fallback");
+
+  const mRes = createRunManifest({ incompleteReason: "resource_limit" });
+  eq(mRes.cancelled, false, "H5 B10 resource_limit not conflated with cancelled");
+  const mInt = createRunManifest({ incompleteReason: "interrupted" });
+  eq(mInt.cancelled, false, "H5 B10 interrupted not conflated with cancelled");
+  assert.throws(() => createRunManifest({ incompleteReason: "bogus" }), RangeError, "H5 B10 invalid incompleteReason rejected");
+  assert.throws(() => createRunManifest({ provenanceTrust: "trusted" }), RangeError, "H5 B10 invalid provenanceTrust rejected");
+
+  // Caller-supplied fallback commit/dirty marked self-reported; runtimeProvenance marked authoritative
+  const rFallback = await runExperiment(getDefaultSmokeRecipe(), { manifest: { commit: "deadbeef", dirty: true } });
+  eq(rFallback.manifest.provenanceTrust, "self-reported", "H5 B10 caller fallback commit marked self-reported");
+  eq(rFallback.manifest.commitSource, "caller-fallback", "H5 B10 caller fallback commitSource");
+  eq(rFallback.manifest.authoritative, false, "H5 B10 caller fallback authoritative false");
+
+  const rAuth = await runExperiment(getDefaultSmokeRecipe(), { runtimeProvenance: { commit: "a".repeat(40), dirty: false } });
+  eq(rAuth.manifest.provenanceTrust, "authoritative", "H5 B10 runtimeProvenance marked authoritative");
+  eq(rAuth.manifest.commitSource, "runtime-provenance", "H5 B10 runtimeProvenance commitSource");
+  eq(rAuth.manifest.authoritative, true, "H5 B10 runtimeProvenance authoritative true");
+}
+console.log("H5 B10 provenance incompleteReason & trust: ok");
+
+// Reverse-mutation check: every targeted defect must be actively caught by validators
+{
+  const baseSmoke = await runExperiment(getDefaultSmokeRecipe());
+  const baseNi = await runExperiment(createDefaultRecipe("EXP-07-001"));
+  const cl = (o) => JSON.parse(JSON.stringify(o));
+  const rh = (rep) => { rep.resultHash = computeDeterministicResultHash(rep); return rep; };
+  const mutations = [
+    ["forged sample seed", () => { const m = cl(baseSmoke); m.results[0].seed = "f".repeat(16); return rh(m); }, "SAMPLE_SEED_MISMATCH"],
+    ["forged PRNG u", () => { const m = cl(baseSmoke); m.results[0].u = 0.123; m.results[0].y = m.results[0].x * m.results[0].x + 0.5 * 0.123; m.results[0].latticeResidual = m.results[0].y - m.results[0].x * m.results[0].x; m.results[0].harmonicResidual = m.results[0].latticeResidual - m.results[0].harmonic; return rh(m); }, "SAMPLE_INCONSISTENT"],
+    ["missing sweepIndexTuple", () => { const m = cl(baseSmoke); delete m.results[0].sweepIndexTuple; return rh(m); }, "INVALID_SAMPLE_IDENTITY"],
+    ["null sweepIndexTuple", () => { const m = cl(baseSmoke); m.results[0].sweepIndexTuple = null; return rh(m); }, "INVALID_SAMPLE_IDENTITY"],
+    ["out-of-range sweepIndexTuple", () => { const m = cl(baseSmoke); m.results[0].sweepIndexTuple = [99]; return rh(m); }, "INVALID_SAMPLE_IDENTITY"],
+    ["forged summary mean", () => { const m = cl(baseSmoke); m.summary.mean += 1; return rh(m); }, "SUMMARY_INCONSISTENT"],
+    ["unimplemented PASS", () => { const m = cl(baseNi); m.status = "PASS"; return rh(m); }, "PASS_NOT_IMPLEMENTED"],
+    ["unimplemented fabricated metric", () => { const m = cl(baseNi); m.summary = { implemented: false, fakeMetric: 1 }; return rh(m); }, "SUMMARY_INCONSISTENT"],
+    ["non-finite metric", () => { const m = cl(baseSmoke); m.results[0].y = NaN; return m; }, "NON_FINITE_NUMBER"],
+    ["unsafe discrete sampleCount", () => { const m = cl(baseSmoke); m.sampleCount = 2 ** 60; return m; }, "UNSAFE_INTEGER"],
+  ];
+  let caught = 0;
+  for (const [name, buildMutant, expectedCode] of mutations) {
+    const res = verifyExperimentReportIntegrity(buildMutant());
+    ok(!res.ok && hcodes(res).includes(expectedCode), "H5 reverse-mutation caught: " + name + " -> " + expectedCode + " (got " + hcodes(res).join(",") + ")");
+    if (!res.ok && hcodes(res).includes(expectedCode)) caught++;
+  }
+  eq(caught, mutations.length, "H5 reverse-mutation catch rate 100%");
+}
+console.log("H5 reverse-mutation core checks: ok");
 
 console.log("test_experiment_core: all " + checks + " checks passed");

@@ -297,7 +297,7 @@ function detectDefaultExecutionMode() {
   return "inline";
 }
 
-function buildAuthoritativeManifest(report, options, exp, t0, startedAt, finishedAt, elapsedMs) {
+function buildAuthoritativeManifest(report, options, exp, t0, startedAt, finishedAt, elapsedMs, incompleteReason) {
   const manifestMeta = options.manifest && isPlainObject(options.manifest) ? options.manifest : {};
   const runtimeProv = options.runtimeProvenance && isPlainObject(options.runtimeProvenance) ? options.runtimeProvenance : {};
   const callerAnnotations = options.annotations && isPlainObject(options.annotations)
@@ -305,14 +305,39 @@ function buildAuthoritativeManifest(report, options, exp, t0, startedAt, finishe
     : (manifestMeta.annotations && isPlainObject(manifestMeta.annotations) ? manifestMeta.annotations : null);
 
   const executionMode = options.executionMode || runtimeProv.executionMode || manifestMeta.executionMode || detectDefaultExecutionMode();
-  const commit = runtimeProv.commit !== undefined ? runtimeProv.commit : (manifestMeta.commit !== undefined ? manifestMeta.commit : null);
-  const dirty = runtimeProv.dirty !== undefined ? runtimeProv.dirty : (manifestMeta.dirty !== undefined ? manifestMeta.dirty : null);
+  const hasRuntimeCommit = runtimeProv.commit !== undefined;
+  const hasRuntimeDirty = runtimeProv.dirty !== undefined;
+  const usedCallerCommitFallback = !hasRuntimeCommit && manifestMeta.commit !== undefined && manifestMeta.commit !== null;
+  const usedCallerDirtyFallback = !hasRuntimeDirty && manifestMeta.dirty !== undefined && manifestMeta.dirty !== null;
+  const hasAnyRuntimeProv = hasRuntimeCommit || hasRuntimeDirty
+    || runtimeProv.assetVersion !== undefined || runtimeProv.releaseStatus !== undefined || runtimeProv.build !== undefined;
+
+  const commit = hasRuntimeCommit ? runtimeProv.commit : (manifestMeta.commit !== undefined ? manifestMeta.commit : null);
+  const dirty = hasRuntimeDirty ? runtimeProv.dirty : (manifestMeta.dirty !== undefined ? manifestMeta.dirty : null);
   const assetVersion = runtimeProv.assetVersion !== undefined ? runtimeProv.assetVersion : (manifestMeta.assetVersion !== undefined ? manifestMeta.assetVersion : null);
   const releaseStatus = runtimeProv.releaseStatus !== undefined ? runtimeProv.releaseStatus : (manifestMeta.releaseStatus !== undefined ? manifestMeta.releaseStatus : null);
   const build = runtimeProv.build !== undefined ? runtimeProv.build : (manifestMeta.build !== undefined ? manifestMeta.build : null);
   const userAgent = runtimeProv.userAgent !== undefined
     ? runtimeProv.userAgent
     : (manifestMeta.userAgent !== undefined ? manifestMeta.userAgent : (typeof navigator !== "undefined" && navigator && navigator.userAgent ? navigator.userAgent : null));
+
+  let commitSource = "none";
+  if (hasRuntimeCommit && runtimeProv.commit !== null) commitSource = "runtime-provenance";
+  else if (usedCallerCommitFallback) commitSource = "caller-fallback";
+
+  let provenanceTrust = "unknown";
+  let authoritative = false;
+  if (usedCallerCommitFallback || usedCallerDirtyFallback) {
+    provenanceTrust = "self-reported";
+    authoritative = false;
+  } else if (hasAnyRuntimeProv) {
+    provenanceTrust = "authoritative";
+    authoritative = true;
+  }
+
+  const resolvedIncompleteReason = report.status === "INCOMPLETE"
+    ? (incompleteReason || "interrupted")
+    : null;
 
   const payload = {
     runId: manifestMeta.runId !== undefined ? manifestMeta.runId : (runtimeProv.runId !== undefined ? runtimeProv.runId : null),
@@ -335,7 +360,11 @@ function buildAuthoritativeManifest(report, options, exp, t0, startedAt, finishe
     hashSchemaVersion: HASH_SCHEMA_VERSION,
     userAgent,
     device: runtimeProv.device !== undefined ? runtimeProv.device : (manifestMeta.device !== undefined ? manifestMeta.device : null),
-    cancelled: report.status === "INCOMPLETE",
+    cancelled: resolvedIncompleteReason === "cancelled",
+    incompleteReason: resolvedIncompleteReason,
+    commitSource,
+    provenanceTrust,
+    authoritative,
     annotations: callerAnnotations,
     notes: manifestMeta.notes !== undefined ? manifestMeta.notes : null,
   };
@@ -343,13 +372,38 @@ function buildAuthoritativeManifest(report, options, exp, t0, startedAt, finishe
   return createRunManifest(payload);
 }
 
-function finalize(report, options, exp, t0, startedAt) {
+function finalize(report, options, exp, t0, startedAt, clock, incompleteReason, deadlineState) {
+  const getNow = typeof clock === "function" ? clock : nowMs;
   const finishedAt = new Date().toISOString();
-  const elapsedMs = Math.max(0, nowMs() - t0);
+  const elapsedMs = Math.max(0, getNow() - t0);
   report.generatedAt = finishedAt;
   report.elapsedMs = elapsedMs;
   report.resultHash = computeDeterministicResultHash(report);
-  report.manifest = buildAuthoritativeManifest(report, options, exp, t0, startedAt, finishedAt, elapsedMs);
+  report.manifest = buildAuthoritativeManifest(report, options, exp, t0, startedAt, finishedAt, elapsedMs, incompleteReason);
+
+  // B17: Check deadline and abort signal again right before committing PASS
+  // for terminal result publication. If exceeded during hashing/finalization or
+  // before publication, downgrade to INCOMPLETE and recompute hash & manifest.
+  if (deadlineState && report.status === "PASS") {
+    let postReason = null;
+    if (deadlineState.signal && deadlineState.signal.aborted) {
+      postReason = "cancelled";
+      report.warnings.push("run cancelled before terminal result publication");
+    } else if (deadlineState.maxWallMs !== undefined && getNow() > deadlineState.runDeadline) {
+      postReason = "timeout";
+      report.warnings.push("wall-clock budget maxWallMs " + deadlineState.maxWallMs + " exceeded before publication");
+    }
+    if (postReason !== null) {
+      report.status = "INCOMPLETE";
+      const f2 = new Date().toISOString();
+      const e2 = Math.max(0, getNow() - t0);
+      report.generatedAt = f2;
+      report.elapsedMs = e2;
+      report.resultHash = computeDeterministicResultHash(report);
+      report.manifest = buildAuthoritativeManifest(report, options, exp, t0, startedAt, f2, e2, postReason);
+    }
+  }
+
   const v = validateExperimentReport(report);
   if (!v.ok) {
     throw new Error("runner produced an invalid report: " + JSON.stringify(v.errors));
@@ -464,8 +518,9 @@ export function preflightExperimentWorkload(recipe, exp, options = {}) {
  *   throwOnInvalidRecipe      default true; false returns { ok: false, errors }
  */
 export async function runExperiment(recipeInput, options = {}) {
-  const t0 = nowMs();
-  const startedAt = new Date().toISOString();
+  const clock = typeof options.nowMs === "function" ? options.nowMs : nowMs;
+  const t0 = clock();
+  const startedAt = typeof options.startedAt === "string" ? options.startedAt : new Date().toISOString();
   const v = validateExperimentRecipe(recipeInput);
   if (!v.ok) {
     if (options.throwOnInvalidRecipe === false) return { ok: false, errors: v.errors };
@@ -493,12 +548,12 @@ export async function runExperiment(recipeInput, options = {}) {
     report.status = "NOT_IMPLEMENTED";
     report.warnings.push(recipe.experimentId + " is registered but not implemented in this build; no samples were computed.");
     report.summary = { implemented: false, plannedPacket: exp && exp.extensions ? exp.extensions.plannedPacket : null };
-    return finalize(report, options, exp, t0, startedAt);
+    return finalize(report, options, exp, t0, startedAt, clock, null, null);
   }
   if (recipe.backend !== "cpu-f64") {
     report.status = "UNSUPPORTED";
     report.warnings.push("backend " + recipe.backend + " is not supported by the smoke fixture");
-    return finalize(report, options, exp, t0, startedAt);
+    return finalize(report, options, exp, t0, startedAt, clock, null, null);
   }
 
   // Preflight memory & experiment-specific workload check before allocating slots.
@@ -528,21 +583,20 @@ export async function runExperiment(recipeInput, options = {}) {
   let timedOut = false;
   let pos = 0;
 
-  // Check abort and wall-clock deadline BEFORE execution starts (B05).
+  // Phase (a): Check abort and wall-clock deadline BEFORE first sample (B05 + B17).
   if (signal && signal.aborted) cancelled = true;
-  else if (maxWallMs !== undefined && nowMs() >= runDeadline) timedOut = true;
+  else if (maxWallMs !== undefined && clock() >= runDeadline) timedOut = true;
 
   while (!cancelled && !timedOut && pos < total) {
-    const sliceStart = nowMs();
+    const sliceStart = clock();
     const end = Math.min(total, pos + chunkSize);
     let inSlice = 0;
     for (; pos < end; pos++) {
-      // Check abort / wall-clock / slice budget inside the loop.
-      if (inSlice > 0 && (inSlice & 15) === 0) {
+      // Phase (b): Check abort / wall-clock / slice budget during sampling (B17).
+      if (inSlice > 0) {
         if (signal && signal.aborted) { cancelled = true; break; }
-        const cur = nowMs();
-        if (maxWallMs !== undefined && cur > runDeadline) { timedOut = true; break; }
-        if (cur - sliceStart >= sliceBudgetMs) break;
+        if (maxWallMs !== undefined && clock() > runDeadline) { timedOut = true; break; }
+        if ((inSlice & 15) === 0 && clock() - sliceStart >= sliceBudgetMs) break;
       }
       const linear = customOrder ? customOrder[pos] : pos;
       const sweepIndex = Math.floor(linear / replicates);
@@ -559,15 +613,14 @@ export async function runExperiment(recipeInput, options = {}) {
     if (pos < total) {
       await yieldToEventLoop();
       if (signal && signal.aborted) cancelled = true;
-      else if (maxWallMs !== undefined && nowMs() > runDeadline) timedOut = true;
+      else if (maxWallMs !== undefined && clock() > runDeadline) timedOut = true;
     }
   }
 
-  // Final check BEFORE assigning PASS (B05): a final chunk that finishes after
-  // maxWallMs or after an abort signal MUST return INCOMPLETE, never PASS.
+  // Phase (c): Check abort and deadline after last sample before summarization (B05 + B17).
   if (!cancelled && !timedOut) {
     if (signal && signal.aborted) cancelled = true;
-    else if (maxWallMs !== undefined && nowMs() > runDeadline) timedOut = true;
+    else if (maxWallMs !== undefined && clock() > runDeadline) timedOut = true;
   }
 
   const samples = [];
@@ -575,21 +628,38 @@ export async function runExperiment(recipeInput, options = {}) {
   report.results = samples;
   report.completedSamples = samples.length;
 
+  let incompleteReason = null;
   if (cancelled) {
+    incompleteReason = "cancelled";
     report.status = "INCOMPLETE";
     report.warnings.push("run cancelled after " + samples.length + " of " + total + " samples");
     report.summary = samples.length ? summarizeSmoke(samples, recipe) : {};
   } else if (timedOut) {
+    incompleteReason = "timeout";
     report.status = "INCOMPLETE";
     report.warnings.push("wall-clock budget maxWallMs " + maxWallMs + " exceeded after " + samples.length + " of " + total + " samples");
     report.summary = samples.length ? summarizeSmoke(samples, recipe) : {};
   } else {
     report.summary = summarizeSmoke(samples, recipe);
-    const rc = report.summary.residualCheck;
-    report.status = rc && rc.pass ? "PASS" : "FAIL";
-    if (report.status === "FAIL") report.errors.push("smoke residual check failed");
+    // Phase (d): Check abort and deadline during finalization after summarization (B17).
+    if (signal && signal.aborted) {
+      cancelled = true;
+      incompleteReason = "cancelled";
+      report.status = "INCOMPLETE";
+      report.warnings.push("run cancelled during finalization after " + samples.length + " of " + total + " samples");
+    } else if (maxWallMs !== undefined && clock() > runDeadline) {
+      timedOut = true;
+      incompleteReason = "timeout";
+      report.status = "INCOMPLETE";
+      report.warnings.push("wall-clock budget maxWallMs " + maxWallMs + " exceeded during finalization after " + samples.length + " of " + total + " samples");
+    } else {
+      const rc = report.summary.residualCheck;
+      report.status = rc && rc.pass ? "PASS" : "FAIL";
+      if (report.status === "FAIL") report.errors.push("smoke residual check failed");
+    }
   }
-  return finalize(report, options, exp, t0, startedAt);
+  // Phase (e): finalize() checks deadline & abort again before terminal publication.
+  return finalize(report, options, exp, t0, startedAt, clock, incompleteReason, { signal, maxWallMs, runDeadline });
 }
 
 /* Synchronous convenience wrapper is intentionally not provided: the runner

@@ -8,7 +8,7 @@
  */
 
 import { listResearchExperiments, SMOKE_EXPERIMENT, createDefaultRecipe } from "./fractals/experiments/registry.js";
-import { createExperimentWorkerClient } from "./fractals/experiments/worker.js";
+import { createExperimentWorkerClient, buildSyntheticIncompleteReport } from "./fractals/experiments/worker.js";
 import { exportReportJson, exportReportCsv } from "./fractals/experiments/export.js";
 
 const $ = (id) => document.getElementById(id);
@@ -75,27 +75,41 @@ function renderResearchGrid() {
   grid.setAttribute("data-count", String(list.length));
 }
 
-let cachedBuildMetaPromise = null;
+const PROVENANCE_FETCH_TIMEOUT_MS = 2500;
+let cachedBuildMeta = null;
 
-function fetchBuildMetaOnce() {
-  if (cachedBuildMetaPromise) return cachedBuildMetaPromise;
-  if (typeof fetch !== "function") {
-    cachedBuildMetaPromise = Promise.resolve(null);
-    return cachedBuildMetaPromise;
-  }
-  cachedBuildMetaPromise = fetch("/build-meta.json", { cache: "no-store" })
+function fetchBuildMetaOnce(runSignal) {
+  if (cachedBuildMeta) return Promise.resolve(cachedBuildMeta);
+  if (runSignal && runSignal.aborted) return Promise.resolve(null);
+  if (typeof fetch !== "function") return Promise.resolve(null);
+  const fetchController = new AbortController();
+  const timer = setTimeout(() => fetchController.abort(), PROVENANCE_FETCH_TIMEOUT_MS);
+  const onRunAbort = () => fetchController.abort();
+  if (runSignal) runSignal.addEventListener("abort", onRunAbort, { once: true });
+  return fetch("/build-meta.json", { cache: "no-store", signal: fetchController.signal })
     .then((r) => (r && r.ok ? r.json() : null))
-    .catch(() => null);
-  return cachedBuildMetaPromise;
+    .then((j) => {
+      if (j) cachedBuildMeta = j;
+      return j;
+    })
+    .catch(() => null)
+    .finally(() => {
+      clearTimeout(timer);
+      if (runSignal) runSignal.removeEventListener("abort", onRunAbort);
+    });
 }
 
-function loadBuildProvenance() {
-  return fetchBuildMetaOnce().then((j) => ({
+function provenanceFromMeta(j) {
+  return {
     commit: j && typeof j.commit === "string" ? j.commit : null,
     assetVersion: j && typeof j.assetVersion === "string" ? j.assetVersion : null,
     releaseStatus: j && typeof j.releaseStatus === "string" ? j.releaseStatus : null,
     build: j && typeof j.version === "string" ? j.version : null,
-  }));
+  };
+}
+
+function loadBuildProvenance(runSignal) {
+  return fetchBuildMetaOnce(runSignal).then(provenanceFromMeta);
 }
 
 function stampBuild() {
@@ -123,6 +137,7 @@ function mountSmokePanel() {
   let client = null;
   let running = false;
   let seq = 0;
+  let activeRunController = null;
   let lastReport = null;
   let status = "IDLE";
 
@@ -163,29 +178,90 @@ function mountSmokePanel() {
     prog.value = rep && rep.sampleCount ? (rep.completedSamples || 0) / rep.sampleCount : 0;
     syncAttrs();
   }
-  function runRecipe(recipe) {
+  function runRecipe(recipe, runOpts = {}) {
+    if (activeRunController && !activeRunController.signal.aborted) {
+      activeRunController.abort();
+    }
     const my = ++seq;
-    const c = ensureClient();
+    const startedAt = new Date().toISOString();
+    const recipeSnapshot = JSON.parse(JSON.stringify(recipe));
+    // B16: Create a run-specific AbortController synchronously before
+    // provenance fetch, Worker creation, or dispatch.
+    const runController = new AbortController();
+    activeRunController = runController;
+    const externalSignal = runOpts && runOpts.signal ? runOpts.signal : null;
+    let detachExternal = null;
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        runController.abort();
+      } else {
+        const onExtAbort = () => runController.abort();
+        externalSignal.addEventListener("abort", onExtAbort, { once: true });
+        detachExternal = () => externalSignal.removeEventListener("abort", onExtAbort);
+      }
+    }
+    const cleanup = () => {
+      if (detachExternal) {
+        const d = detachExternal;
+        detachExternal = null;
+        try { d(); } catch (_) { /* ignore */ }
+      }
+      if (activeRunController === runController) activeRunController = null;
+    };
+
     lastReport = null;
     hashEl.textContent = "-";
     jsonBtn.disabled = true;
     csvBtn.disabled = true;
     detail.textContent = "";
     prog.value = 0;
+
+    if (runController.signal.aborted) {
+      setRunning(false);
+      return buildSyntheticIncompleteReport(recipeSnapshot, {
+        startedAt,
+        executionMode: "worker",
+        runtimeProvenance: cachedBuildMeta ? provenanceFromMeta(cachedBuildMeta) : undefined,
+        incompleteReason: "cancelled",
+        warning: "run cancelled before dispatch",
+      }).then((rep) => {
+        cleanup();
+        if (my === seq) showReport(rep);
+        return rep;
+      }, (err) => {
+        cleanup();
+        throw err;
+      });
+    }
+
+    const c = ensureClient();
     setRunning(true);
     setStatus("RUNNING");
-    return loadBuildProvenance().then((runtimeProvenance) => {
+    return loadBuildProvenance(runController.signal).then((runtimeProvenance) => {
       if (my !== seq) return null;
-      return c.run(recipe, {
+      if (runController.signal.aborted) {
+        return buildSyntheticIncompleteReport(recipeSnapshot, {
+          startedAt,
+          executionMode: "worker",
+          runtimeProvenance,
+          incompleteReason: "cancelled",
+          warning: "run cancelled during provenance loading",
+        });
+      }
+      return c.run(recipeSnapshot, {
+        signal: runController.signal,
+        startedAt,
         runtimeProvenance,
-        onProgress: (p) => { if (my === seq && running && p && typeof p.fraction === "number") prog.value = p.fraction; },
+        onProgress: (p) => { if (my === seq && running && !runController.signal.aborted && p && typeof p.fraction === "number") prog.value = p.fraction; },
       });
     }).then((rep) => {
+      cleanup();
       if (my !== seq) return rep;
       setRunning(false);
-      showReport(rep);
+      if (rep) showReport(rep);
       return rep;
     }, (err) => {
+      cleanup();
       if (my !== seq) throw err;
       setRunning(false);
       lastReport = null;
@@ -195,8 +271,14 @@ function mountSmokePanel() {
     });
   }
   function cancelRun() {
-    if (!running || !client) return false;
-    return client.cancel();
+    if (!running && !activeRunController) return false;
+    let cancelled = false;
+    if (activeRunController && !activeRunController.signal.aborted) {
+      activeRunController.abort();
+      cancelled = true;
+    }
+    if (client && client.cancel()) cancelled = true;
+    return cancelled;
   }
 
   runBtn.addEventListener("click", () => { runRecipe(createDefaultRecipe(SMOKE_EXPERIMENT.id)).catch(() => {}); });
@@ -211,6 +293,10 @@ function mountSmokePanel() {
   function teardown() {
     seq++;
     running = false;
+    if (activeRunController && !activeRunController.signal.aborted) {
+      activeRunController.abort();
+    }
+    activeRunController = null;
     if (client) {
       try { client.dispose(); } catch (_) { /* ignore */ }
     }
@@ -227,7 +313,10 @@ function mountSmokePanel() {
       if (!lastReport) return null;
       return format === "csv" ? exportReportCsv(lastReport) : exportReportJson(lastReport);
     },
-    runSmoke: (o) => runRecipe(o && o.recipe ? JSON.parse(JSON.stringify(o.recipe)) : createDefaultRecipe(SMOKE_EXPERIMENT.id)),
+    runSmoke: (o) => runRecipe(
+      o && o.recipe ? JSON.parse(JSON.stringify(o.recipe)) : createDefaultRecipe(SMOKE_EXPERIMENT.id),
+      o && o.signal ? { signal: o.signal } : {},
+    ),
     cancel: () => cancelRun(),
     teardown,
     researchCount: () => listResearchExperiments().length,

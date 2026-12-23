@@ -1,5 +1,5 @@
 /* Browser ES module Web Worker entrypoint and main-thread client for
- * experiment runs (Packet P1b + H2).
+ * experiment runs (Packet P1b + H2 + H5).
  *
  * Worker side (only active inside a WorkerGlobalScope):
  *   in:  { type: "run", runId, recipe, options }
@@ -8,32 +8,55 @@
  *        { type: "result", runId, report }
  *        { type: "error", runId, message, errors? }
  *
- * Client side: createExperimentWorkerClient() wraps a module Worker with a
- * monotonically increasing runId generation guard (messages from any runId
- * other than the active one are ignored), independent settle-once completion
- * records per run, clean superseded inline run settlement, AbortSignal
- * cleanup regardless of generation, guarded postMessage(), and explicit Worker
- * termination on cancel / dispose so no worker leaks.
+ * Client side: createExperimentWorkerClient() wraps a module Worker with:
+ * - worker identity + monotonically increasing runId generation guards
+ * - pre-aborted external signal rejection/settlement before Worker dispatch
+ * - supervisory Worker timeout outside the Worker (maxWallMs + grace)
+ * - independent settle-once completion records per run with AbortSignal cleanup
+ * - original startedAt, deep recipe snapshot, and provenance preserved on
+ *   synthetic cancelled / timed-out INCOMPLETE reports
  * Pure ES module. Bare relative imports only. Plain ASCII.
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
 
 import { runExperiment } from "./runner.js";
+import { getExperimentById } from "./registry.js";
 import { computeDeterministicResultHash } from "./provenance.js";
 
-/* INCOMPLETE report for a run whose worker was terminated by cancel(). The
- * terminated worker cannot return its partial samples, so the report carries
- * zero samples and an explanatory warning while preserving the run's
- * authoritative provenance fields; resultHash is recomputed.
+export const DEFAULT_WORKER_TIMEOUT_GRACE_MS = 500;
+
+function abortedSignalStatic() {
+  const c = new AbortController();
+  c.abort();
+  return c.signal;
+}
+
+function safeCloneRecipe(recipe) {
+  try {
+    return JSON.parse(JSON.stringify(recipe));
+  } catch (_) {
+    return recipe;
+  }
+}
+
+/* Build a schema-valid, integrity-valid synthetic INCOMPLETE report when a run
+ * is cancelled before dispatch, cancelled by terminating the Worker, or halted
+ * by the supervisory Worker timeout. Preserves original startedAt, recipe
+ * snapshot, accumulated provenance, and distinct incompleteReason.
  */
-async function buildCancelledReport(recipe, provenanceOpts = {}) {
+export async function buildSyntheticIncompleteReport(recipe, opts = {}) {
+  const reason = opts.incompleteReason || "cancelled";
+  const warningText = opts.warning || (reason === "timeout"
+    ? "worker supervisory timeout exceeded; worker terminated"
+    : "run cancelled; worker terminated");
   const rep = await runExperiment(recipe, {
     signal: abortedSignalStatic(),
+    startedAt: opts.startedAt,
     throwOnInvalidRecipe: false,
-    executionMode: provenanceOpts.executionMode || "worker",
-    runtimeProvenance: provenanceOpts.runtimeProvenance,
-    annotations: provenanceOpts.annotations,
-    manifest: provenanceOpts.manifest,
+    executionMode: opts.executionMode || "worker",
+    runtimeProvenance: opts.runtimeProvenance,
+    annotations: opts.annotations,
+    manifest: opts.manifest,
   });
   if (rep && rep.ok === false) {
     const e = new Error("invalid experiment recipe");
@@ -46,16 +69,14 @@ async function buildCancelledReport(recipe, provenanceOpts = {}) {
     rep.completedSamples = 0;
     rep.summary = {};
   }
-  rep.warnings = (rep.warnings || []).concat(["run cancelled; worker terminated"]);
-  if (rep.manifest) rep.manifest.cancelled = true;
+  rep.warnings = (rep.warnings || []).concat([warningText]);
+  if (rep.manifest) {
+    if (opts.startedAt) rep.manifest.startedAt = opts.startedAt;
+    rep.manifest.incompleteReason = rep.status === "INCOMPLETE" ? reason : null;
+    rep.manifest.cancelled = rep.status === "INCOMPLETE" && reason === "cancelled";
+  }
   rep.resultHash = computeDeterministicResultHash(rep);
   return rep;
-}
-
-function abortedSignalStatic() {
-  const c = new AbortController();
-  c.abort();
-  return c.signal;
 }
 
 const IN_WORKER = typeof WorkerGlobalScope !== "undefined" &&
@@ -112,19 +133,37 @@ export function isWorkerScope() {
   return IN_WORKER;
 }
 
-function extractProvenanceOptions(runOptions, mode) {
+function extractProvenanceOptions(runOptions, mode, startedAt) {
   const opts = runOptions && typeof runOptions === "object" ? runOptions : {};
-  const out = { executionMode: mode };
+  const out = { executionMode: mode, startedAt };
   if (opts.runtimeProvenance !== undefined) out.runtimeProvenance = opts.runtimeProvenance;
   if (opts.annotations !== undefined) out.annotations = opts.annotations;
   if (opts.manifest !== undefined) out.manifest = opts.manifest;
   return out;
 }
 
+function resolveSupervisoryTimeoutMs(recipe, runOptions, clientOptions) {
+  if (runOptions && typeof runOptions.workerTimeoutMs === "number" && Number.isFinite(runOptions.workerTimeoutMs) && runOptions.workerTimeoutMs > 0) {
+    return runOptions.workerTimeoutMs;
+  }
+  const graceMs = clientOptions && typeof clientOptions.workerTimeoutGraceMs === "number" && Number.isFinite(clientOptions.workerTimeoutGraceMs) && clientOptions.workerTimeoutGraceMs >= 0
+    ? clientOptions.workerTimeoutGraceMs
+    : DEFAULT_WORKER_TIMEOUT_GRACE_MS;
+  const rBudget = recipe && recipe.budget && typeof recipe.budget.maxWallMs === "number" && Number.isFinite(recipe.budget.maxWallMs) && recipe.budget.maxWallMs > 0
+    ? recipe.budget.maxWallMs
+    : null;
+  const exp = recipe && typeof recipe.experimentId === "string" ? getExperimentById(recipe.experimentId) : null;
+  const expWall = exp && exp.defaultBudget && typeof exp.defaultBudget.maxWallMs === "number" ? exp.defaultBudget.maxWallMs : null;
+  const baseWall = rBudget !== null ? rBudget : expWall;
+  if (baseWall === null) return null;
+  return baseWall + graceMs;
+}
+
 /* Create a client. Options:
- *   workerUrl       URL of this module (default: ./worker.js next to this file)
- *   fallbackInline  run inline when Worker cannot be constructed (default true)
- *   workerFactory   optional () => Worker-like object (tests / custom loaders)
+ *   workerUrl             URL of this module (default: ./worker.js next to this file)
+ *   fallbackInline        run inline when Worker cannot be constructed (default true)
+ *   workerFactory         optional () => Worker-like object (tests / custom loaders)
+ *   workerTimeoutGraceMs  grace added to maxWallMs for supervisory Worker timeout (default 500)
  */
 export function createExperimentWorkerClient(options = {}) {
   const fallbackInline = options.fallbackInline !== false;
@@ -137,33 +176,45 @@ export function createExperimentWorkerClient(options = {}) {
 
   function terminateWorker() {
     if (worker) {
-      try { worker.terminate(); } catch (_) { /* ignore */ }
+      const w = worker;
       worker = null;
+      try { w.onmessage = null; w.onerror = null; } catch (_) { /* ignore */ }
+      try { w.terminate(); } catch (_) { /* ignore */ }
     }
   }
 
   /* Create an independent completion record settled at most once. Always
-   * cleans up its abort listener regardless of whether it is still the active
-   * generation, and clears active only if it owns active.
+   * cleans up its abort listener and supervisory timer regardless of whether
+   * it is still the active generation, and clears active only if it owns active.
    */
-  function createRunRecord(runId, resolve, reject, mode, recipe, runOptions) {
+  function createRunRecord(runId, resolve, reject, mode, recipeSnapshot, runOptions, startedAt, boundWorker) {
     const rec = {
       runId,
       mode,
-      recipe,
-      provenanceOpts: extractProvenanceOptions(runOptions, mode),
+      worker: boundWorker,
+      recipe: recipeSnapshot,
+      startedAt,
+      provenanceOpts: extractProvenanceOptions(runOptions, mode, startedAt),
       onProgress: typeof runOptions.onProgress === "function" ? runOptions.onProgress : null,
       detachAbort: null,
+      supervisoryTimer: null,
       inlineController: null,
       settled: false,
-      settle(kind, value) {
-        if (rec.settled) return;
-        rec.settled = true;
+      clearTimersAndListeners() {
+        if (rec.supervisoryTimer !== null) {
+          clearTimeout(rec.supervisoryTimer);
+          rec.supervisoryTimer = null;
+        }
         if (rec.detachAbort) {
           const detach = rec.detachAbort;
           rec.detachAbort = null;
           try { detach(); } catch (_) { /* ignore */ }
         }
+      },
+      settle(kind, value) {
+        if (rec.settled) return;
+        rec.settled = true;
+        rec.clearTimersAndListeners();
         if (active === rec) active = null;
         if (kind === "resolve") resolve(value);
         else reject(value);
@@ -172,9 +223,13 @@ export function createExperimentWorkerClient(options = {}) {
     return rec;
   }
 
-  function handleMessage(data) {
+  function handleMessage(sourceWorker, data) {
     if (!data || typeof data !== "object") return;
-    if (!active || data.runId !== active.runId) {
+    if (sourceWorker !== null && sourceWorker !== worker) {
+      staleMessages++;
+      return;
+    }
+    if (!active || (sourceWorker !== null && active.worker !== sourceWorker) || data.runId !== active.runId) {
       staleMessages++;
       return;
     }
@@ -198,19 +253,22 @@ export function createExperimentWorkerClient(options = {}) {
 
   function ensureWorker() {
     if (worker) return worker;
+    let w = null;
     if (typeof options.workerFactory === "function") {
-      worker = options.workerFactory();
+      w = options.workerFactory();
     } else if (typeof Worker !== "undefined") {
       try {
-        worker = new Worker(workerUrl, { type: "module" });
+        w = new Worker(workerUrl, { type: "module" });
       } catch (_) {
-        worker = null;
+        w = null;
       }
     }
-    if (worker) {
-      worker.onmessage = (ev) => handleMessage(ev && ev.data);
-      worker.onerror = (ev) => {
-        if (active && active.mode === "worker") {
+    if (w) {
+      worker = w;
+      w.onmessage = (ev) => handleMessage(w, ev && ev.data);
+      w.onerror = (ev) => {
+        if (w !== worker) return;
+        if (active && active.mode === "worker" && active.worker === w) {
           active.settle("reject", new Error("experiment worker failed: " + String((ev && ev.message) || "unknown")));
         }
         terminateWorker();
@@ -219,31 +277,35 @@ export function createExperimentWorkerClient(options = {}) {
     return worker;
   }
 
+  function haltWorkerRecord(rec, reason, warning) {
+    if (!rec || rec.settled) return false;
+    rec.clearTimersAndListeners();
+    if (rec.worker && rec.worker === worker) {
+      try { worker.postMessage({ type: "cancel", runId: rec.runId }); } catch (_) { /* ignore */ }
+      terminateWorker();
+    }
+    if (active === rec) active = null;
+    const synthOpts = Object.assign({}, rec.provenanceOpts, {
+      incompleteReason: reason,
+      warning,
+    });
+    buildSyntheticIncompleteReport(rec.recipe, synthOpts).then(
+      (rep) => rec.settle("resolve", rep),
+      (err) => rec.settle("reject", err),
+    );
+    return true;
+  }
+
   /* Cancel a specific run record. In worker mode the worker is terminated and
    * the record settles with a provenance-preserving INCOMPLETE report. In
    * inline mode the record's AbortController is aborted and active is detached
-   * if it matches, letting the inline runExperiment() Promise settle the
-   * record cleanly without hanging.
+   * if it matches, letting the inline runExperiment() Promise settle cleanly.
    */
   function cancelRecord(rec) {
     if (!rec || rec.settled) return false;
     if (rec.mode === "worker") {
-      try { worker && worker.postMessage({ type: "cancel", runId: rec.runId }); } catch (_) { /* ignore */ }
-      terminateWorker();
-      if (active === rec) active = null;
-      if (rec.detachAbort) {
-        const detach = rec.detachAbort;
-        rec.detachAbort = null;
-        try { detach(); } catch (_) { /* ignore */ }
-      }
-      buildCancelledReport(rec.recipe, rec.provenanceOpts).then(
-        (rep) => rec.settle("resolve", rep),
-        (err) => rec.settle("reject", err),
-      );
-      return true;
+      return haltWorkerRecord(rec, "cancelled", "run cancelled; worker terminated");
     }
-    // Inline mode: detach active so a superseding run can take over while
-    // letting this record's own runExperiment() Promise settle it cleanly.
     if (active === rec) active = null;
     if (rec.inlineController && !rec.inlineController.signal.aborted) {
       rec.inlineController.abort();
@@ -255,26 +317,43 @@ export function createExperimentWorkerClient(options = {}) {
     if (disposed) return Promise.reject(new Error("experiment worker client is disposed"));
     if (active) cancelRecord(active);
     const runId = ++nextRunId;
+    const startedAt = typeof runOptions.startedAt === "string" ? runOptions.startedAt : new Date().toISOString();
+    const recipeSnapshot = safeCloneRecipe(recipe);
+
+    // B16: Settle pre-aborted external signals cleanly BEFORE constructing or
+    // dispatching to a Worker so no Worker is created or messaged.
+    const sig = runOptions.signal || null;
+    if (sig && sig.aborted) {
+      const mode = typeof options.workerFactory === "function" || typeof Worker !== "undefined" ? "worker" : "inline";
+      const provOpts = Object.assign({}, extractProvenanceOptions(runOptions, mode, startedAt), {
+        incompleteReason: "cancelled",
+        warning: "run cancelled before dispatch",
+      });
+      return buildSyntheticIncompleteReport(recipeSnapshot, provOpts);
+    }
+
     return new Promise((resolve, reject) => {
       const w = ensureWorker();
       const mode = w ? "worker" : "inline";
-      const rec = createRunRecord(runId, resolve, reject, mode, recipe, runOptions);
+      const rec = createRunRecord(runId, resolve, reject, mode, recipeSnapshot, runOptions, startedAt, w);
       active = rec;
 
-      const sig = runOptions.signal || null;
       if (sig) {
-        if (sig.aborted) {
-          // Defer so the Promise is returned before cancellation settles.
-          setTimeout(() => { if (!rec.settled) cancelRecord(rec); }, 0);
-        } else {
-          const onAbort = () => { if (!rec.settled) cancelRecord(rec); };
-          sig.addEventListener("abort", onAbort, { once: true });
-          rec.detachAbort = () => sig.removeEventListener("abort", onAbort);
-        }
+        const onAbort = () => { if (!rec.settled) cancelRecord(rec); };
+        sig.addEventListener("abort", onAbort, { once: true });
+        rec.detachAbort = () => sig.removeEventListener("abort", onAbort);
       }
 
       if (w) {
-        const fwd = { executionMode: "worker" };
+        const supervisoryMs = resolveSupervisoryTimeoutMs(recipeSnapshot, runOptions, options);
+        if (supervisoryMs !== null) {
+          rec.supervisoryTimer = setTimeout(() => {
+            if (!rec.settled) {
+              haltWorkerRecord(rec, "timeout", "worker supervisory timeout (" + supervisoryMs + " ms) exceeded; worker terminated");
+            }
+          }, supervisoryMs);
+        }
+        const fwd = { executionMode: "worker", startedAt };
         if (runOptions.chunkSize !== undefined) fwd.chunkSize = runOptions.chunkSize;
         if (runOptions.sliceBudgetMs !== undefined) fwd.sliceBudgetMs = runOptions.sliceBudgetMs;
         if (runOptions.maxEstimatedMemoryBytes !== undefined) fwd.maxEstimatedMemoryBytes = runOptions.maxEstimatedMemoryBytes;
@@ -283,7 +362,7 @@ export function createExperimentWorkerClient(options = {}) {
         if (runOptions.annotations !== undefined) fwd.annotations = runOptions.annotations;
         if (runOptions.manifest !== undefined) fwd.manifest = runOptions.manifest;
         try {
-          w.postMessage({ type: "run", runId, recipe, options: fwd });
+          w.postMessage({ type: "run", runId, recipe: recipeSnapshot, options: fwd });
         } catch (err) {
           rec.settle("reject", err);
         }
@@ -299,12 +378,13 @@ export function createExperimentWorkerClient(options = {}) {
       rec.inlineController = controller;
       const inlineOpts = Object.assign({}, runOptions, {
         executionMode: "inline",
+        startedAt,
         signal: controller.signal,
         onProgress: rec.onProgress
           ? (p) => { if (active === rec && !rec.settled) rec.onProgress(p); }
           : undefined,
       });
-      runExperiment(recipe, inlineOpts).then(
+      runExperiment(recipeSnapshot, inlineOpts).then(
         (report) => rec.settle("resolve", report),
         (err) => rec.settle("reject", err),
       );
@@ -335,7 +415,8 @@ export function createExperimentWorkerClient(options = {}) {
     get hasWorker() { return worker !== null; },
     get staleMessageCount() { return staleMessages; },
     get disposed() { return disposed; },
-    // Exposed for tests: deliver a message as if it came from the worker.
-    _deliverForTest: handleMessage,
+    // Exposed for tests: deliver a message as if it came from the active worker.
+    _deliverForTest: (data) => handleMessage(null, data),
+    _deliverFromWorkerForTest: (w, data) => handleMessage(w, data),
   };
 }

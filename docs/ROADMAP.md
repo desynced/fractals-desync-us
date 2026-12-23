@@ -1,12 +1,12 @@
 # Public Research Roadmap: v1.4 to v2.0
 
-Concise public summary of the research roadmap for fractals.desync.us. It separates what is shipped, what is in progress, and what is planned. Roadmap items are targets, not commitments or completed results.
+Concise public summary of the research roadmap for fractals.desync.us. It separates what is shipped and verified, what is implemented and verified on the development branch (not yet merged or deployed), and what is planned (not yet implemented). Roadmap items are targets, not commitments or completed results.
 
 Companion documents: [ARCHITECTURE.md](ARCHITECTURE.md), [VERIFICATION.md](VERIFICATION.md), [EXPERIMENTS.md](EXPERIMENTS.md), and [EXPERIMENT-METHODS.md](EXPERIMENT-METHODS.md).
 
 All text is plain ASCII.
 
-## 1. Shipped: v1.3.1
+## 1. Shipped and verified: v1.3.1
 
 - Live at https://fractals.desync.us: 14 interactive WebGL2 instruments across geometry, dynamics, post-quantum lattices, coding, isogenies, and multivariate trapdoors, with `/verify`, `/benchmarks`, `/labs`, `/teach`, and classroom materials.
 - Released 2026-12-22 from commit `ba2ec9b`. See [../CHANGELOG.md](../CHANGELOG.md).
@@ -14,16 +14,15 @@ All text is plain ASCII.
 - Version DOI: `10.5281/zenodo.25551215` (recorded in `work/release-dois.json` with the archived commit).
 - Citation metadata: [../CITATION.cff](../CITATION.cff).
 
-## 2. In progress: v1.4.0 experimental mathematics and research instrumentation
+## 2. Implemented on branch (not yet merged or deployed): v1.4.0 Packet P1
 
 v1.4.0 is developed on the `v1.4-instrumentation` branch (Draft PR #37). It is not merged, released, or deployed.
 
-- Shared instrumentation engine: experiment registry, strict recipe and report schema, deterministic PRNG, canonical hashing and provenance, descriptive statistics, headless runner, Worker client, JSON / CSV / LaTeX exports, additive CLI `experiments` / `experiment` subcommands, a collapsible `[ experiment ]` viewer drawer, and a directly routable `/research` scaffold.
-- Hardening (Packet P1-Hardening): report integrity verification, versioned scientific hash payload, prototype-safe normalization, budget ceilings, workload preflight, time-bounded slicing, settle-once worker runs, per-entry default recipes, authoritative provenance, structured clock resolution, and commit-bound version DOI.
+- Implemented and verified on branch (Packet P1 + P1-Hardening + P1-Hardening-2): experiment registry with registry-owned verifier contracts (`verifySample`, `verifySummary`, `sweepSchema`, `parameterSchema`, `metricSchema`), strict recipe/report schema with Float64 vs discrete integer separation, deterministic PRNG, canonical hashing and provenance (`incompleteReason`, `provenanceTrust`), overflow-safe/underflow-aware descriptive statistics, headless runner with full-lifecycle deadline enforcement and fail-closed workload preflight, Worker client with identity/generation guards and supervisory timeout, JSON / CSV / LaTeX exports, additive CLI `experiments` / `experiment` subcommands, collapsible `[ experiment ]` viewer drawer, and directly routable `/research` scaffold.
 - The only executable experiment is the engine fixture `EXP-00-SMOKE`, which verifies the engine and is never a research result.
 - The 14 research experiments `EXP-01-001` .. `EXP-14-001` are registered as `NOT_IMPLEMENTED`. Running any of them returns `NOT_IMPLEMENTED` with zero samples. None has results or a baseline dataset yet.
 
-Planned packets (Section 1.2 of the v1.4.0 implementation plan, matching `extensions.plannedPacket` in `site/fractals/experiments/registry.js`):
+Planned (not yet implemented) v1.4.0 packets (Section 1.2 of the v1.4.0 implementation plan, matching `extensions.plannedPacket` in `site/fractals/experiments/registry.js`):
 
 | Packet | Planned experiments |
 |---|---|

@@ -540,5 +540,42 @@ console.log("PASS test_benchmarks.mjs: presets, P50/P95/P99, timer query telemet
   assert.equal(formatFrameMsUi(0.00005, 0.00001, 0.00005), "<0.0001");
   assert.equal(formatFrameMsLatex(0.00005, 0.00001, 0.00005), "\\textless{}0.0001");
 
+  // B11 H5: An assumed 0.005 ms suite floor combined via Math.min() with a 0.10 ms
+  // row duration must preserve separate suite/row fields and NEVER be labeled MEASURED.
+  const b11SuiteRep = await runBenchmarkSuite({
+    preset: "quick",
+    entryIds: ["03"],
+    observedFrameSamples: [0, 0],
+    probeClock: false,
+    gpuRunner: (recipe) => ({
+      gpuReady: true,
+      supported: true,
+      backend: "webgl2-test",
+      shaderCompileMs: 1.0,
+      timeToFirstFrameMs: 2.0,
+      sampleCount: 10,
+      renderedPixels: 16384,
+      numericallySampledPixels: 256,
+      channelsVerified: 1,
+      cpuSubmissionStats: computeTimingStats([0.10, 0.12, 0.15]),
+      gpuExecutionStats: computeTimingStats([0.05, 0.06]),
+      endToEndFrameStats: computeTimingStats([0.10, 0.12, 0.15]),
+      validTimerQueries: 10,
+      disjointQueries: 0,
+      unavailableQueries: 0,
+      maxResidual: recipe.tolResidual * 0.1,
+      nanInfCount: 0,
+    }),
+  });
+  const b11Row = b11SuiteRep.results[0];
+  assert.equal(b11Row.suiteResolutionEstimateMs, 0.005, "suiteResolutionEstimateMs preserves assumed 0.005 ms floor");
+  assert.equal(b11Row.suiteResolutionStatus, "ASSUMED_FALLBACK", "suiteResolutionStatus is ASSUMED_FALLBACK");
+  assert.equal(b11Row.observedMinimumPositiveDurationMs, 0.10, "observedMinimumPositiveDurationMs preserves 0.10 ms row min");
+  assert.equal(b11Row.effectiveCensoringThresholdMs, 0.005, "effectiveCensoringThresholdMs is 0.005 ms");
+  assert.equal(b11Row.effectiveThresholdSource, "ASSUMED_FALLBACK", "assumed 0.005 ms floor is NEVER labeled MEASURED");
+  assert.notEqual(b11Row.clockResolutionSource, "MEASURED", "clockResolutionSource must not claim MEASURED");
+  assert.notEqual(b11Row.frameClockResolution.source, "MEASURED", "frameClockResolution.source must not claim MEASURED");
+  assert.notEqual(b11Row.frameClockTimingQuality.resolutionSource, "MEASURED", "frameClockTimingQuality.resolutionSource must not claim MEASURED");
+
   console.log("PASS B11 structured frame clock resolution, discarded observations & sub-0.005 ms formatting verified");
 }

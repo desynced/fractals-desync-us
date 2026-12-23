@@ -695,5 +695,143 @@ console.log("H3a acceptance 13 CLI provenance: ok");
 }
 console.log("H4 B03/B04 sweep indexer & fail-closed preflight: ok");
 
+// ======================================================== Pass H5 B16 & B17
+{
+  // B16: pre-aborted external AbortSignal settles BEFORE Worker creation or dispatch
+  let workerCreated = 0;
+  let postCount = 0;
+  const preClient = createExperimentWorkerClient({
+    workerFactory: () => {
+      workerCreated++;
+      return { postMessage() { postCount++; }, terminate() {} };
+    },
+  });
+  const preAc = new AbortController();
+  preAc.abort();
+  const preStarted = "2026-12-23T08:00:00.000Z";
+  const preRep = await preClient.run(getDefaultSmokeRecipe(), {
+    signal: preAc.signal,
+    startedAt: preStarted,
+    runtimeProvenance: { commit: "b".repeat(40), dirty: false },
+  });
+  eq(workerCreated, 0, "H5 B16 pre-aborted signal never constructs Worker");
+  eq(postCount, 0, "H5 B16 pre-aborted signal never dispatches postMessage");
+  eq(preRep.status, "INCOMPLETE", "H5 B16 pre-aborted signal settles INCOMPLETE");
+  eq(preRep.manifest.incompleteReason, "cancelled", "H5 B16 pre-aborted incompleteReason cancelled");
+  eq(preRep.manifest.cancelled, true, "H5 B16 pre-aborted cancelled true");
+  eq(preRep.manifest.startedAt, preStarted, "H5 B16 pre-aborted preserves original startedAt");
+  eq(preRep.manifest.commit, "b".repeat(40), "H5 B16 pre-aborted preserves provenance commit");
+  ok(verifyExperimentReportIntegrity(preRep).ok, "H5 B16 pre-aborted synthetic report passes integrity");
+  preClient.dispose();
+
+  // B16: worker identity + generation guard ignores messages from foreign/stale worker
+  let mockW = null;
+  const idClient = createExperimentWorkerClient({
+    workerFactory: () => {
+      mockW = { postMessage() {}, terminate() {} };
+      return mockW;
+    },
+  });
+  const pId = idClient.run(getDefaultSmokeRecipe(), { workerTimeoutMs: 5000 });
+  const foreignWorker = { postMessage() {}, terminate() {} };
+  idClient._deliverFromWorkerForTest(foreignWorker, { type: "result", runId: idClient.activeRunId, report: { status: "PASS" } });
+  ok(idClient.staleMessageCount >= 1, "H5 B16 foreign worker message ignored and counted as stale");
+  ok(idClient.activeRunId !== null, "H5 B16 run remains active after foreign worker message");
+  idClient.cancel();
+  const idRep = await pId;
+  eq(idRep.status, "INCOMPLETE", "H5 B16 cancelled run settles INCOMPLETE");
+  idClient.dispose();
+
+  // B17: Deterministic injected-clock tests covering deadline exceeded at all 5 points:
+  //   (a) before first sample
+  //   (b) during sampling
+  //   (c) after last sample
+  //   (d) during finalization (after summarization)
+  //   (e) before publication (after initial hash/manifest)
+  const makeWallRecipe = (maxWallMs) => {
+    const r = getDefaultSmokeRecipe();
+    r.sweep = [{ name: "x", values: [0, 0.5, 1] }];
+    r.replicates = 2; // 6 samples total, single chunk
+    r.budget = { maxWallMs };
+    return r;
+  };
+  const makeSeqClock = (times) => {
+    let i = 0;
+    return () => {
+      const v = i < times.length ? times[i] : times[times.length - 1];
+      i++;
+      return v;
+    };
+  };
+
+  // (a) before first sample: call 0 = t0 (0), call 1 = phase (a) check (100 >= 50)
+  const repA = await runExperiment(makeWallRecipe(50), { nowMs: makeSeqClock([0, 100, 100]) });
+  eq(repA.status, "INCOMPLETE", "H5 B17(a) before first sample -> INCOMPLETE");
+  eq(repA.completedSamples, 0, "H5 B17(a) 0 samples completed");
+  eq(repA.manifest.incompleteReason, "timeout", "H5 B17(a) incompleteReason timeout");
+  eq(repA.manifest.cancelled, false, "H5 B17(a) timeout not conflated with cancelled");
+  ok(verifyExperimentReportIntegrity(repA).ok, "H5 B17(a) report passes integrity");
+
+  // (b) during sampling: call 0 = t0 (0), call 1 = phase (a) (1), call 2 = sliceStart (2),
+  //     call 3 = sample 1 check (3), call 4 = sample 2 check (100 > 50)
+  const repB = await runExperiment(makeWallRecipe(50), { nowMs: makeSeqClock([0, 1, 2, 3, 100, 100]) });
+  eq(repB.status, "INCOMPLETE", "H5 B17(b) during sampling -> INCOMPLETE");
+  ok(repB.completedSamples > 0 && repB.completedSamples < 6, "H5 B17(b) partial samples: " + repB.completedSamples);
+  eq(repB.manifest.incompleteReason, "timeout", "H5 B17(b) incompleteReason timeout");
+  eq(repB.manifest.cancelled, false, "H5 B17(b) cancelled false");
+  ok(verifyExperimentReportIntegrity(repB).ok, "H5 B17(b) report passes integrity");
+
+  // (c) after last sample: 6 samples in 1 slice -> calls:
+  //     0:t0, 1:phase(a), 2:sliceStart, 3..7:in-loop checks (5 checks for inSlice=1..5), 8:phase(c) (100 > 50)
+  const repC = await runExperiment(makeWallRecipe(50), { nowMs: makeSeqClock([0, 1, 2, 3, 4, 5, 6, 7, 100, 100]) });
+  eq(repC.status, "INCOMPLETE", "H5 B17(c) after last sample -> INCOMPLETE");
+  eq(repC.completedSamples, 6, "H5 B17(c) all 6 samples computed but deadline missed after last sample");
+  eq(repC.manifest.incompleteReason, "timeout", "H5 B17(c) incompleteReason timeout");
+  eq(repC.manifest.cancelled, false, "H5 B17(c) cancelled false");
+  ok(verifyExperimentReportIntegrity(repC).ok, "H5 B17(c) report passes integrity");
+
+  // (d) during finalization (after summarization): call 8 = phase(c) (8 <= 50), call 9 = phase(d) (100 > 50)
+  const repD = await runExperiment(makeWallRecipe(50), { nowMs: makeSeqClock([0, 1, 2, 3, 4, 5, 6, 7, 8, 100, 100]) });
+  eq(repD.status, "INCOMPLETE", "H5 B17(d) during finalization -> INCOMPLETE");
+  eq(repD.completedSamples, 6, "H5 B17(d) all 6 samples computed, timed out during finalization");
+  ok(repD.warnings.some((w) => w.includes("during finalization")), "H5 B17(d) warning notes finalization timeout");
+  eq(repD.manifest.incompleteReason, "timeout", "H5 B17(d) incompleteReason timeout");
+  eq(repD.manifest.cancelled, false, "H5 B17(d) cancelled false");
+  ok(verifyExperimentReportIntegrity(repD).ok, "H5 B17(d) report passes integrity");
+
+  // (e) before publication: call 9 = phase(d) (9 <= 50), call 10 = finalize elapsedMs (10), call 11 = pre-publish check (100 > 50)
+  const repE = await runExperiment(makeWallRecipe(50), { nowMs: makeSeqClock([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 100, 100]) });
+  eq(repE.status, "INCOMPLETE", "H5 B17(e) before publication -> downgraded from PASS to INCOMPLETE");
+  eq(repE.completedSamples, 6, "H5 B17(e) all 6 samples computed, downgraded before publication");
+  ok(repE.warnings.some((w) => w.includes("before publication")), "H5 B17(e) warning notes pre-publication timeout");
+  eq(repE.manifest.incompleteReason, "timeout", "H5 B17(e) incompleteReason timeout");
+  eq(repE.manifest.cancelled, false, "H5 B17(e) cancelled false");
+  ok(verifyExperimentReportIntegrity(repE).ok, "H5 B17(e) downgraded report rehashed and passes integrity");
+
+  // B17: Supervisory Worker timeout outside the Worker terminates hung Worker cleanly
+  let terminatedHung = false;
+  const supClient = createExperimentWorkerClient({
+    workerFactory: () => ({
+      postMessage() { /* simulate hung worker that never replies */ },
+      terminate() { terminatedHung = true; },
+    }),
+  });
+  const supStarted = "2026-12-23T08:05:00.000Z";
+  const supRep = await supClient.run(getDefaultSmokeRecipe(), {
+    workerTimeoutMs: 40,
+    startedAt: supStarted,
+    runtimeProvenance: { commit: "c".repeat(40), dirty: false },
+  });
+  eq(terminatedHung, true, "H5 B17 supervisory timeout terminated hung Worker");
+  eq(supRep.status, "INCOMPLETE", "H5 B17 supervisory timeout settles INCOMPLETE");
+  eq(supRep.manifest.incompleteReason, "timeout", "H5 B17 supervisory timeout incompleteReason timeout");
+  eq(supRep.manifest.cancelled, false, "H5 B17 supervisory timeout cancelled false");
+  eq(supRep.manifest.startedAt, supStarted, "H5 B17 supervisory timeout preserves original startedAt");
+  eq(supRep.manifest.commit, "c".repeat(40), "H5 B17 supervisory timeout preserves provenance");
+  ok(verifyExperimentReportIntegrity(supRep).ok, "H5 B17 supervisory timeout report passes integrity");
+  supClient.dispose();
+}
+console.log("H5 B16/B17 lifecycle, 5-phase injected clock & supervisory timeout: ok");
+
 rmSync(TMP, { recursive: true, force: true });
 console.log("test_experiment_runner: " + checks + " checks passed");

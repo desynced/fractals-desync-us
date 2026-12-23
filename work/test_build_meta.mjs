@@ -74,4 +74,26 @@ assert.equal(rel140.status, 0, "release 1.4.0 manifest dry-run failed");
 const rel140Meta = JSON.parse(rel140.stdout.trim());
 assert.equal(rel140Meta.versionDoi, null, "unarchived 1.4.0 must keep versionDoi null");
 
+// 9. Negative control (B12 H5): explicit wrong DOI at the right archived commit MUST fail
+const explicitWrongDoi = run([
+  "--stamp", "--dry-run", "--release-status", "release",
+  "--version", "1.3.1", "--version-doi", "10.5281/zenodo.99999999", "--commit", ARCHIVED_V131_COMMIT,
+]);
+assert.notEqual(explicitWrongDoi.status, 0, "explicit wrong --version-doi at matching commit must fail");
+
+// 10. Negative control (B12 H5): explicit DOI for an unarchived version MUST fail
+const explicitUnarchived = run([
+  "--stamp", "--dry-run", "--release-status", "release",
+  "--version", "1.4.0", "--version-doi", "10.5281/zenodo.25551215", "--commit", ARCHIVED_V131_COMMIT,
+]);
+assert.notEqual(explicitUnarchived.status, 0, "explicit --version-doi for unarchived version must fail");
+
+// 11. Positive control (B12 H5): explicit matching DOI at matching archived commit succeeds
+const explicitMatch = run([
+  "--stamp", "--dry-run", "--release-status", "release",
+  "--version", "1.3.1", "--version-doi", "10.5281/zenodo.25551215", "--commit", ARCHIVED_V131_COMMIT,
+]);
+assert.equal(explicitMatch.status, 0, "explicit matching --version-doi at archived commit must succeed");
+assert.equal(JSON.parse(explicitMatch.stdout.trim()).versionDoi, "10.5281/zenodo.25551215");
+
 console.log("PASS build-meta DOI manifest, commit-bound provenance & preview-vs-release checks");

@@ -44,7 +44,7 @@ All text is plain ASCII.
 | `work/test_browser_acceptance.py` | Playwright software-WebGL acceptance: live GPU differential verification (5/5 kernels), 5/5 GPU fault-injection mutations, all 182 directed navigation transitions, recipe round-trip; also runs the three suites below |
 | `work/test_deployed_acceptance.py` | Deployed-artifact gate: `/build-meta.json`, `/benchmarks`, `/verify`, commit-pinned Lean links; runs against a local server or a preview URL |
 | `work/test_webgl_lifecycle.py` | 8-step WebGL2 lifecycle stress test (Section 4) |
-| `work/test_experiment_browser.py` | Experiment UI: `/research`, drawer vs CLI `resultHash` equality, cancel to `INCOMPLETE`, exports, no worker leaks, browser provenance, and all 14 viewers' research presets returning `NOT_IMPLEMENTED` with 0 samples |
+| `work/test_experiment_browser.py` | Experiment UI: `/research`, drawer vs CLI `resultHash` equality, cancel to `INCOMPLETE`, B16 pre-aborted signal and cancel-during-provenance-fetch, exports, no worker leaks, browser provenance, all 14 viewers' research presets returning `NOT_IMPLEMENTED` with 0 samples, and portal Paper/Terminal/Slate theme-toggle clicks on `/teach`, `/labs`, `/verify`, `/benchmarks`, `/research` |
 | `work/test_seo.py` | Technical SEO checks and 0 non-ASCII bytes in `site/`, `work/`, `notebooks/`, `cli/`, `README.md`, `CITATION.cff`, and `ADDING-FRACTALS.md` (it does not scan `docs/` or root `SECURITY.md`, which are checked separately) |
 | `notebooks/verify_reference.py` | Independent Python reference (NumPy when installed, pure-Python fallback) cross-checking Entries 07, 09, 10, 11, 12, 13, and 14 without importing browser JS |
 | `notebooks/fp2_isogeny_crosscheck.py` | Independent F_p^2 cross-check for Entries 09 and 13 |
@@ -91,12 +91,12 @@ All text is plain ASCII.
 | `ASSUMED_FALLBACK` | Nothing measurable; the assumed default 0.005 ms (or a supplied fallback) is used |
 | `UNRESOLVED` | Nothing measurable and fallback disabled (`allowFallback: false`); `resolutionMs` is null |
 
-Invalid or discarded timing observations (non-finite, negative, or clock going backwards) are counted in `discardedObservations`. Timing values below the effective resolution are censored as `< timer res` in the UI and `\textless{} timer res` in LaTeX, and omitted from PGFPlots coordinates; raw values stay in JSON. A valid resolved value below 0.005 ms is shown with more decimals (or `<0.0001`) instead of being rounded to `0.00`.
+Benchmark rows preserve separate suite-level and row-level resolution fields (`suiteResolutionEstimateMs`, `suiteResolutionStatus`, `observedMinimumPositiveDurationMs`, `effectiveCensoringThresholdMs`, `effectiveThresholdSource`) so an assumed 0.005 ms suite floor selected via `Math.min()` over a larger row duration is never labeled `MEASURED`. Invalid or discarded timing observations (non-finite, negative, or clock going backwards) are counted in `discardedObservations`. Timing values below the effective resolution are censored as `< timer res` in the UI and `\textless{} timer res` in LaTeX, and omitted from PGFPlots coordinates; raw values stay in JSON. A valid resolved value below 0.005 ms is shown with more decimals (or `<0.0001`) instead of being rounded to `0.00`.
 
 ## 6. Commit-bound DOI manifest (P31, B12)
 
 - `work/release-dois.json` lists the concept DOI `10.5281/zenodo.25496500` and confirmed archived versions with their version DOI and archived commit (v1.3.0 and v1.3.1).
-- `work/stamp_build_meta.mjs` stamps `site/build-meta.json` at deploy. With `--version-doi manifest`, a version DOI is attached only for a release build whose current commit equals the manifest record's commit; on mismatch it returns null (citations fall back to the concept DOI), or fails with `--strict-doi`. Preview builds always keep `versionDoi` null.
+- `work/stamp_build_meta.mjs` stamps `site/build-meta.json` at deploy. With `--version-doi manifest`, a version DOI is attached only for a release build whose current commit equals the manifest record's commit; on mismatch it returns null (citations fall back to the concept DOI), or fails with `--strict-doi`. Explicit `--version-doi <doi>` overrides are checked against the same manifest version, DOI, and commit consistency rules. Preview builds always keep `versionDoi` null.
 - `--check` verifies the committed build-meta: placeholder commit `stamped-at-deploy`, preview builds without a version DOI, and any version DOI matching the manifest DOI with commit agreement.
 
 ## 7. Experiment engine verification
@@ -108,6 +108,8 @@ The experiment engine adds recipe validation, report integrity verification (`ve
 ```bash
 git clone https://github.com/desynced/fractals-desync-us.git
 cd fractals-desync-us
+# Pin to an exact release or review commit (detached HEAD), for example v1.3.1:
+git checkout --detach ba2ec9b6cd28ba417e722370ceaef58c1b2487c5
 
 # Tier 1: Node suites and Python reference checks
 for f in work/test_*.mjs; do node "$f"; done
@@ -132,4 +134,4 @@ node work/test_experiment_core.mjs
 node work/test_experiment_runner.mjs
 ```
 
-The repository is private, so cloning requires access. Experiment commands apply only to branches that contain `site/fractals/experiments/`.
+The repository `desynced/fractals-desync-us` is public. Reproducibility of deterministic experiment hashes is conditional on checking out the exact pinned commit (same implementation and PRNG version) for completed computations. Experiment commands apply to branches that contain `site/fractals/experiments/` (currently `v1.4-instrumentation`).

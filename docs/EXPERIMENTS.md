@@ -138,16 +138,18 @@ The legacy name `validateExperimentReport(report)` remains as a wrapper around `
 2. `resultHash` is present and matches the canonical scientific payload (`scientificHashPayload`, `hashSchemaVersion` 1).
 3. `sampleCount === sweepPointCount * replicates`, and `sweepPointCount` matches the recipe sweep.
 4. `completedSamples` equals the number of sample records (`results.length`).
-5. Every sample identity is valid: `sweepIndex`, `replicateIndex`, and `sampleIndex` are in-range integers, `sampleIndex === sweepIndex * replicates + replicateIndex`, and no `sampleIndex` is duplicated.
+5. Every sample identity is valid: `sweepIndex`, `replicateIndex`, `sampleIndex`, and `sweepIndexTuple` are validated non-bypassably (missing, `null`, non-array, wrong-length, non-integer, out-of-range, or mismatched tuples fail both structural validation and integrity verification), `sampleIndex === sweepIndex * replicates + replicateIndex`, and no `sampleIndex` is duplicated.
 6. `PASS` requires complete execution (`completedSamples === sampleCount > 0`, so a zero-sample `PASS` is rejected) and an implemented experiment (only `EXP-00-SMOKE` in this build).
-7. `NOT_IMPLEMENTED` requires zero computed samples, and no research experiment report may carry computed samples.
-8. Experiment-specific result schemas and invariants pass. For `EXP-00-SMOKE`: sample keys and shapes, finite outputs, `u` in [0, 1), 16-hex seeds, `x` matching the sweep value, kernel consistency (`y = x*x + 0.5*u`, residuals, harmonic), summary statistics recomputed from the sample records, and `PASS` only when the residual check passes.
+7. Unimplemented (`NOT_IMPLEMENTED`) experiments are strictly constrained to status `NOT_IMPLEMENTED`, zero computed samples, and no fabricated summary metrics.
+8. Experiment-specific verification is delegated to the registry-owned contract (`verifySample`, `verifySummary`, `sweepSchema`, `parameterSchema`, `metricSchema`). For `EXP-00-SMOKE`: expected sweep coordinates, derived sample seed (`deriveSampleSeed(recipeHash, sweepIndexTuple, replicateIndex)`), PRNG stream output `u`, kernel outputs (`y = x*x + 0.5*u`, residuals, harmonic), and summary statistics are reconstructed and checked; `PASS` requires a passing residual check. Validated normalized reports also pass round-trip revalidation cleanly.
 
-The check is synchronous in Node and browsers. The CLI runs it in `experiment validate` and before `experiment export` (Section 10). It detects accidental corruption and inconsistent or forged reports; it is not a cryptographic signature, because anyone can recompute both hashes.
+The check is synchronous in Node and browsers. The CLI runs it in `experiment validate` and before `experiment export` (Section 10). Reproducibility is conditional on using the same implementation version (`experimentImplementationVersion`) and PRNG version (`prngVersion`) for deterministic completed computations. Hash integrity (`recipeHash`, `resultHash`) detects accidental corruption and inconsistent or forged payloads, but it is not cryptographic authenticity or a signature, because anyone can recompute both hashes.
 
 ### 3.3 Forward-compatibility slots
 
-`extensions`, `adaptive`, and `manifest` are accepted and preserved on both recipes and reports but have no effect in v1.4. They are reserved for v1.5+ work (exact algebra, adaptive sweeps, resumable run manifests). The one exception is `adaptive.enabled: true`, which is rejected with `ADAPTIVE_NOT_IMPLEMENTED` so a recipe cannot silently request adaptive execution that does not exist.
+`extensions`, `adaptive`, and `manifest` are accepted and preserved on both recipes and reports for v1.5+ work (exact algebra, adaptive sweeps, resumable run manifests). Two behaviors apply in v1.4:
+- `adaptive.enabled: true` is rejected with `ADAPTIVE_NOT_IMPLEMENTED` so a recipe cannot silently request adaptive execution that does not exist.
+- Inactive `extensions` interaction with hashes and seeds: on a recipe, `recipe.extensions` is preserved in the canonical normalized recipe, so changing `recipe.extensions` changes `recipeHash`, which changes every derived sample seed (`deriveSampleSeed(recipeHash, sweepIndexTuple, replicateIndex)`), PRNG output, and `resultHash`. On a report, top-level `report.extensions` is excluded from `SCIENTIFIC_HASH_FIELDS` (it is in `NON_SCIENTIFIC_TOP_LEVEL_KEYS`) and does not affect `resultHash`.
 
 ## 4. Deterministic PRNG (`prng.js`)
 
@@ -539,7 +541,7 @@ Mounted by `site/fractals/viewer-tools.js` in every viewer, next to `[ compare ]
 
 ## 12. Storage, telemetry, and blocking guarantees
 
-- Zero storage: the experiment modules, drawer, and `/research` do not use `localStorage`, `sessionStorage`, cookies, or IndexedDB. A source search of `site/fractals/experiments/` and `site/research.js` finds those names only in comments stating they are not used.
+- Zero user-data storage: the experiment modules, drawer, and `/research` do not use cookies, `localStorage`, `sessionStorage`, IndexedDB, or analytics for user data. A source search of `site/fractals/experiments/` and `site/research.js` finds those names only in comments stating they are not used. Static site assets are cached by the browser-managed Cache Storage API in `site/sw.js` for offline classroom use.
 - Zero telemetry: no experiment data leaves the device. Exports are local Blob downloads.
 - Non-blocking: browser runs execute in a Web Worker. If Worker construction fails, the inline fallback yields between time-bounded slices, so cancellation stays responsive.
 - Offline: `site/sw.js` precaches `/research`, `/research.html`, `research.js`, `research.css`, and all nine experiment modules for the zero-telemetry offline classroom mode.

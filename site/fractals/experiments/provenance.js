@@ -257,6 +257,8 @@ export function computeDeterministicResultHash(report) {
 }
 
 const EXECUTION_MODES = Object.freeze(["worker", "inline", "cli"]);
+export const INCOMPLETE_REASONS = Object.freeze(["cancelled", "timeout", "resource_limit", "interrupted"]);
+export const PROVENANCE_TRUST_LEVELS = Object.freeze(["authoritative", "self-reported", "unknown"]);
 
 const MANIFEST_KEYS = [
   "runId",
@@ -279,6 +281,10 @@ const MANIFEST_KEYS = [
   "userAgent",
   "device",
   "cancelled",
+  "incompleteReason",
+  "commitSource",
+  "provenanceTrust",
+  "authoritative",
   "annotations",
   "notes",
   "extensions",
@@ -304,6 +310,19 @@ export function createRunManifest(meta) {
   }
   if (m.annotations !== undefined && m.annotations !== null && !isPlainObject(m.annotations)) {
     throw new TypeError("createRunManifest: annotations must be a plain object or null");
+  }
+  if (m.incompleteReason !== undefined && m.incompleteReason !== null) {
+    if (typeof m.incompleteReason !== "string" || !INCOMPLETE_REASONS.includes(m.incompleteReason)) {
+      throw new RangeError("createRunManifest: incompleteReason must be one of " + INCOMPLETE_REASONS.join(", ") + " or null");
+    }
+  }
+  if (m.provenanceTrust !== undefined && m.provenanceTrust !== null) {
+    if (typeof m.provenanceTrust !== "string" || !PROVENANCE_TRUST_LEVELS.includes(m.provenanceTrust)) {
+      throw new RangeError("createRunManifest: provenanceTrust must be one of " + PROVENANCE_TRUST_LEVELS.join(", ") + " or null");
+    }
+  }
+  if (m.authoritative !== undefined && m.authoritative !== null && typeof m.authoritative !== "boolean") {
+    throw new TypeError("createRunManifest: authoritative must be a boolean or null");
   }
   const hashVer = m.hashSchemaVersion === undefined || m.hashSchemaVersion === null
     ? HASH_SCHEMA_VERSION
@@ -332,7 +351,13 @@ export function createRunManifest(meta) {
     hashSchemaVersion: hashVer,
     userAgent: m.userAgent == null ? null : String(m.userAgent),
     device: m.device == null ? null : m.device,
-    cancelled: m.cancelled === true,
+    cancelled: m.incompleteReason !== undefined && m.incompleteReason !== null
+      ? m.incompleteReason === "cancelled"
+      : m.cancelled === true,
+    incompleteReason: m.incompleteReason == null ? null : m.incompleteReason,
+    commitSource: m.commitSource == null ? null : String(m.commitSource),
+    provenanceTrust: m.provenanceTrust == null ? "unknown" : m.provenanceTrust,
+    authoritative: m.authoritative === true,
     annotations: m.annotations == null ? null : m.annotations,
     notes: m.notes == null ? null : String(m.notes),
   };

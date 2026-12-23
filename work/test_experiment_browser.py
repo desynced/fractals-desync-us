@@ -501,6 +501,61 @@ def run(base_url):
             assert all(v["ok"] and v["hashMatches"] for v in smoke_integrity), smoke_integrity
             print("    PASS browser smoke report manifest: executionMode worker, commit %r == build-meta, hashSchemaVersion 1, engineVersion, prngVersion"
                   % (prov["manifest"]["commit"],))
+
+            # 9/10 B16 browser lifecycle: pre-aborted AbortSignal + cancel during provenance fetch
+            print("9/10 B16 pre-aborted signal & cancel during provenance fetch...")
+            pre_aborted = page.evaluate("""async () => {
+                const ac = new AbortController();
+                ac.abort();
+                const rep = await window.fractalsResearch.runSmoke({ signal: ac.signal });
+                return { status: rep.status, reason: rep.manifest.incompleteReason, cancelled: rep.manifest.cancelled, workers: window.fractalsResearch.getActiveWorkerCount() };
+            }""")
+            assert pre_aborted["status"] == "INCOMPLETE", pre_aborted
+            assert pre_aborted["reason"] == "cancelled" and pre_aborted["cancelled"] is True, pre_aborted
+            assert pre_aborted["workers"] == 0, pre_aborted
+
+            # Open a fresh page with delayed /build-meta.json to test cancel during provenance fetch
+            p_prov = context.new_page()
+            p_prov.on("pageerror", lambda err: page_errors.append(str(err)))
+            p_prov.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
+            def _delay_meta(route):
+                time.sleep(0.5)
+                route.continue_()
+            p_prov.route("**/build-meta.json*", _delay_meta)
+            p_prov.goto(base + "/research", wait_until="domcontentloaded")
+            p_prov.wait_for_function("() => !!window.fractalsResearch", timeout=15000)
+            prov_cancel = p_prov.evaluate("""async () => {
+                const p = window.fractalsResearch.runSmoke();
+                const ok = window.fractalsResearch.cancel();
+                const rep = await p;
+                return { ok, status: rep && rep.status, reason: rep && rep.manifest && rep.manifest.incompleteReason, workers: window.fractalsResearch.getActiveWorkerCount() };
+            }""")
+            assert prov_cancel["ok"] is True and prov_cancel["status"] == "INCOMPLETE", prov_cancel
+            assert prov_cancel["reason"] == "cancelled" and prov_cancel["workers"] == 0, prov_cancel
+            p_prov.close()
+            print("    PASS B16 pre-aborted signal & cancel during provenance fetch -> INCOMPLETE, 0 workers")
+
+            # 10/10 Portal theme-toggle click test (/teach, /labs, /verify, /benchmarks, /research)
+            print("10/10 Portal theme-toggle click test (Paper / Terminal / Slate)...")
+            portal_routes = ["/teach", "/labs", "/verify", "/benchmarks", "/research"]
+            for route in portal_routes:
+                page.goto(base + route, wait_until="domcontentloaded")
+                page.wait_for_selector("button[data-theme-set='paper']", timeout=10000)
+                for theme in ("paper", "terminal", "slate"):
+                    page.click("button[data-theme-set='%s']" % theme)
+                    st = page.evaluate("""(t) => {
+                        const dt = document.documentElement.getAttribute('data-theme');
+                        const btns = Array.from(document.querySelectorAll('button[data-theme-set]')).map(b => ({
+                            theme: b.getAttribute('data-theme-set'),
+                            pressed: b.getAttribute('aria-pressed'),
+                        }));
+                        return { dataTheme: dt, btns };
+                    }""", theme)
+                    assert st["dataTheme"] == theme, "route %s expected data-theme %s got %r" % (route, theme, st)
+                    for b in st["btns"]:
+                        exp_pressed = "true" if b["theme"] == theme else "false"
+                        assert b["pressed"] == exp_pressed, "route %s button %s aria-pressed expected %s got %r" % (route, b["theme"], exp_pressed, b["pressed"])
+            print("    PASS Paper / Terminal / Slate theme buttons update data-theme and aria-pressed on all 5 portal pages")
         finally:
             context.close()
 

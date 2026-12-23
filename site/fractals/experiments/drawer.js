@@ -19,7 +19,7 @@
  */
 
 import { listResearchExperiments, SMOKE_EXPERIMENT, createDefaultRecipe } from "./registry.js";
-import { createExperimentWorkerClient } from "./worker.js";
+import { createExperimentWorkerClient, buildSyntheticIncompleteReport } from "./worker.js";
 import { exportReportJson, exportReportCsv } from "./export.js";
 
 const SMOKE_PRESET = "smoke";
@@ -39,27 +39,42 @@ function researchForSlug(slug) {
   return null;
 }
 
-let cachedBuildMetaPromise = null;
+const PROVENANCE_FETCH_TIMEOUT_MS = 2500;
+let cachedBuildProvenance = null;
 
-/* Load /build-meta.json once in memory (zero persistent storage) so browser
- * reports carry authoritative build provenance. Falls back cleanly if absent.
+/* Load /build-meta.json in memory (zero persistent storage) with a finite
+ * timeout and AbortSignal support so cancelling during provenance fetch aborts
+ * immediately and never stalls or dispatches a stale run (B16).
  */
-function loadBuildProvenance() {
-  if (cachedBuildMetaPromise) return cachedBuildMetaPromise;
+function loadBuildProvenance(runSignal) {
+  if (cachedBuildProvenance) return Promise.resolve(cachedBuildProvenance);
+  const emptyProv = { commit: null, assetVersion: null, releaseStatus: null, build: null };
+  if (runSignal && runSignal.aborted) return Promise.resolve(emptyProv);
   if (typeof fetch !== "function") {
-    cachedBuildMetaPromise = Promise.resolve({ commit: null, assetVersion: null, releaseStatus: null, build: null });
-    return cachedBuildMetaPromise;
+    cachedBuildProvenance = emptyProv;
+    return Promise.resolve(emptyProv);
   }
-  cachedBuildMetaPromise = fetch("/build-meta.json", { cache: "no-store" })
+  const fetchController = new AbortController();
+  const timer = setTimeout(() => fetchController.abort(), PROVENANCE_FETCH_TIMEOUT_MS);
+  const onRunAbort = () => fetchController.abort();
+  if (runSignal) runSignal.addEventListener("abort", onRunAbort, { once: true });
+  return fetch("/build-meta.json", { cache: "no-store", signal: fetchController.signal })
     .then((r) => (r && r.ok ? r.json() : null))
-    .then((j) => ({
-      commit: j && typeof j.commit === "string" ? j.commit : null,
-      assetVersion: j && typeof j.assetVersion === "string" ? j.assetVersion : null,
-      releaseStatus: j && typeof j.releaseStatus === "string" ? j.releaseStatus : null,
-      build: j && typeof j.version === "string" ? j.version : null,
-    }))
-    .catch(() => ({ commit: null, assetVersion: null, releaseStatus: null, build: null }));
-  return cachedBuildMetaPromise;
+    .then((j) => {
+      const prov = {
+        commit: j && typeof j.commit === "string" ? j.commit : null,
+        assetVersion: j && typeof j.assetVersion === "string" ? j.assetVersion : null,
+        releaseStatus: j && typeof j.releaseStatus === "string" ? j.releaseStatus : null,
+        build: j && typeof j.version === "string" ? j.version : null,
+      };
+      if (j) cachedBuildProvenance = prov;
+      return prov;
+    })
+    .catch(() => emptyProv)
+    .finally(() => {
+      clearTimeout(timer);
+      if (runSignal) runSignal.removeEventListener("abort", onRunAbort);
+    });
 }
 
 function recipeForResearch(exp) {
@@ -195,6 +210,7 @@ export function mountExperimentDrawer(host, opts) {
   let disposed = false;
   let running = false;
   let runSeq = 0;
+  let activeRunController = null;
   let lastReport = null;
   let status = "IDLE";
 
@@ -261,34 +277,95 @@ export function mountExperimentDrawer(host, opts) {
     syncAttrs();
   }
 
-  function runRecipe(recipe) {
+  function runRecipe(recipe, runOpts = {}) {
     if (disposed) return Promise.reject(new Error("experiment drawer is disposed"));
+    if (activeRunController && !activeRunController.signal.aborted) {
+      activeRunController.abort();
+    }
     const seq = ++runSeq;
-    const c = ensureClient();
+    const startedAt = new Date().toISOString();
+    const recipeSnapshot = JSON.parse(JSON.stringify(recipe));
+    // B16: Create a run-specific AbortController synchronously before
+    // provenance fetch, Worker creation, or dispatch.
+    const runController = new AbortController();
+    activeRunController = runController;
+    const externalSignal = runOpts && runOpts.signal ? runOpts.signal : null;
+    let detachExternal = null;
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        runController.abort();
+      } else {
+        const onExtAbort = () => runController.abort();
+        externalSignal.addEventListener("abort", onExtAbort, { once: true });
+        detachExternal = () => externalSignal.removeEventListener("abort", onExtAbort);
+      }
+    }
+    const cleanup = () => {
+      if (detachExternal) {
+        const d = detachExternal;
+        detachExternal = null;
+        try { d(); } catch (_) { /* ignore */ }
+      }
+      if (activeRunController === runController) activeRunController = null;
+    };
+
     lastReport = null;
     hashEl.textContent = "-";
     jsonBtn.disabled = true;
     csvBtn.disabled = true;
     detail.textContent = "";
     prog.value = 0;
+
+    if (runController.signal.aborted) {
+      setRunningUi(false);
+      return buildSyntheticIncompleteReport(recipeSnapshot, {
+        startedAt,
+        executionMode: "worker",
+        runtimeProvenance: cachedBuildProvenance || undefined,
+        incompleteReason: "cancelled",
+        warning: "run cancelled before dispatch",
+      }).then((rep) => {
+        cleanup();
+        if (seq === runSeq && !disposed) showReport(rep);
+        return rep;
+      }, (err) => {
+        cleanup();
+        throw err;
+      });
+    }
+
+    const c = ensureClient();
     setRunningUi(true);
     setStatus("RUNNING");
-    return loadBuildProvenance().then((runtimeProvenance) => {
+    return loadBuildProvenance(runController.signal).then((runtimeProvenance) => {
       if (disposed || seq !== runSeq) return null;
-      return c.run(recipe, {
+      if (runController.signal.aborted) {
+        return buildSyntheticIncompleteReport(recipeSnapshot, {
+          startedAt,
+          executionMode: "worker",
+          runtimeProvenance,
+          incompleteReason: "cancelled",
+          warning: "run cancelled during provenance loading",
+        });
+      }
+      return c.run(recipeSnapshot, {
+        signal: runController.signal,
+        startedAt,
         runtimeProvenance,
         onProgress: (p) => {
-          if (seq !== runSeq || !running) return;
+          if (seq !== runSeq || !running || runController.signal.aborted) return;
           if (p && typeof p.fraction === "number") prog.value = p.fraction;
         },
       });
     }).then((rep) => {
-      if (seq !== runSeq) return rep;
+      cleanup();
+      if (disposed || seq !== runSeq) return rep;
       setRunningUi(false);
-      showReport(rep);
+      if (rep) showReport(rep);
       return rep;
     }, (err) => {
-      if (seq !== runSeq) throw err;
+      cleanup();
+      if (disposed || seq !== runSeq) throw err;
       setRunningUi(false);
       lastReport = null;
       setStatus("FAIL");
@@ -298,11 +375,16 @@ export function mountExperimentDrawer(host, opts) {
   }
 
   function cancelRun() {
-    if (!running || !client) return false;
+    if (!running && !activeRunController) return false;
     const t0 = performance.now();
-    const ok = client.cancel();
+    let cancelled = false;
+    if (activeRunController && !activeRunController.signal.aborted) {
+      activeRunController.abort();
+      cancelled = true;
+    }
+    if (client && client.cancel()) cancelled = true;
     panel.dataset.cancelRequestedAt = String(t0);
-    return ok;
+    return cancelled;
   }
 
   function isOpen() {
@@ -360,6 +442,10 @@ export function mountExperimentDrawer(host, opts) {
     disposed = true;
     runSeq++;
     running = false;
+    if (activeRunController && !activeRunController.signal.aborted) {
+      activeRunController.abort();
+    }
+    activeRunController = null;
     if (client) {
       try { client.dispose(); } catch (_) { /* ignore */ }
     }
@@ -399,12 +485,13 @@ export function mountExperimentDrawer(host, opts) {
     /* Run a preset ("smoke" | "research") or an explicit recipe object. */
     runPreset: (o) => {
       const p = o || {};
-      if (p.recipe) return runRecipe(JSON.parse(JSON.stringify(p.recipe)));
+      const opts = p.signal ? { signal: p.signal } : {};
+      if (p.recipe) return runRecipe(JSON.parse(JSON.stringify(p.recipe)), opts);
       if (p.preset) {
         presetSel.value = p.preset === RESEARCH_PRESET ? RESEARCH_PRESET : SMOKE_PRESET;
         updateMeta();
       }
-      return runRecipe(selectedRecipe());
+      return runRecipe(selectedRecipe(), opts);
     },
     cancel: () => cancelRun(),
     dispose,

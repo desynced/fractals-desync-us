@@ -1136,6 +1136,7 @@ export async function runBenchmarkSuite(opts = {}) {
   const suiteClockResolution = estimateFrameClockResolution(opts.observedFrameSamples, {
     explicitResolutionMs: hasExplicitRes ? opts.frameClockResMs : undefined,
     allowFallback: opts.allowFallback,
+    probeClock: opts.probeClock,
   });
   const frameClockResMs = suiteClockResolution.resolutionMs;
   const clockResolutionMethod = hasExplicitRes
@@ -1209,9 +1210,40 @@ export async function runBenchmarkSuite(opts = {}) {
           fallbackResolutionMs: frameClockResMs,
         })
         : suiteClockResolution);
-    const effectiveRowResMs = (typeof rowClockResolution.resolutionMs === "number" && rowClockResolution.resolutionMs > 0 && typeof frameClockResMs === "number" && frameClockResMs > 0)
-      ? Math.min(rowClockResolution.resolutionMs, frameClockResMs)
-      : (rowClockResolution.resolutionMs != null ? rowClockResolution.resolutionMs : frameClockResMs);
+    const observedMinimumPositiveDurationMs =
+      rowClockResolution.source === "MEASURED" && typeof rowClockResolution.resolutionMs === "number" && rowClockResolution.resolutionMs > 0
+        ? rowClockResolution.resolutionMs
+        : null;
+    const suiteResolutionEstimateMs = frameClockResMs;
+    const suiteResolutionStatus = suiteClockResolution.source;
+    let effectiveRowResMs;
+    let effectiveThresholdSource;
+    if (hasExplicitRes) {
+      effectiveRowResMs = suiteClockResolution.resolutionMs;
+      effectiveThresholdSource = suiteClockResolution.source;
+    } else if (typeof rowClockResolution.resolutionMs === "number" && rowClockResolution.resolutionMs > 0
+      && typeof frameClockResMs === "number" && frameClockResMs > 0) {
+      // B11: Never label an assumed suite floor (e.g. 0.005 ms) as MEASURED when
+      // Math.min() selects the suite floor over a larger row duration (e.g. 0.10 ms).
+      if (frameClockResMs < rowClockResolution.resolutionMs) {
+        effectiveRowResMs = frameClockResMs;
+        effectiveThresholdSource = suiteClockResolution.source;
+      } else if (rowClockResolution.resolutionMs < frameClockResMs) {
+        effectiveRowResMs = rowClockResolution.resolutionMs;
+        effectiveThresholdSource = rowClockResolution.source;
+      } else {
+        effectiveRowResMs = rowClockResolution.resolutionMs;
+        effectiveThresholdSource = (rowClockResolution.source === "MEASURED" || suiteClockResolution.source === "MEASURED")
+          ? "MEASURED"
+          : rowClockResolution.source;
+      }
+    } else if (rowClockResolution.resolutionMs != null) {
+      effectiveRowResMs = rowClockResolution.resolutionMs;
+      effectiveThresholdSource = rowClockResolution.source;
+    } else {
+      effectiveRowResMs = frameClockResMs;
+      effectiveThresholdSource = suiteClockResolution.source;
+    }
     const rowDiscardedTimingObservations =
       (gpu.cpuSubmissionStats.discardedSamples || 0) +
       (gpu.endToEndFrameStats.discardedSamples || 0) +
@@ -1262,18 +1294,33 @@ export async function runBenchmarkSuite(opts = {}) {
       quantileMethod: QUANTILE_METHOD,
       clockSource: FRAME_CLOCK_SOURCE,
       clockResolutionMethod,
-      clockResolutionSource: rowClockResolution.source,
+      clockResolutionSource: effectiveThresholdSource,
       frameClockResMs: effectiveRowResMs,
+      suiteResolutionEstimateMs,
+      suiteResolutionStatus,
+      observedMinimumPositiveDurationMs,
+      effectiveCensoringThresholdMs: effectiveRowResMs,
+      effectiveThresholdSource,
       frameClockResolution: {
         resolutionMs: effectiveRowResMs,
-        source: rowClockResolution.source,
+        source: effectiveThresholdSource,
+        suiteResolutionEstimateMs,
+        suiteResolutionStatus,
+        observedMinimumPositiveDurationMs,
+        effectiveCensoringThresholdMs: effectiveRowResMs,
+        effectiveThresholdSource,
         observedTicks: rowClockResolution.observedTicks,
         discardedObservations: rowClockResolution.discardedObservations,
       },
       discardedTimingObservations: rowDiscardedTimingObservations,
       frameClockTimingQuality: {
         frameClockResMs: effectiveRowResMs,
-        resolutionSource: rowClockResolution.source,
+        resolutionSource: effectiveThresholdSource,
+        suiteResolutionEstimateMs,
+        suiteResolutionStatus,
+        observedMinimumPositiveDurationMs,
+        effectiveCensoringThresholdMs: effectiveRowResMs,
+        effectiveThresholdSource,
         observedTicks: rowClockResolution.observedTicks,
         discardedObservations: rowDiscardedTimingObservations,
         quantileMethod: QUANTILE_METHOD,

@@ -127,8 +127,16 @@ function resolveVersionDoi(releaseStatus, version, manifest, currentCommit) {
   if (releaseStatus !== "release") {
     fail("--version-doi cannot be set on a preview build; preview must keep versionDoi null");
   }
-  if (rec && typeof rec.commit === "string" && normalizedCommit && rec.commit.toLowerCase() !== normalizedCommit) {
-    fail("explicit --version-doi commit mismatch for " + version + ": manifest has " + rec.commit + ", current commit is " + currentCommit);
+  // B12: Explicit --version-doi overrides must pass the same manifest
+  // version/DOI/commit consistency checks as automatic manifest lookup.
+  if (!rec || typeof rec.versionDoi !== "string" || typeof rec.commit !== "string") {
+    fail("explicit --version-doi rejected: version " + version + " is not archived in release-dois.json");
+  }
+  if (trimmed !== rec.versionDoi) {
+    fail("explicit --version-doi mismatch for " + version + ": manifest has " + rec.versionDoi + ", got " + trimmed);
+  }
+  if (!normalizedCommit || rec.commit.toLowerCase() !== normalizedCommit) {
+    fail("explicit --version-doi commit mismatch for " + version + ": manifest has " + rec.commit + ", current commit is " + (currentCommit || "null"));
   }
   return trimmed;
 }

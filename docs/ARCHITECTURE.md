@@ -33,19 +33,19 @@ There is no application backend, database, or build step for the site: `site/` i
 
 ## 3. Headless experiment engine (v1.4)
 
-`site/fractals/experiments/` holds pure ES modules with bare relative imports that run unchanged in Node, the browser main thread, and a module Web Worker:
+`site/fractals/experiments/` separates **runtime-independent modules** (pure ES modules with bare relative imports that run identically in Node, the browser main thread, and a module Web Worker) from **browser-only modules** (DOM or Web Worker host APIs):
 
-| Module | Role |
-|---|---|
-| `registry.js` | 14 research experiments (`EXP-01-001` .. `EXP-14-001`, all `NOT_IMPLEMENTED`) plus the `EXP-00-SMOKE` engine fixture; per-entry default recipes and parameter validators |
-| `schema.js` | Recipe validation, report structural validation, and report integrity verification |
-| `prng.js` | Deterministic PCG32 PRNG and domain-separated per-sample seeds |
-| `provenance.js` | Canonical JSON, pure-JS SHA-256, `recipeHash`, versioned scientific `resultHash` payload, run manifest |
-| `stats.js` | Overflow-safe descriptive statistics and residual comparison |
-| `runner.js` | Headless batch runner with lazy sweep indexing, workload preflight, time-bounded slicing, and cancellation |
-| `worker.js` | Module Worker entrypoint and main-thread client |
-| `export.js` | JSON, RFC 4180 CSV, and LaTeX / PGFPlots exporters |
-| `drawer.js` | Collapsible `[ experiment ]` viewer drawer |
+| Module | Runtime scope | Role |
+|---|---|---|
+| `registry.js` | Runtime-independent (Node + browser + Worker) | 14 research experiments (`EXP-01-001` .. `EXP-14-001`, all `NOT_IMPLEMENTED`) plus `EXP-00-SMOKE`; registry-owned `parameterSchema`, `sweepSchema`, `metricSchema`, `estimateWorkload`, `verifySample`, `verifySummary`, and default recipes |
+| `schema.js` | Runtime-independent (Node + browser + Worker) | Recipe validation, structural report validation, and deterministic report integrity verification delegating math semantics to the registry |
+| `prng.js` | Runtime-independent (Node + browser + Worker) | Deterministic PCG32 PRNG and domain-separated per-sample seeds |
+| `provenance.js` | Runtime-independent (Node + browser + Worker) | Canonical JSON, pure-JS SHA-256, `recipeHash`, versioned scientific `resultHash` payload, run manifest with `incompleteReason` and trust labels |
+| `stats.js` | Runtime-independent (Node + browser + Worker) | Overflow-safe and underflow-aware descriptive statistics (`welfordSummary`, `varianceUnderflow`) and unscaled-when-finite residual comparison |
+| `runner.js` | Runtime-independent (Node + browser + Worker) | Headless batch runner with null-prototype lazy sweep indexing, fail-closed workload preflight, time-bounded slicing, and full-lifecycle deadline/cancellation enforcement |
+| `export.js` | Runtime-independent (Node + browser + Worker) | JSON, RFC 4180 CSV, and LaTeX / PGFPlots exporters |
+| `worker.js` | Hybrid (Worker client works with mock factory in Node; real Worker runtime is browser-only) | Module Worker entrypoint, main-thread client with worker-identity/generation guards, pre-aborted signal settlement, and supervisory Worker timeout |
+| `drawer.js` | Browser-only (DOM) | Collapsible `[ experiment ]` viewer drawer with synchronous run-scoped `AbortController` |
 
 `site/research.html`, `site/research.js`, and `site/research.css` provide the directly routable `/research` scaffold (no top-navigation links yet). Full details are in [EXPERIMENTS.md](EXPERIMENTS.md).
 
@@ -81,7 +81,7 @@ See [VERIFICATION.md](VERIFICATION.md) for scope, caveats, and reproduction comm
 
 ## 7. Zero storage, zero telemetry, and parity boundaries
 
-- Zero storage: a source search of `site/` finds `localStorage`, `sessionStorage`, `document.cookie`, and `indexedDB` only inside comments and displayed explanatory text, never as API calls. Build metadata from `/build-meta.json` is cached in memory only.
+- Zero user-data storage: a source search of `site/` finds `localStorage`, `sessionStorage`, `document.cookie`, and `indexedDB` only inside comments and displayed explanatory text, never as API calls. Build metadata from `/build-meta.json` is cached in memory only. Static site assets are cached by the browser-managed Cache Storage API in `site/sw.js` for offline classroom use.
 - Zero telemetry: the only `fetch` calls in `site/` load the same-origin `/build-meta.json` (plus the service worker's own request handling). There are no analytics, beacons, or third-party requests; the CSP `connect-src 'self'` restricts connections to the same origin. Exports are local downloads.
 - Browser-vs-CLI parity: browser and CLI experiment runs share the same engine modules, recipe normalization, PRNG, and hash functions, so the deterministic `resultHash` of the default smoke recipe matches between the browser drawer, `/research`, and the CLI (checked by `work/test_experiment_browser.py`). Provenance differs by design: `executionMode` records where a run happened, CLI runs record the git commit and dirty state, and browser runs record the deployed `build-meta.json` values. Cancellation also differs: a cancelled Worker run is terminated and reports zero partial samples, while a cancelled inline or CLI run keeps its partial samples with status `INCOMPLETE`.
-- Integrity is not authenticity: `recipeHash` and `resultHash` detect corruption and inconsistency, but they are not signatures.
+- Reproducibility and integrity boundaries: bit-identical reproducibility is conditional on using the same implementation and PRNG version for deterministic completed computations. `recipeHash` and `resultHash` provide hash integrity (detecting corruption and inconsistency), not cryptographic authenticity or signatures.

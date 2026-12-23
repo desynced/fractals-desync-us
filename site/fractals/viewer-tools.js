@@ -5,12 +5,12 @@
  * Zero storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { fractals } from "./registry.js?v=48";
-import { getActiveHashState } from "./hash-state.js?v=48";
-import { snapshotsFor } from "./snapshots.js?v=48";
-import { assessParameterReliability, unitForParam } from "./numerical.js?v=48";
-import { buildRecipeObject, parseRecipeJson, applyRecipeToState } from "./recipe.js?v=48";
-import { mountCompareMode } from "./compare-mode.js?v=48";
+import { fractals } from "./registry.js?v=49";
+import { getActiveHashState } from "./hash-state.js?v=49";
+import { snapshotsFor } from "./snapshots.js?v=49";
+import { assessParameterReliability, unitForParam } from "./numerical.js?v=49";
+import { buildRecipeObject, parseRecipeJson, applyRecipeToState } from "./recipe.js?v=49";
+import { mountCompareMode } from "./compare-mode.js?v=49";
 
 function prefersReducedMotion() {
   try {
@@ -435,7 +435,7 @@ function injectPanel(host) {
   cmpBtn.id = "compareModeBtn";
   cmpBtn.className = "btn";
   cmpBtn.textContent = "[ compare ]";
-  cmpBtn.title = "Toggle live split-screen A/B wipe compare mode";
+  cmpBtn.title = "Toggle Snapshot A (frozen 2D) / Live B (WebGL2) comparison";
   cmpBtn.setAttribute("aria-pressed", "false");
   hudRow.appendChild(cmpBtn);
   section.appendChild(hudRow);

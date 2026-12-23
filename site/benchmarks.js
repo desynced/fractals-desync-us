@@ -1,13 +1,23 @@
 /* Public /benchmarks hardware lab page for fractals.desync.us.
  * Zero client-side storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { BENCHMARK_RECIPES, runBenchmarkSuite, buildBenchmarkLatex } from "/fractals/benchmarks.js?v=48";
-import { buildBibtex, copyTextToClipboard, downloadTextFile, isPinnedCommit } from "/fractals/citation-export.js?v=48";
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=48";
+import {
+  BENCHMARK_RECIPES,
+  BENCHMARK_PRESETS,
+  runBenchmarkSuite,
+  buildBenchmarkLatex,
+} from "/fractals/benchmarks.js?v=49";
+import {
+  buildBibtex,
+  copyTextToClipboard,
+  downloadTextFile,
+  isPinnedCommit,
+} from "/fractals/citation-export.js?v=49";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=49";
 
 registerServiceWorker();
 
-const ASSET_VERSION = "v48";
+const ASSET_VERSION = "v49";
 let buildMeta = {
   verificationSchemaVersion: 1,
   assetVersion: ASSET_VERSION,
@@ -54,24 +64,49 @@ function fmtRes(v) {
   return v.toExponential(2);
 }
 
+function makeCell(text, className, colKey) {
+  const td = document.createElement("td");
+  if (className) td.className = className;
+  if (colKey) td.setAttribute("data-col", colKey);
+  td.textContent = text;
+  return td;
+}
+
 const tbody = document.querySelector("#benchTable tbody");
 
 function renderInitialRows() {
   if (!tbody) return;
-  tbody.innerHTML = "";
+  while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
   BENCHMARK_RECIPES.forEach((r) => {
     const tr = document.createElement("tr");
-    tr.dataset.id = r.id;
-    tr.innerHTML =
-      "<td>" + r.entry + "</td>" +
-      "<td><a href="/" + r.slug + "">" + r.title + "</a><br><span class="bench-note">" + r.description + "</span></td>" +
-      "<td class="num" data-col="med">-</td>" +
-      "<td class="num" data-col="p95">-</td>" +
-      "<td class="num" data-col="gpu">-</td>" +
-      "<td class="num" data-col="cpu">-</td>" +
-      "<td class="num" data-col="res">-</td>" +
-      "<td class="num" data-col="nan">-</td>" +
-      "<td class="status-idle" data-col="status">idle</td>";
+    tr.setAttribute("data-id", r.id);
+
+    tr.appendChild(makeCell(r.entry));
+
+    const recipeTd = document.createElement("td");
+    const link = document.createElement("a");
+    link.setAttribute("href", "/" + r.slug);
+    link.textContent = r.title;
+    recipeTd.appendChild(link);
+    recipeTd.appendChild(document.createElement("br"));
+    const note = document.createElement("span");
+    note.className = "bench-note";
+    note.textContent = r.description;
+    recipeTd.appendChild(note);
+    tr.appendChild(recipeTd);
+
+    tr.appendChild(makeCell("-", "num", "p50"));
+    tr.appendChild(makeCell("-", "num", "p95"));
+    tr.appendChild(makeCell("-", "num", "p99"));
+    tr.appendChild(makeCell("-", "num", "samples"));
+    tr.appendChild(makeCell("-", "num", "gpu"));
+    tr.appendChild(makeCell("-", "num", "cpu"));
+    tr.appendChild(makeCell("-", "num", "cpuRes"));
+    tr.appendChild(makeCell("-", "num", "gpuRes"));
+    tr.appendChild(makeCell("-", "num", "coverage"));
+    tr.appendChild(makeCell("-", "num", "nan"));
+    tr.appendChild(makeCell("idle", "status-idle", "status"));
+
     tbody.appendChild(tr);
   });
 }
@@ -83,7 +118,7 @@ function renderReport(report) {
     if (el) el.textContent = val;
   };
   setTxt("hwRenderer", hw.renderer + (hw.vendor && hw.vendor !== "unknown" ? " (" + hw.vendor + ")" : ""));
-  setTxt("hwTimer", hw.timingSource + (hw.gpuTimerSupported ? " [supported]" : " [fallback]"));
+  setTxt("hwTimer", hw.timingSource + (hw.gpuTimerSupported ? " [extension present]" : " [frame-clock fallback]"));
   setTxt("hwFloat", hw.floatFboSupported ? "EXT_color_buffer_float (RGBA32F)" : "RGBA8 fallback (no float readback)");
   setTxt("hwCpu", (hw.hardwareConcurrency || "?") + " logical cores / " + (hw.viewport || "?") + " @" + (hw.devicePixelRatio || 1) + "x");
 
@@ -96,20 +131,34 @@ function renderReport(report) {
       td.textContent = text;
       if (cls) td.className = cls;
     };
-    setCol("med", fmtMs(r.medianFrameMs));
+    setCol("p50", fmtMs(r.medianFrameMs));
     setCol("p95", fmtMs(r.p95FrameMs));
-    const gpuTxt = r.timingSource === "EXT_disjoint_timer_query_webgl2"
-      ? fmtMs(r.gpuTimerMedianMs) + (r.discardedDisjoint ? " (disc:" + r.discardedDisjoint + ")" : "")
-      : "fallback";
+    setCol("p99", fmtMs(r.p99FrameMs));
+    setCol("samples", String(r.sampleCount != null ? r.sampleCount : 0));
+
+    let gpuTxt = "fallback";
+    if (!r.usedFrameClockFallback && r.validTimerQueries > 0) {
+      gpuTxt = fmtMs(r.gpuTimerMedianMs) + " (ok:" + r.validTimerQueries
+        + (r.disjointQueries ? ", disj:" + r.disjointQueries : "")
+        + (r.unavailableQueries ? ", unavail:" + r.unavailableQueries : "") + ")";
+    } else if (r.timerExtensionAvailable) {
+      gpuTxt = "fallback (ok:" + r.validTimerQueries + ", disj:" + r.disjointQueries + ", unavail:" + r.unavailableQueries + ")";
+    }
     setCol("gpu", gpuTxt);
     setCol("cpu", fmtOps(r.cpuOpsPerSec));
-    setCol("res", fmtRes(r.maxResidual));
+    setCol("cpuRes", fmtRes(r.cpuRepeatabilityResidual));
+    setCol("gpuRes", r.gpuCpuAgreementResidual == null ? "n/a" : fmtRes(r.gpuCpuAgreementResidual));
+    setCol("coverage", r.renderedPixels + " px / " + r.numericallySampledPixels + " smp / " + r.channelsVerified + " ch");
     setCol("nan", String(r.nanInfCount));
-    setCol("status", r.ok ? "PASS" : (r.gpuError ? "ERROR" : "FAIL"), r.ok ? "status-pass" : "status-fail");
+
+    const st = r.gpuVerificationStatus || (r.ok ? "PASS" : "FAIL");
+    const stCls = st === "PASS" ? "status-pass" : (st === "FAIL" || st === "ERROR" ? "status-fail" : "status-idle");
+    setCol("status", st, stCls);
   });
 }
 
 const runBtn = document.getElementById("runBenchBtn");
+const presetSel = document.getElementById("benchPreset");
 const dlBtn = document.getElementById("downloadBenchBtn");
 const bibBtn = document.getElementById("copyBibtexBtn");
 const texBtn = document.getElementById("copyLatexBtn");
@@ -118,15 +167,19 @@ const exportEl = document.getElementById("exportStatus");
 
 if (runBtn) {
   runBtn.addEventListener("click", async () => {
+    const presetId = presetSel && presetSel.value ? presetSel.value : "quick";
+    const preset = BENCHMARK_PRESETS[presetId] || BENCHMARK_PRESETS.quick;
     runBtn.disabled = true;
+    if (presetSel) presetSel.disabled = true;
     if (dlBtn) dlBtn.disabled = true;
     if (texBtn) texBtn.disabled = true;
     if (progressEl) {
       progressEl.className = "status-idle";
-      progressEl.textContent = "running benchmarks...";
+      progressEl.textContent = "running " + preset.id + " preset...";
     }
     try {
       const report = await runBenchmarkSuite({
+        preset: preset.id,
         buildMeta,
         onProgress: (idx, total, recipe) => {
           if (progressEl) {
@@ -135,11 +188,12 @@ if (runBtn) {
         },
       });
       lastReport = report;
+      window.benchmarkReport = report;
       renderReport(report);
       const sum = report.summary;
       if (progressEl) {
         progressEl.className = sum.failed === 0 ? "status-pass" : "status-fail";
-        progressEl.textContent = sum.passed + "/" + sum.totalRecipes + " PASS (" + sum.timingSource + ")";
+        progressEl.textContent = sum.passed + "/" + sum.totalRecipes + " PASS (" + sum.preset + ", " + sum.timingSource + ")";
       }
       if (dlBtn) dlBtn.disabled = false;
       if (texBtn) texBtn.disabled = false;
@@ -151,6 +205,7 @@ if (runBtn) {
       }
     } finally {
       runBtn.disabled = false;
+      if (presetSel) presetSel.disabled = false;
     }
   });
 }
@@ -165,7 +220,10 @@ if (dlBtn) {
 
 if (bibBtn) {
   bibBtn.addEventListener("click", async () => {
-    const ok = await copyTextToClipboard(buildBibtex({ assetVersion: buildMeta.assetVersion || ASSET_VERSION }));
+    const ok = await copyTextToClipboard(buildBibtex({
+      assetVersion: buildMeta.assetVersion || ASSET_VERSION,
+      commit: isPinnedCommit(buildMeta.commit) ? buildMeta.commit : null,
+    }));
     if (exportEl) exportEl.textContent = ok ? "Copied BibTeX citation." : "Clipboard unavailable.";
   });
 }

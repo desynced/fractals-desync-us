@@ -498,7 +498,8 @@ body.paper-mode .stage .gl {
 .stage .reliability-badge.reliability-extreme { color: #f88; border-color: rgba(255, 100, 100, 0.8); }
 .stage .param-warn {
   margin-top: 6px;
-/* Live Split-Screen Wipe / Compare Mode */
+}
+/* Snapshot A / Live B Split-Screen Comparison */
 .compare-overlay {
   position: absolute;
   z-index: 12;

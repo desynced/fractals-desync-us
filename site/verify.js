@@ -1,14 +1,14 @@
 /* Public /verify page for fractals.desync.us. Plain ASCII. */
-import { INVARIANTS, runInvariant, runAllInvariants, gpuSanityCheck } from "/fractals/invariants.js?v=48";
-import { allScopeEntries } from "/fractals/math-scope.js?v=48";
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=48";
-import { GPU_KERNELS, runGpuVerification, runGpuMutationTests } from "/fractals/gpu-verify.js?v=48";
-import { buildBibtex, buildLatexBundle, copyTextToClipboard, downloadTextFile, pinnedGitHubUrl, isPinnedCommit } from "/fractals/citation-export.js?v=48";
+import { INVARIANTS, runInvariant, runAllInvariants, gpuSanityCheck } from "/fractals/invariants.js?v=49";
+import { allScopeEntries } from "/fractals/math-scope.js?v=49";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=49";
+import { GPU_KERNELS, runGpuVerification, runGpuMutationTests } from "/fractals/gpu-verify.js?v=49";
+import { buildBibtex, buildLatexBundle, copyTextToClipboard, downloadTextFile, pinnedGitHubUrl, isPinnedCommit } from "/fractals/citation-export.js?v=49";
 
 registerServiceWorker();
 
 const VERIFICATION_SCHEMA_VERSION = 1;
-const ASSET_VERSION = "v48";
+const ASSET_VERSION = "v49";
 
 let buildMeta = {
   verificationSchemaVersion: VERIFICATION_SCHEMA_VERSION,
@@ -38,6 +38,11 @@ async function loadBuildMeta() {
       + " / commit " + displayCommit(buildMeta)
       + " / verificationSchemaVersion " + VERIFICATION_SCHEMA_VERSION;
   }
+  const commit = buildMeta.commit || buildMeta.gitCommit;
+  document.querySelectorAll("a[data-gh-path]").forEach((a) => {
+    const relPath = a.getAttribute("data-gh-path");
+    if (relPath) a.href = pinnedGitHubUrl(relPath, commit);
+  });
 }
 
 const scopeBody = document.querySelector("#scopeTable tbody");
@@ -61,7 +66,7 @@ INVARIANTS.forEach((inv) => {
     "<td>" + inv.precision + "</td>" +
     "<td>" + (inv.evaluation || "") + "</td>" +
     "<td>" + inv.paramRange + "</td>" +
-    "<td>?v=48</td>" +
+    "<td>?v=49</td>" +
     "<td class=\"resid\" data-resid=\"" + inv.id + "\">-</td>" +
     "<td class=\"status-idle\" data-status=\"" + inv.id + "\">idle</td>" +
     "<td><button type=\"button\" data-test=\"" + inv.id + "\">[ TEST ]</button></td>";
@@ -80,7 +85,7 @@ gpuRow.innerHTML =
   "<td>GPU RGBA8</td>" +
   "<td>finite-precision GPU render smoke check</td>" +
   "<td>8x8 canvas</td>" +
-  "<td>?v=48</td>" +
+  "<td>?v=49</td>" +
   "<td class=\"resid\" data-resid=\"gpu-webgl2-readback\">-</td>" +
   "<td class=\"status-idle\" data-status=\"gpu-webgl2-readback\">idle</td>" +
   "<td><button type=\"button\" data-test=\"gpu-webgl2-readback\">[ TEST ]</button></td>";
@@ -262,6 +267,7 @@ if (gpuTableBody) {
       "<td data-gpu-samples=\"" + k.id + "\">" + k.testVectors.length + "</td>" +
       "<td class=\"resid\" data-gpu-abs=\"" + k.id + "\">-</td>" +
       "<td class=\"resid\" data-gpu-rel=\"" + k.id + "\">-</td>" +
+      "<td class=\"resid\" data-gpu-ratio=\"" + k.id + "\">-</td>" +
       "<td class=\"resid\" data-gpu-rmse=\"" + k.id + "\">-</td>" +
       "<td data-gpu-nan=\"" + k.id + "\">-</td>" +
       "<td>" + formatNum(k.tolerance) + "</td>" +
@@ -298,11 +304,13 @@ function paintGpuReport(report) {
   (report.kernels || []).forEach((k) => {
     const absEl = document.querySelector("[data-gpu-abs=\"" + k.id + "\"]");
     const relEl = document.querySelector("[data-gpu-rel=\"" + k.id + "\"]");
+    const ratioEl = document.querySelector("[data-gpu-ratio=\"" + k.id + "\"]");
     const rmseEl = document.querySelector("[data-gpu-rmse=\"" + k.id + "\"]");
     const nanEl = document.querySelector("[data-gpu-nan=\"" + k.id + "\"]");
     const stEl = document.querySelector("[data-gpu-status=\"" + k.id + "\"]");
     if (absEl) absEl.textContent = formatNum(k.maxAbsError);
     if (relEl) relEl.textContent = formatNum(k.maxRelError);
+    if (ratioEl) ratioEl.textContent = formatNum(k.maxNormalizedRatio);
     if (rmseEl) rmseEl.textContent = formatNum(k.rmse);
     if (nanEl) nanEl.textContent = k.status === "SKIPPED" ? "-" : String(k.nanInfCount);
     if (stEl) {

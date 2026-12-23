@@ -346,6 +346,9 @@ def main():
     assert not console_errors, f"Console errors: {console_errors}"
     print("PASS zero console errors and zero uncaught page errors")
 
+    # P24: Also execute the deployed-artifact acceptance gate against local site/
+    subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_deployed_acceptance.py")], check=True)
+
 
 if __name__ == "__main__":
     main()

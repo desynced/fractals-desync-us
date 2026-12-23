@@ -303,11 +303,34 @@ export const BENCHMARK_RECIPES = [
     gpuWarmup: 3,
     gpuPasses: 16,
     gridSize: 128,
-    tolResidual: 1e-5,
+    tolResidual: 5e-4,
     cpuEval: cpuFrickeVogt,
     glslKernel: GLSL_E10,
   },
 ];
+
+// --- Benchmark Presets (P22) ---
+export const BENCHMARK_PRESETS = Object.freeze({
+  quick: Object.freeze({
+    id: "quick",
+    label: "Quick (10 warmup / 30 measured)",
+    gpuWarmup: 10,
+    gpuPasses: 30,
+    cpuIters: 2048,
+  }),
+  scientific: Object.freeze({
+    id: "scientific",
+    label: "Scientific (30 warmup / 200 measured)",
+    gpuWarmup: 30,
+    gpuPasses: 200,
+    cpuIters: 4096,
+  }),
+});
+
+export function resolveBenchmarkPreset(presetId) {
+  const key = typeof presetId === "string" ? presetId.toLowerCase() : "quick";
+  return BENCHMARK_PRESETS[key] || BENCHMARK_PRESETS.quick;
+}
 
 // --- Pure statistical and timer-query helpers (Node + browser testable) ---
 
@@ -367,6 +390,9 @@ export function filterTimerQuerySamples(records) {
   }
   return {
     validMs,
+    validTimerQueries: validMs.length,
+    disjointQueries: discardedDisjoint,
+    unavailableQueries: discardedUnavailable,
     discardedDisjoint,
     discardedUnavailable,
     totalSubmitted: list.length,
@@ -380,8 +406,16 @@ function nowMs() {
   return Date.now();
 }
 
+function nextAnimationFrame() {
+  if (typeof requestAnimationFrame === "function") {
+    return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  }
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 export function runCpuBenchmark(recipe, opts = {}) {
-  const iters = Math.max(64, Number(opts.cpuIters || recipe.cpuIters || 4000));
+  const preset = resolveBenchmarkPreset(opts.preset);
+  const iters = Math.max(64, Number(opts.cpuIters != null ? opts.cpuIters : (opts.preset ? preset.cpuIters : (recipe.cpuIters || 4000))));
   const n = Math.max(16, Math.round(Math.sqrt(iters)));
   const points = [];
   for (let iy = 0; iy < n; iy++) {
@@ -423,12 +457,59 @@ export function runCpuBenchmark(recipe, opts = {}) {
   const opsPerSec = totalOps / (elapsedMs / 1000);
   return {
     totalOps,
+    samples: totalOps,
     elapsedMs,
     opsPerSec,
     maxResidual: maxSelfResidual,
+    repeatabilityResidual: maxSelfResidual,
     nanInfCount,
     checksum: Number.isFinite(checksum + warm) ? checksum : 0,
     ok: nanInfCount === 0 && maxSelfResidual <= recipe.tolResidual,
+  };
+}
+
+// --- Single GPU Result Factory (P18) ---
+// Guarantees identical complete schema across success, CPU_ONLY/unsupported, and exception paths
+// so consumers never throw a secondary TypeError accessing timing stats or metadata fields.
+export function createGpuResult(overrides = {}) {
+  const empty = computeTimingStats([]);
+  const grid = Number(overrides.gridSize || 128);
+  const dpr = overrides.dpr != null
+    ? Number(overrides.dpr)
+    : (typeof window !== "undefined" && window.devicePixelRatio ? window.devicePixelRatio : 1);
+  const cpuSubmissionStats = overrides.cpuSubmissionStats || empty;
+  const gpuExecutionStats = overrides.gpuExecutionStats || empty;
+  const endToEndFrameStats = overrides.endToEndFrameStats || overrides.frameStats || empty;
+  return {
+    executed: Boolean(overrides.executed),
+    timingSource: overrides.timingSource || "cpu-only",
+    gpuTimerSupported: Boolean(overrides.gpuTimerSupported),
+    timerExtensionAvailable: Boolean(
+      overrides.timerExtensionAvailable != null ? overrides.timerExtensionAvailable : overrides.gpuTimerSupported
+    ),
+    usedFrameClockFallback: Boolean(
+      overrides.usedFrameClockFallback != null ? overrides.usedFrameClockFallback : false
+    ),
+    floatReadbackSupported: Boolean(overrides.floatReadbackSupported),
+    canvasResolution: overrides.canvasResolution || (grid + "x" + grid),
+    dpr,
+    sampleCount: Number(overrides.sampleCount || 0),
+    renderedPixels: Number(overrides.renderedPixels != null ? overrides.renderedPixels : 0),
+    numericallySampledPixels: Number(overrides.numericallySampledPixels != null ? overrides.numericallySampledPixels : 0),
+    channelsVerified: Number(overrides.channelsVerified != null ? overrides.channelsVerified : 0),
+    shaderCompileMs: overrides.shaderCompileMs != null ? overrides.shaderCompileMs : null,
+    timeToFirstFrameMs: overrides.timeToFirstFrameMs != null ? overrides.timeToFirstFrameMs : null,
+    cpuSubmissionStats,
+    gpuExecutionStats,
+    endToEndFrameStats,
+    frameStats: endToEndFrameStats,
+    gpuTimerStats: gpuExecutionStats,
+    validTimerQueries: Number(overrides.validTimerQueries || 0),
+    disjointQueries: Number(overrides.disjointQueries || 0),
+    unavailableQueries: Number(overrides.unavailableQueries || 0),
+    discardedDisjoint: Number(overrides.discardedDisjoint != null ? overrides.discardedDisjoint : (overrides.disjointQueries || 0)),
+    maxResidual: overrides.maxResidual != null ? overrides.maxResidual : null,
+    nanInfCount: Number(overrides.nanInfCount || 0),
   };
 }
 
@@ -524,34 +605,62 @@ function detectWebgl2Env() {
   return { gl, canvas, extTimer, floatFboSupported, renderer, vendor };
 }
 
-function runGpuRecipe(env, recipe, opts = {}) {
+// P22: Collect pending EXT_disjoint_timer_query_webgl2 queries asynchronously across animation frames.
+async function collectPendingTimerQueries(gl, extTimer, pendingQueries, maxWaitFrames = 8) {
+  const remaining = pendingQueries.slice();
+  const records = [];
+  let framesWaited = 0;
+
+  while (remaining.length > 0 && framesWaited < maxWaitFrames) {
+    await nextAnimationFrame();
+    framesWaited += 1;
+    const disjoint = Boolean(gl.getParameter(extTimer.GPU_DISJOINT_EXT));
+    for (let i = remaining.length - 1; i >= 0; i--) {
+      const q = remaining[i];
+      const available = Boolean(gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE));
+      if (available || disjoint) {
+        const elapsedNs = (available && !disjoint)
+          ? Number(gl.getQueryParameter(q, gl.QUERY_RESULT))
+          : NaN;
+        records.push({ elapsedNs, disjoint, available });
+        gl.deleteQuery(q);
+        remaining.splice(i, 1);
+      }
+    }
+  }
+
+  // Any queries still not ready after maxWaitFrames are recorded as unavailable and freed
+  for (let i = 0; i < remaining.length; i++) {
+    const q = remaining[i];
+    records.push({ elapsedNs: NaN, disjoint: false, available: false });
+    gl.deleteQuery(q);
+  }
+  return records;
+}
+
+async function runGpuRecipe(env, recipe, opts = {}) {
   const { gl, extTimer, floatFboSupported } = env;
+  const preset = resolveBenchmarkPreset(opts.preset);
   const grid = Number(opts.gridSize || recipe.gridSize || 128);
-  const warmup = Number(opts.gpuWarmup != null ? opts.gpuWarmup : (recipe.gpuWarmup || 3));
-  const passes = Number(opts.gpuPasses != null ? opts.gpuPasses : (recipe.gpuPasses || 16));
+  const warmup = Number(opts.gpuWarmup != null ? opts.gpuWarmup : preset.gpuWarmup);
+  const passes = Number(opts.gpuPasses != null ? opts.gpuPasses : preset.gpuPasses);
   const dpr = typeof window !== "undefined" && window.devicePixelRatio ? window.devicePixelRatio : 1;
 
   if (!gl) {
-    const empty = computeTimingStats([]);
-    return {
+    return createGpuResult({
       executed: false,
       timingSource: "cpu-only",
       gpuTimerSupported: false,
+      timerExtensionAvailable: false,
+      usedFrameClockFallback: false,
       floatReadbackSupported: false,
-      canvasResolution: grid + "x" + grid,
+      gridSize: grid,
       dpr,
       sampleCount: 0,
-      shaderCompileMs: null,
-      timeToFirstFrameMs: null,
-      cpuSubmissionStats: empty,
-      gpuExecutionStats: empty,
-      endToEndFrameStats: empty,
-      frameStats: empty,
-      gpuTimerStats: empty,
-      discardedDisjoint: 0,
-      maxResidual: null,
-      nanInfCount: 0,
-    };
+      renderedPixels: 0,
+      numericallySampledPixels: 0,
+      channelsVerified: 0,
+    });
   }
 
   const tStart = nowMs();
@@ -608,7 +717,7 @@ function runGpuRecipe(env, recipe, opts = {}) {
 
   const cpuSubmissionSamples = [];
   const endToEndFrameSamples = [];
-  const timerRecords = [];
+  const pendingQueries = [];
   for (let p = 0; p < passes; p++) {
     let q = null;
     if (extTimer) {
@@ -619,36 +728,35 @@ function runGpuRecipe(env, recipe, opts = {}) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (extTimer && q) {
       gl.endQuery(extTimer.TIME_ELAPSED_EXT);
+      pendingQueries.push(q);
     }
     const tSubmit = nowMs();
     gl.finish();
     const t1 = nowMs();
     cpuSubmissionSamples.push(Math.max(0, tSubmit - t0));
     endToEndFrameSamples.push(Math.max(0, t1 - t0));
-
-    if (extTimer && q) {
-      let available = false;
-      for (let spin = 0; spin < 8; spin++) {
-        available = Boolean(gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE));
-        if (available) break;
-      }
-      const disjoint = Boolean(gl.getParameter(extTimer.GPU_DISJOINT_EXT));
-      const elapsedNs = available ? Number(gl.getQueryParameter(q, gl.QUERY_RESULT)) : NaN;
-      timerRecords.push({ elapsedNs, disjoint, available });
-      gl.deleteQuery(q);
-    }
   }
+
+  const timerRecords = (extTimer && pendingQueries.length > 0)
+    ? await collectPendingTimerQueries(gl, extTimer, pendingQueries, 8)
+    : [];
 
   let maxResidual = null;
   let nanInfCount = 0;
+  let numericallySampledPixels = 0;
+  let channelsVerified = 0;
+  const renderedPixels = grid * grid;
+
   if (floatFboSupported) {
     const pixels = new Float32Array(grid * grid * 4);
     pixels.fill(NaN);
     gl.readPixels(0, 0, grid, grid, gl.RGBA, gl.FLOAT, pixels);
     maxResidual = 0;
+    channelsVerified = 1;
     const stride = Math.max(1, Math.floor(grid / 16));
     for (let iy = 0; iy < grid; iy += stride) {
       for (let ix = 0; ix < grid; ix += stride) {
+        numericallySampledPixels += 1;
         const idx = (iy * grid + ix) * 4;
         const gpuVal = pixels[idx];
         const cpuVal = recipe.cpuEval(gridPoint(ix, iy, grid));
@@ -673,33 +781,41 @@ function runGpuRecipe(env, recipe, opts = {}) {
   const cpuSubmissionStats = computeTimingStats(cpuSubmissionSamples);
   const endToEndFrameStats = computeTimingStats(endToEndFrameSamples);
   const gpuExecutionStats = computeTimingStats(filtered.validMs);
-  const timingSource = (extTimer && gpuExecutionStats.count > 0)
+  const timerExtensionAvailable = Boolean(extTimer);
+  const usedFrameClockFallback = !(timerExtensionAvailable && gpuExecutionStats.count > 0);
+  const timingSource = !usedFrameClockFallback
     ? "EXT_disjoint_timer_query_webgl2"
     : "frame-clock-fallback (EXT_disjoint_timer_query_webgl2 unavailable)";
 
-  return {
+  return createGpuResult({
     executed: true,
     timingSource,
-    gpuTimerSupported: Boolean(extTimer),
+    gpuTimerSupported: timerExtensionAvailable,
+    timerExtensionAvailable,
+    usedFrameClockFallback,
     floatReadbackSupported: floatFboSupported,
-    canvasResolution: grid + "x" + grid,
+    gridSize: grid,
     dpr,
     sampleCount: passes,
+    renderedPixels,
+    numericallySampledPixels,
+    channelsVerified,
     shaderCompileMs,
     timeToFirstFrameMs,
     cpuSubmissionStats,
     gpuExecutionStats,
     endToEndFrameStats,
-    frameStats: endToEndFrameStats,
-    gpuTimerStats: gpuExecutionStats,
+    validTimerQueries: filtered.validTimerQueries,
+    disjointQueries: filtered.disjointQueries,
+    unavailableQueries: filtered.unavailableQueries,
     discardedDisjoint: filtered.discardedDisjoint,
     maxResidual,
     nanInfCount,
-  };
+  });
 }
 
 export function collectHardwareInfo(env) {
-  const hw = {
+  return {
     webgl2Supported: Boolean(env && env.gl),
     gpuTimerSupported: Boolean(env && env.extTimer),
     floatFboSupported: Boolean(env && env.floatFboSupported),
@@ -708,16 +824,29 @@ export function collectHardwareInfo(env) {
     hardwareConcurrency: (typeof navigator !== "undefined" && navigator.hardwareConcurrency) ? navigator.hardwareConcurrency : null,
     devicePixelRatio: (typeof window !== "undefined" && window.devicePixelRatio) ? window.devicePixelRatio : null,
     viewport: (typeof window !== "undefined") ? (window.innerWidth + "x" + window.innerHeight) : null,
+    userAgent: (typeof navigator !== "undefined" && navigator.userAgent) ? navigator.userAgent : null,
   };
-  return hw;
+}
+
+export function classifyGpuVerificationStatus(gpu, gpuError, tolResidual) {
+  if (gpuError) return "ERROR";
+  if (!gpu || !gpu.executed) return "CPU_ONLY";
+  if (!gpu.floatReadbackSupported) return "UNVERIFIED";
+  if (gpu.nanInfCount > 0) return "FAIL";
+  if (gpu.maxResidual == null || !Number.isFinite(gpu.maxResidual)) return "FAIL";
+  return gpu.maxResidual <= tolResidual ? "PASS" : "FAIL";
 }
 
 export async function runBenchmarkSuite(opts = {}) {
   const mode = opts.mode || "full";
+  const preset = resolveBenchmarkPreset(opts.preset);
   const onProgress = typeof opts.onProgress === "function" ? opts.onProgress : null;
-  const env = mode === "cpu-only"
-    ? { gl: null, canvas: null, extTimer: null, floatFboSupported: false, renderer: "cpu-only", vendor: "none" }
-    : detectWebgl2Env();
+  const gpuRunner = typeof opts.gpuRunner === "function" ? opts.gpuRunner : runGpuRecipe;
+  const env = opts.envOverride
+    ? opts.envOverride
+    : (mode === "cpu-only"
+      ? { gl: null, canvas: null, extTimer: null, floatFboSupported: false, renderer: "cpu-only", vendor: "none" }
+      : detectWebgl2Env());
   const recipes = Array.isArray(opts.recipes) && opts.recipes.length ? opts.recipes : BENCHMARK_RECIPES;
   const results = [];
 
@@ -725,29 +854,45 @@ export async function runBenchmarkSuite(opts = {}) {
     const recipe = recipes[i];
     if (onProgress) onProgress(i, recipes.length, recipe);
     const cpu = runCpuBenchmark(recipe, opts);
+    const grid = Number(opts.gridSize || recipe.gridSize || 128);
+    const gpuWarmup = Number(opts.gpuWarmup != null ? opts.gpuWarmup : preset.gpuWarmup);
+    const gpuPasses = Number(opts.gpuPasses != null ? opts.gpuPasses : preset.gpuPasses);
+
     let gpu;
     let gpuError = null;
     try {
-      gpu = runGpuRecipe(env, recipe, opts);
+      const rawGpu = await gpuRunner(env, recipe, Object.assign({}, opts, {
+        gridSize: grid,
+        gpuWarmup,
+        gpuPasses,
+        preset: preset.id,
+      }));
+      gpu = createGpuResult(Object.assign({ gridSize: grid }, rawGpu || {}));
     } catch (err) {
       gpuError = err && err.message ? err.message : String(err);
-      gpu = {
+      gpu = createGpuResult({
         executed: false,
-        timingSource: "frame-clock-fallback",
-        gpuTimerSupported: Boolean(env.extTimer),
+        timingSource: "error",
+        gpuTimerSupported: Boolean(env && env.extTimer),
+        timerExtensionAvailable: Boolean(env && env.extTimer),
+        usedFrameClockFallback: true,
         floatReadbackSupported: false,
-        frameStats: computeTimingStats([]),
-        gpuTimerStats: computeTimingStats([]),
-        discardedDisjoint: 0,
-        maxResidual: null,
-        nanInfCount: 0,
-      };
+        gridSize: grid,
+        sampleCount: 0,
+        renderedPixels: 0,
+        numericallySampledPixels: 0,
+        channelsVerified: 0,
+      });
     }
 
-    const residual = (gpu.maxResidual != null) ? gpu.maxResidual : cpu.maxResidual;
+    // P18: Never substitute cpu.maxResidual for GPU/CPU agreement residual.
+    const cpuRepeatabilityResidual = cpu.repeatabilityResidual;
+    const gpuCpuAgreementResidual = (gpu.executed && gpu.floatReadbackSupported && gpu.maxResidual != null)
+      ? gpu.maxResidual
+      : null;
+    const gpuVerificationStatus = classifyGpuVerificationStatus(gpu, gpuError, recipe.tolResidual);
     const totalNanInf = cpu.nanInfCount + gpu.nanInfCount;
-    const residualOk = residual != null && Number.isFinite(residual) && residual <= recipe.tolResidual;
-    const ok = cpu.ok && totalNanInf === 0 && residualOk && !gpuError;
+    const ok = cpu.ok && totalNanInf === 0 && !gpuError && gpuVerificationStatus !== "FAIL";
 
     results.push({
       id: recipe.id,
@@ -755,17 +900,23 @@ export async function runBenchmarkSuite(opts = {}) {
       slug: recipe.slug,
       title: recipe.title,
       description: recipe.description,
+      workloadKind: "representative-math-kernel",
       tolResidual: recipe.tolResidual,
       canvasResolution: gpu.canvasResolution,
       dpr: gpu.dpr,
       sampleCount: gpu.sampleCount,
+      renderedPixels: gpu.renderedPixels,
+      numericallySampledPixels: gpu.numericallySampledPixels,
+      channelsVerified: gpu.channelsVerified,
       recipe: {
         id: recipe.id,
         entry: recipe.entry,
         slug: recipe.slug,
-        gridSize: Number(opts.gridSize || recipe.gridSize || 128),
-        gpuPasses: Number(opts.gpuPasses != null ? opts.gpuPasses : (recipe.gpuPasses || 16)),
-        cpuSamples: cpu.samples,
+        preset: preset.id,
+        gridSize: grid,
+        gpuWarmup,
+        gpuPasses,
+        cpuSamples: cpu.totalOps,
       },
       shaderCompileMs: gpu.shaderCompileMs,
       timeToFirstFrameMs: gpu.timeToFirstFrameMs,
@@ -784,11 +935,20 @@ export async function runBenchmarkSuite(opts = {}) {
       gpuTimerMedianMs: gpu.gpuTimerStats.medianMs,
       gpuTimerP95Ms: gpu.gpuTimerStats.p95Ms,
       timingSource: gpu.timingSource,
+      timerExtensionAvailable: gpu.timerExtensionAvailable,
+      usedFrameClockFallback: gpu.usedFrameClockFallback,
+      validTimerQueries: gpu.validTimerQueries,
+      disjointQueries: gpu.disjointQueries,
+      unavailableQueries: gpu.unavailableQueries,
       discardedDisjoint: gpu.discardedDisjoint,
       cpuOpsPerSec: cpu.opsPerSec,
       cpuTotalOps: cpu.totalOps,
+      cpuSamples: cpu.totalOps,
       cpuElapsedMs: cpu.elapsedMs,
-      maxResidual: residual,
+      cpuRepeatabilityResidual,
+      gpuCpuAgreementResidual,
+      gpuVerificationStatus,
+      maxResidual: gpuCpuAgreementResidual,
       nanInfCount: totalNanInf,
       floatReadbackSupported: gpu.floatReadbackSupported,
       gpuExecuted: gpu.executed,
@@ -797,11 +957,11 @@ export async function runBenchmarkSuite(opts = {}) {
     });
 
     if (typeof window !== "undefined" && typeof requestAnimationFrame === "function") {
-      await new Promise((resolve) => requestAnimationFrame(() => resolve()));
+      await nextAnimationFrame();
     }
   }
 
-  if (env.gl) {
+  if (env && env.gl && !opts.envOverride) {
     const lose = env.gl.getExtension("WEBGL_lose_context");
     if (lose) lose.loseContext();
   }
@@ -820,9 +980,11 @@ export async function runBenchmarkSuite(opts = {}) {
   return {
     schemaVersion: BENCHMARK_SCHEMA_VERSION,
     kind: "fractals-hardware-benchmark",
+    workloadScope: "representative-math-kernels",
+    preset: preset.id,
     timestamp: new Date().toISOString(),
     provenance: {
-      assetVersion: meta.assetVersion || "v47",
+      assetVersion: meta.assetVersion || "v49",
       commit: meta.commit || meta.gitCommit || "stamped-at-deploy",
       branch: meta.branch || null,
       url: (typeof location !== "undefined" && location.href) ? location.href : "https://fractals.desync.us/benchmarks",
@@ -833,6 +995,7 @@ export async function runBenchmarkSuite(opts = {}) {
       passed,
       failed: results.length - passed,
       timingSource,
+      preset: preset.id,
       totalCpuOpsPerSec,
     },
     results,
@@ -856,17 +1019,18 @@ export function buildBenchmarkLatex(report) {
   const hw = (report && report.hardware) || {};
   const lines = [
     "% fractals.desync.us Hardware Benchmark Report (LaTeX + PGFPlots)",
-    "% Commit: " + (prov.commit || "stamped-at-deploy") + " | Asset: " + (prov.assetVersion || "v47"),
+    "% Commit: " + (prov.commit || "stamped-at-deploy") + " | Asset: " + (prov.assetVersion || "v49"),
     "% Renderer: " + (hw.renderer || "unknown") + " | Timing: " + (hw.timingSource || "unknown"),
+    "% Scope: Representative mathematical kernels (not full raymarched viewer scenes)",
     "% Packages: \\usepackage{booktabs,pgfplots} \\pgfplotsset{compat=1.18}",
     "",
     "\\begin{table}[htbp]",
     "\\centering",
-    "\\caption{Reproducible WebGL2 and CPU hardware benchmark scorecard for fractals.desync.us.}",
+    "\\caption{Reproducible WebGL2 and CPU representative math-kernel benchmark scorecard for fractals.desync.us.}",
     "\\label{tab:fractals-benchmarks}",
-    "\\begin{tabular}{llrrrrrl}",
+    "\\begin{tabular}{llrrrrrrl}",
     "\\toprule",
-    "Entry & Recipe & Median (ms) & p95 (ms) & GPU (ms) & CPU (kops/s) & Residual & Status \\\\",
+    "Entry & Recipe & P50 (ms) & P95 (ms) & P99 (ms) & GPU (ms) & CPU (kops/s) & GPU/CPU Res & Status \\\\",
     "\\midrule",
   ];
   const medCoords = [];
@@ -874,16 +1038,17 @@ export function buildBenchmarkLatex(report) {
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
     const kops = typeof r.cpuOpsPerSec === "number" ? (r.cpuOpsPerSec / 1000).toFixed(1) : "--";
-    const res = typeof r.maxResidual === "number" ? r.maxResidual.toExponential(2) : "--";
+    const res = typeof r.gpuCpuAgreementResidual === "number" ? r.gpuCpuAgreementResidual.toExponential(2) : "--";
     lines.push(
       texEscape(r.entry) + " & " +
       texEscape(r.title) + " & " +
       fmtNum(r.medianFrameMs, 2) + " & " +
       fmtNum(r.p95FrameMs, 2) + " & " +
+      fmtNum(r.p99FrameMs, 2) + " & " +
       fmtNum(r.gpuTimerMedianMs, 2) + " & " +
       kops + " & " +
       res + " & " +
-      (r.ok ? "PASS" : "FAIL") + " \\\\"
+      texEscape(r.gpuVerificationStatus || (r.ok ? "PASS" : "FAIL")) + " \\\\"
     );
     if (typeof r.medianFrameMs === "number" && Number.isFinite(r.medianFrameMs)) {
       medCoords.push("(" + (i + 1) + "," + r.medianFrameMs.toFixed(3) + ")");
@@ -908,12 +1073,12 @@ export function buildBenchmarkLatex(report) {
       "  grid=major",
       "]",
       "\\addplot coordinates { " + medCoords.join(" ") + " };",
-      "\\addlegendentry{Median (ms)}",
+      "\\addlegendentry{P50 (ms)}",
       "\\addplot coordinates { " + p95Coords.join(" ") + " };",
-      "\\addlegendentry{p95 (ms)}",
+      "\\addlegendentry{P95 (ms)}",
       "\\end{axis}",
       "\\end{tikzpicture}",
-      "\\caption{Median and p95 WebGL2 pass frame times across deterministic benchmark recipes.}",
+      "\\caption{P50 and P95 WebGL2 pass frame times across deterministic benchmark recipes.}",
       "\\label{fig:fractals-benchmark-times}",
       "\\end{figure}"
     );

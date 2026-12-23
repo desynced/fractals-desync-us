@@ -119,4 +119,49 @@ assert.equal(rep.summary.plannedSamples, GPU_KERNELS.reduce((a, k) => a + k.test
 assert.equal(rep.summary.executedSamples, 0);
 assert.equal(rep.summary.skippedSamples, rep.summary.plannedSamples);
 
+
+// 8. P20 & P21: maxNormalizedRatio, strict dimension throws, per-channel NaN, Infinity ref, boundary tolerance edges
+assert.throws(() => computeErrorMetrics([], [], 1e-4), RangeError, "empty arrays must throw");
+assert.throws(() => computeErrorMetrics([1, 2, 3, 4], [1, 2], 1e-4), RangeError, "mismatched lengths must throw");
+assert.throws(() => computeErrorMetrics([1, 2, 3], [1, 2, 3], 1e-4), RangeError, "non-multiple-of-4 length must throw");
+
+// NaN in each RGBA channel (R=0, G=1, B=2, A=3)
+for (let ch = 0; ch < 4; ch++) {
+  const g = [1.0, 2.0, 3.0, 4.0];
+  const c = [1.0, 2.0, 3.0, 4.0];
+  g[ch] = NaN;
+  const mCh = computeErrorMetrics(g, c, 1e-4);
+  assert.equal(mCh.pass, false, "NaN in channel " + ch + " must fail");
+  assert.equal(mCh.nanInfCount, 1);
+  assert.equal(mCh.maxNormalizedRatio, Infinity);
+  assert.equal(mCh.worstOffender.channelIndex, ch);
+}
+
+// Infinity / -Infinity in CPU reference
+const infRef = computeErrorMetrics([1.0, 2.0, 3.0, 4.0], [1.0, Infinity, -Infinity, 4.0], 1e-4);
+assert.equal(infRef.pass, false);
+assert.equal(infRef.nanInfCount, 2);
+assert.equal(infRef.maxNormalizedRatio, Infinity);
+
+// Boundary tolerance edges: ratio <= 1.0 passes, ratio > 1.0 fails
+// Channel tolerance: abs=1e-4, rel=1e-4, c=1.0 -> allowed = 2e-4
+const chTols = [
+  { abs: 1e-4, rel: 1e-4 },
+  { abs: 1e-4, rel: 1e-4 },
+  { abs: 1e-4, rel: 1e-4 },
+  { abs: 1e-4, rel: 1e-4 },
+];
+const edgePass = computeErrorMetrics([1.0 + 1.99999e-4, 0, 0, 0], [1.0, 0, 0, 0], 1e-4, { channelTolerances: chTols });
+assert.equal(edgePass.pass, true, "ratio slightly below 1.0 must pass");
+assert.ok(edgePass.maxNormalizedRatio > 0.99 && edgePass.maxNormalizedRatio <= 1.0);
+
+const edgeFail = computeErrorMetrics([1.0 + 2.0001e-4, 0, 0, 0], [1.0, 0, 0, 0], 1e-4, { channelTolerances: chTols });
+assert.equal(edgeFail.pass, false, "ratio > 1.0 must fail");
+assert.ok(edgeFail.maxNormalizedRatio > 1.0);
+
+// Exact Kahan-summed RMSE check: 4 components each with error 3e-5 -> RMSE = 3e-5
+const kahanCheck = computeErrorMetrics([1 + 3e-5, 2 - 3e-5, 3 + 3e-5, 4 - 3e-5], [1, 2, 3, 4], 1e-3);
+assert.equal(kahanCheck.pass, true);
+assert.ok(Math.abs(kahanCheck.rmse - 3e-5) < 1e-12, "Kahan RMSE accuracy");
+
 console.log("PASS test_gpu_verify.mjs (P9 rot2Cpu 0/90/180/270 + P10 shared GLSL + 5 mutations + P12/P13 metrics)");

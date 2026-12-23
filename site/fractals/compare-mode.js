@@ -1,11 +1,11 @@
-/* Live Split-Screen Wipe / Compare Mode for fractals.desync.us viewers.
- * Compares State A (captured left overlay) against live interactive State B
+/* Snapshot A / Live B Split-Screen Comparison for fractals.desync.us viewers.
+ * Compares frozen 2D Snapshot A (left canvas overlay with recorded params & camera) against live WebGL2 State B
  * across a draggable vertical wipe divider with pointer, touch, and keyboard
  * accessibility. Zero overhead when inactive; clean teardown on unmount.
  * Zero client-side storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { snapshotsFor } from "./snapshots.js?v=48";
+import { snapshotsFor } from "./snapshots.js?v=49";
 
 export const DEFAULT_WIPE_RATIO = 0.5;
 export const MIN_WIPE_RATIO = 0.02;
@@ -157,15 +157,54 @@ export function defaultComparePair(slug) {
   };
 }
 
+export function splitParamsAndCamera(st) {
+  const params = {};
+  const camera = {};
+  if (!st || typeof st !== "object") return { params, camera };
+  const keys = Object.keys(st);
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    if (CAMERA_SYNC_KEYS.indexOf(k) >= 0) {
+      camera[k] = st[k];
+    } else {
+      params[k] = st[k];
+    }
+  }
+  return { params, camera };
+}
+
+function summarizeStateBrief(obj, maxKeys = 3) {
+  if (!obj || typeof obj !== "object") return "";
+  const keys = Object.keys(obj).filter((k) => {
+    const v = obj[k];
+    return typeof v === "number" || typeof v === "string" || typeof v === "boolean";
+  });
+  if (!keys.length) return "";
+  const parts = [];
+  for (let i = 0; i < Math.min(keys.length, maxKeys); i++) {
+    const k = keys[i];
+    const v = obj[k];
+    parts.push(k + "=" + (typeof v === "number" ? Number(v.toFixed(3)) : String(v)));
+  }
+  return parts.join(", ");
+}
+
 export function createCompareController(opts = {}) {
   const slug = opts.slug || "";
   const pair = defaultComparePair(slug);
   const cleanups = [];
+  const initSplitA = splitParamsAndCamera(pair.stateA);
   let state = {
     active: false,
+    mode: "snapshot-a-live-b",
+    sideAMode: "frozen-2d-snapshot",
+    sideBMode: "live-webgl2",
     ratio: DEFAULT_WIPE_RATIO,
     stateA: Object.assign({}, pair.stateA),
     labelA: pair.labelA,
+    capturedParamsA: initSplitA.params,
+    capturedCameraA: initSplitA.camera,
+    capturedAtA: null,
     stateB: Object.assign({}, pair.stateB),
     labelB: pair.labelB,
   };
@@ -173,9 +212,15 @@ export function createCompareController(opts = {}) {
   function getState() {
     return {
       active: state.active,
+      mode: state.mode,
+      sideAMode: state.sideAMode,
+      sideBMode: state.sideBMode,
       ratio: state.ratio,
       stateA: Object.assign({}, state.stateA),
       labelA: state.labelA,
+      capturedParamsA: Object.assign({}, state.capturedParamsA),
+      capturedCameraA: Object.assign({}, state.capturedCameraA),
+      capturedAtA: state.capturedAtA,
       stateB: Object.assign({}, state.stateB),
       labelB: state.labelB,
     };
@@ -203,14 +248,19 @@ export function createCompareController(opts = {}) {
   }
 
   function captureA(nextState, label) {
-    state.stateA = Object.assign({}, nextState || {});
-    state.labelA = label || "Custom A";
+    const snap = Object.assign({}, nextState || {});
+    const split = splitParamsAndCamera(snap);
+    state.stateA = snap;
+    state.labelA = label || "Snapshot A";
+    state.capturedParamsA = split.params;
+    state.capturedCameraA = split.camera;
+    state.capturedAtA = new Date().toISOString();
     return getState();
   }
 
   function captureB(nextState, label) {
     state.stateB = Object.assign({}, nextState || {});
-    state.labelB = label || "Custom B";
+    state.labelB = label || "Live B";
     return getState();
   }
 
@@ -224,8 +274,13 @@ export function createCompareController(opts = {}) {
   function swap() {
     const tmpS = cloneState(state.stateA);
     const tmpL = state.labelA;
-    state.stateA = cloneState(state.stateB);
+    const nextA = cloneState(state.stateB);
+    const splitA = splitParamsAndCamera(nextA);
+    state.stateA = nextA;
     state.labelA = state.labelB;
+    state.capturedParamsA = splitA.params;
+    state.capturedCameraA = splitA.camera;
+    state.capturedAtA = new Date().toISOString();
     state.stateB = tmpS;
     state.labelB = tmpL;
     return getState();
@@ -359,8 +414,21 @@ export function mountCompareMode(host, deps) {
     if (handle) {
       handle.setAttribute("aria-valuenow", String(Math.round(st.ratio * 100)));
     }
-    if (tagA) tagA.textContent = "A: " + st.labelA;
-    if (tagB) tagB.textContent = "B: " + st.labelB + " (live)";
+    if (tagA) {
+      const pBrief = summarizeStateBrief(st.capturedParamsA, 3);
+      const cBrief = summarizeStateBrief(st.capturedCameraA, 2);
+      const metaSuffix = pBrief ? (" [" + pBrief + (cBrief ? "; cam: " + cBrief : "") + "]") : "";
+      tagA.textContent = "Snapshot A (frozen 2D): " + st.labelA + metaSuffix;
+      tagA.title = "Frozen 2D Snapshot A | params: " + JSON.stringify(st.capturedParamsA) + " | camera: " + JSON.stringify(st.capturedCameraA);
+      tagA.setAttribute("data-side-mode", st.sideAMode);
+      tagA.setAttribute("data-captured-params", JSON.stringify(st.capturedParamsA));
+      tagA.setAttribute("data-captured-camera", JSON.stringify(st.capturedCameraA));
+    }
+    if (tagB) {
+      tagB.textContent = "Live B (WebGL2): " + st.labelB;
+      tagB.title = "Live interactive WebGL2 renderer (State B)";
+      tagB.setAttribute("data-side-mode", st.sideBMode);
+    }
   }
 
   function tearDownOverlay() {
@@ -394,7 +462,7 @@ export function mountCompareMode(host, deps) {
     ctrl.enter();
     if (toggleBtn) {
       toggleBtn.setAttribute("aria-pressed", "true");
-      toggleBtn.textContent = "[ compare: ON ]";
+      toggleBtn.textContent = "[ compare A/B: ON ]";
     }
 
     overlayAbort = new AbortController();
@@ -403,6 +471,7 @@ export function mountCompareMode(host, deps) {
     overlay = document.createElement("div");
     overlay.className = "compare-overlay";
     overlay.id = "compareOverlay";
+    overlay.setAttribute("data-compare-mode", "snapshot-a-live-b");
 
     canvasA = document.createElement("canvas");
     canvasA.className = "compare-canvas-a";
@@ -423,7 +492,7 @@ export function mountCompareMode(host, deps) {
     handle.type = "button";
     handle.className = "compare-handle";
     handle.setAttribute("role", "slider");
-    handle.setAttribute("aria-label", "Split-screen compare divider");
+    handle.setAttribute("aria-label", "Snapshot A / Live B split-screen divider");
     handle.setAttribute("aria-valuemin", String(Math.round(MIN_WIPE_RATIO * 100)));
     handle.setAttribute("aria-valuemax", String(Math.round(MAX_WIPE_RATIO * 100)));
     handle.setAttribute("aria-valuenow", String(Math.round(DEFAULT_WIPE_RATIO * 100)));
@@ -434,12 +503,22 @@ export function mountCompareMode(host, deps) {
     const bar = document.createElement("div");
     bar.className = "compare-bar";
     bar.setAttribute("role", "toolbar");
-    bar.setAttribute("aria-label", "Compare mode controls");
-    bar.innerHTML =
-      '<button type="button" class="btn" data-cmp="set-a" title="Capture current live view as State A">[ set A ]</button>' +
-      '<button type="button" class="btn" data-cmp="set-b" title="Record current live parameters as State B">[ set B ]</button>' +
-      '<button type="button" class="btn" data-cmp="swap" title="Swap State A and State B">[ swap A/B ]</button>' +
-      '<button type="button" class="btn" data-cmp="exit" title="Exit split-screen compare mode">[ exit compare ]</button>';
+    bar.setAttribute("aria-label", "Snapshot A / Live B comparison controls");
+    const btns = [
+      { act: "set-a", label: "[ freeze snapshot A ]", title: "Capture current live WebGL2 view as frozen 2D Snapshot A" },
+      { act: "set-b", label: "[ set live B ]", title: "Record current live WebGL2 parameters as State B" },
+      { act: "swap", label: "[ swap A/B ]", title: "Freeze current Live B as Snapshot A and load previous State A into Live B" },
+      { act: "exit", label: "[ exit compare ]", title: "Exit Snapshot A / Live B comparison" },
+    ];
+    for (let i = 0; i < btns.length; i++) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn";
+      b.setAttribute("data-cmp", btns[i].act);
+      b.title = btns[i].title;
+      b.textContent = btns[i].label;
+      bar.appendChild(b);
+    }
     overlay.appendChild(bar);
 
     host.appendChild(overlay);
@@ -521,7 +600,6 @@ export function mountCompareMode(host, deps) {
         renderWipeUI();
       } else if (act === "swap") {
         stopPending();
-        // Capture current live State B into left overlay, then apply previous State A live
         const prev = ctrl.getState();
         ctrl.captureB(readMath(), prev.labelB);
         captureLiveIntoCanvasA();
@@ -534,11 +612,12 @@ export function mountCompareMode(host, deps) {
 
     window.addEventListener("resize", syncOverlayBox, { signal: ovSig });
 
-    // Initialize default pair: render State A -> capture into left canvas -> apply State B live
+    // Render State A -> freeze into 2D Snapshot A -> apply State B into live WebGL2
     const initPair = ctrl.getState();
     applyState(initPair.stateA);
     stopPending();
     cancelPending = nextFrames(3, () => {
+      ctrl.captureA(Object.assign({}, readMath(), initPair.stateA), initPair.labelA);
       captureLiveIntoCanvasA();
       applyState(initPair.stateB);
       renderWipeUI();

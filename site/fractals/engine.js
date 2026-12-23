@@ -4,13 +4,13 @@
  * and a 5-second 30fps loop recorder. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=48";
-import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=48";
-import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=48";
-import { mountViewerTools, togglePerfHud, viewerToolsHotkeys } from "./viewer-tools.js?v=48";
-import { GLSL_SAFEGUARDED_BISECT, GLSL_DOUBLE_FLOAT, kahanSum, createKahanAccumulator, safeguardedBisect, assessParameterReliability } from "./numerical.js?v=48";
+import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=49";
+import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=49";
+import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=49";
+import { mountViewerTools, togglePerfHud, viewerToolsHotkeys } from "./viewer-tools.js?v=49";
+import { GLSL_SAFEGUARDED_BISECT, GLSL_DOUBLE_FLOAT, kahanSum, createKahanAccumulator, safeguardedBisect, assessParameterReliability } from "./numerical.js?v=49";
 
-export const ASSET_V = "48";
+export const ASSET_V = "49";
 export { prefersReducedMotion };
 export const MODE_ART = 0;
 export const MODE_MATH = 1;

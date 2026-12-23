@@ -15,7 +15,8 @@ import {
   GLSL_KERNEL_FRICKE_VOGT,
   GLSL_KERNELS_SOURCE_HASH,
   hashGlslSource,
-} from "./glsl-kernels.js?v=48";
+} from "./glsl-kernels.js?v=49";
+import { kahanSum } from "./numerical.js?v=49";
 
 export const GPU_VERIFY_SCHEMA_VERSION = 2;
 
@@ -539,8 +540,22 @@ export function buildKernelFragmentShader(kernel, glslBodyOverride) {
 }
 
 // Channel-specific combined tolerance: |g_i - c_i| <= a_i + r_i * |c_i|.
+// P20 & P21: Strict dimension checks, Kahan-summed RMSE, and explicit maxNormalizedRatio.
 export function computeErrorMetrics(gpuValues, cpuValues, tolerance, opts = {}) {
-  const n = Math.min(gpuValues.length, cpuValues.length);
+  if (!gpuValues || !cpuValues || typeof gpuValues.length !== "number" || typeof cpuValues.length !== "number") {
+    throw new RangeError("computeErrorMetrics requires array-like gpuValues and cpuValues");
+  }
+  const n = gpuValues.length;
+  if (n !== cpuValues.length) {
+    throw new RangeError("computeErrorMetrics length mismatch: gpuValues.length=" + n + " !== cpuValues.length=" + cpuValues.length);
+  }
+  if (n === 0) {
+    throw new RangeError("computeErrorMetrics requires non-empty output arrays");
+  }
+  if (n % 4 !== 0) {
+    throw new RangeError("computeErrorMetrics length must be a multiple of 4 (RGBA), got " + n);
+  }
+
   const channelTols = Array.isArray(opts.channelTolerances) ? opts.channelTolerances : null;
   const channelNames = Array.isArray(opts.outputChannels) ? opts.outputChannels : ["c0", "c1", "c2", "c3"];
   const vectors = Array.isArray(opts.testVectors) ? opts.testVectors : null;
@@ -549,7 +564,7 @@ export function computeErrorMetrics(gpuValues, cpuValues, tolerance, opts = {}) 
   let maxAbsError = 0;
   let maxRelError = 0;
   let maxNormalizedRatio = 0;
-  let sumSq = 0;
+  const sqErrors = [];
   let finiteCount = 0;
   let nanInfCount = 0;
   let exceededCount = 0;
@@ -568,6 +583,7 @@ export function computeErrorMetrics(gpuValues, cpuValues, tolerance, opts = {}) 
     if (!Number.isFinite(g) || !Number.isFinite(c)) {
       nanInfCount += 1;
       exceededCount += 1;
+      maxNormalizedRatio = Infinity;
       worstOffender = {
         vectorIndex: vecIdx,
         vector: vectors && vectors[vecIdx] ? vectors[vecIdx].slice() : null,
@@ -578,6 +594,7 @@ export function computeErrorMetrics(gpuValues, cpuValues, tolerance, opts = {}) 
         absError: null,
         relError: null,
         allowed: allowed,
+        normalizedRatio: Infinity,
         params: params,
       };
       continue;
@@ -603,20 +620,23 @@ export function computeErrorMetrics(gpuValues, cpuValues, tolerance, opts = {}) 
         absError: absErr,
         relError: relErr,
         allowed: allowed,
+        normalizedRatio: ratio,
         params: params,
       };
     }
 
-    sumSq += absErr * absErr;
+    sqErrors.push(absErr * absErr);
     finiteCount += 1;
   }
 
+  const sumSq = finiteCount > 0 ? kahanSum(sqErrors, { strict: true }) : NaN;
   const rmse = finiteCount > 0 ? Math.sqrt(sumSq / finiteCount) : NaN;
   const pass = nanInfCount === 0 && exceededCount === 0 && finiteCount === n && n > 0;
   return {
     pass,
     maxAbsError,
     maxRelError,
+    maxNormalizedRatio,
     rmse,
     nanInfCount,
     exceededCount,
@@ -818,6 +838,7 @@ function buildSkippedReport(reason, hardware, meta, kernels) {
       componentCount: k.testVectors.length * 4,
       maxAbsError: null,
       maxRelError: null,
+      maxNormalizedRatio: null,
       rmse: null,
       nanInfCount: 0,
       exceededCount: 0,
@@ -955,6 +976,7 @@ export function runGpuVerification(options = {}) {
         componentCount: n * 4,
         maxAbsError: m ? m.maxAbsError : null,
         maxRelError: m ? m.maxRelError : null,
+        maxNormalizedRatio: m ? m.maxNormalizedRatio : null,
         rmse: m ? m.rmse : null,
         nanInfCount: m ? m.nanInfCount : 0,
         exceededCount: m ? m.exceededCount : 0,

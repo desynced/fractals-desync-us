@@ -95,4 +95,15 @@ assert.equal(lweCtrl.getState().stateA.sigma, 0.0);
 assert.equal(lweCtrl.getState().stateB.sigma, 0.38);
 assert.ok(CAMERA_SYNC_KEYS.includes("zoom"));
 
+
+// 5. P19: Honest Snapshot A (frozen 2D) / Live B (WebGL2) semantics + captured params/camera
+const snapState = lweCtrl.captureA({ sigma: 0.12, zoom: 1.8, yawOff: 0.25 }, "Frozen Test A");
+assert.equal(snapState.mode, "snapshot-a-live-b");
+assert.equal(snapState.sideAMode, "frozen-2d-snapshot");
+assert.equal(snapState.sideBMode, "live-webgl2");
+assert.equal(snapState.capturedParamsA.sigma, 0.12);
+assert.equal(snapState.capturedCameraA.zoom, 1.8);
+assert.equal(snapState.capturedCameraA.yawOff, 0.25);
+assert.ok(typeof snapState.capturedAtA === "string" && snapState.capturedAtA.length > 0);
+
 console.log("PASS compare-mode: wipe clamping/stepping, 14 scientific A/B pairs, synced cameras, zero cross-contamination, teardown verified");

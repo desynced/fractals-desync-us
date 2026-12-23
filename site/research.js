@@ -84,6 +84,16 @@ function formatExpSummary(rep) {
   const s = rep && rep.summary;
   const pooled = s && s.pooledDescriptive;
   if (!s || !pooled) return "";
+  if (Array.isArray(s.blockLengths) && pooled.decoders && pooled.decoders.gallager) {
+    const cells = Array.isArray(s.stratified) ? s.stratified.length : 0;
+    const d = pooled.decoders;
+    return "recipeHash " + (rep.recipeHash || "-").slice(0, 12) +
+      " | cells:" + cells +
+      " | n:[" + s.blockLengths.join(",") + "]" +
+      " | pooled descriptive mlFail Gal:" + d.gallager.mlFailCount +
+      " BP:" + d.minSumBp.mlFailCount + " ML:" + d.exactMl.mlFailCount +
+      " | synFail Gal:" + d.gallager.syndromeFailCount + " BP:" + d.minSumBp.syndromeFailCount;
+  }
   if (s.invariants && Array.isArray(s.primes)) {
     const cells = Array.isArray(s.stratified) ? s.stratified.length : 0;
     const inv = s.invariants;
@@ -634,3 +644,4 @@ function mountPortal() {
 renderResearchGrid();
 mountPortal();
 stampBuild();
+

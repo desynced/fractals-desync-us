@@ -99,7 +99,7 @@ Evidence taxonomy from the roadmap (Section 2.1), kept separate from run status:
 | `EXP-08-001` | 08 Delay-Differential Silk Attractor | `delay-differential-silk-attractor` | `delay-embedding-dynamics` | P4 | `NOT_IMPLEMENTED` |
 | `EXP-09-001` | 09 Supersingular Isogeny Expander | `supersingular-isogeny-expander` | `isogeny-graph` | P3 | `IMPLEMENTED` |
 | `EXP-10-001` | 10 Fricke-Vogt / KKT Quasicrystal Cavity | `fricke-vogt-quasicrystal-cavity` | `trace-map-surface` | P2 | `NOT_IMPLEMENTED` |
-| `EXP-11-001` | 11 HQC / Quasi-Cyclic Syndrome Decoding | `hqc-syndrome-decoding` | `syndrome-decoding` | P3 | `NOT_IMPLEMENTED` |
+| `EXP-11-001` | 11 HQC / Quasi-Cyclic Syndrome Decoding | `hqc-syndrome-decoding` | `syndrome-decoding` | P3 | `IMPLEMENTED` |
 | `EXP-12-001` | 12 ZK-STARK / FRI Polynomial Folding | `fri-polynomial-folding` | `polynomial-folding` | P2 | `NOT_IMPLEMENTED` |
 | `EXP-13-001` | 13 Genus-2 / Superspecial Richelot Isogenies and Humbert Slice | `genus2-richelot-humbert` | `genus2-isogeny-graph` | P3 | `NOT_IMPLEMENTED` |
 | `EXP-14-001` | 14 Multivariate Quadratic Trapdoor (UOV / MAYO) | `multivariate-quadric-trapdoor` | `multivariate-quadric` | P3 | `NOT_IMPLEMENTED` |
@@ -210,11 +210,22 @@ Questions below are quoted from the implementation plan where Section 4 states a
 
 ### EXP-11-001: Controlled decoding-failure distributions
 
-- Status: `NOT_IMPLEMENTED` (planned in P3).
-- Question (phrased from title): how are decoding outcomes distributed for the toy quasi-cyclic syndrome model under controlled error distributions?
-- Scope tag: `syndrome-decoding`.
-- Planned independent reference: independent naive polynomial / GF(2) matrix implementation, exact enumeration for tiny codes, brute minimum-distance decoder allowing ties.
-- Negative controls: bit-order flip, wrap omission, wrong residual definition, decoder that outputs a clean syndrome but the wrong codeword.
+- Status: `IMPLEMENTED` (Packet P3, `site/fractals/experiments/entries/exp11_hqc.js`, version `1.0.0`).
+- **1. What is being measured:** Paired syndrome decoding outcomes (`plantedFail`, `mlFail`, `syndromeFail`) and independent decoder execution status (`gallagerExecutionStatus`, `bpExecutionStatus`) across exact integer Gallager bit-flipping, Float64 normalized min-sum belief propagation (BP), and an algorithmically independent exact bounded-weight ML syndrome oracle on rate-1/2 quasi-cyclic `GF(2)` codes `H = [rot(h) | I_n]` (`n in [9, 25]`, `errorWeight in [1, 4]`, odd `hWeight in [3, 7]`). Separates stratified per-cell statistics (`summary.stratified` with per-cell Wilson 95% CIs and directional paired discordance `gallagerVsBp`, `gallagerVsMl`, `bpVsMl` for both `mlFail` and `plantedFail`) from descriptive-only `summary.pooledDescriptive` counts.
+- **2. Model equation and scope:** Exact `BigInt` bit-vector `GF(2)` arithmetic for `H = [rot(h) | I_n]` of size `n x 2n` in `F_2[X]/(X^n - 1)`, planted error `e in GF(2)^{2n}` of exact Hamming weight `w`, and exact syndrome `s = H e^T mod 2` (cross-verified row-by-row). Gallager bit-flipping maximizes exact integer syndrome-weight reduction `2*upc(v) - deg(v) > 0`. Normalized min-sum BP uses real syndrome signs `(-1)^{s_c}` with strict canonical 6-decimal `bpAlpha` and `llrScale`, preserving `bpExecutionStatus` (`OK`, `MAX_ITERATIONS`, `NONFINITE_LLR`, `SYNDROME_MISMATCH`) independently of `bpOutputDisagreesWithMl`. Scope tags: `EXACT ALGEBRA` (`cpu-exact`), `NUMERICAL MODEL` (Float64 BP diagnostics). Controlled toy-parameter research only; makes no claim to attack NIST HQC parameter sets.
+- **3. Independent baseline and reference:** Two independent layers: (a) algorithmically independent exact bounded-weight ML syndrome oracle (`decodeBoundedMlOracle`) exhaustively enumerating all column combinations of weight `<= w` with exact `mlTieCount`, `mlUnique`, and `plantedIsMlOptimal`; and (b) first-principles Python cross-check in `work/test_exp11_cross_check.py` independently reconstructing SplitMix64/PCG32, `H = [rot(h) | I_n]`, `itertools.combinations` ML oracle, Gallager bit-flipping, stratified Wilson 95% CIs, and directional paired discordance.
+- **4. Recipe and stopping rule:** Default reviewed recipe `work/fixtures/exp11-reference-recipe.json`: `backend: "cpu-exact"`, `precision: "exact"`, `seed: 12345`, `replicates: 4`, `sweep: [{name: "n", values: [13, 19]}, {name: "errorWeight", values: [1, 2, 3]}]`, `parameters: {hWeight: 5, bpAlpha: 0.75, llrScale: 2, maxIter: 24}` (24 samples across 6 stratified cells).
+- **5. Verified reference result (24 samples, 6 stratified cells, default recipe):** `status: PASS`, `recipeHash: a28949df17ad39a106eb23782b62741137cf35886abdbb76aa18d4fc8fbe1c5c`, `resultHash: 756119bcd00c6825324a0c136eab3916c2af14e7a7e001a10fc9e53b2edd499d` (browser Web Worker == Node CLI bit-for-bit). Descriptive pooled tallies: Gallager `plantedFail: 3/24`, `mlFail: 2/24`, `syndromeFail: 0/24` (clean syndrome, suboptimal weight); min-sum BP `plantedFail: 3/24`, `mlFail: 3/24`, `syndromeFail: 3/24` (`MAX_ITERATIONS: 3`); exact ML `plantedFail: 1/24`, `mlFail: 0/24` (`mlTieSampleCount: 1`).
+- **6. Controls and limitations:** Positive controls: clean low-weight recovery, exact row-by-row syndrome parity, exact ML optimality bound `weight >= minWeightFound` for all syndrome-valid outputs. Negative controls / adversarial mutation tests in `work/test_exp11_hqc.mjs`: (a) zeroing/skipping column 0 in ML oracle, (b) corrupting a circulant column in `rot(h)`, (c) flipping a bit in target syndrome, (d) tampering with ML optimality summary invariant, plus N03 independent `MAX_ITERATIONS` with matching output, B24 strict 6-decimal `bpAlpha`/`llrScale` rejections, even `hWeight` rejection, and workload budget rejection.
+- **7. Artifacts and provenance:** Source `site/fractals/experiments/entries/exp11_hqc.js`, fixture `work/fixtures/exp11-reference-recipe.json`, Node tests `work/test_exp11_hqc.mjs`, Python cross-check `work/test_exp11_cross_check.py`.
+- **8. Reproduce this experiment:**
+  ```bash
+  node cli/fractals-cli.mjs experiment run --recipe work/fixtures/exp11-reference-recipe.json --out exp11-report.json
+  node cli/fractals-cli.mjs experiment validate exp11-report.json
+  node cli/fractals-cli.mjs experiment export exp11-report.json --format tex --out exp11-report.tex
+  node work/test_exp11_hqc.mjs
+  python3 work/test_exp11_cross_check.py
+  ```
 
 ### EXP-12-001: Exact finite-field folds and RS proximity
 
@@ -262,4 +273,5 @@ The roadmap (Section 3.1) lists the planned baseline artifact per instrument. No
 | 14 UOV / MAYO | Exact toy quadratic forms, Oil linear-system rank and solvability |
 
 If exact local structure is the only defensible scope (especially 13), that is released rather than a false claim of a complete graph.
+
 

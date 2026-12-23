@@ -45,6 +45,23 @@ import {
   verifyExp09Sample,
   verifyExp09Summary,
 } from "./entries/exp09_isogeny.js";
+import {
+  EXP11_ID,
+  EXP11_IMPLEMENTATION_VERSION,
+  EXP11_PARAMETER_SCHEMA,
+  EXP11_SWEEP_SCHEMA,
+  EXP11_METRIC_SCHEMA,
+  EXP11_DEFAULT_BUDGET,
+  buildDefaultExp11Recipe,
+  executeExp11Sample,
+  summarizeExp11,
+  evaluateExp11Status,
+  validateExp11Params,
+  validateExp11Sweep,
+  estimateExp11Workload,
+  verifyExp11Sample,
+  verifyExp11Summary,
+} from "./entries/exp11_hqc.js";
 
 export const EXPERIMENT_STATUSES = Object.freeze([
   "PASS",
@@ -507,6 +524,11 @@ function exp09ParamsValidator(params, path, report) {
     validateExp09Params(params, path, report);
 }
 
+function exp11ParamsValidator(params, path, report) {
+  return validateParamsAgainstSchema(EXP11_PARAMETER_SCHEMA, params, path, report) +
+    validateExp11Params(params, path, report);
+}
+
 const IMPLEMENTED_RESEARCH_ENTRIES = Object.assign(Object.create(null), {
   [EXP07_ID]: Object.freeze({
     status: "IMPLEMENTED",
@@ -547,6 +569,26 @@ const IMPLEMENTED_RESEARCH_ENTRIES = Object.assign(Object.create(null), {
     evaluateStatus: evaluateExp09Status,
     verifySample: verifyExp09Sample,
     verifySummary: verifyExp09Summary,
+  }),
+  [EXP11_ID]: Object.freeze({
+    status: "IMPLEMENTED",
+    implemented: true,
+    allowedStatuses: SMOKE_ALLOWED_STATUSES,
+    implementationVersion: EXP11_IMPLEMENTATION_VERSION,
+    defaultBudget: EXP11_DEFAULT_BUDGET,
+    defaultRecipe: buildDefaultExp11Recipe,
+    estimateWorkload: estimateExp11Workload,
+    parameterSchema: EXP11_PARAMETER_SCHEMA,
+    paramsSchema: EXP11_PARAMETER_SCHEMA,
+    sweepSchema: EXP11_SWEEP_SCHEMA,
+    metricSchema: EXP11_METRIC_SCHEMA,
+    validateParams: exp11ParamsValidator,
+    validateSweep: validateExp11Sweep,
+    executeSample: executeExp11Sample,
+    summarize: summarizeExp11,
+    evaluateStatus: evaluateExp11Status,
+    verifySample: verifyExp11Sample,
+    verifySummary: verifyExp11Summary,
   }),
 });
 
@@ -691,3 +733,4 @@ export function createDefaultRecipe(experimentId) {
   }
   return exp.defaultRecipe();
 }
+

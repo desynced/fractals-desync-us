@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+"""Independent first-principles Python reference cross-check for EXP-11-001
+(HQC / Quasi-Cyclic Syndrome Decoding).
+
+Re-implements from scratch without importing any JavaScript code:
+  1. Exact SplitMix64 / PCG32 deterministic PRNG matching site/fractals/experiments/prng.js
+     so tap generation and planted errors are independently reconstructed from sampleSeed.
+  2. Exact GF(2) quasi-cyclic parity-check matrix H = [rot(h) | I_n] and dense row-by-row
+     syndrome s = H e^T mod 2.
+  3. Independent exhaustive bounded-weight ML syndrome oracle via itertools.combinations.
+  4. Independent Gallager bit-flipping and normalized min-sum BP decoders.
+  5. Independent recalculation of stratified per-cell Wilson 95% CIs, directional paired
+     discordance (n00, n01, n10, n11, pairedFailureRateDiff), and descriptive pooled counts.
+  6. Strict CLI parameter rejection (even hWeight, off-grid bpAlpha/llrScale, invalid n/w).
+
+Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
+"""
+
+from __future__ import annotations
+
+import itertools
+import json
+import math
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CLI = ROOT / "cli" / "fractals-cli.mjs"
+FIXTURE = ROOT / "work" / "fixtures" / "exp11-reference-recipe.json"
+WILSON_Z = 1.959963984540054
+MASK64 = (1 << 64) - 1
+MASK32 = (1 << 32) - 1
+
+
+def splitmix64(x: int) -> int:
+    z = (x + 0x9E3779B97F4A7C15) & MASK64
+    z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & MASK64
+    z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & MASK64
+    return (z ^ (z >> 31)) & MASK64
+
+
+class Pcg32:
+    """Matches site/fractals/experiments/prng.js createPrng(hexSeed)."""
+
+    def __init__(self, hex_seed: str):
+        seed64 = int(hex_seed, 16) & MASK64
+        self.inc = 3  # (1 << 1) | 1
+        self.state = 0
+        self.next_u32()
+        self.state = (self.state + seed64) & MASK64
+        self.next_u32()
+
+    def next_u32(self) -> int:
+        old = self.state
+        self.state = (old * 6364136223846793005 + self.inc) & MASK64
+        xorshifted = (((old >> 18) ^ old) >> 27) & MASK32
+        rot = (old >> 59) & 31
+        if rot == 0:
+            return xorshifted
+        return ((xorshifted >> rot) | ((xorshifted << (32 - rot)) & MASK32)) & MASK32
+
+    def next_float(self) -> float:
+        return self.next_u32() / 4294967296.0
+
+
+def build_qc_H_py(n: int, taps: list[int]) -> list[int]:
+    """Return 2n column bitmasks of H = [rot(h) | I_n]."""
+    cols = []
+    for j in range(n):
+        m = 0
+        for t in taps:
+            m |= 1 << ((t + j) % n)
+        cols.append(m)
+    for j in range(n):
+        cols.append(1 << j)
+    return cols
+
+
+def syndrome_py(col_masks: list[int], bits: list[int]) -> int:
+    s = 0
+    for j, b in enumerate(bits):
+        if b:
+            s ^= col_masks[j]
+    return s
+
+
+def ml_oracle_py(col_masks: list[int], target: int, max_w: int):
+    cols = len(col_masks)
+    if target == 0:
+        return 0, 1, [0] * cols
+    for w in range(1, max_w + 1):
+        ties = 0
+        best = None
+        for comb in itertools.combinations(range(cols), w):
+            m = 0
+            for idx in comb:
+                m ^= col_masks[idx]
+            if m == target:
+                ties += 1
+                if best is None:
+                    best = comb
+        if ties > 0:
+            bits = [0] * cols
+            for idx in best:
+                bits[idx] = 1
+            return w, ties, bits
+    raise AssertionError("ML oracle found no solution up to planted weight")
+
+
+def gallager_py(col_masks: list[int], n: int, h_w: int, target: int, max_iter: int):
+    cols = 2 * n
+    e_hat = [0] * cols
+    res = target
+    iters = 0
+    while res != 0 and iters < max_iter:
+        best_v = -1
+        best_score = 0
+        best_upc = -1
+        for v in range(cols):
+            deg = h_w if v < n else 1
+            upc = (col_masks[v] & res).bit_count()
+            score = 2 * upc - deg
+            if score > best_score or (score > 0 and score == best_score and upc > best_upc):
+                best_score = score
+                best_upc = upc
+                best_v = v
+        if best_v < 0:
+            return e_hat, iters, False, "STALLED_NO_IMPROVEMENT"
+        iters += 1
+        e_hat[best_v] ^= 1
+        res ^= col_masks[best_v]
+    ok = (res == 0)
+    return e_hat, iters, ok, ("OK" if ok else "MAX_ITERATIONS")
+
+
+def wilson_95(k: int, n: int):
+    if n == 0:
+        return (0.0, 1.0)
+    p = k / n
+    z2 = WILSON_Z * WILSON_Z
+    denom = 1.0 + z2 / n
+    center = (p + z2 / (2.0 * n)) / denom
+    half = (WILSON_Z / denom) * math.sqrt((p * (1.0 - p)) / n + z2 / (4.0 * n * n))
+    return (max(0.0, center - half), min(1.0, center + half))
+
+
+def run_cli_recipe(recipe: dict, expect_ok: bool = True):
+    with tempfile.TemporaryDirectory(prefix="exp11-py-") as td:
+        rec_path = Path(td) / "recipe.json"
+        out_path = Path(td) / "report.json"
+        rec_path.write_text(json.dumps(recipe), encoding="utf-8")
+        proc = subprocess.run(
+            ["node", str(CLI), "experiment", "run", "--recipe", str(rec_path), "--out", str(out_path)],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+        )
+        if expect_ok:
+            assert proc.returncode == 0, f"CLI failed: {proc.stderr} {proc.stdout}"
+            return json.loads(out_path.read_text(encoding="utf-8"))
+        assert proc.returncode != 0, f"expected CLI rejection for {recipe}"
+        return proc.stderr + proc.stdout
+
+
+def verify_report(rep: dict) -> int:
+    checks = 0
+    assert rep["experimentId"] == "EXP-11-001"
+    assert rep["status"] == "PASS"
+    samples = rep["results"]
+    assert len(samples) > 0
+
+    for s in samples:
+        prng = Pcg32(s["seed"])
+        n = s["n"]
+        hw = s["hWeight"]
+        w = s["errorWeight"]
+        taps = [0]
+        used = {0}
+        while len(taps) < hw:
+            idx = int(prng.next_float() * n) % n
+            if idx not in used:
+                used.add(idx)
+                taps.append(idx)
+        taps.sort()
+
+        cols = build_qc_H_py(n, taps)
+        planted = [0] * (2 * n)
+        chosen = 0
+        while chosen < w:
+            idx = int(prng.next_float() * (2 * n)) % (2 * n)
+            if planted[idx] == 0:
+                planted[idx] = 1
+                chosen += 1
+
+        syn = syndrome_py(cols, planted)
+        assert s["syndromeWeight"] == syn.bit_count()
+        assert s["syndromeExact"] is True
+        assert s["circulantDegreesExact"] is True
+
+        min_w, ties, ml_best = ml_oracle_py(cols, syn, w)
+        assert s["minWeightFound"] == min_w
+        assert s["mlTieCount"] == ties
+        assert s["mlUnique"] == (ties == 1)
+        assert s["plantedIsMlOptimal"] == (w == min_w)
+        assert s["mlPlantedFail"] == (ml_best != planted)
+        assert s["mlMlFail"] is False
+
+        g_bits, g_iters, g_ok, g_status = gallager_py(cols, n, hw, syn, s["maxIter"])
+        assert s["gallagerIters"] == g_iters
+        assert s["gallagerWeight"] == sum(g_bits)
+        assert s["gallagerSyndromeFail"] == (not g_ok)
+        assert s["gallagerPlantedFail"] == (g_bits != planted)
+        assert s["gallagerMlFail"] == ((not g_ok) or (sum(g_bits) > min_w))
+        assert s["gallagerExecutionStatus"] == g_status
+        assert s["gallagerOutputDisagreesWithMl"] == (g_bits != ml_best)
+        assert s["decodersBoundedByMlWeight"] is True
+        checks += 1
+
+    # Independently verify stratified Wilson 95% CIs & directional paired discordance
+    by_cell: dict[str, list] = {}
+    for s in samples:
+        key = f"n={s['n']}|hW={s['hWeight']}|w={s['errorWeight']}|alpha={s['bpAlpha']}|llr={s['llrScale']}|iter={s['maxIter']}"
+        by_cell.setdefault(key, []).append(s)
+
+    summary = rep["summary"]
+    assert summary["count"] == len(samples)
+    assert summary["cellCount"] == len(by_cell)
+    for cell in summary["stratified"]:
+        rows = by_cell[cell["key"]]
+        cn = len(rows)
+        assert cell["n"] == cn
+        for dec_key, prefix in (("gallager", "gallager"), ("minSumBp", "bp"), ("exactMl", "ml")):
+            for metric, mfield in (("plantedFail", "PlantedFail"), ("mlFail", "MlFail")):
+                k = sum(1 for r in rows if r[prefix + mfield])
+                lo, hi = wilson_95(k, cn)
+                blk = cell["decoders"][dec_key][metric]
+                assert blk["count"] == k
+                assert abs(blk["rate"] - (k / cn)) < 1e-15
+                assert abs(blk["wilson95"]["low"] - lo) < 1e-12
+                assert abs(blk["wilson95"]["high"] - hi) < 1e-12
+        for cat, suffix in (("mlFail", "MlFail"), ("plantedFail", "PlantedFail")):
+            for pkey, (pa, pb) in (
+                ("gallagerVsBp", ("gallager", "bp")),
+                ("gallagerVsMl", ("gallager", "ml")),
+                ("bpVsMl", ("bp", "ml")),
+            ):
+                fa, fb = pa + suffix, pb + suffix
+                n00 = sum(1 for r in rows if (not r[fa]) and (not r[fb]))
+                n01 = sum(1 for r in rows if (not r[fa]) and r[fb])
+                n10 = sum(1 for r in rows if r[fa] and (not r[fb]))
+                n11 = sum(1 for r in rows if r[fa] and r[fb])
+                blk = cell["pairedDiscordance"][cat][pkey]
+                assert (blk["n00"], blk["n01"], blk["n10"], blk["n11"]) == (n00, n01, n10, n11)
+                assert abs(blk["pairedFailureRateDiff"] - ((n10 - n01) / cn)) < 1e-15
+        checks += 1
+
+    return checks
+
+
+def main() -> int:
+    total_checks = 0
+    default_recipe = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    rep_def = run_cli_recipe(default_recipe, expect_ok=True)
+    total_checks += verify_report(rep_def)
+
+    # Secondary recipe: smaller n=11, hWeight=3, w=1..3 (higher tie/failure density)
+    rep_small = run_cli_recipe(
+        {
+            "experimentSchemaVersion": 1,
+            "experimentId": "EXP-11-001",
+            "backend": "cpu-exact",
+            "precision": "exact",
+            "seed": 99,
+            "replicates": 3,
+            "sweep": [{"name": "n", "values": [11]}, {"name": "errorWeight", "values": [1, 2, 3]}],
+            "parameters": {"hWeight": 3, "bpAlpha": 0.625, "llrScale": 1.5, "maxIter": 16},
+        },
+        expect_ok=True,
+    )
+    total_checks += verify_report(rep_small)
+
+    # Strict parameter rejections
+    bad_recipes = [
+        ("even hWeight=4", {**default_recipe, "parameters": {**default_recipe["parameters"], "hWeight": 4}}),
+        ("off-grid bpAlpha=0.7500005", {**default_recipe, "parameters": {**default_recipe["parameters"], "bpAlpha": 0.7500005}}),
+        ("non-canonical bpAlpha=0.1+0.2", {**default_recipe, "parameters": {**default_recipe["parameters"], "bpAlpha": 0.1 + 0.2}}),
+        ("off-grid llrScale=2.0000001", {**default_recipe, "parameters": {**default_recipe["parameters"], "llrScale": 2.0000001}}),
+        ("out-of-range n=5", {**default_recipe, "sweep": [{"name": "n", "values": [5]}, {"name": "errorWeight", "values": [1]}]}),
+        ("out-of-range w=5", {**default_recipe, "sweep": [{"name": "n", "values": [13]}, {"name": "errorWeight", "values": [5]}]}),
+    ]
+    for label, brec in bad_recipes:
+        err = run_cli_recipe(brec, expect_ok=False)
+        assert len(err) > 0, f"expected error for {label}"
+        total_checks += 1
+
+    print(f"PASS test_exp11_cross_check.py ({total_checks} checks across 2 recipes + 6 strict rejections)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+

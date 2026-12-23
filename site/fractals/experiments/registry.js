@@ -47,6 +47,23 @@ import {
   verifyExp02Summary,
 } from "./entries/exp02_henon_atanh.js";
 import {
+  EXP03_ID,
+  EXP03_IMPLEMENTATION_VERSION,
+  EXP03_DEFAULT_BUDGET,
+  EXP03_PARAMETER_SCHEMA,
+  EXP03_SWEEP_SCHEMA,
+  EXP03_METRIC_SCHEMA,
+  buildDefaultExp03Recipe,
+  estimateExp03Workload,
+  validateExp03Params,
+  validateExp03Sweep,
+  executeExp03Sample,
+  summarizeExp03,
+  evaluateExp03Status,
+  verifyExp03Sample,
+  verifyExp03Summary,
+} from "./entries/exp03_mandelbox.js";
+import {
   EXP07_ID,
   EXP07_IMPLEMENTATION_VERSION,
   EXP07_PARAMETER_SCHEMA,
@@ -610,6 +627,11 @@ function exp02ParamsValidator(params, path, report) {
     validateExp02Params(params, path, report);
 }
 
+function exp03ParamsValidator(params, path, report) {
+  return validateParamsAgainstSchema(EXP03_PARAMETER_SCHEMA, params, path, report) +
+    validateExp03Params(params, path, report);
+}
+
 function exp07ParamsValidator(params, path, report) {
   return validateParamsAgainstSchema(EXP07_PARAMETER_SCHEMA, params, path, report);
 }
@@ -679,6 +701,26 @@ const IMPLEMENTED_RESEARCH_ENTRIES = Object.assign(Object.create(null), {
     evaluateStatus: evaluateExp02Status,
     verifySample: verifyExp02Sample,
     verifySummary: verifyExp02Summary,
+  }),
+  [EXP03_ID]: Object.freeze({
+    status: "IMPLEMENTED",
+    implemented: true,
+    allowedStatuses: SMOKE_ALLOWED_STATUSES,
+    implementationVersion: EXP03_IMPLEMENTATION_VERSION,
+    defaultBudget: EXP03_DEFAULT_BUDGET,
+    defaultRecipe: buildDefaultExp03Recipe,
+    estimateWorkload: estimateExp03Workload,
+    parameterSchema: EXP03_PARAMETER_SCHEMA,
+    paramsSchema: EXP03_PARAMETER_SCHEMA,
+    sweepSchema: EXP03_SWEEP_SCHEMA,
+    metricSchema: EXP03_METRIC_SCHEMA,
+    validateParams: exp03ParamsValidator,
+    validateSweep: validateExp03Sweep,
+    executeSample: executeExp03Sample,
+    summarize: summarizeExp03,
+    evaluateStatus: evaluateExp03Status,
+    verifySample: verifyExp03Sample,
+    verifySummary: verifyExp03Summary,
   }),
   [EXP07_ID]: Object.freeze({
     status: "IMPLEMENTED",

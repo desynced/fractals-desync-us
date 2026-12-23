@@ -44,7 +44,7 @@ RESEARCH_EXPERIMENTS.forEach((e, i) => {
   eq(e.slug, entry.slug, "slug matches directory " + n);
   eq(e.title, entry.title, "title matches directory " + n);
   eq(e.entryUrl, "/" + entry.slug, "entryUrl " + n);
-  eq(e.status, (n === "01" || n === "02" || n === "07" || n === "09" || n === "11" || n === "12" || n === "13" || n === "14") ? "IMPLEMENTED" : "NOT_IMPLEMENTED", "research status " + n);
+  eq(e.status, (n === "01" || n === "02" || n === "03" || n === "07" || n === "09" || n === "11" || n === "12" || n === "13" || n === "14") ? "IMPLEMENTED" : "NOT_IMPLEMENTED", "research status " + n);
   ok(typeof e.scopeTag === "string" && e.scopeTag.length > 0, "scopeTag " + n);
   ok(Array.isArray(e.backends) && e.backends.length > 0, "backends " + n);
   for (const b of e.backends) ok(SUPPORTED_BACKENDS.includes(b), "backend known " + b);
@@ -214,8 +214,8 @@ rejectsReport(Object.assign({}, report, { recipe: undefined }), "NON_JSON_VALUE"
 const incomplete = Object.assign({}, report, { status: "INCOMPLETE", completedSamples: 5, resultHash: null });
 ok(validateExperimentReport(incomplete).ok, "INCOMPLETE partial report accepted without resultHash");
 const notImpl = {
-  experimentSchemaVersion: 1, experimentId: "EXP-03-001", status: "NOT_IMPLEMENTED",
-  recipe: { experimentSchemaVersion: 1, experimentId: "EXP-03-001" },
+  experimentSchemaVersion: 1, experimentId: "EXP-05-001", status: "NOT_IMPLEMENTED",
+  recipe: { experimentSchemaVersion: 1, experimentId: "EXP-05-001" },
 };
 ok(validateExperimentReport(notImpl).ok, "NOT_IMPLEMENTED report accepted");
 ok(validateExperimentReport(Object.assign({}, report, { manifest: { runId: "x" }, extensions: {}, adaptive: { enabled: false } })).ok,

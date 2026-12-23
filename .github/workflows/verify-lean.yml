@@ -1,0 +1,54 @@
+name: verify-lean
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: verify-lean-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lean4:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check zero sorry and zero custom axioms in lean/
+        run: |
+          if grep -rnE '\bsorry\b|\badmit\b|^\s*axiom\b' lean/*.lean; then
+            echo "FAIL: forbidden sorry, admit, or axiom found in lean/"
+            exit 1
+          fi
+          echo "PASS: zero sorry, admit, or custom axiom in lean/"
+      - name: Check plain ASCII in lean/
+        run: |
+          python3 -c '
+          import pathlib, sys
+          bad = []
+          for p in pathlib.Path("lean").rglob("*"):
+              if p.is_file():
+                  b = p.read_bytes()
+                  for i, ch in enumerate(b):
+                      if ch > 127:
+                          bad.append((str(p), i, ch))
+                          break
+          if bad:
+              print("FAIL non-ASCII in lean/:", bad)
+              sys.exit(1)
+          print("PASS plain ASCII in lean/")
+          '
+      - name: Install elan and Lean 4 core toolchain
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build and formally verify lean/ (pure Lean 4 core, no Mathlib)
+        working-directory: lean
+        run: |
+          T0=$(date +%s)
+          lake build
+          T1=$(date +%s)
+          echo "PASS Lean 4 formal proofs compiled cleanly in $((T1 - T0))s"

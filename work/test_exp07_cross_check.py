@@ -28,6 +28,9 @@ import tempfile
 from fractions import Fraction
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from py_recipe_provenance import verify_report_provenance, run_provenance_negative_tests
+
 try:
     import numpy as np
     HAS_NUMPY = True
@@ -583,7 +586,9 @@ def verify_recipe_against_python(recipe, label, tmpdir, check_exports=True):
 
     report = json.loads(rep_path.read_text(encoding="utf-8"))
     eq(report["status"], "PASS", f"{label}: report status PASS")
-    recipe_hash = report["recipeHash"]
+    _computed_hash, expected_schedule = verify_report_provenance(recipe, report)
+    neg_passed = run_provenance_negative_tests(recipe, report)
+    ok(neg_passed >= 5, f"{label}: provenance negative tests passed ({neg_passed})")
     samples = report["results"]
     ok(len(samples) > 0, f"{label}: non-empty sample results")
 
@@ -595,17 +600,18 @@ def verify_recipe_against_python(recipe, label, tmpdir, check_exports=True):
     }
     py_cells = {}
 
-    for s in samples:
-        seed_hex = derive_sample_seed(recipe_hash, s["sweepIndexTuple"], s["replicateIndex"])
+    for exp_item, s in zip(expected_schedule, samples):
+        rp = exp_item["resolvedParams"]
+        seed_hex = exp_item["sampleSeed"]
         eq(s["seed"], seed_hex, f"{label}[{s['sampleIndex']}]: seed match")
         prng = PCG32(seed_hex)
 
-        dim = s["dim"]
-        skew = s["skew"]
-        sigma = s["sigma"]
-        noise_dist = s["noiseDistribution"]
-        base_lat = s["baseLattice"]
-        planted_bound = recipe.get("parameters", {}).get("plantedBound", 3)
+        dim = rp.get("dim", 2)
+        skew = rp["skew"]
+        sigma = rp["sigma"]
+        noise_dist = rp.get("noiseDistribution", "gaussian")
+        base_lat = rp.get("baseLattice", "cubic")
+        planted_bound = rp.get("plantedBound", 3)
 
         # N01 noise metadata
         exp_sd, exp_sup = describe_noise_python(sigma, noise_dist)

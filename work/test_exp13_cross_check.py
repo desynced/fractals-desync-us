@@ -25,6 +25,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from py_recipe_provenance import verify_report_provenance, run_provenance_negative_tests
+
 ROOT = Path(__file__).resolve().parent.parent
 CLI = ROOT / "cli" / "fractals-cli.mjs"
 FIXTURE = ROOT / "work" / "fixtures" / "exp13-reference-recipe.json"
@@ -318,23 +321,26 @@ def run_cli_recipe(recipe: dict, expect_ok: bool = True):
         return proc.stderr + proc.stdout
 
 
-def verify_report(rep: dict, seed_cache: dict) -> int:
+def verify_report(original_recipe: dict, rep: dict, seed_cache: dict) -> int:
     checks = 0
     assert rep["experimentId"] == "EXP-13-001"
     assert rep["status"] == "PASS"
+    _computed_hash, expected_schedule = verify_report_provenance(original_recipe, rep)
+    checks += run_provenance_negative_tests(original_recipe, rep)
     samples = rep["results"]
-    assert len(samples) > 0
 
-    recipe_hash = rep["recipeHash"]
     part_cache = {}
     indep_rows = []
-    for s in samples:
-        p = s["prime"]
+    for exp_item, s in zip(expected_schedule, samples):
+        rp = exp_item["resolvedParams"]
+        p = rp["prime"]
+        walk_steps = rp["walkSteps"]
+        split_threshold = rp.get("splitThreshold", 0.25)
         if p not in seed_cache:
             seed_cache[p] = verify_seed_py(p)
         b = seed_cache[p]
         F = b["F"]
-        expected_seed = derive_sample_seed_py(recipe_hash, s["sweepIndexTuple"], s["replicateIndex"])
+        expected_seed = exp_item["sampleSeed"]
         assert s["seed"] == expected_seed, (s["seed"], expected_seed)
         prng = Pcg32Py(expected_seed)
 
@@ -343,7 +349,7 @@ def verify_report(rep: dict, seed_cache: dict) -> int:
         assert s["seedPartitionCount"] == 15
         assert s["seedSplitCount"] == split_count
         assert s["seedSmoothCount"] == 15 - split_count
-        thr_int = round(s["splitThreshold"] * 1_000_000)
+        thr_int = round(split_threshold * 1_000_000)
         exceeds = (split_count * 1_000_000) >= (thr_int * 15)
         assert s["seedExceedsThreshold"] is exceeds
 
@@ -362,7 +368,7 @@ def verify_report(rep: dict, seed_cache: dict) -> int:
         u_step1_hit = False
         u_hit = False
         u_steps = 0
-        for step in range(1, s["walkSteps"] + 1):
+        for step in range(1, walk_steps + 1):
             u_steps = step
             ch = cur_parts[prng.next_int(15)]
             if ch["is_split"]:
@@ -373,7 +379,7 @@ def verify_report(rep: dict, seed_cache: dict) -> int:
                 break
             verified_smooth += 1
             cur_f = ch["codomain_f"]
-            if step < s["walkSteps"]:
+            if step < walk_steps:
                 _, cur_parts = get_parts(cur_f)
 
         # Independently reproduce Policy 2: strict nonBacktracking14 walk
@@ -384,7 +390,7 @@ def verify_report(rep: dict, seed_cache: dict) -> int:
         nb_hit = False
         nb_steps = 0
         dual_matches = 0
-        for step in range(1, s["walkSteps"] + 1):
+        for step in range(1, walk_steps + 1):
             nb_steps = step
             if prev_dual is not None:
                 matches = 0
@@ -406,7 +412,7 @@ def verify_report(rep: dict, seed_cache: dict) -> int:
             verified_smooth += 1
             prev_dual = ch["dual_key"]
             cur_f = ch["codomain_f"]
-            if step < s["walkSteps"]:
+            if step < walk_steps:
                 cur_pts, cur_parts = get_parts(cur_f)
 
         assert s["uniformStep1HitHumbert"] is u_step1_hit
@@ -423,7 +429,7 @@ def verify_report(rep: dict, seed_cache: dict) -> int:
         assert s["allCodomainsSuperspecial"] is True
 
         indep_rows.append({
-            "key": f"p={p}|t={s['walkSteps']}|thr={s['splitThreshold']}",
+            "key": f"p={p}|t={walk_steps}|thr={split_threshold}",
             "seedExceedsThreshold": exceeds,
             "uniformStep1HitHumbert": u_step1_hit,
             "uniformHitHumbert": u_hit,
@@ -487,25 +493,20 @@ def main() -> int:
     seed_cache = {}
     total = 0
     default_recipe = json.loads(FIXTURE.read_text(encoding="utf-8"))
-    total += verify_report(run_cli_recipe(default_recipe, expect_ok=True), seed_cache)
+    total += verify_report(default_recipe, run_cli_recipe(default_recipe, expect_ok=True), seed_cache)
 
     # Secondary recipe: p=31 (x^5 - x seed)
-    total += verify_report(
-        run_cli_recipe(
-            {
-                "experimentSchemaVersion": 1,
-                "experimentId": "EXP-13-001",
-                "backend": "cpu-exact",
-                "precision": "exact",
-                "seed": 42,
-                "replicates": 2,
-                "sweep": [{"name": "prime", "values": [31]}, {"name": "walkSteps", "values": [1, 2]}],
-                "parameters": {"splitThreshold": 0.2},
-            },
-            expect_ok=True,
-        ),
-        seed_cache,
-    )
+    sec_recipe = {
+        "experimentSchemaVersion": 1,
+        "experimentId": "EXP-13-001",
+        "backend": "cpu-exact",
+        "precision": "exact",
+        "seed": 42,
+        "replicates": 2,
+        "sweep": [{"name": "prime", "values": [31]}, {"name": "walkSteps", "values": [1, 2]}],
+        "parameters": {"splitThreshold": 0.2},
+    }
+    total += verify_report(sec_recipe, run_cli_recipe(sec_recipe, expect_ok=True), seed_cache)
 
     # Strict parameter rejections
     bad_recipes = [

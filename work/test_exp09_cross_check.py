@@ -31,6 +31,9 @@ import tempfile
 from fractions import Fraction
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from py_recipe_provenance import verify_report_provenance, run_provenance_negative_tests
+
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -515,27 +518,32 @@ def run_cli_recipe(recipe: dict, expect_ok: bool = True):
         return proc.stderr + proc.stdout
 
 
-def verify_report(rep: dict, graph_cache: dict) -> int:
+def verify_report(original_recipe: dict, rep: dict, graph_cache: dict) -> int:
     checks = 0
     assert rep["experimentId"] == "EXP-09-001"
     assert rep["status"] == "PASS"
+    _computed_hash, expected_schedule = verify_report_provenance(original_recipe, rep)
+    checks += run_provenance_negative_tests(original_recipe, rep)
     samples = rep["results"]
-    assert len(samples) > 0
 
-    recipe_hash = rep["recipeHash"]
-    # Independently derive full sample outcomes from recipe -> seed -> PRNG -> graph/walk/thresholds (B34)
+    # Independently derive full sample outcomes from original recipe -> seed -> PRNG -> graph/walk/thresholds (B34)
     indep_rows = []
-    for s in samples:
-        p = s["prime"]
+    for exp_item, s in zip(expected_schedule, samples):
+        rp = exp_item["resolvedParams"]
+        p = rp["prime"]
+        walk_steps = rp["walkSteps"]
+        start_mode = rp.get("startMode", "uniform")
+        tv_threshold = rp.get("tvThreshold", 0.15)
+        emp_walks = rp.get("empiricalWalks", 64)
         if p not in graph_cache:
             graph_cache[p] = build_independent_graph_py(p)
         g = graph_cache[p]
         n = g["n"]
-        expected_seed = derive_sample_seed_py(recipe_hash, s["sweepIndexTuple"], s["replicateIndex"])
+        expected_seed = exp_item["sampleSeed"]
         assert s["seed"] == expected_seed, (s["seed"], expected_seed)
         prng = Pcg32Py(expected_seed)
 
-        if s["startMode"] == "exceptional":
+        if start_mode == "exceptional":
             exc = [i for i in range(n) if g["half_orders"][i] > 1]
             pool = exc if exc else [0]
             u = pool[int(math.floor(prng.next_float() * len(pool))) % len(pool)]
@@ -554,24 +562,23 @@ def verify_report(rep: dict, graph_cache: dict) -> int:
         assert s["jacobiConverged"] is True
         assert abs(s["lambdaStar"] - g["lam_star"]) < 1e-11, (s["lambdaStar"], g["lam_star"])
 
-        exact_dist, tv_aut_rat, tv_unif_rat, l2_pi = exact_walk_py(g, u, s["walkSteps"])
+        exact_dist, tv_aut_rat, tv_unif_rat, l2_pi = exact_walk_py(g, u, walk_steps)
         assert abs(s["tvAutExact"] - float(tv_aut_rat)) < 1e-13, (s["tvAutExact"], float(tv_aut_rat))
         assert abs(s["tvUnifExact"] - float(tv_unif_rat)) < 1e-13, (s["tvUnifExact"], float(tv_unif_rat))
         assert abs(s["l2PiExact"] - l2_pi) < 1e-12, (s["l2PiExact"], l2_pi)
         assert s["exactWithinRamanujanBound"] is True
 
         # N08: independent Float64 walk & coordinate-wise probability residual
-        f64_dist, tv_f64 = f64_walk_py(g, u, s["walkSteps"])
+        f64_dist, tv_f64 = f64_walk_py(g, u, walk_steps)
         max_coord = max(abs(f64_dist[i] - float(exact_dist[i])) for i in range(n))
         assert abs(s["tvAutF64"] - tv_f64) < 1e-13
         assert abs(s["maxCoordProbResidual"] - max_coord) < 1e-13
 
         # Independent empirical Monte Carlo walks from the same PRNG stream
-        emp_walks = s["empiricalWalks"]
         counts = [0] * n
         for _ in range(emp_walks):
             cur = u
-            for _step in range(s["walkSteps"]):
+            for _step in range(walk_steps):
                 choice = int(math.floor(prng.next_float() * 3)) % 3
                 cur = g["adj_list"][cur][choice]
             counts[cur] += 1
@@ -582,7 +589,7 @@ def verify_report(rep: dict, graph_cache: dict) -> int:
         assert abs(s["empTvUnif"] - float(emp_tv_unif_rat)) < 1e-13
 
         # N07 + Refinement B: exact rational threshold comparisons
-        tv_thresh_rat = Fraction(round(s["tvThreshold"] * 1_000_000), 1_000_000)
+        tv_thresh_rat = Fraction(round(tv_threshold * 1_000_000), 1_000_000)
         aut_within = tv_aut_rat <= tv_thresh_rat
         unif_within = tv_unif_rat <= tv_thresh_rat
         emp_within = emp_tv_aut_rat <= tv_thresh_rat
@@ -593,7 +600,7 @@ def verify_report(rep: dict, graph_cache: dict) -> int:
         assert s["empBeatsUnif"] is emp_beats
 
         indep_rows.append({
-            "key": f"p={p}|t={s['walkSteps']}|start={s['startMode']}|tv={s['tvThreshold']}|walks={emp_walks}",
+            "key": f"p={p}|t={walk_steps}|start={start_mode}|tv={tv_threshold}|walks={emp_walks}",
             "autWithinThreshold": aut_within,
             "unifWithinThreshold": unif_within,
             "empWithinThreshold": emp_within,
@@ -651,23 +658,21 @@ def main() -> int:
     # 1. Default reference recipe (p = 47, 83, 131; t = 2, 4, 8)
     default_recipe = json.loads(FIXTURE.read_text(encoding="utf-8"))
     rep_def = run_cli_recipe(default_recipe, expect_ok=True)
-    total_checks += verify_report(rep_def, graph_cache)
+    total_checks += verify_report(default_recipe, rep_def, graph_cache)
 
     # 2. p = 7 (mod 12) primes (only j=1728 exceptional, j=0 ordinary) + tiny p=11 (|V|=2)
-    rep_mod7 = run_cli_recipe(
-        {
-            "experimentSchemaVersion": 1,
-            "experimentId": "EXP-09-001",
-            "backend": "cpu-exact",
-            "precision": "exact",
-            "seed": 77,
-            "replicates": 3,
-            "sweep": [{"name": "prime", "values": [11, 19, 43]}, {"name": "walkSteps", "values": [1, 5]}],
-            "parameters": {"startMode": "exceptional", "tvThreshold": 0.1, "empiricalWalks": 32},
-        },
-        expect_ok=True,
-    )
-    total_checks += verify_report(rep_mod7, graph_cache)
+    mod7_recipe = {
+        "experimentSchemaVersion": 1,
+        "experimentId": "EXP-09-001",
+        "backend": "cpu-exact",
+        "precision": "exact",
+        "seed": 77,
+        "replicates": 3,
+        "sweep": [{"name": "prime", "values": [11, 19, 43]}, {"name": "walkSteps", "values": [1, 5]}],
+        "parameters": {"startMode": "exceptional", "tvThreshold": 0.1, "empiricalWalks": 32},
+    }
+    rep_mod7 = run_cli_recipe(mod7_recipe, expect_ok=True)
+    total_checks += verify_report(mod7_recipe, rep_mod7, graph_cache)
 
     # 3. Strict CLI parameter rejection (B24 + prime validation)
     bad_recipes = [

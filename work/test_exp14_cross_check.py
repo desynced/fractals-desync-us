@@ -11,6 +11,9 @@ import os
 import subprocess
 import sys
 import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from py_recipe_provenance import verify_report_provenance, run_provenance_negative_tests
 from fractions import Fraction
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -270,14 +273,20 @@ def f64_matmul(A, B):
     return out
 
 
-def reproduce_exp14_sample_py(s: dict, recipe_hash: str):
-    expected_seed = derive_sample_seed_py(recipe_hash, s["sweepIndexTuple"], s["replicateIndex"])
+def reproduce_exp14_sample_py(s: dict, exp_item: dict):
+    rp = exp_item["resolvedParams"]
+    expected_seed = exp_item["sampleSeed"]
     check(s["seed"] == expected_seed, f"sampleSeed matches independent derivation ({expected_seed})")
     prng = Pcg32Py(expected_seed)
-    mode = s["schemeMode"]
-    q = s["q"]
-    v, o, m, n, k = s["v"], s["o"], s["m"], s["n"], s["k"]
-    max_retries = s["maxVinegarRetries"]
+    mode = rp["schemeMode"]
+    q = rp["q"]
+    if mode == "uov":
+        v, o, m, k = 5, 4, 4, 1
+    else:
+        v, o, m, k = 5, 2, 4, 2
+    n = v + o
+    max_retries = rp.get("maxVinegarRetries", 6)
+    check((s["v"], s["o"], s["m"], s["n"], s["k"]) == (v, o, m, n, k), "scheme dimensions match recipe mode")
 
     F = []
     for _ in range(m):
@@ -425,13 +434,17 @@ def verify_cli_report_and_rejections():
         r = subprocess.run(["node", CLI, "experiment", "run", "--recipe", FIXTURE, "--out", out_json],
                            capture_output=True, text=True, check=False)
         check(r.returncode == 0, "CLI run default EXP-14-001 recipe: " + r.stderr)
+        original_recipe = json.load(open(FIXTURE, "r", encoding="utf-8"))
         rep = json.load(open(out_json, "r", encoding="utf-8"))
         check(rep["status"] == "PASS", "CLI status PASS")
+        _computed_hash, expected_schedule = verify_report_provenance(original_recipe, rep)
+        neg_passed = run_provenance_negative_tests(original_recipe, rep)
+        check(neg_passed >= 6, f"provenance negative tests passed ({neg_passed})")
         check(rep["completedSamples"] == 24, "24 samples")
         inv = rep["summary"]["invariants"]
         check(inv["allOilZero"] and inv["allOilOraclePass"] and inv["allSolvedVerifyPublic"] and inv["allExactRealOilVanish"],
               "All mandatory invariants true")
-        indep_rows = [reproduce_exp14_sample_py(s, rep["recipeHash"]) for s in rep["results"]]
+        indep_rows = [reproduce_exp14_sample_py(s, exp_item) for exp_item, s in zip(expected_schedule, rep["results"])]
         by_cell = {}
         for row in indep_rows:
             by_cell.setdefault(row["key"], []).append(row)

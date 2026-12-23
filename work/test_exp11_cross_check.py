@@ -27,6 +27,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from py_recipe_provenance import verify_report_provenance, run_provenance_negative_tests
+
 ROOT = Path(__file__).resolve().parent.parent
 CLI = ROOT / "cli" / "fractals-cli.mjs"
 FIXTURE = ROOT / "work" / "fixtures" / "exp11-reference-recipe.json"
@@ -266,22 +269,26 @@ def run_cli_recipe(recipe: dict, expect_ok: bool = True):
         return proc.stderr + proc.stdout
 
 
-def verify_report(rep: dict) -> int:
+def verify_report(original_recipe: dict, rep: dict) -> int:
     checks = 0
     assert rep["experimentId"] == "EXP-11-001"
     assert rep["status"] == "PASS"
+    _computed_hash, expected_schedule = verify_report_provenance(original_recipe, rep)
+    checks += run_provenance_negative_tests(original_recipe, rep)
     samples = rep["results"]
-    assert len(samples) > 0
 
-    recipe_hash = rep["recipeHash"]
     indep_rows = []
-    for s in samples:
-        expected_seed = derive_sample_seed_py(recipe_hash, s["sweepIndexTuple"], s["replicateIndex"])
+    for exp_item, s in zip(expected_schedule, samples):
+        rp = exp_item["resolvedParams"]
+        expected_seed = exp_item["sampleSeed"]
         assert s["seed"] == expected_seed, (s["seed"], expected_seed)
         prng = Pcg32(expected_seed)
-        n = s["n"]
-        hw = s["hWeight"]
-        w = s["errorWeight"]
+        n = rp["n"]
+        hw = rp.get("hWeight", 5)
+        w = rp["errorWeight"]
+        max_iter = rp.get("maxIter", 20)
+        bp_alpha = rp.get("bpAlpha", 0.75)
+        llr_scale = rp.get("llrScale", 2.0)
         taps = [0]
         used = {0}
         while len(taps) < hw:
@@ -313,7 +320,7 @@ def verify_report(rep: dict) -> int:
         assert s["mlPlantedFail"] == (ml_best != planted)
         assert s["mlMlFail"] is False
 
-        g_bits, g_iters, g_ok, g_status = gallager_py(cols, n, hw, syn, s["maxIter"])
+        g_bits, g_iters, g_ok, g_status = gallager_py(cols, n, hw, syn, max_iter)
         assert s["gallagerIters"] == g_iters
         assert s["gallagerWeight"] == sum(g_bits)
         assert s["gallagerSyndromeFail"] == (not g_ok)
@@ -322,7 +329,7 @@ def verify_report(rep: dict) -> int:
         assert s["gallagerExecutionStatus"] == g_status
         assert s["gallagerOutputDisagreesWithMl"] == (g_bits != ml_best)
 
-        b_bits, b_iters, b_ok, b_status = bp_min_sum_py(cols, n, syn, s["bpAlpha"], s["llrScale"], s["maxIter"])
+        b_bits, b_iters, b_ok, b_status = bp_min_sum_py(cols, n, syn, bp_alpha, llr_scale, max_iter)
         b_weight = sum(b_bits)
         b_syn_fail = not b_ok
         b_planted_fail = b_bits != planted
@@ -405,23 +412,21 @@ def main() -> int:
     total_checks = 0
     default_recipe = json.loads(FIXTURE.read_text(encoding="utf-8"))
     rep_def = run_cli_recipe(default_recipe, expect_ok=True)
-    total_checks += verify_report(rep_def)
+    total_checks += verify_report(default_recipe, rep_def)
 
     # Secondary recipe: smaller n=11, hWeight=3, w=1..3 (higher tie/failure density)
-    rep_small = run_cli_recipe(
-        {
-            "experimentSchemaVersion": 1,
-            "experimentId": "EXP-11-001",
-            "backend": "cpu-exact",
-            "precision": "exact",
-            "seed": 99,
-            "replicates": 3,
-            "sweep": [{"name": "n", "values": [11]}, {"name": "errorWeight", "values": [1, 2, 3]}],
-            "parameters": {"hWeight": 3, "bpAlpha": 0.625, "llrScale": 1.5, "maxIter": 16},
-        },
-        expect_ok=True,
-    )
-    total_checks += verify_report(rep_small)
+    small_recipe = {
+        "experimentSchemaVersion": 1,
+        "experimentId": "EXP-11-001",
+        "backend": "cpu-exact",
+        "precision": "exact",
+        "seed": 99,
+        "replicates": 3,
+        "sweep": [{"name": "n", "values": [11]}, {"name": "errorWeight", "values": [1, 2, 3]}],
+        "parameters": {"hWeight": 3, "bpAlpha": 0.625, "llrScale": 1.5, "maxIter": 16},
+    }
+    rep_small = run_cli_recipe(small_recipe, expect_ok=True)
+    total_checks += verify_report(small_recipe, rep_small)
 
     # Strict parameter rejections
     bad_recipes = [

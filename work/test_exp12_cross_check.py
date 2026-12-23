@@ -27,6 +27,9 @@ import tempfile
 from fractions import Fraction
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from py_recipe_provenance import verify_report_provenance, run_provenance_negative_tests
+
 ROOT = Path(__file__).resolve().parent.parent
 CLI = ROOT / "cli" / "fractals-cli.mjs"
 FIXTURE = ROOT / "work" / "fixtures" / "exp12-reference-recipe.json"
@@ -155,21 +158,25 @@ def run_cli_recipe(recipe: dict, expect_ok: bool = True):
         return proc.stderr + proc.stdout
 
 
-def verify_report(rep: dict) -> int:
+def verify_report(original_recipe: dict, rep: dict) -> int:
     checks = 0
     assert rep["experimentId"] == "EXP-12-001"
     assert rep["status"] == "PASS"
+    _computed_hash, expected_schedule = verify_report_provenance(original_recipe, rep)
+    checks += run_provenance_negative_tests(original_recipe, rep)
     samples = rep["results"]
-    assert len(samples) > 0
 
-    recipe_hash = rep["recipeHash"]
     indep_rows = []
-    for s in samples:
-        expected_seed = derive_sample_seed_py(recipe_hash, s["sweepIndexTuple"], s["replicateIndex"])
+    for exp_item, s in zip(expected_schedule, samples):
+        rp = exp_item["resolvedParams"]
+        expected_seed = exp_item["sampleSeed"]
         assert s["seed"] == expected_seed, (s["seed"], expected_seed)
-        p = s["prime"]
-        N = s["domainSize"]
-        rate_denom = s["rateDenom"]
+        p = rp.get("prime", 65537)
+        N = rp["domainSize"]
+        rate_denom = rp.get("rateDenom", 4)
+        k = rp["corruptionCount"]
+        q_count = rp.get("queryCount", 4)
+        mode = rp.get("mode", "point-corrupt")
         d = N // rate_denom
         R = int(round(math.log2(d)))
         om = s["omega"]
@@ -203,8 +210,7 @@ def verify_report(rep: dict) -> int:
 
         # Reconstruct liveEval0 (B27 explicit high-degree mode, zero silent clamping)
         live0 = list(honest0)
-        k = s["corruptionCount"]
-        if s["mode"] == "high-degree":
+        if mode == "high-degree":
             assert k == 0
             hc = 1 + prng.next_int(p - 1)
             for i in range(N):
@@ -249,7 +255,7 @@ def verify_report(rep: dict) -> int:
         assert s["multiQueryReject"] == (q_fail > 0)
 
         # B28: exact rational conditional acceptance/rejection ((H - M) / H)^Q
-        cond_acc = Fraction(half_n - mismatch_m, half_n) ** s["queryCount"]
+        cond_acc = Fraction(half_n - mismatch_m, half_n) ** q_count
         cond_rej = Fraction(1) - cond_acc
         assert s["conditionalAcceptanceRational"] == f"{cond_acc.numerator}/{cond_acc.denominator}"
         assert s["conditionalRejectionRational"] == f"{cond_rej.numerator}/{cond_rej.denominator}"
@@ -257,7 +263,7 @@ def verify_report(rep: dict) -> int:
         assert prob_close(s["conditionalRejectionProbability"], float(cond_rej))
 
         indep_rows.append({
-            "key": f"N={N}|rhoInv={rate_denom}|k={k}|Q={s['queryCount']}|mode={s['mode']}|p={p}",
+            "key": f"N={N}|rhoInv={rate_denom}|k={k}|Q={q_count}|mode={mode}|p={p}",
             "singleQueryReject": q1_rej,
             "multiQueryReject": q_fail > 0,
             "exactDegreeReject": not low_deg,
@@ -347,24 +353,20 @@ def verify_counterexamples_py() -> int:
 def main() -> int:
     total = 0
     default_recipe = json.loads(FIXTURE.read_text(encoding="utf-8"))
-    total += verify_report(run_cli_recipe(default_recipe, expect_ok=True))
+    total += verify_report(default_recipe, run_cli_recipe(default_recipe, expect_ok=True))
 
     # Secondary recipe: p=257, rateDenom=8, explicit high-degree mode (corruptionCount=[0])
-    total += verify_report(
-        run_cli_recipe(
-            {
-                "experimentSchemaVersion": 1,
-                "experimentId": "EXP-12-001",
-                "backend": "cpu-exact",
-                "precision": "exact",
-                "seed": 55,
-                "replicates": 2,
-                "sweep": [{"name": "domainSize", "values": [32]}, {"name": "corruptionCount", "values": [0]}],
-                "parameters": {"prime": 257, "rateDenom": 8, "queryCount": 3, "mode": "high-degree"},
-            },
-            expect_ok=True,
-        )
-    )
+    sec_recipe = {
+        "experimentSchemaVersion": 1,
+        "experimentId": "EXP-12-001",
+        "backend": "cpu-exact",
+        "precision": "exact",
+        "seed": 55,
+        "replicates": 2,
+        "sweep": [{"name": "domainSize", "values": [32]}, {"name": "corruptionCount", "values": [0]}],
+        "parameters": {"prime": 257, "rateDenom": 8, "queryCount": 3, "mode": "high-degree"},
+    }
+    total += verify_report(sec_recipe, run_cli_recipe(sec_recipe, expect_ok=True))
 
     total += verify_counterexamples_py()
 

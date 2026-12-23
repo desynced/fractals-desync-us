@@ -3,16 +3,21 @@
  * Implements low-dimensional controlled integer lattice decoding research:
  *   - Exact integer unimodular basis change B = B_0 * U (|det(U)| = 1)
  *   - True ambient-noise LWE / BDD target y = B * z + e (exact rational e)
+ *   - Strict 6-decimal sigma grid contract (step 1e-6, zero silent quantization)
  *   - Paired trials on identical targets and noise across 4 decoders:
  *       1. Basis-coordinate rounding on skewed basis B: round(B^{-1} y)
  *       2. Babai nearest-plane decoding on skewed basis B
  *       3. Babai nearest-plane after exact Gauss (2D) / exact LLL (d >= 3) reduction
  *       4. Proven-complete bounded exact CVP sphere enumeration on the reduced basis
- *   - Separate cpu-exact (BigInt rational) and cpu-f64 (IEEE-754 Float64) paths
+ *   - Independent exhaustive CVP optimality oracle over well-conditioned base lattice B_0
+ *   - Separate cpu-exact (BigInt rational) and cpu-f64 (IEEE-754 Float64) paths with
+ *     explicit Float64 disagreement reason codes
  *   - Explicit separation of all 3 failure categories:
  *       (a) plantedFail:  decoder output != planted lattice point
  *       (b) cvpFail:      ||y - v_hat||^2 > ||y - v_cvp||^2 in exact arithmetic
  *       (c) f64Disagree:  cpu-f64 output != cpu-exact output
+ *   - Stratified per-cell summaries (per-cell Wilson 95% CIs + directional paired
+ *     discordance n00/n01/n10/n11) and descriptive pooled tallies
  *
  * Scope honesty: low-dimensional controlled lattice decoding research (d in 2..4).
  * Never claims to attack ML-KEM or infer production cryptographic security.
@@ -26,8 +31,20 @@ import { welfordSummary, quantileR7, wilsonInterval } from "../stats.js";
 
 export const EXP07_ID = "EXP-07-001";
 export const EXP07_IMPLEMENTATION_VERSION = "1.0.0";
-export const EXP07_ESTIMATED_BYTES_PER_SAMPLE = 1024;
+export const EXP07_ESTIMATED_BYTES_PER_SAMPLE = 1280;
 export const EXP07_MAX_SAMPLES_PREFLIGHT = 20000;
+export const EXP07_SIGMA_GRID_SCALE = 1000000;
+export const EXP07_SIGMA_GRID_TOL = 1e-9;
+
+export const EXP07_F64_REASON_CODES = Object.freeze([
+  "NONE",
+  "SINGULAR_F64_INVERSION",
+  "GRAM_SCHMIDT_BREAKDOWN",
+  "REDUCTION_ITERATION_LIMIT",
+  "NONINTEGER_OUTPUT",
+  "UNSAFE_INTEGER_OUTPUT",
+  "DIFFERENT_LATTICE_POINT",
+]);
 
 export const EXP07_PARAMETER_SCHEMA = Object.freeze({
   dim: Object.freeze({ type: "integer", min: 2, max: 4 }),
@@ -39,7 +56,7 @@ export const EXP07_PARAMETER_SCHEMA = Object.freeze({
 export const EXP07_SWEEP_SCHEMA = Object.freeze({
   axes: Object.freeze({
     skew: Object.freeze({ type: "integer", min: 0, max: 24 }),
-    sigma: Object.freeze({ type: "number", min: 0, max: 2 }),
+    sigma: Object.freeze({ type: "number", min: 0, max: 2, decimalPlaces: 6 }),
     dim: Object.freeze({ type: "integer", min: 2, max: 4 }),
   }),
   requiredAxes: Object.freeze([]),
@@ -48,19 +65,21 @@ export const EXP07_SWEEP_SCHEMA = Object.freeze({
 export const EXP07_METRIC_SCHEMA = Object.freeze({
   sample: Object.freeze([
     "sampleIndex", "sweepIndex", "sweepIndexTuple", "replicateIndex", "seed", "replicates",
-    "dim", "skew", "sigma", "noiseDistribution", "baseLattice",
+    "dim", "skew", "sigma", "noiseDistribution", "noiseStdDev", "noiseSupport", "baseLattice",
     "detB", "detU", "kappaF", "orthogonalityDefect", "reducedKappaF",
     "noiseNorm", "plantedDist", "cvpDist",
     "roundingDist", "babaiDist", "reducedBabaiDist",
     "roundingApproxRatio", "babaiApproxRatio", "reducedBabaiApproxRatio",
+    "plantedIsCvpOptimal", "cvpTieCount", "cvpUnique", "cvpOracleAgreed",
     "roundingPlantedFail", "babaiPlantedFail", "reducedBabaiPlantedFail", "exactCvpPlantedFail",
     "roundingCvpFail", "babaiCvpFail", "reducedBabaiCvpFail", "exactCvpCvpFail",
     "roundingF64Disagree", "babaiF64Disagree", "reducedBabaiF64Disagree", "anyF64Disagree",
+    "roundingF64Reason", "babaiF64Reason", "reducedBabaiF64Reason",
     "disagreeRoundingVsBabai", "disagreeBabaiVsReduced", "disagreeReducedVsCvp",
     "cvpNodesVisited",
   ]),
   summary: Object.freeze([
-    "count", "decoders", "pairedDisagreement",
+    "count", "stratified", "pooledDescriptive",
     "conditionNumber", "reducedConditionNumber", "invariants",
   ]),
 });
@@ -90,7 +109,7 @@ export function buildDefaultExp07Recipe() {
       plantedBound: 3,
       baseLattice: "cubic",
     },
-    budget: Object.assign({}, EXP07_DEFAULT_BUDGET),
+    budget: { ...EXP07_DEFAULT_BUDGET },
   };
 }
 
@@ -112,20 +131,18 @@ export function gcdBig(a, b) {
 }
 
 export function rat(n, d = 1n) {
-  if (d === 0n) throw new RangeError("rational division by zero");
-  if (n === 0n) return { n: 0n, d: 1n };
-  let num = n;
-  let den = d;
-  if (den < 0n) {
-    num = -num;
-    den = -den;
-  }
-  const g = gcdBig(num, den);
-  return { n: num / g, d: den / g };
+  let nn = typeof n === "bigint" ? n : BigInt(n);
+  let dd = typeof d === "bigint" ? d : BigInt(d);
+  if (dd === 0n) throw new RangeError("rational division by zero");
+  if (nn === 0n) return { n: 0n, d: 1n };
+  if (dd < 0n) { nn = -nn; dd = -dd; }
+  const g = gcdBig(nn, dd);
+  return { n: nn / g, d: dd / g };
 }
 
 const RAT_ZERO = Object.freeze({ n: 0n, d: 1n });
 const RAT_ONE = Object.freeze({ n: 1n, d: 1n });
+const RAT_HALF = Object.freeze({ n: 1n, d: 2n });
 const RAT_THREE_QUARTERS = Object.freeze({ n: 3n, d: 4n });
 
 export function ratAdd(a, b) {
@@ -158,25 +175,25 @@ export function ratCmp(a, b) {
 }
 
 export function ratFloor(r) {
-  const q = r.n / r.d;
-  const rem = r.n % r.d;
-  if (rem < 0n) return q - 1n;
-  return q;
+  if (r.n >= 0n) return r.n / r.d;
+  const q = (-r.n) / r.d;
+  const rem = (-r.n) % r.d;
+  return rem === 0n ? -q : -(q + 1n);
 }
 
-/* Exact round half toward +Infinity: floor(r + 1/2). */
+/* Deterministic round-half-toward-+Infinity: floor(r + 1/2). */
 export function ratRoundHalfUp(r) {
-  return ratFloor({ n: 2n * r.n + r.d, d: 2n * r.d });
+  return ratFloor(ratAdd(r, RAT_HALF));
 }
 
 export function isqrtBig(n) {
-  if (n < 0n) throw new RangeError("isqrtBig requires non-negative bigint");
+  if (n < 0n) throw new RangeError("isqrtBig requires n >= 0");
   if (n < 2n) return n;
-  let x = 1n << BigInt((n.toString(2).length + 1) >> 1);
-  for (;;) {
-    const y = (x + n / x) >> 1n;
-    if (y >= x) return x;
-    x = y;
+  let x = 1n << (BigInt(n.toString(2).length + 1) >> 1n);
+  while (true) {
+    const nx = (x + n / x) >> 1n;
+    if (nx >= x) return x;
+    x = nx;
   }
 }
 
@@ -185,45 +202,90 @@ function bitLengthBig(n) {
   return a === 0n ? 0 : a.toString(2).length;
 }
 
-/* Safe BigInt rational -> IEEE-754 Float64 conversion even when |n| or d > 2^1024. */
+/* Overflow-safe conversion of an exact BigInt rational to IEEE-754 Float64. */
 export function ratToNumber(r) {
   if (r.n === 0n) return 0;
-  const neg = r.n < 0n;
-  const an = neg ? -r.n : r.n;
+  const sign = r.n < 0n ? -1 : 1;
+  const an = absBig(r.n);
   const ad = r.d;
-  const bn = bitLengthBig(an);
-  const bd = bitLengthBig(ad);
-  const shift = Math.max(0, Math.max(bn, bd) - 900);
-  const sn = shift > 0 ? an >> BigInt(shift) : an;
-  const sd = shift > 0 ? ad >> BigInt(shift) : ad;
-  const val = Number(sn) / Number(sd);
-  return neg ? -val : val;
+  const shift = bitLengthBig(an) - bitLengthBig(ad);
+  if (shift > 1023) return sign * Infinity;
+  if (shift < -1075) return sign * 0;
+  const k = 64 - shift;
+  const scaled = k >= 0 ? (an << BigInt(k)) / ad : an / (ad << BigInt(-k));
+  return sign * Number(scaled) * Math.pow(2, -k);
 }
 
-/* Safe sqrt(r) for non-negative rational r, avoiding intermediate Float64 overflow. */
+/* Overflow-safe conversion of sqrt(r) for exact non-negative rational r >= 0. */
 export function ratSqrtToNumber(r) {
-  if (r.n < 0n) throw new RangeError("ratSqrtToNumber requires non-negative rational");
+  if (r.n < 0n) return NaN;
   if (r.n === 0n) return 0;
-  const bn = bitLengthBig(r.n);
-  const bd = bitLengthBig(r.d);
-  // Shift exponent by an even integer 2*k so the scaled ratio sits near 1.
-  const k = Math.floor((bn - bd) / 2);
-  let scaled;
-  if (k > 0) {
-    scaled = ratToNumber(rat(r.n, r.d << BigInt(2 * k)));
-  } else if (k < 0) {
-    scaled = ratToNumber(rat(r.n << BigInt(-2 * k), r.d));
-  } else {
-    scaled = ratToNumber(r);
-  }
-  return Math.sqrt(scaled) * Math.pow(2, k);
+  const num = ratToNumber(r);
+  if (Number.isFinite(num) && num > 0) return Math.sqrt(num);
+  // Rescale by an even power of 2 when r overflows or underflows Float64.
+  const shift = bitLengthBig(r.n) - bitLengthBig(r.d);
+  const halfShift = Math.floor(shift / 2);
+  const twoHalf = 2 * halfShift;
+  const scaled = twoHalf >= 0
+    ? ratToNumber(rat(r.n, r.d << BigInt(twoHalf)))
+    : ratToNumber(rat(r.n << BigInt(-twoHalf), r.d));
+  return Math.sqrt(scaled) * Math.pow(2, halfShift);
 }
 
-/* Convert a clean finite decimal parameter (e.g. sigma in [0, 2]) to an exact rational. */
+/* Strict 6-decimal grid check (B24): accepts only finite numbers representable on
+ * the 1e-6 integer grid (e.g. 0, 0.000001, 0.15, 0.35, 1.234567, 2) and rejects
+ * sub-resolution values like 0.0000001 or half-step 0.0000005.
+ */
+export function isExactSixDecimalGrid(x) {
+  if (typeof x !== "number" || !Number.isFinite(x)) return false;
+  const scaled = x * EXP07_SIGMA_GRID_SCALE;
+  const rounded = Math.round(scaled);
+  return Math.abs(scaled - rounded) <= EXP07_SIGMA_GRID_TOL;
+}
+
+/* Convert a strict 6-decimal parameter (e.g. sigma in [0, 2]) to an exact rational.
+ * Throws RangeError if x is not on the 6-decimal grid (no silent quantization).
+ */
 export function ratFromDecimal(x) {
+  if (!isExactSixDecimalGrid(x)) {
+    throw new RangeError("parameter " + String(x) + " is not representable on the 6-decimal grid");
+  }
   if (x === 0) return RAT_ZERO;
-  const scaled = Math.round(x * 1000000);
-  return rat(BigInt(scaled), 1000000n);
+  const scaled = Math.round(x * EXP07_SIGMA_GRID_SCALE);
+  return rat(BigInt(scaled), BigInt(EXP07_SIGMA_GRID_SCALE));
+}
+
+// ------------------------------------------------------------ Noise Distribution Metadata (N01)
+
+/* Exact theoretical standard deviation and bounded support of generateNoiseExact().
+ *   - "gaussian": bounded Irwin-Hall 12-sum of discrete uniform u_k in {-1023, -1021, ..., 1023},
+ *     scaled by sigma / 2048. Mean 0, exact variance sigma^2 * (1 - 1 / 1048576),
+ *     exact support [-sigma * 3069 / 512, +sigma * 3069 / 512].
+ *   - "uniform": discrete uniform u in {-2047, -2045, ..., 2047} scaled by sigma / 2048.
+ *     Mean 0, exact variance sigma^2 * (1 - 1 / 4194304) / 3,
+ *     exact support [-sigma * 2047 / 2048, +sigma * 2047 / 2048].
+ */
+export function describeNoiseDistribution(sigma, noiseDistribution) {
+  if (sigma === 0) {
+    return {
+      noiseStdDev: 0,
+      noiseSupport: [0, 0],
+    };
+  }
+  if (noiseDistribution === "gaussian") {
+    const stdDev = sigma * Math.sqrt(1 - 1 / 1048576);
+    const bound = (sigma * 3069) / 512;
+    return {
+      noiseStdDev: stdDev,
+      noiseSupport: [-bound, bound],
+    };
+  }
+  const stdDev = sigma * Math.sqrt((1 - 1 / 4194304) / 3);
+  const bound = (sigma * 2047) / 2048;
+  return {
+    noiseStdDev: stdDev,
+    noiseSupport: [-bound, bound],
+  };
 }
 
 // ------------------------------------------------------------ Exact Integer & Rational Linear Algebra
@@ -234,30 +296,42 @@ function cloneIntMat(M) {
 
 function identityIntMat(d) {
   const M = [];
-  for (let j = 0; j < d; j++) {
+  for (let c = 0; c < d; c++) {
     const col = new Array(d).fill(0n);
-    col[j] = 1n;
+    col[c] = 1n;
     M.push(col);
   }
   return M;
 }
 
+function isIdentityIntMat(M) {
+  const d = M.length;
+  for (let c = 0; c < d; c++) {
+    if (!Array.isArray(M[c]) || M[c].length !== d) return false;
+    for (let r = 0; r < d; r++) {
+      if (M[c][r] !== (c === r ? 1n : 0n)) return false;
+    }
+  }
+  return true;
+}
+
+/* Matrix-vector product B * z where B is an array of d integer column vectors. */
 export function matVecMulInt(B, z) {
   const d = B.length;
   const out = new Array(d).fill(0n);
-  for (let j = 0; j < d; j++) {
-    const zj = z[j];
-    if (zj === 0n) continue;
-    const col = B[j];
-    for (let i = 0; i < d; i++) out[i] += col[i] * zj;
+  for (let c = 0; c < d; c++) {
+    const zc = z[c];
+    if (zc === 0n) continue;
+    const col = B[c];
+    for (let r = 0; r < d; r++) out[r] += col[r] * zc;
   }
   return out;
 }
 
 export function matMulInt(A, C) {
   const d = A.length;
-  const out = new Array(d);
-  for (let j = 0; j < d; j++) out[j] = matVecMulInt(A, C[j]);
+  const out = [];
+  for (let c = 0; c < d; c++) out.push(matVecMulInt(A, C[c]));
   return out;
 }
 
@@ -280,11 +354,12 @@ function intVecToRat(v) {
 function ratMatVecMul(M, v) {
   const d = M.length;
   const out = new Array(d).fill(RAT_ZERO);
-  for (let j = 0; j < d; j++) {
-    const vj = v[j];
-    if (vj.n === 0n) continue;
-    const col = M[j];
-    for (let i = 0; i < d; i++) out[i] = ratAdd(out[i], ratMul(col[i], vj));
+  for (let c = 0; c < d; c++) {
+    const vc = v[c];
+    if (vc.n === 0n) continue;
+    for (let r = 0; r < d; r++) {
+      out[r] = ratAdd(out[r], ratMul(M[c][r], vc));
+    }
   }
   return out;
 }
@@ -307,37 +382,34 @@ function lexLessIntVec(a, b) {
 }
 
 function eqIntVec(a, b) {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
   return true;
 }
 
-/* Exact determinant and exact rational inverse via Gauss-Jordan elimination.
- * Input B is column-major BigInt[col][row]. Returns { det: BigInt, inv: rat[col][row] }.
- */
+/* Exact determinant and rational inverse of an integer column-major matrix B via Gauss-Jordan. */
 export function matDetAndInvExact(B) {
   const d = B.length;
-  // Build row-major augmented matrix [A | I] of rationals.
+  // Build augmented row-major matrix [B | I]
   const aug = [];
   for (let r = 0; r < d; r++) {
     const row = new Array(2 * d);
     for (let c = 0; c < d; c++) row[c] = rat(B[c][r], 1n);
-    for (let c = 0; c < d; c++) row[d + c] = r === c ? RAT_ONE : RAT_ZERO;
+    for (let c = 0; c < d; c++) row[d + c] = c === r ? RAT_ONE : RAT_ZERO;
     aug.push(row);
   }
   let det = RAT_ONE;
-  let swaps = 0;
   for (let col = 0; col < d; col++) {
     let pivot = -1;
     for (let r = col; r < d; r++) {
       if (aug[r][col].n !== 0n) { pivot = r; break; }
     }
-    if (pivot < 0) return { det: 0n, inv: null };
+    if (pivot === -1) throw new RangeError("singular integer lattice basis");
     if (pivot !== col) {
-      const tmp = aug[col];
-      aug[col] = aug[pivot];
-      aug[pivot] = tmp;
-      swaps++;
+      const tmp = aug[col]; aug[col] = aug[pivot]; aug[pivot] = tmp;
+      det = { n: -det.n, d: det.d };
     }
     const pval = aug[col][col];
     det = ratMul(det, pval);
@@ -350,39 +422,41 @@ export function matDetAndInvExact(B) {
       }
     }
   }
-  if ((swaps & 1) === 1) det = { n: -det.n, d: det.d };
-  // Convert right half back to column-major.
+  if (det.d !== 1n) throw new Error("integer matrix determinant must be integer");
+  // Convert inverse back to column-major
   const inv = [];
   for (let c = 0; c < d; c++) {
     const colVec = new Array(d);
     for (let r = 0; r < d; r++) colVec[r] = aug[r][d + c];
     inv.push(colVec);
   }
-  return { det: det.n / det.d, inv };
+  return { det: det.n, inv };
 }
 
+/* Exact Frobenius condition number kappa_F(B) = ||B||_F * ||B^{-1}||_F. */
 export function frobeniusCondExact(B, Binv) {
   const d = B.length;
-  let normB2 = 0n;
-  for (let j = 0; j < d; j++) {
-    for (let i = 0; i < d; i++) normB2 += B[j][i] * B[j][i];
+  let normBSq = 0n;
+  let normInvSq = RAT_ZERO;
+  for (let c = 0; c < d; c++) {
+    for (let r = 0; r < d; r++) {
+      normBSq += B[c][r] * B[c][r];
+      normInvSq = ratAdd(normInvSq, ratMul(Binv[c][r], Binv[c][r]));
+    }
   }
-  let normBinv2 = RAT_ZERO;
-  for (let j = 0; j < d; j++) {
-    for (let i = 0; i < d; i++) normBinv2 = ratAdd(normBinv2, ratMul(Binv[j][i], Binv[j][i]));
-  }
-  return ratSqrtToNumber(ratMul(rat(normB2, 1n), normBinv2));
+  return ratSqrtToNumber(ratMul(rat(normBSq, 1n), normInvSq));
 }
 
+/* Orthogonality defect delta(B) = (prod_i ||b_i||_2) / |det(B)|. */
 export function orthogonalityDefectExact(B, detB) {
   const d = B.length;
-  let prodNormSq = 1n;
-  for (let j = 0; j < d; j++) prodNormSq *= dotInt(B[j], B[j]);
+  let prodSq = 1n;
+  for (let c = 0; c < d; c++) prodSq *= dotInt(B[c], B[c]);
   const absDet = absBig(detB);
-  return ratSqrtToNumber(rat(prodNormSq, absDet * absDet));
+  return ratSqrtToNumber(rat(prodSq, absDet * absDet));
 }
 
-// ------------------------------------------------------------ Base Lattice & Unimodular Shear Generation
+// ------------------------------------------------------------ Basis & Shear Generation
 
 export function getBaseLattice(dim, baseLattice) {
   if (baseLattice === "cubic") return identityIntMat(dim);
@@ -436,7 +510,8 @@ export function generateUnimodularShear(dim, skew, prng) {
   return matMulInt(P, S);
 }
 
-// ------------------------------------------------------------ Exact Gram-Schmidt, Gauss 2D, LLL (d >= 3)
+
+// ------------------------------------------------------------ Exact Lattice Reduction (Gauss 2D & LLL)
 
 export function gramSchmidtExact(B) {
   const d = B.length;
@@ -446,10 +521,10 @@ export function gramSchmidtExact(B) {
   for (let j = 0; j < d; j++) mu.push(new Array(d).fill(RAT_ZERO));
 
   for (let j = 0; j < d; j++) {
-    const bjRat = intVecToRat(B[j]);
-    let v = bjRat.slice();
+    const bj = intVecToRat(B[j]);
+    const v = bj.slice();
     for (let i = 0; i < j; i++) {
-      const m = ratDiv(dotRat(bjRat, Bstar[i]), BstarNormSq[i]);
+      const m = ratDiv(dotRat(bj, Bstar[i]), BstarNormSq[i]);
       mu[j][i] = m;
       if (m.n !== 0n) {
         for (let r = 0; r < d; r++) v[r] = ratSub(v[r], ratMul(m, Bstar[i][r]));
@@ -461,7 +536,7 @@ export function gramSchmidtExact(B) {
   return { Bstar, BstarNormSq, mu };
 }
 
-/* Exact 2D Gauss lattice reduction. Returns { B: reduced, T: unimodular, gs }. */
+/* Exact 2D Gauss-Lagrange lattice basis reduction. Returns { B, T, gs }. */
 export function gaussReduce2DExact(B) {
   const R = cloneIntMat(B);
   const T = identityIntMat(2);
@@ -481,7 +556,7 @@ export function gaussReduce2DExact(B) {
   return { B: R, T, gs: gramSchmidtExact(R) };
 }
 
-/* Exact LLL lattice reduction (delta = 3/4) for d >= 2. Returns { B, T, gs }. */
+/* Exact LLL lattice reduction (Lovasz delta = 3/4) for d >= 2. Returns { B, T, gs }. */
 export function lllReduceExact(B) {
   const d = B.length;
   const R = cloneIntMat(B);
@@ -489,7 +564,6 @@ export function lllReduceExact(B) {
   let gs = gramSchmidtExact(R);
   let k = 1;
   while (k < d) {
-    // Size reduction of column k against j = k-1 .. 0
     for (let j = k - 1; j >= 0; j--) {
       const m = gs.mu[k][j];
       if (2n * absBig(m.n) > m.d) {
@@ -503,7 +577,6 @@ export function lllReduceExact(B) {
         }
       }
     }
-    // Lovasz condition: ||b_k*||^2 >= (3/4 - mu_{k,k-1}^2) * ||b_{k-1}*||^2
     const mkk1 = gs.mu[k][k - 1];
     const rhsFactor = ratSub(RAT_THREE_QUARTERS, ratMul(mkk1, mkk1));
     const rhs = ratMul(rhsFactor, gs.BstarNormSq[k - 1]);
@@ -523,9 +596,9 @@ export function reduceBasisExact(B) {
   return B.length === 2 ? gaussReduce2DExact(B) : lllReduceExact(B);
 }
 
-// ------------------------------------------------------------ Exact Decoders (4 paired methods)
+// ------------------------------------------------------------ Exact Decoders & Independent CVP Oracle
 
-/* Decoder 1 (exact): Basis-coordinate rounding round(B^{-1} y). */
+/* Decoder 1 (exact): Basis-coordinate rounding round(B^{-1} y) in basis B. */
 export function decodeRoundingExact(B, Binv, y) {
   const c = ratMatVecMul(Binv, y);
   const zHat = c.map(ratRoundHalfUp);
@@ -551,12 +624,14 @@ export function decodeBabaiExact(B, gs, y) {
 /* Decoder 4 (exact): Proven-complete bounded exact CVP sphere enumeration.
  * Uses the exact Gauss/LLL-reduced basis B_red and its exact orthogonal
  * Gram-Schmidt decomposition, initialized with the exact reduced-Babai candidate.
- * Ties in exact squared Euclidean distance are broken lexicographically on v.
+ * Ties in exact squared Euclidean distance are broken lexicographically on v,
+ * and tieCount records the exact number of optimal lattice points at bestDistSq.
  */
 export function decodeExactCvp(Bred, gs, y, initV) {
   const d = Bred.length;
   let bestV = initV.slice();
   let bestDistSq = distSqRatToInt(y, bestV);
+  let tieCount = 0;
   let nodesVisited = 0;
   const coeffs = new Array(d).fill(0n);
 
@@ -586,9 +661,13 @@ export function decodeExactCvp(Bred, gs, y, initV) {
           const v = matVecMulInt(Bred, coeffs);
           const d2 = distSqRatToInt(y, v);
           const cmp = ratCmp(d2, bestDistSq);
-          if (cmp < 0 || (cmp === 0 && lexLessIntVec(v, bestV))) {
+          if (cmp < 0) {
             bestV = v;
             bestDistSq = d2;
+            tieCount = 1;
+          } else if (cmp === 0) {
+            tieCount += 1;
+            if (lexLessIntVec(v, bestV)) bestV = v;
           }
         } else {
           const nextW = new Array(d);
@@ -600,16 +679,123 @@ export function decodeExactCvp(Bred, gs, y, initV) {
   }
 
   enumerate(d - 1, y, RAT_ZERO);
-  return { v: bestV, distSq: bestDistSq, nodesVisited };
+  return { v: bestV, distSq: bestDistSq, tieCount, nodesVisited };
 }
 
-// ------------------------------------------------------------ Float64 (cpu-f64) Diagnostic Decoders
+/* Algorithmically independent exhaustive CVP oracle over well-conditioned base lattice B_0 (B22).
+ * Uses c = B_0^{-1} y and Cauchy-Schwarz coordinate bounds:
+ *   |z_i - c_i| <= R * ||(B_0^{-1})_{i,:}||_2
+ * completely independent of Gauss/LLL reduction and sphere enumeration.
+ */
+export function decodeCvpOracleBoxB0(B0, y) {
+  const d = B0.length;
+  const { inv: B0inv } = matDetAndInvExact(B0);
+  const c = ratMatVecMul(B0inv, y);
+  const zInit = c.map(ratRoundHalfUp);
+  let bestV = matVecMulInt(B0, zInit);
+  let bestDistSq = distSqRatToInt(y, bestV);
+  let tieCount = 0;
+  let boxPointsVisited = 0;
+
+  const zLow = new Array(d);
+  const zHigh = new Array(d);
+  for (let row = 0; row < d; row++) {
+    let rowNormSq = RAT_ZERO;
+    for (let col = 0; col < d; col++) {
+      rowNormSq = ratAdd(rowNormSq, ratMul(B0inv[col][row], B0inv[col][row]));
+    }
+    const prod = ratMul(rowNormSq, bestDistSq);
+    let m = prod.n === 0n ? 0n : isqrtBig((prod.n + prod.d - 1n) / prod.d);
+    while (m * m * prod.d < prod.n) m += 1n;
+    const fl = ratFloor(c[row]);
+    zLow[row] = fl - m;
+    zHigh[row] = fl + 1n + m;
+  }
+
+  const z = new Array(d).fill(0n);
+  function scan(axis) {
+    if (axis === d) {
+      boxPointsVisited++;
+      const v = matVecMulInt(B0, z);
+      const d2 = distSqRatToInt(y, v);
+      const cmp = ratCmp(d2, bestDistSq);
+      if (cmp < 0) {
+        bestV = v;
+        bestDistSq = d2;
+        tieCount = 1;
+      } else if (cmp === 0) {
+        tieCount += 1;
+        if (lexLessIntVec(v, bestV)) bestV = v;
+      }
+      return;
+    }
+    for (let zi = zLow[axis]; zi <= zHigh[axis]; zi += 1n) {
+      z[axis] = zi;
+      scan(axis + 1);
+    }
+  }
+
+  scan(0);
+  return { v: bestV, distSq: bestDistSq, tieCount, boxPointsVisited, method: "b0-cauchy-schwarz-box" };
+}
+
+/* Fast exact componentwise nearest-integer oracle for the cubic lattice B_0 = I_d,
+ * falling back to decodeCvpOracleBoxB0 for non-cubic base lattices.
+ */
+export function decodeCvpOracleB0(B0, y) {
+  if (isIdentityIntMat(B0)) {
+    const d = B0.length;
+    const v = new Array(d);
+    let tieCount = 1;
+    for (let i = 0; i < d; i++) {
+      const fl = ratFloor(y[i]);
+      const frac = ratSub(y[i], rat(fl, 1n));
+      const twice = frac.n * 2n;
+      if (twice < frac.d) {
+        v[i] = fl;
+      } else if (twice > frac.d) {
+        v[i] = fl + 1n;
+      } else {
+        // Exact half-integer tie: lexicographically smallest picks fl, doubling tie count.
+        v[i] = fl;
+        tieCount *= 2;
+      }
+    }
+    return {
+      v,
+      distSq: distSqRatToInt(y, v),
+      tieCount,
+      boxPointsVisited: d,
+      method: "cubic-componentwise",
+    };
+  }
+  return decodeCvpOracleBoxB0(B0, y);
+}
+
+/* Verify a CVP solver result against the independent B_0 optimality oracle (B22). */
+export function verifyCvpWithOracleB0(B0, y, candidate) {
+  const oracle = decodeCvpOracleB0(B0, y);
+  const candidateDistConsistent = ratCmp(distSqRatToInt(y, candidate.v), candidate.distSq) === 0;
+  const vMatches = eqIntVec(candidate.v, oracle.v);
+  const distSqMatches = ratCmp(candidate.distSq, oracle.distSq) === 0;
+  const tieCountMatches = candidate.tieCount === undefined ? true : candidate.tieCount === oracle.tieCount;
+  return {
+    ok: candidateDistConsistent && vMatches && distSqMatches && tieCountMatches,
+    candidateDistConsistent,
+    vMatches,
+    distSqMatches,
+    tieCountMatches,
+    oracle,
+  };
+}
+
+// ------------------------------------------------------------ Float64 (cpu-f64) Diagnostic Decoders (N03)
 
 function matVecMulF64(B, z) {
   const d = B.length;
   const out = new Array(d).fill(0);
-  for (let j = 0; j < d; j++) {
-    for (let i = 0; i < d; i++) out[i] += B[j][i] * z[j];
+  for (let c = 0; c < d; c++) {
+    for (let r = 0; r < d; r++) out[r] += B[c][r] * z[c];
   }
   return out;
 }
@@ -624,9 +810,9 @@ function matInvF64(B) {
   const d = B.length;
   const aug = [];
   for (let r = 0; r < d; r++) {
-    const row = new Array(2 * d);
+    const row = new Array(2 * d).fill(0);
     for (let c = 0; c < d; c++) row[c] = B[c][r];
-    for (let c = 0; c < d; c++) row[d + c] = r === c ? 1 : 0;
+    row[d + r] = 1;
     aug.push(row);
   }
   for (let col = 0; col < d; col++) {
@@ -663,97 +849,142 @@ function gramSchmidtF64(B) {
   const Bstar = new Array(d);
   const BstarNormSq = new Array(d);
   const mu = [];
+  let breakdown = false;
   for (let j = 0; j < d; j++) mu.push(new Array(d).fill(0));
   for (let j = 0; j < d; j++) {
     const v = B[j].slice();
     for (let i = 0; i < j; i++) {
       const denom = BstarNormSq[i];
-      const m = denom > 0 ? dotF64(B[j], Bstar[i]) / denom : 0;
+      if (!Number.isFinite(denom) || denom <= 0) {
+        breakdown = true;
+        mu[j][i] = 0;
+        continue;
+      }
+      const m = dotF64(B[j], Bstar[i]) / denom;
+      if (!Number.isFinite(m)) breakdown = true;
       mu[j][i] = m;
       for (let r = 0; r < d; r++) v[r] -= m * Bstar[i][r];
     }
     Bstar[j] = v;
-    BstarNormSq[j] = dotF64(v, v);
+    const nsq = dotF64(v, v);
+    BstarNormSq[j] = nsq;
+    if (!Number.isFinite(nsq) || nsq <= 0) breakdown = true;
   }
-  return { Bstar, BstarNormSq, mu };
+  return { Bstar, BstarNormSq, mu, breakdown };
 }
 
 function decodeRoundingF64(Bf64, yf64) {
   const inv = matInvF64(Bf64);
-  if (!inv) return null;
+  if (!inv) return { v: null, failureReason: "SINGULAR_F64_INVERSION" };
   const c = matVecMulF64(inv, yf64);
   const z = c.map((x) => Math.floor(x + 0.5));
-  if (z.some((x) => !Number.isFinite(x))) return null;
-  return matVecMulF64(Bf64, z);
+  if (z.some((x) => !Number.isFinite(x))) return { v: null, failureReason: "NONINTEGER_OUTPUT" };
+  if (z.some((x) => !Number.isSafeInteger(x))) return { v: matVecMulF64(Bf64, z), failureReason: "UNSAFE_INTEGER_OUTPUT" };
+  return { v: matVecMulF64(Bf64, z), failureReason: null };
 }
 
 function decodeBabaiF64(Bf64, yf64) {
   const d = Bf64.length;
   const gs = gramSchmidtF64(Bf64);
+  if (gs.breakdown) return { v: null, failureReason: "GRAM_SCHMIDT_BREAKDOWN" };
   const w = yf64.slice();
   const q = new Array(d).fill(0);
   for (let j = d - 1; j >= 0; j--) {
     const denom = gs.BstarNormSq[j];
-    if (!Number.isFinite(denom) || denom <= 0) return null;
-    const qj = Math.floor(dotF64(w, gs.Bstar[j]) / denom + 0.5);
-    if (!Number.isFinite(qj)) return null;
+    if (!Number.isFinite(denom) || denom <= 0) return { v: null, failureReason: "GRAM_SCHMIDT_BREAKDOWN" };
+    const proj = dotF64(w, gs.Bstar[j]) / denom;
+    if (!Number.isFinite(proj)) return { v: null, failureReason: "GRAM_SCHMIDT_BREAKDOWN" };
+    const qj = Math.floor(proj + 0.5);
+    if (!Number.isFinite(qj)) return { v: null, failureReason: "NONINTEGER_OUTPUT" };
+    if (!Number.isSafeInteger(qj)) return { v: null, failureReason: "UNSAFE_INTEGER_OUTPUT" };
     q[j] = qj;
     for (let r = 0; r < d; r++) w[r] -= qj * Bf64[j][r];
   }
-  return matVecMulF64(Bf64, q);
+  return { v: matVecMulF64(Bf64, q), failureReason: null };
 }
 
 function reduceBasisF64(Bf64) {
   const d = Bf64.length;
   const R = Bf64.map((c) => c.slice());
   if (d === 2) {
+    let converged = false;
+    let gsBreakdown = false;
     for (let iter = 0; iter < 256; iter++) {
       let n0 = dotF64(R[0], R[0]);
       let n1 = dotF64(R[1], R[1]);
-      if (!Number.isFinite(n0) || !Number.isFinite(n1) || n0 <= 0) break;
+      if (!Number.isFinite(n0) || !Number.isFinite(n1) || n0 <= 0 || n1 <= 0) {
+        gsBreakdown = true;
+        break;
+      }
       if (n1 < n0) { const t = R[0]; R[0] = R[1]; R[1] = t; const tn = n0; n0 = n1; n1 = tn; }
       const q = Math.floor(dotF64(R[0], R[1]) / n0 + 0.5);
-      if (!Number.isFinite(q) || q === 0) break;
+      if (!Number.isFinite(q)) {
+        gsBreakdown = true;
+        break;
+      }
+      if (q === 0) {
+        converged = true;
+        break;
+      }
       R[1] = [R[1][0] - q * R[0][0], R[1][1] - q * R[0][1]];
     }
-    return R;
+    return { B: R, hitIterLimit: !converged && !gsBreakdown, gsBreakdown };
   }
   let gs = gramSchmidtF64(R);
   let k = 1;
-  for (let iter = 0; iter < 512 && k < d; iter++) {
+  let gsBreakdown = gs.breakdown;
+  for (let iter = 0; iter < 512 && k < d && !gsBreakdown; iter++) {
     for (let j = k - 1; j >= 0; j--) {
       const m = gs.mu[k][j];
+      if (!Number.isFinite(m)) { gsBreakdown = true; break; }
       if (Math.abs(m) > 0.5) {
         const q = Math.floor(m + 0.5);
         if (Number.isFinite(q) && q !== 0) {
           for (let r = 0; r < d; r++) R[k][r] -= q * R[j][r];
           gs = gramSchmidtF64(R);
+          if (gs.breakdown) { gsBreakdown = true; break; }
         }
       }
     }
+    if (gsBreakdown) break;
     const mkk1 = gs.mu[k][k - 1];
     if (gs.BstarNormSq[k] >= (0.75 - mkk1 * mkk1) * gs.BstarNormSq[k - 1]) {
       k++;
     } else {
       const t = R[k]; R[k] = R[k - 1]; R[k - 1] = t;
       gs = gramSchmidtF64(R);
+      if (gs.breakdown) { gsBreakdown = true; break; }
       k = Math.max(k - 1, 1);
     }
   }
-  return R;
+  return { B: R, hitIterLimit: k < d && !gsBreakdown, gsBreakdown };
 }
 
-function f64DisagreesWithExact(vf64, vExact) {
-  if (!Array.isArray(vf64) || vf64.length !== vExact.length) return 1;
+export function classifyF64Disagreement(res, vExact) {
+  const vf64 = res && res.v;
+  const preReason = res && res.failureReason ? res.failureReason : null;
+  if (!Array.isArray(vf64) || vf64.length !== vExact.length) {
+    return { disagree: 1, reason: preReason || "NONINTEGER_OUTPUT" };
+  }
   for (let i = 0; i < vExact.length; i++) {
     const x = vf64[i];
-    if (typeof x !== "number" || !Number.isFinite(x)) return 1;
+    if (typeof x !== "number" || !Number.isFinite(x)) {
+      return { disagree: 1, reason: preReason || "NONINTEGER_OUTPUT" };
+    }
     const rounded = Math.round(x);
-    if (!Number.isSafeInteger(rounded)) return 1;
-    if (Math.abs(x - rounded) > 1e-6) return 1;
-    if (BigInt(rounded) !== vExact[i]) return 1;
+    if (!Number.isSafeInteger(rounded)) {
+      return { disagree: 1, reason: "UNSAFE_INTEGER_OUTPUT" };
+    }
+    if (Math.abs(x - rounded) > 1e-6) {
+      return { disagree: 1, reason: "NONINTEGER_OUTPUT" };
+    }
   }
-  return 0;
+  for (let i = 0; i < vExact.length; i++) {
+    if (BigInt(Math.round(vf64[i])) !== vExact[i]) {
+      return { disagree: 1, reason: preReason || "DIFFERENT_LATTICE_POINT" };
+    }
+  }
+  return { disagree: 0, reason: "NONE" };
 }
 
 // ------------------------------------------------------------ Sample Execution & Verification
@@ -785,14 +1016,14 @@ function generateNoiseExact(dim, sigma, noiseDistribution, prng) {
   if (sigma === 0) return e;
   const sigmaRat = ratFromDecimal(sigma);
   if (noiseDistribution === "gaussian") {
-    // Irwin-Hall 12-sum centered exact rational approximation (mean 0, variance ~1).
+    // Bounded Irwin-Hall 12-sum centered exact rational approximation.
     for (let i = 0; i < dim; i++) {
       let sum = 0;
       for (let k = 0; k < 12; k++) sum += 2 * prng.nextInt(1024) - 1023;
       e[i] = ratMul(sigmaRat, rat(BigInt(sum), 2048n));
     }
   } else {
-    // Uniform in (-sigma, sigma) exact rational.
+    // Discrete uniform in (-sigma, sigma) exact rational.
     for (let i = 0; i < dim; i++) {
       const u = 2 * prng.nextInt(2048) - 2047;
       e[i] = ratMul(sigmaRat, rat(BigInt(u), 2048n));
@@ -804,6 +1035,7 @@ function generateNoiseExact(dim, sigma, noiseDistribution, prng) {
 export function executeExp07Sample(ctx) {
   const { recipe, point, replicateIndex, sampleIndex, replicates, sampleSeed } = ctx;
   const cfg = resolveSampleConfig(recipe, point.values);
+  const noiseMeta = describeNoiseDistribution(cfg.sigma, cfg.noiseDistribution);
   const prng = createPrng(sampleSeed);
 
   // 1. Construct base lattice B_0 and deterministic integer unimodular shear U
@@ -826,7 +1058,7 @@ export function executeExp07Sample(ctx) {
   const y = new Array(cfg.dim);
   for (let i = 0; i < cfg.dim; i++) y[i] = ratAdd(rat(vPlanted[i], 1n), e[i]);
 
-  // 3. Exact decoders (cpu-exact)
+  // 3. Exact decoders (cpu-exact) + independent B_0 optimality oracle (B22)
   const gsSkew = gramSchmidtExact(B);
   const vRounding = decodeRoundingExact(B, Binv, y);
   const vBabai = decodeBabaiExact(B, gsSkew, y);
@@ -836,14 +1068,26 @@ export function executeExp07Sample(ctx) {
   const vReducedBabai = decodeBabaiExact(red.B, red.gs, y);
   const cvp = decodeExactCvp(red.B, red.gs, y, vReducedBabai);
   const vCvp = cvp.v;
+  const oracleCheck = verifyCvpWithOracleB0(B0, y, cvp);
+  const cvpOracleAgreed = oracleCheck.ok ? 1 : 0;
 
-  // 4. Float64 diagnostic decoders (cpu-f64) on the exact same B and y
+  // 4. Float64 diagnostic decoders (cpu-f64) on the exact same B and y (N03)
   const Bf64 = B.map((col) => col.map((x) => Number(x)));
   const yf64 = y.map(ratToNumber);
-  const vf64Rounding = decodeRoundingF64(Bf64, yf64);
-  const vf64Babai = decodeBabaiF64(Bf64, yf64);
-  const BredF64 = reduceBasisF64(Bf64);
-  const vf64ReducedBabai = decodeBabaiF64(BredF64, yf64);
+  const f64RoundingRes = decodeRoundingF64(Bf64, yf64);
+  const f64BabaiRes = decodeBabaiF64(Bf64, yf64);
+  const redF64 = reduceBasisF64(Bf64);
+  let f64ReducedBabaiRes;
+  if (redF64.gsBreakdown) {
+    f64ReducedBabaiRes = { v: null, failureReason: "GRAM_SCHMIDT_BREAKDOWN" };
+  } else {
+    const dec = decodeBabaiF64(redF64.B, yf64);
+    if (redF64.hitIterLimit && !dec.failureReason) {
+      f64ReducedBabaiRes = { v: dec.v, failureReason: "REDUCTION_ITERATION_LIMIT" };
+    } else {
+      f64ReducedBabaiRes = dec;
+    }
+  }
 
   // 5. Exact squared distances & approximation ratios
   const noiseDistSq = dotRat(e, e);
@@ -861,7 +1105,11 @@ export function executeExp07Sample(ctx) {
 
   const approxRatio = (d2) => (cvpDistSq.n === 0n ? null : ratSqrtToNumber(ratDiv(d2, cvpDistSq)));
 
-  // 6. All 3 failure categories + paired disagreements
+  // 6. Voronoi tie diagnostics (N02) + all 3 failure categories + f64 reason codes (N03)
+  const plantedIsCvpOptimal = ratCmp(noiseDistSq, cvpDistSq) === 0;
+  const cvpTieCount = cvp.tieCount;
+  const cvpUnique = cvpTieCount === 1;
+
   const roundingPlantedFail = eqIntVec(vRounding, vPlanted) ? 0 : 1;
   const babaiPlantedFail = eqIntVec(vBabai, vPlanted) ? 0 : 1;
   const reducedBabaiPlantedFail = eqIntVec(vReducedBabai, vPlanted) ? 0 : 1;
@@ -872,10 +1120,10 @@ export function executeExp07Sample(ctx) {
   const reducedBabaiCvpFail = ratCmp(reducedBabaiDistSq, cvpDistSq) > 0 ? 1 : 0;
   const exactCvpCvpFail = ratCmp(distSqRatToInt(y, vCvp), cvpDistSq) > 0 ? 1 : 0;
 
-  const roundingF64Disagree = f64DisagreesWithExact(vf64Rounding, vRounding);
-  const babaiF64Disagree = f64DisagreesWithExact(vf64Babai, vBabai);
-  const reducedBabaiF64Disagree = f64DisagreesWithExact(vf64ReducedBabai, vReducedBabai);
-  const anyF64Disagree = (roundingF64Disagree || babaiF64Disagree || reducedBabaiF64Disagree) ? 1 : 0;
+  const f64R = classifyF64Disagreement(f64RoundingRes, vRounding);
+  const f64B = classifyF64Disagreement(f64BabaiRes, vBabai);
+  const f64RB = classifyF64Disagreement(f64ReducedBabaiRes, vReducedBabai);
+  const anyF64Disagree = (f64R.disagree || f64B.disagree || f64RB.disagree) ? 1 : 0;
 
   const disagreeRoundingVsBabai = eqIntVec(vRounding, vBabai) ? 0 : 1;
   const disagreeBabaiVsReduced = eqIntVec(vBabai, vReducedBabai) ? 0 : 1;
@@ -892,6 +1140,8 @@ export function executeExp07Sample(ctx) {
     skew: cfg.skew,
     sigma: cfg.sigma,
     noiseDistribution: cfg.noiseDistribution,
+    noiseStdDev: noiseMeta.noiseStdDev,
+    noiseSupport: noiseMeta.noiseSupport,
     baseLattice: cfg.baseLattice,
     detB: Number(detB),
     detU: Number(detU),
@@ -907,6 +1157,10 @@ export function executeExp07Sample(ctx) {
     roundingApproxRatio: approxRatio(roundingDistSq),
     babaiApproxRatio: approxRatio(babaiDistSq),
     reducedBabaiApproxRatio: approxRatio(reducedBabaiDistSq),
+    plantedIsCvpOptimal,
+    cvpTieCount,
+    cvpUnique,
+    cvpOracleAgreed,
     roundingPlantedFail,
     babaiPlantedFail,
     reducedBabaiPlantedFail,
@@ -915,10 +1169,13 @@ export function executeExp07Sample(ctx) {
     babaiCvpFail,
     reducedBabaiCvpFail,
     exactCvpCvpFail,
-    roundingF64Disagree,
-    babaiF64Disagree,
-    reducedBabaiF64Disagree,
+    roundingF64Disagree: f64R.disagree,
+    babaiF64Disagree: f64B.disagree,
+    reducedBabaiF64Disagree: f64RB.disagree,
     anyF64Disagree,
+    roundingF64Reason: f64R.reason,
+    babaiF64Reason: f64B.reason,
+    reducedBabaiF64Reason: f64RB.reason,
     disagreeRoundingVsBabai,
     disagreeBabaiVsReduced,
     disagreeReducedVsCvp,
@@ -928,16 +1185,47 @@ export function executeExp07Sample(ctx) {
 
 // ------------------------------------------------------------ Summary, Status, Validation, Verification
 
-function rateBlock(count, n) {
-  const wi = wilsonInterval(count, n);
+function descriptiveRateBlock(count, n) {
   return {
     count,
     rate: n > 0 ? count / n : 0,
-    wilson95: { low: wi.low, high: wi.high },
   };
 }
 
-function decoderSummaryBlock(samples, plantedKey, cvpKey, f64Key) {
+function approxRatioSummary(samples, key) {
+  const vals = [];
+  for (let i = 0; i < samples.length; i++) {
+    const v = samples[i][key];
+    if (typeof v === "number" && Number.isFinite(v)) vals.push(v);
+  }
+  if (vals.length === 0) {
+    return { count: 0, mean: null, min: null, median: null, max: null };
+  }
+  const w = welfordSummary(vals);
+  return {
+    count: vals.length,
+    mean: w.ok === false ? null : w.mean,
+    min: w.ok === false ? null : w.min,
+    median: quantileR7(vals, 0.5).value,
+    max: w.ok === false ? null : w.max,
+  };
+}
+
+function countF64Reasons(samples, reasonKey) {
+  const counts = {};
+  for (let i = 0; i < samples.length; i++) {
+    const r = samples[i][reasonKey];
+    if (typeof r === "string" && r !== "NONE") {
+      counts[r] = (counts[r] || 0) + 1;
+    }
+  }
+  // Canonical sorted key order for deterministic hashing
+  const ordered = {};
+  for (const k of Object.keys(counts).sort()) ordered[k] = counts[k];
+  return ordered;
+}
+
+function cellDecoderSummaryBlock(samples, plantedKey, cvpKey, f64Key, f64ReasonKey, approxKey) {
   const n = samples.length;
   let pf = 0;
   let cf = 0;
@@ -962,8 +1250,186 @@ function decoderSummaryBlock(samples, plantedKey, cvpKey, f64Key) {
     out.f64DisagreeCount = f64;
     out.f64DisagreeRate = n > 0 ? f64 / n : 0;
     out.f64DisagreeWilson95 = { low: fWi.low, high: fWi.high };
+    out.f64ReasonCounts = countF64Reasons(samples, f64ReasonKey);
+  }
+  if (approxKey) {
+    out.approxRatio = approxRatioSummary(samples, approxKey);
   }
   return out;
+}
+
+function descriptiveDecoderBlock(samples, plantedKey, cvpKey, f64Key, f64ReasonKey) {
+  const n = samples.length;
+  let pf = 0;
+  let cf = 0;
+  let f64 = 0;
+  for (let i = 0; i < n; i++) {
+    pf += samples[i][plantedKey];
+    cf += samples[i][cvpKey];
+    if (f64Key) f64 += samples[i][f64Key];
+  }
+  const out = {
+    plantedFailCount: pf,
+    plantedFailRate: n > 0 ? pf / n : 0,
+    cvpFailCount: cf,
+    cvpFailRate: n > 0 ? cf / n : 0,
+  };
+  if (f64Key) {
+    out.f64DisagreeCount = f64;
+    out.f64DisagreeRate = n > 0 ? f64 / n : 0;
+    out.f64ReasonCounts = countF64Reasons(samples, f64ReasonKey);
+  }
+  return out;
+}
+
+/* Directional paired discordance table between binary failure indicators A and B (B23).
+ *   n00: A=0, B=0 (both succeed)
+ *   n01: A=0, B=1 (A succeeds, B fails)
+ *   n10: A=1, B=0 (A fails, B succeeds)
+ *   n11: A=1, B=1 (both fail)
+ *   pairedFailureRateDiff = (n10 - n01) / n  (positive when B has lower failure rate than A)
+ */
+function pairedDiscordanceBlock(samples, keyA, keyB) {
+  const n = samples.length;
+  let n00 = 0;
+  let n01 = 0;
+  let n10 = 0;
+  let n11 = 0;
+  for (let i = 0; i < n; i++) {
+    const a = samples[i][keyA] ? 1 : 0;
+    const b = samples[i][keyB] ? 1 : 0;
+    if (a === 0 && b === 0) n00++;
+    else if (a === 0 && b === 1) n01++;
+    else if (a === 1 && b === 0) n10++;
+    else n11++;
+  }
+  const discordantCount = n01 + n10;
+  return {
+    n00,
+    n01,
+    n10,
+    n11,
+    discordantCount,
+    discordanceRate: n > 0 ? discordantCount / n : 0,
+    pairedFailureRateDiff: n > 0 ? (n10 - n01) / n : 0,
+  };
+}
+
+function voronoiSummaryBlock(samples) {
+  let plantedIsCvpOptimalCount = 0;
+  let cvpUniqueCount = 0;
+  let cvpTieSampleCount = 0;
+  let maxCvpTieCount = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const s = samples[i];
+    if (s.plantedIsCvpOptimal) plantedIsCvpOptimalCount++;
+    if (s.cvpUnique) cvpUniqueCount++;
+    else cvpTieSampleCount++;
+    if (s.cvpTieCount > maxCvpTieCount) maxCvpTieCount = s.cvpTieCount;
+  }
+  return {
+    plantedIsCvpOptimalCount,
+    cvpUniqueCount,
+    cvpTieSampleCount,
+    maxCvpTieCount,
+  };
+}
+
+function buildStratifiedCells(samples) {
+  const groups = new Map();
+  for (let i = 0; i < samples.length; i++) {
+    const s = samples[i];
+    const key = "dim=" + s.dim + "|base=" + s.baseLattice + "|noise=" + s.noiseDistribution
+      + "|skew=" + s.skew + "|sigma=" + s.sigma;
+    let bucket = groups.get(key);
+    if (!bucket) {
+      bucket = {
+        key,
+        dim: s.dim,
+        skew: s.skew,
+        sigma: s.sigma,
+        baseLattice: s.baseLattice,
+        noiseDistribution: s.noiseDistribution,
+        noiseStdDev: s.noiseStdDev,
+        noiseSupport: s.noiseSupport,
+        rows: [],
+      };
+      groups.set(key, bucket);
+    }
+    bucket.rows.push(s);
+  }
+
+  const ordered = Array.from(groups.values()).sort((a, b) => {
+    if (a.dim !== b.dim) return a.dim - b.dim;
+    if (a.baseLattice !== b.baseLattice) return a.baseLattice < b.baseLattice ? -1 : 1;
+    if (a.noiseDistribution !== b.noiseDistribution) return a.noiseDistribution < b.noiseDistribution ? -1 : 1;
+    if (a.skew !== b.skew) return a.skew - b.skew;
+    return a.sigma - b.sigma;
+  });
+
+  return ordered.map((g) => {
+    const rows = g.rows;
+    const kappas = rows.map((s) => s.kappaF);
+    const redKappas = rows.map((s) => s.reducedKappaF);
+    const wK = welfordSummary(kappas);
+    const wRK = welfordSummary(redKappas);
+    return {
+      key: g.key,
+      dim: g.dim,
+      skew: g.skew,
+      sigma: g.sigma,
+      baseLattice: g.baseLattice,
+      noiseDistribution: g.noiseDistribution,
+      noiseStdDev: g.noiseStdDev,
+      noiseSupport: g.noiseSupport,
+      n: rows.length,
+      decoders: {
+        rounding: cellDecoderSummaryBlock(
+          rows, "roundingPlantedFail", "roundingCvpFail",
+          "roundingF64Disagree", "roundingF64Reason", "roundingApproxRatio"
+        ),
+        babai: cellDecoderSummaryBlock(
+          rows, "babaiPlantedFail", "babaiCvpFail",
+          "babaiF64Disagree", "babaiF64Reason", "babaiApproxRatio"
+        ),
+        reducedBabai: cellDecoderSummaryBlock(
+          rows, "reducedBabaiPlantedFail", "reducedBabaiCvpFail",
+          "reducedBabaiF64Disagree", "reducedBabaiF64Reason", "reducedBabaiApproxRatio"
+        ),
+        exactCvp: cellDecoderSummaryBlock(
+          rows, "exactCvpPlantedFail", "exactCvpCvpFail",
+          null, null, null
+        ),
+      },
+      pairedDiscordance: {
+        cvpFail: {
+          roundingVsBabai: pairedDiscordanceBlock(rows, "roundingCvpFail", "babaiCvpFail"),
+          babaiVsReduced: pairedDiscordanceBlock(rows, "babaiCvpFail", "reducedBabaiCvpFail"),
+          reducedVsCvp: pairedDiscordanceBlock(rows, "reducedBabaiCvpFail", "exactCvpCvpFail"),
+        },
+        plantedFail: {
+          roundingVsBabai: pairedDiscordanceBlock(rows, "roundingPlantedFail", "babaiPlantedFail"),
+          babaiVsReduced: pairedDiscordanceBlock(rows, "babaiPlantedFail", "reducedBabaiPlantedFail"),
+          reducedVsCvp: pairedDiscordanceBlock(rows, "reducedBabaiPlantedFail", "exactCvpPlantedFail"),
+        },
+      },
+      conditionNumber: {
+        mean: wK.ok === false ? null : wK.mean,
+        sampleStd: wK.sampleStd === undefined ? null : wK.sampleStd,
+        min: wK.ok === false ? null : wK.min,
+        median: quantileR7(kappas, 0.5).value,
+        max: wK.ok === false ? null : wK.max,
+      },
+      reducedConditionNumber: {
+        mean: wRK.ok === false ? null : wRK.mean,
+        sampleStd: wRK.sampleStd === undefined ? null : wRK.sampleStd,
+        min: wRK.ok === false ? null : wRK.min,
+        median: quantileR7(redKappas, 0.5).value,
+        max: wRK.ok === false ? null : wRK.max,
+      },
+      voronoi: voronoiSummaryBlock(rows),
+    };
+  });
 }
 
 export function summarizeExp07(samples, _recipe) {
@@ -979,7 +1445,8 @@ export function summarizeExp07(samples, _recipe) {
   let dRC = 0;
   let dF64 = 0;
   let allUnimodular = true;
-  let allExactCvpOptimal = true;
+  let allCvpDistancesConsistent = true;
+  let allCvpOracleOptimal = true;
   let zeroNoiseExactRecovery = true;
 
   for (let i = 0; i < n; i++) {
@@ -989,7 +1456,8 @@ export function summarizeExp07(samples, _recipe) {
     dRC += s.disagreeReducedVsCvp;
     dF64 += s.anyF64Disagree;
     if (s.detU !== 1 && s.detU !== -1) allUnimodular = false;
-    if (s.exactCvpCvpFail !== 0) allExactCvpOptimal = false;
+    if (s.exactCvpCvpFail !== 0) allCvpDistancesConsistent = false;
+    if (s.cvpOracleAgreed !== 1) allCvpOracleOptimal = false;
     if (s.sigma === 0) {
       if (s.roundingPlantedFail !== 0 || s.babaiPlantedFail !== 0
         || s.reducedBabaiPlantedFail !== 0 || s.exactCvpPlantedFail !== 0
@@ -1002,17 +1470,34 @@ export function summarizeExp07(samples, _recipe) {
 
   return {
     count: n,
-    decoders: {
-      rounding: decoderSummaryBlock(samples, "roundingPlantedFail", "roundingCvpFail", "roundingF64Disagree"),
-      babai: decoderSummaryBlock(samples, "babaiPlantedFail", "babaiCvpFail", "babaiF64Disagree"),
-      reducedBabai: decoderSummaryBlock(samples, "reducedBabaiPlantedFail", "reducedBabaiCvpFail", "reducedBabaiF64Disagree"),
-      exactCvp: decoderSummaryBlock(samples, "exactCvpPlantedFail", "exactCvpCvpFail", null),
-    },
-    pairedDisagreement: {
-      roundingVsBabai: rateBlock(dRB, n),
-      babaiVsReduced: rateBlock(dBR, n),
-      reducedVsCvp: rateBlock(dRC, n),
-      anyF64VsExact: rateBlock(dF64, n),
+    stratified: buildStratifiedCells(samples),
+    pooledDescriptive: {
+      note: "Descriptive pooled tallies across all sweep cells; not inferential across heterogeneous conditions. Use stratified[i] for per-cell Wilson 95% CIs.",
+      decoders: {
+        rounding: descriptiveDecoderBlock(
+          samples, "roundingPlantedFail", "roundingCvpFail",
+          "roundingF64Disagree", "roundingF64Reason"
+        ),
+        babai: descriptiveDecoderBlock(
+          samples, "babaiPlantedFail", "babaiCvpFail",
+          "babaiF64Disagree", "babaiF64Reason"
+        ),
+        reducedBabai: descriptiveDecoderBlock(
+          samples, "reducedBabaiPlantedFail", "reducedBabaiCvpFail",
+          "reducedBabaiF64Disagree", "reducedBabaiF64Reason"
+        ),
+        exactCvp: descriptiveDecoderBlock(
+          samples, "exactCvpPlantedFail", "exactCvpCvpFail",
+          null, null
+        ),
+      },
+      pairedDisagreement: {
+        roundingVsBabai: descriptiveRateBlock(dRB, n),
+        babaiVsReduced: descriptiveRateBlock(dBR, n),
+        reducedVsCvp: descriptiveRateBlock(dRC, n),
+        anyF64VsExact: descriptiveRateBlock(dF64, n),
+      },
+      voronoi: voronoiSummaryBlock(samples),
     },
     conditionNumber: {
       mean: wK.ok === false ? null : wK.mean,
@@ -1032,9 +1517,10 @@ export function summarizeExp07(samples, _recipe) {
     },
     invariants: {
       allUnimodular,
-      allExactCvpOptimal,
+      allCvpDistancesConsistent,
+      allCvpOracleOptimal,
       zeroNoiseExactRecovery,
-      pass: allUnimodular && allExactCvpOptimal && zeroNoiseExactRecovery,
+      pass: allUnimodular && allCvpDistancesConsistent && allCvpOracleOptimal && zeroNoiseExactRecovery,
     },
   };
 }
@@ -1066,6 +1552,9 @@ export function validateExp07Sweep(sweep, path, report) {
       } else if (desc.type === "number") {
         if (!isFiniteNumber(v) || v < desc.min || v > desc.max) {
           report(vp, "INVALID_SWEEP_VALUE", "EXP-07-001 sweep axis " + axis.name + " requires finite number in [" + desc.min + ", " + desc.max + "]");
+        } else if (desc.decimalPlaces === 6 && !isExactSixDecimalGrid(v)) {
+          report(vp, "INVALID_SWEEP_VALUE",
+            "EXP-07-001 sweep axis " + axis.name + " requires a value representable on the 6-decimal grid (step 1e-6)");
         }
       }
     }
@@ -1132,10 +1621,9 @@ function deepEqualExact(a, b) {
   return true;
 }
 
-/* Registry-owned sample verifier for EXP-07-001 (B13 + B14).
- * Reconstructs the deterministic sample from (recipe, expectedSweepValues,
- * expectedSeed) and verifies every field against the recomputed exact + Float64
- * outputs.
+/* Registry-owned sample verifier for EXP-07-001 (B13 + B14 + B22).
+ * Reconstructs the exact sample deterministically from (recipe, sweep point,
+ * replicateIndex, expectedSeed) including the independent B_0 CVP oracle check.
  */
 export function verifyExp07Sample(s, ctx, reportError) {
   const sp = "$.results[" + ctx.index + "]";
@@ -1185,7 +1673,7 @@ export function verifyExp07Sample(s, ctx, reportError) {
   }
 }
 
-/* Registry-owned summary verifier for EXP-07-001 (B13 + B14). */
+/* Registry-owned summary verifier for EXP-07-001 (B13 + B14 + B23). */
 export function verifyExp07Summary(r, ctx, reportError) {
   const results = r.results;
   const summary = r.summary === undefined ? {} : r.summary;

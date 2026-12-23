@@ -353,10 +353,11 @@ def decode_exact_cvp(Bred, gs, y, init_v):
     Bstar, norms, _ = gs
     best_v = list(init_v)
     best_d2 = dist_sq_frac_int(y, best_v)
+    tie_count = 0
     coeffs = [0] * d
 
     def enum(k, w, acc):
-        nonlocal best_v, best_d2
+        nonlocal best_v, best_d2, tie_count
         uk = dot_frac(w, Bstar[k]) / norms[k]
         rem = best_d2 - acc
         if rem < 0:
@@ -377,21 +378,139 @@ def decode_exact_cvp(Bred, gs, y, init_v):
                 if k == 0:
                     v = mat_vec_mul_int(Bred, coeffs)
                     d2 = dist_sq_frac_int(y, v)
-                    if d2 < best_d2 or (d2 == best_d2 and v < best_v):
+                    if d2 < best_d2:
                         best_v = v
                         best_d2 = d2
+                        tie_count = 1
+                    elif d2 == best_d2:
+                        tie_count += 1
+                        if v < best_v:
+                            best_v = v
                 else:
                     next_w = [w[r] - ck * Bred[k][r] for r in range(d)]
                     enum(k - 1, next_w, next_acc)
 
     enum(d - 1, y, Fraction(0))
-    return best_v, best_d2
+    return best_v, best_d2, tie_count
+
+
+def is_identity_int_mat(M):
+    d = len(M)
+    for c in range(d):
+        for r in range(d):
+            if M[c][r] != (1 if c == r else 0):
+                return False
+    return True
+
+
+def decode_cvp_oracle_box_b0(B0, y):
+    """Algorithmically independent exhaustive CVP oracle over B_0 using Cauchy-Schwarz bounds."""
+    d = len(B0)
+    _, B0inv = mat_det_and_inv_exact(B0)
+    c = [Fraction(0)] * d
+    for col in range(d):
+        for row in range(d):
+            c[row] += B0inv[col][row] * y[col]
+    z_init = [round_half_up(x) for x in c]
+    best_v = mat_vec_mul_int(B0, z_init)
+    best_d2 = dist_sq_frac_int(y, best_v)
+    tie_count = 0
+
+    z_low = [0] * d
+    z_high = [0] * d
+    for row in range(d):
+        row_norm_sq = sum(B0inv[col][row] * B0inv[col][row] for col in range(d))
+        prod = row_norm_sq * best_d2
+        m = 0 if prod == 0 else math.isqrt((prod.numerator + prod.denominator - 1) // prod.denominator)
+        while m * m * prod.denominator < prod.numerator:
+            m += 1
+        fl = math.floor(c[row])
+        z_low[row] = fl - m
+        z_high[row] = fl + 1 + m
+
+    z = [0] * d
+
+    def scan(axis):
+        nonlocal best_v, best_d2, tie_count
+        if axis == d:
+            v = mat_vec_mul_int(B0, z)
+            d2 = dist_sq_frac_int(y, v)
+            if d2 < best_d2:
+                best_v = v
+                best_d2 = d2
+                tie_count = 1
+            elif d2 == best_d2:
+                tie_count += 1
+                if v < best_v:
+                    best_v = v
+            return
+        for zi in range(z_low[axis], z_high[axis] + 1):
+            z[axis] = zi
+            scan(axis + 1)
+
+    scan(0)
+    return best_v, best_d2, tie_count
+
+
+def decode_cvp_oracle_b0(B0, y):
+    if is_identity_int_mat(B0):
+        d = len(B0)
+        v = [0] * d
+        tie_count = 1
+        for i in range(d):
+            fl = math.floor(y[i])
+            frac = y[i] - fl
+            twice = frac * 2
+            if twice < 1:
+                v[i] = fl
+            elif twice > 1:
+                v[i] = fl + 1
+            else:
+                v[i] = fl
+                tie_count *= 2
+        return v, dist_sq_frac_int(y, v), tie_count
+    return decode_cvp_oracle_box_b0(B0, y)
+
+
+def wilson_interval_95(k, n):
+    """Independent Python Wilson 95% score interval matching site/fractals/experiments/stats.js."""
+    if n <= 0:
+        return 0.0, 1.0
+    z = 1.959963984540054
+    z2 = z * z
+    p = k / n
+    denom = 1.0 + z2 / n
+    center = (p + z2 / (2.0 * n)) / denom
+    half = (z * math.sqrt((p * (1.0 - p) + z2 / (4.0 * n)) / n)) / denom
+    return max(0.0, center - half), min(1.0, center + half)
+
+
+def describe_noise_python(sigma, noise_dist):
+    if sigma == 0:
+        return 0.0, [0.0, 0.0]
+    if noise_dist == "gaussian":
+        sd = sigma * math.sqrt(1.0 - 1.0 / 1048576.0)
+        b = sigma * 3069.0 / 512.0
+        return sd, [-b, b]
+    sd = sigma * math.sqrt((1.0 - 1.0 / 4194304.0) / 3.0)
+    b = sigma * 2047.0 / 2048.0
+    return sd, [-b, b]
+
+
+VALID_F64_REASONS = {
+    "NONE",
+    "SINGULAR_F64_INVERSION",
+    "GRAM_SCHMIDT_BREAKDOWN",
+    "REDUCTION_ITERATION_LIMIT",
+    "NONINTEGER_OUTPUT",
+    "UNSAFE_INTEGER_OUTPUT",
+    "DIFFERENT_LATTICE_POINT",
+}
 
 
 def numpy_f64_rounding_disagrees(B, y, v_exact):
     if not HAS_NUMPY:
         return None
-    # B is column-major list of columns -> standard matrix M has columns B[j]
     M = np.array(B, dtype=np.float64).T
     yf = np.array([float(x) for x in y], dtype=np.float64)
     try:
@@ -410,13 +529,38 @@ def numpy_f64_rounding_disagrees(B, y, v_exact):
     return 0
 
 
+def paired_discordance_py(rows, key_a, key_b):
+    n = len(rows)
+    n00 = n01 = n10 = n11 = 0
+    for r in rows:
+        a = 1 if r[key_a] else 0
+        b = 1 if r[key_b] else 0
+        if a == 0 and b == 0:
+            n00 += 1
+        elif a == 0 and b == 1:
+            n01 += 1
+        elif a == 1 and b == 0:
+            n10 += 1
+        else:
+            n11 += 1
+    return {
+        "n00": n00,
+        "n01": n01,
+        "n10": n10,
+        "n11": n11,
+        "discordantCount": n01 + n10,
+        "discordanceRate": (n01 + n10) / n if n > 0 else 0.0,
+        "pairedFailureRateDiff": (n10 - n01) / n if n > 0 else 0.0,
+    }
+
+
 # ------------------------------------------------------------ CLI + Cross-Check Runner
 
 def run_cli(args):
     return subprocess.run(["node", str(CLI)] + args, cwd=str(ROOT), capture_output=True, text=True)
 
 
-def verify_recipe_against_python(recipe, label, tmpdir):
+def verify_recipe_against_python(recipe, label, tmpdir, check_exports=True):
     rec_path = Path(tmpdir) / f"{label}-recipe.json"
     rep_path = Path(tmpdir) / f"{label}-report.json"
     rec_path.write_text(json.dumps(recipe, indent=2), encoding="utf-8")
@@ -434,12 +578,14 @@ def verify_recipe_against_python(recipe, label, tmpdir):
     samples = report["results"]
     ok(len(samples) > 0, f"{label}: non-empty sample results")
 
-    # Cross-check every single sample from first principles
+    # Cross-check every single sample from first principles + independent B_0 oracle
     counts = {
         "r_pf": 0, "b_pf": 0, "rb_pf": 0, "cvp_pf": 0,
         "r_cf": 0, "b_cf": 0, "rb_cf": 0, "cvp_cf": 0,
         "np_f64_r": 0,
     }
+    py_cells = {}
+
     for s in samples:
         seed_hex = derive_sample_seed(recipe_hash, s["sweepIndexTuple"], s["replicateIndex"])
         eq(s["seed"], seed_hex, f"{label}[{s['sampleIndex']}]: seed match")
@@ -451,6 +597,12 @@ def verify_recipe_against_python(recipe, label, tmpdir):
         noise_dist = s["noiseDistribution"]
         base_lat = s["baseLattice"]
         planted_bound = recipe.get("parameters", {}).get("plantedBound", 3)
+
+        # N01 noise metadata
+        exp_sd, exp_sup = describe_noise_python(sigma, noise_dist)
+        near_rel(s["noiseStdDev"], exp_sd, 1e-12, 1e-15, f"{label}[{s['sampleIndex']}]: noiseStdDev")
+        near_rel(s["noiseSupport"][0], exp_sup[0], 1e-12, 1e-15, f"{label}[{s['sampleIndex']}]: noiseSupport[0]")
+        near_rel(s["noiseSupport"][1], exp_sup[1], 1e-12, 1e-15, f"{label}[{s['sampleIndex']}]: noiseSupport[1]")
 
         B0 = get_base_lattice(dim, base_lat)
         U = generate_unimodular_shear(dim, skew, prng)
@@ -493,8 +645,15 @@ def verify_recipe_against_python(recipe, label, tmpdir):
         near_rel(s["reducedKappaF"], red_kappa, 1e-12, 1e-12, f"{label}[{s['sampleIndex']}]: reducedKappaF match")
 
         v_red_babai = decode_babai_exact(Bred, gs_red, y)
-        v_cvp, d2_cvp = decode_exact_cvp(Bred, gs_red, y, v_red_babai)
+        v_cvp, d2_cvp, tie_count = decode_exact_cvp(Bred, gs_red, y, v_red_babai)
 
+        # B22: Independent Python B_0 exhaustive oracle verification on every sample!
+        ora_v, ora_d2, ora_ties = decode_cvp_oracle_b0(B0, y)
+        eq(v_cvp, ora_v, f"{label}[{s['sampleIndex']}]: Python CVP == independent B_0 oracle v")
+        eq(d2_cvp, ora_d2, f"{label}[{s['sampleIndex']}]: Python CVP == independent B_0 oracle distSq")
+        eq(tie_count, ora_ties, f"{label}[{s['sampleIndex']}]: Python CVP == independent B_0 oracle tieCount")
+
+        d2_noise = dot_frac(e, e)
         d2_round = dist_sq_frac_int(y, v_round)
         d2_babai = dist_sq_frac_int(y, v_babai)
         d2_red = dist_sq_frac_int(y, v_red_babai)
@@ -503,6 +662,17 @@ def verify_recipe_against_python(recipe, label, tmpdir):
         near_rel(s["roundingDist"], frac_sqrt_float(d2_round), 1e-12, 1e-12, f"{label}[{s['sampleIndex']}]: roundingDist match")
         near_rel(s["babaiDist"], frac_sqrt_float(d2_babai), 1e-12, 1e-12, f"{label}[{s['sampleIndex']}]: babaiDist match")
         near_rel(s["reducedBabaiDist"], frac_sqrt_float(d2_red), 1e-12, 1e-12, f"{label}[{s['sampleIndex']}]: reducedBabaiDist match")
+
+        # N02 Voronoi tie & optimality fields
+        eq(s["plantedIsCvpOptimal"], d2_noise == d2_cvp, f"{label}[{s['sampleIndex']}]: plantedIsCvpOptimal")
+        eq(s["cvpTieCount"], ora_ties, f"{label}[{s['sampleIndex']}]: cvpTieCount == B_0 oracle")
+        eq(s["cvpUnique"], ora_ties == 1, f"{label}[{s['sampleIndex']}]: cvpUnique")
+        eq(s["cvpOracleAgreed"], 1, f"{label}[{s['sampleIndex']}]: cvpOracleAgreed == 1")
+
+        # N03 valid f64 reason codes
+        ok(s["roundingF64Reason"] in VALID_F64_REASONS, f"{label}[{s['sampleIndex']}]: roundingF64Reason valid")
+        ok(s["babaiF64Reason"] in VALID_F64_REASONS, f"{label}[{s['sampleIndex']}]: babaiF64Reason valid")
+        ok(s["reducedBabaiF64Reason"] in VALID_F64_REASONS, f"{label}[{s['sampleIndex']}]: reducedBabaiF64Reason valid")
 
         r_pf = 0 if v_round == v_planted else 1
         b_pf = 0 if v_babai == v_planted else 1
@@ -535,50 +705,158 @@ def verify_recipe_against_python(recipe, label, tmpdir):
         counts["rb_cf"] += rb_cf
         counts["cvp_cf"] += c_cf
 
+        cell_key = (dim, base_lat, noise_dist, skew, sigma)
+        py_cells.setdefault(cell_key, []).append(s)
+
         np_dis = numpy_f64_rounding_disagrees(B, y, v_round)
         if np_dis is not None:
             counts["np_f64_r"] += np_dis
 
-    # Verify summary failure counts match independent Python tallies
-    dec = report["summary"]["decoders"]
-    eq(dec["rounding"]["plantedFailCount"], counts["r_pf"], f"{label}: summary rounding plantedFailCount")
-    eq(dec["babai"]["plantedFailCount"], counts["b_pf"], f"{label}: summary babai plantedFailCount")
-    eq(dec["reducedBabai"]["plantedFailCount"], counts["rb_pf"], f"{label}: summary reducedBabai plantedFailCount")
-    eq(dec["exactCvp"]["plantedFailCount"], counts["cvp_pf"], f"{label}: summary exactCvp plantedFailCount")
-    eq(dec["rounding"]["cvpFailCount"], counts["r_cf"], f"{label}: summary rounding cvpFailCount")
-    eq(dec["babai"]["cvpFailCount"], counts["b_cf"], f"{label}: summary babai cvpFailCount")
-    eq(dec["reducedBabai"]["cvpFailCount"], counts["rb_cf"], f"{label}: summary reducedBabai cvpFailCount")
-    eq(dec["exactCvp"]["cvpFailCount"], counts["cvp_cf"], f"{label}: summary exactCvp cvpFailCount")
+    # B22 renamed invariants
+    inv = report["summary"]["invariants"]
+    eq(inv["allCvpDistancesConsistent"], True, f"{label}: allCvpDistancesConsistent == True")
+    eq(inv["allCvpOracleOptimal"], True, f"{label}: allCvpOracleOptimal == True")
+    ok("allExactCvpOptimal" not in inv, f"{label}: old self-referential invariant key removed")
 
-    # Verify CLI export in all 3 formats: json, csv, tex
-    for fmt in ("json", "csv", "tex"):
-        out_path = Path(tmpdir) / f"{label}-export.{fmt}"
-        r_exp = run_cli(["experiment", "export", str(rep_path), "--format", fmt, "--out", str(out_path)])
-        eq(r_exp.returncode, 0, f"{label}: CLI export --format {fmt} exits 0 ({r_exp.stderr})")
-        raw = out_path.read_text(encoding="utf-8")
-        if fmt == "json":
-            parsed = json.loads(raw)
-            eq(parsed["resultHash"], report["resultHash"], f"{label}: JSON export resultHash matches")
-        elif fmt == "csv":
-            ok("\r\n" in out_path.read_bytes().decode("ascii"), f"{label}: CSV uses RFC 4180 CRLF")
-            rows = list(csv.reader(io.StringIO(raw)))
-            eq(len(rows), len(samples) + 1, f"{label}: CSV row count == header + samples")
-            ok("kappaF" in rows[0] and "roundingCvpFail" in rows[0], f"{label}: CSV contains EXP-07-001 columns")
-        elif fmt == "tex":
-            ok("\\begin{table}" in raw and "\\begin{tikzpicture}" in raw, f"{label}: LaTeX has table + PGFPlots")
-            ok("ylabel={kappaF}" in raw, f"{label}: PGFPlots plots kappaF")
-            ok("decoders.rounding.cvpFailCount" in raw, f"{label}: LaTeX summary table includes decoder metrics")
+    # B23: Verify pooledDescriptive counts match & have NO pooled Wilson CIs
+    pdec = report["summary"]["pooledDescriptive"]["decoders"]
+    ok("cvpFailWilson95" not in pdec["rounding"], f"{label}: pooledDescriptive has no pooled Wilson CI")
+    eq(pdec["rounding"]["plantedFailCount"], counts["r_pf"], f"{label}: pooled rounding plantedFailCount")
+    eq(pdec["babai"]["plantedFailCount"], counts["b_pf"], f"{label}: pooled babai plantedFailCount")
+    eq(pdec["reducedBabai"]["plantedFailCount"], counts["rb_pf"], f"{label}: pooled reducedBabai plantedFailCount")
+    eq(pdec["exactCvp"]["plantedFailCount"], counts["cvp_pf"], f"{label}: pooled exactCvp plantedFailCount")
+    eq(pdec["rounding"]["cvpFailCount"], counts["r_cf"], f"{label}: pooled rounding cvpFailCount")
+    eq(pdec["babai"]["cvpFailCount"], counts["b_cf"], f"{label}: pooled babai cvpFailCount")
+    eq(pdec["reducedBabai"]["cvpFailCount"], counts["rb_cf"], f"{label}: pooled reducedBabai cvpFailCount")
+    eq(pdec["exactCvp"]["cvpFailCount"], counts["cvp_cf"], f"{label}: pooled exactCvp cvpFailCount")
+
+    # B23: Independent Python recalculation of stratified per-cell stats, Wilson 95% CIs, and directional paired discordance
+    strat = report["summary"]["stratified"]
+    eq(len(strat), len(py_cells), f"{label}: stratified cell count matches Python grouping")
+    for cell in strat:
+        ckey = (cell["dim"], cell["baseLattice"], cell["noiseDistribution"], cell["skew"], cell["sigma"])
+        ok(ckey in py_cells, f"{label}: stratified cell key {ckey} exists")
+        rows = py_cells[ckey]
+        n = len(rows)
+        eq(cell["n"], n, f"{label}[{cell['key']}]: cell n")
+
+        for dec_name, pf_k, cf_k in (
+            ("rounding", "roundingPlantedFail", "roundingCvpFail"),
+            ("babai", "babaiPlantedFail", "babaiCvpFail"),
+            ("reducedBabai", "reducedBabaiPlantedFail", "reducedBabaiCvpFail"),
+            ("exactCvp", "exactCvpPlantedFail", "exactCvpCvpFail"),
+        ):
+            pf_cnt = sum(r[pf_k] for r in rows)
+            cf_cnt = sum(r[cf_k] for r in rows)
+            dblock = cell["decoders"][dec_name]
+            eq(dblock["plantedFailCount"], pf_cnt, f"{label}[{cell['key']}].{dec_name}.plantedFailCount")
+            eq(dblock["cvpFailCount"], cf_cnt, f"{label}[{cell['key']}].{dec_name}.cvpFailCount")
+            p_lo, p_hi = wilson_interval_95(pf_cnt, n)
+            c_lo, c_hi = wilson_interval_95(cf_cnt, n)
+            near_rel(dblock["plantedFailWilson95"]["low"], p_lo, 1e-12, 1e-12, f"{label}[{cell['key']}].{dec_name}.plantedFailWilson95.low")
+            near_rel(dblock["plantedFailWilson95"]["high"], p_hi, 1e-12, 1e-12, f"{label}[{cell['key']}].{dec_name}.plantedFailWilson95.high")
+            near_rel(dblock["cvpFailWilson95"]["low"], c_lo, 1e-12, 1e-12, f"{label}[{cell['key']}].{dec_name}.cvpFailWilson95.low")
+            near_rel(dblock["cvpFailWilson95"]["high"], c_hi, 1e-12, 1e-12, f"{label}[{cell['key']}].{dec_name}.cvpFailWilson95.high")
+
+        # Directional paired discordance (cvpFail & plantedFail)
+        for cat_name, pairs in (
+            ("cvpFail", [
+                ("roundingVsBabai", "roundingCvpFail", "babaiCvpFail"),
+                ("babaiVsReduced", "babaiCvpFail", "reducedBabaiCvpFail"),
+                ("reducedVsCvp", "reducedBabaiCvpFail", "exactCvpCvpFail"),
+            ]),
+            ("plantedFail", [
+                ("roundingVsBabai", "roundingPlantedFail", "babaiPlantedFail"),
+                ("babaiVsReduced", "babaiPlantedFail", "reducedBabaiPlantedFail"),
+                ("reducedVsCvp", "reducedBabaiPlantedFail", "exactCvpPlantedFail"),
+            ]),
+        ):
+            for pname, ka, kb in pairs:
+                exp_pd = paired_discordance_py(rows, ka, kb)
+                got_pd = cell["pairedDiscordance"][cat_name][pname]
+                eq(got_pd["n00"], exp_pd["n00"], f"{label}[{cell['key']}].{cat_name}.{pname}.n00")
+                eq(got_pd["n01"], exp_pd["n01"], f"{label}[{cell['key']}].{cat_name}.{pname}.n01")
+                eq(got_pd["n10"], exp_pd["n10"], f"{label}[{cell['key']}].{cat_name}.{pname}.n10")
+                eq(got_pd["n11"], exp_pd["n11"], f"{label}[{cell['key']}].{cat_name}.{pname}.n11")
+                near_rel(got_pd["pairedFailureRateDiff"], exp_pd["pairedFailureRateDiff"], 1e-12, 1e-12,
+                         f"{label}[{cell['key']}].{cat_name}.{pname}.pairedFailureRateDiff")
+
+    if check_exports:
+        for fmt in ("json", "csv", "tex"):
+            out_path = Path(tmpdir) / f"{label}-export.{fmt}"
+            r_exp = run_cli(["experiment", "export", str(rep_path), "--format", fmt, "--out", str(out_path)])
+            eq(r_exp.returncode, 0, f"{label}: CLI export --format {fmt} exits 0 ({r_exp.stderr})")
+            raw = out_path.read_text(encoding="utf-8")
+            if fmt == "json":
+                parsed = json.loads(raw)
+                eq(parsed["resultHash"], report["resultHash"], f"{label}: JSON export resultHash matches")
+            elif fmt == "csv":
+                ok("\r\n" in out_path.read_bytes().decode("ascii"), f"{label}: CSV uses RFC 4180 CRLF")
+                rows_csv = list(csv.reader(io.StringIO(raw)))
+                eq(len(rows_csv), len(samples) + 1, f"{label}: CSV row count == header + samples")
+                ok("kappaF" in rows_csv[0] and "roundingF64Reason" in rows_csv[0], f"{label}: CSV contains EXP-07-001 columns")
+            elif fmt == "tex":
+                ok("\\begin{table}" in raw and "\\begin{tikzpicture}" in raw, f"{label}: LaTeX has table + PGFPlots")
+                ok("ylabel={kappaF}" in raw, f"{label}: PGFPlots plots kappaF")
+                ok("pooledDescriptive.decoders.rounding.cvpFailCount" in raw, f"{label}: LaTeX summary includes pooledDescriptive")
 
     return report, counts
 
 
-def main():
-    with tempfile.TemporaryDirectory(prefix="exp07-xcheck-") as tmpdir:
-        # 1. Reference 2D recipe (48 samples)
-        ref_recipe = json.loads(FIXTURE.read_text(encoding="utf-8"))
-        rep2d, c2d = verify_recipe_against_python(ref_recipe, "ref-2d", tmpdir)
+def verify_exact_voronoi_ties():
+    """Verify exact Voronoi-boundary ties (cvpTieCount > 1, cvpUnique == False) in Python & Node."""
+    for dim in (2, 3, 4):
+        I = get_base_lattice(dim, "cubic")
+        gs = gram_schmidt_exact(I)
+        y_tie = [Fraction(1, 2)] * dim
+        init_v = [1] * dim
+        v_cvp, d2_cvp, ties = decode_exact_cvp(I, gs, y_tie, init_v)
+        ora_v, ora_d2, ora_ties = decode_cvp_oracle_b0(I, y_tie)
+        box_v, box_d2, box_ties = decode_cvp_oracle_box_b0(I, y_tie)
+        expected_ties = 1 << dim
+        eq(v_cvp, [0] * dim, f"tie-dim{dim}: lex-smallest [0..0]")
+        eq(ties, expected_ties, f"tie-dim{dim}: sphere enum tieCount == 2^{dim}")
+        eq(ora_v, v_cvp, f"tie-dim{dim}: cubic oracle agrees")
+        eq(ora_ties, expected_ties, f"tie-dim{dim}: cubic oracle tieCount == 2^{dim}")
+        eq(box_v, v_cvp, f"tie-dim{dim}: box oracle agrees")
+        eq(box_ties, expected_ties, f"tie-dim{dim}: box oracle tieCount == 2^{dim}")
+        eq(d2_cvp, Fraction(dim, 4), f"tie-dim{dim}: d^2 == {dim}/4")
+        eq(ora_d2, d2_cvp, f"tie-dim{dim}: oracle d^2 match")
+        eq(box_d2, d2_cvp, f"tie-dim{dim}: box oracle d^2 match")
 
-        # 2. 3D LLL + non-cubic sheared base lattice (27 samples)
+    # Cross-check Node decodeExactCvp + decodeCvpOracleB0 on exact 2D/3D/4D ties
+    js_probe = (
+        "import { getBaseLattice, gramSchmidtExact, decodeExactCvp, decodeCvpOracleB0, rat } "
+        "from './site/fractals/experiments/entries/exp07_lwe.js';"
+        "const out = [2, 3, 4].map((d) => {"
+        "  const I = getBaseLattice(d, 'cubic');"
+        "  const y = Array.from({ length: d }, () => rat(1n, 2n));"
+        "  const c = decodeExactCvp(I, gramSchmidtExact(I), y, Array(d).fill(1n));"
+        "  const o = decodeCvpOracleB0(I, y);"
+        "  return { d, v: c.v.map(Number), tieCount: c.tieCount, cvpUnique: c.tieCount === 1, oraTies: o.tieCount };"
+        "});"
+        "console.log(JSON.stringify(out));"
+    )
+    r = subprocess.run(["node", "--input-type=module", "-e", js_probe], cwd=str(ROOT), capture_output=True, text=True)
+    eq(r.returncode, 0, f"Node exact Voronoi tie probe exited 0 ({r.stderr})")
+    parsed = json.loads(r.stdout)
+    for row in parsed:
+        d = row["d"]
+        eq(row["v"], [0] * d, f"Node tie-dim{d}: lex-smallest [0..0]")
+        eq(row["tieCount"], 1 << d, f"Node tie-dim{d}: tieCount == 2^{d}")
+        eq(row["cvpUnique"], False, f"Node tie-dim{d}: cvpUnique == False")
+        eq(row["oraTies"], 1 << d, f"Node tie-dim{d}: oracle tieCount == 2^{d}")
+
+
+def main():
+    verify_exact_voronoi_ties()
+
+    with tempfile.TemporaryDirectory(prefix="exp07-xcheck-") as tmpdir:
+        # 1. Reference 2D Gauss recipe (48 samples, cubic, gaussian)
+        ref_recipe = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        rep2d, _ = verify_recipe_against_python(ref_recipe, "ref-2d", tmpdir, check_exports=True)
+
+        # 2. 3D LLL + non-cubic sheared base lattice (27 samples, sheared, gaussian)
         recipe_3d = {
             "experimentSchemaVersion": 1,
             "experimentId": "EXP-07-001",
@@ -597,18 +875,64 @@ def main():
                 "baseLattice": "sheared",
             },
         }
-        rep3d, c3d = verify_recipe_against_python(recipe_3d, "lll-3d", tmpdir)
+        rep3d, _ = verify_recipe_against_python(recipe_3d, "lll-3d", tmpdir, check_exports=True)
 
-        # 3. High-skew Float64 breakdown case (6 samples)
+        # 3. 4D LLL + exact CVP verified against independent B_0 exhaustive box oracle (8 samples, sheared, gaussian)
+        recipe_4d = {
+            "experimentSchemaVersion": 1,
+            "experimentId": "EXP-07-001",
+            "backend": "cpu-exact",
+            "precision": "exact",
+            "seed": 4040,
+            "replicates": 2,
+            "sweep": [
+                {"name": "skew", "values": [0, 2]},
+                {"name": "sigma", "values": [0, 0.25]},
+            ],
+            "parameters": {
+                "dim": 4,
+                "noiseDistribution": "gaussian",
+                "plantedBound": 1,
+                "baseLattice": "sheared",
+            },
+        }
+        rep4d, _ = verify_recipe_against_python(recipe_4d, "lll-4d", tmpdir, check_exports=False)
+
+        # 4. Uniform noise + zero and near-zero sigma (0 and 0.000001) (12 samples, 3D cubic, uniform)
+        recipe_unif = {
+            "experimentSchemaVersion": 1,
+            "experimentId": "EXP-07-001",
+            "backend": "cpu-exact",
+            "precision": "exact",
+            "seed": 7777,
+            "replicates": 2,
+            "sweep": [
+                {"name": "skew", "values": [0, 2]},
+                {"name": "sigma", "values": [0, 0.000001, 0.4]},
+            ],
+            "parameters": {
+                "dim": 3,
+                "noiseDistribution": "uniform",
+                "plantedBound": 2,
+                "baseLattice": "cubic",
+            },
+        }
+        rep_unif, _ = verify_recipe_against_python(recipe_unif, "unif-3d", tmpdir, check_exports=False)
+        for s in rep_unif["results"]:
+            if s["sigma"] == 0.000001:
+                eq(s["exactCvpPlantedFail"], 0, "near-zero sigma=1e-6 exact CVP recovers planted point")
+                eq(s["plantedIsCvpOptimal"], True, "near-zero sigma=1e-6 plantedIsCvpOptimal == True")
+
+        # 5. Max supported skew (skew=24) + Float64 breakdown reason codes (4 samples, 2D cubic)
         recipe_hs = {
             "experimentSchemaVersion": 1,
             "experimentId": "EXP-07-001",
             "backend": "cpu-exact",
             "precision": "exact",
             "seed": 42,
-            "replicates": 3,
+            "replicates": 2,
             "sweep": [
-                {"name": "skew", "values": [16, 20]},
+                {"name": "skew", "values": [16, 24]},
                 {"name": "sigma", "values": [0.2]},
             ],
             "parameters": {
@@ -618,16 +942,25 @@ def main():
                 "baseLattice": "cubic",
             },
         }
-        rep_hs, c_hs = verify_recipe_against_python(recipe_hs, "high-skew", tmpdir)
-        ok(rep_hs["summary"]["pairedDisagreement"]["anyF64VsExact"]["count"] > 0,
-           "high-skew: Node CLI detects cpu-f64 vs cpu-exact disagreement")
+        rep_hs, c_hs = verify_recipe_against_python(recipe_hs, "max-skew", tmpdir, check_exports=False)
+        ok(rep_hs["summary"]["pooledDescriptive"]["pairedDisagreement"]["anyF64VsExact"]["count"] > 0,
+           "max-skew: Node CLI detects cpu-f64 vs cpu-exact disagreement")
+        ok(any(s["roundingF64Reason"] != "NONE" for s in rep_hs["results"]),
+           "max-skew: Node CLI records non-NONE roundingF64Reason")
         if HAS_NUMPY:
-            ok(c_hs["np_f64_r"] > 0, "high-skew: NumPy float64 also disagrees with exact at kappaF > 1e13")
+            ok(c_hs["np_f64_r"] > 0, "max-skew: NumPy float64 also disagrees with exact at skew=16..24")
 
-        total_samples = len(rep2d["results"]) + len(rep3d["results"]) + len(rep_hs["results"])
+        total_samples = (
+            len(rep2d["results"])
+            + len(rep3d["results"])
+            + len(rep4d["results"])
+            + len(rep_unif["results"])
+            + len(rep_hs["results"])
+        )
         print(
-            f"PASS test_exp07_cross_check.py: {total_samples} samples across 3 recipes "
-            f"(2D Gauss, 3D LLL sheared, high-skew F64), {checks} independent Python"
+            f"PASS test_exp07_cross_check.py: {total_samples} samples across 5 recipes "
+            f"(2D Gauss, 3D LLL sheared, 4D LLL sheared + B0 oracle, 3D uniform + near-zero sigma, max-skew=24 F64) "
+            f"+ 2D/3D/4D exact Voronoi ties, {checks} independent Python"
             f"{'+NumPy' if HAS_NUMPY else ''} assertions passed"
         )
 

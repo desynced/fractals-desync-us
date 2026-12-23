@@ -7,10 +7,11 @@
 
 export const PROVENANCE_VERSION = 1;
 
-/* Keys excluded from the deterministic result hash at every depth: wall-clock
- * timestamps, elapsed timings, device / GPU telemetry, user agent, and the
- * run manifest itself. Raw reports keep these fields; only the hash ignores
- * them.
+/* Legacy list (pre hashSchemaVersion 1) of keys that the old recursive
+ * stripVolatile() removed at every depth. Kept exported for compatibility
+ * only; the versioned scientific payload below never strips nested keys.
+ * Top-level runtime fields excluded from the scientific payload are listed in
+ * NON_SCIENTIFIC_TOP_LEVEL_KEYS.
  */
 export const VOLATILE_RESULT_KEYS = Object.freeze([
   "manifest",
@@ -42,7 +43,12 @@ function isPlainObject(v) {
   return proto === Object.prototype || proto === null;
 }
 
-function canonicalInto(value, path, out) {
+/* Canonical serialization guards: nesting deeper than this, or a cyclic
+ * reference, throws instead of overflowing the stack or looping forever.
+ */
+export const CANONICAL_MAX_DEPTH = 256;
+
+function canonicalInto(value, path, out, depth, ancestors) {
   if (value === null) {
     out.push("null");
     return;
@@ -63,17 +69,23 @@ function canonicalInto(value, path, out) {
     out.push(JSON.stringify(value));
     return;
   }
+  if (depth > CANONICAL_MAX_DEPTH) throw new RangeError("canonicalJson: nesting deeper than " + CANONICAL_MAX_DEPTH + " levels at " + path);
   if (Array.isArray(value)) {
+    if (ancestors.has(value)) throw new TypeError("canonicalJson: cyclic reference at " + path);
+    ancestors.add(value);
     out.push("[");
     for (let i = 0; i < value.length; i++) {
       if (i > 0) out.push(",");
       if (!(i in value)) throw new TypeError("canonicalJson: sparse array hole at " + path + "[" + i + "]");
-      canonicalInto(value[i], path + "[" + i + "]", out);
+      canonicalInto(value[i], path + "[" + i + "]", out, depth + 1, ancestors);
     }
     out.push("]");
+    ancestors.delete(value);
     return;
   }
   if (isPlainObject(value)) {
+    if (ancestors.has(value)) throw new TypeError("canonicalJson: cyclic reference at " + path);
+    ancestors.add(value);
     const keys = Object.keys(value).sort();
     out.push("{");
     let first = true;
@@ -84,9 +96,10 @@ function canonicalInto(value, path, out) {
       first = false;
       out.push(JSON.stringify(k));
       out.push(":");
-      canonicalInto(v, path + "." + k, out);
+      canonicalInto(v, path + "." + k, out, depth + 1, ancestors);
     }
     out.push("}");
+    ancestors.delete(value);
     return;
   }
   throw new TypeError("canonicalJson: unsupported " + t + " at " + path);
@@ -99,7 +112,7 @@ function canonicalInto(value, path, out) {
  */
 export function canonicalJson(value) {
   const out = [];
-  canonicalInto(value, "$", out);
+  canonicalInto(value, "$", out, 0, new Set());
   return out.join("");
 }
 
@@ -185,26 +198,62 @@ export function computeRecipeHash(recipe) {
   return sha256Hex(canonicalJson(obj));
 }
 
-function stripVolatile(value) {
-  if (Array.isArray(value)) return value.map(stripVolatile);
-  if (isPlainObject(value)) {
-    const out = {};
-    for (const k of Object.keys(value)) {
-      if (VOLATILE_RESULT_KEYS.includes(k)) continue;
-      out[k] = stripVolatile(value[k]);
-    }
-    return out;
-  }
-  return value;
+/* Version of the scientific hash payload layout. Version 1 hashes exactly the
+ * fields listed in SCIENTIFIC_HASH_FIELDS plus the version itself.
+ */
+export const HASH_SCHEMA_VERSION = 1;
+
+export const SCIENTIFIC_HASH_FIELDS = Object.freeze([
+  "experimentSchemaVersion",
+  "experimentId",
+  "recipeHash",
+  "status",
+  "sweepPointCount",
+  "sampleCount",
+  "completedSamples",
+  "results",
+  "summary",
+]);
+
+/* Top-level report keys that are runtime provenance, not scientific content:
+ * the recipe (bound separately through recipeHash), the stored resultHash,
+ * warnings / errors text, optional extension slots, and runtime manifests,
+ * timestamps, elapsed wall-clock time, and device telemetry. They are
+ * excluded ONLY at the top level of the report; identically named keys nested
+ * inside results or summary are scientific content and are hashed.
+ */
+export const NON_SCIENTIFIC_TOP_LEVEL_KEYS = Object.freeze([
+  "recipe", "resultHash", "warnings", "errors", "extensions", "adaptive",
+  "manifest", "generatedAt", "elapsedMs", "telemetry",
+]);
+
+function defineOwn(obj, key, value) {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true });
 }
 
-/* SHA-256 of the canonical JSON of a report after removing volatile fields
- * (timestamps, elapsed wall-clock ms, device telemetry, user agent, manifest,
- * and any previously stored result hash). Never mutates the report.
+/* Explicit versioned scientific payload of a report (hashSchemaVersion 1):
+ * { hashSchemaVersion, experimentSchemaVersion, experimentId, recipeHash,
+ *   status, sweepPointCount, sampleCount, completedSamples, results, summary }
+ * Missing scientific fields are represented as null. Nested content is copied
+ * verbatim (no recursive key stripping). Never mutates the report.
+ */
+export function scientificHashPayload(report) {
+  const obj = parseIfString(report, "scientificHashPayload");
+  if (!isPlainObject(obj)) throw new TypeError("scientificHashPayload: report must be an object");
+  const out = Object.create(null);
+  defineOwn(out, "hashSchemaVersion", HASH_SCHEMA_VERSION);
+  for (const k of SCIENTIFIC_HASH_FIELDS) {
+    defineOwn(out, k, Object.hasOwn(obj, k) && obj[k] !== undefined ? obj[k] : null);
+  }
+  return out;
+}
+
+/* SHA-256 of the canonical JSON of the versioned scientific payload of a
+ * report. Runtime manifests, wall-clock timestamps, elapsed time, and device
+ * telemetry are excluded only at their designated top-level locations.
  */
 export function computeDeterministicResultHash(report) {
-  const obj = parseIfString(report, "computeDeterministicResultHash");
-  return sha256Hex(canonicalJson(stripVolatile(obj)));
+  return sha256Hex(canonicalJson(scientificHashPayload(report)));
 }
 
 const MANIFEST_KEYS = [

@@ -43,6 +43,9 @@ function researchForSlug(slug) {
 function recipeForResearch(exp) {
   const r = getDefaultSmokeRecipe();
   r.experimentId = exp.id;
+  // Smoke-only tolerances are not research parameters; research entries
+  // reject unknown parameters.
+  delete r.parameters;
   return r;
 }
 

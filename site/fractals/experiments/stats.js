@@ -23,8 +23,10 @@ function scanFinite(values) {
 
 /* Welford online mean and variance. Returns count (finite values used),
  * totalCount, nonFiniteCount, mean, sampleVariance (n - 1), populationVariance
- * (n), sampleStd, min, max. Empty input or any non-finite value yields null
- * for the statistics that cannot be computed.
+ * (n), sampleStd, min, max, ok. Empty input or any non-finite value yields null
+ * for the statistics that cannot be computed. The computation is scaled by
+ * the largest magnitude, so extreme finite inputs (near +/-Number.MAX_VALUE)
+ * never produce Infinity; an unrepresentable statistic is null with ok false.
  */
 export function welfordSummary(values) {
   const nonFiniteCount = scanFinite(values);
@@ -35,6 +37,16 @@ export function welfordSummary(values) {
   if (nonFiniteCount === null) return Object.assign({}, empty, { inputValid: false });
   const out = Object.assign({}, empty, { totalCount: values.length, nonFiniteCount, inputValid: true });
   if (nonFiniteCount > 0 || values.length === 0) return out;
+  // Scale by the largest magnitude so intermediate sums and products cannot
+  // overflow to Infinity; results are rescaled at the end. If a rescaled
+  // statistic is still not representable as a finite double, it is reported
+  // as null with ok false instead of Infinity.
+  let scale = 0;
+  for (let i = 0; i < values.length; i++) {
+    const a = Math.abs(values[i]);
+    if (a > scale) scale = a;
+  }
+  const useScale = scale > 1;
   let n = 0;
   let mean = 0;
   let m2 = 0;
@@ -42,23 +54,34 @@ export function welfordSummary(values) {
   let max = -Infinity;
   for (let i = 0; i < values.length; i++) {
     const x = values[i];
+    const xs = useScale ? x / scale : x;
     n++;
-    const delta = x - mean;
+    const delta = xs - mean;
     mean += delta / n;
-    const delta2 = x - mean;
+    const delta2 = xs - mean;
     m2 += delta * delta2;
     if (x < min) min = x;
     if (x > max) max = x;
   }
   out.count = n;
-  out.mean = mean;
   out.min = min;
   out.max = max;
-  out.populationVariance = Math.max(0, m2 / n);
+  const rescale1 = (v) => (useScale ? v * scale : v);
+  const rescale2 = (v) => (useScale ? (v * scale) * scale : v);
+  const meanOut = rescale1(mean);
+  out.mean = Number.isFinite(meanOut) ? meanOut : null;
+  const popVar = rescale2(Math.max(0, m2 / n));
+  out.populationVariance = Number.isFinite(popVar) ? popVar : null;
+  let overflow = out.mean === null || out.populationVariance === null;
   if (n >= 2) {
-    out.sampleVariance = Math.max(0, m2 / (n - 1));
-    out.sampleStd = Math.sqrt(out.sampleVariance);
+    const sv = rescale2(Math.max(0, m2 / (n - 1)));
+    out.sampleVariance = Number.isFinite(sv) ? sv : null;
+    const sd = out.sampleVariance === null ? null : Math.sqrt(out.sampleVariance);
+    out.sampleStd = sd !== null && Number.isFinite(sd) ? sd : null;
+    if (out.sampleVariance === null || out.sampleStd === null) overflow = true;
   }
+  out.ok = !overflow;
+  if (overflow) out.reason = "statistic not representable as a finite number";
   return out;
 }
 
@@ -117,7 +140,16 @@ export function quantileR7(values, p) {
   const lo = Math.floor(h);
   const hi = Math.min(lo + 1, n - 1);
   const frac = h - lo;
-  const value = frac === 0 ? sorted[lo] : sorted[lo] + frac * (sorted[hi] - sorted[lo]);
+  // Convex combination lo * (1 - frac) + hi * frac: never overflows for
+  // opposite-signed extreme endpoints such as [-MAX_VALUE, MAX_VALUE], where
+  // hi - lo would overflow to Infinity.
+  const a = sorted[lo];
+  const b = sorted[hi];
+  let value;
+  if (frac === 0 || a === b) value = a;
+  else if ((a < 0 && b > 0) || Math.abs(b - a) <= Number.MAX_VALUE) value = a * (1 - frac) + b * frac;
+  else value = a + frac * (b - a);
+  if (!Number.isFinite(value)) return { value: null, n, p, ok: false, reason: "quantile not representable" };
   return { value, n, p, ok: true };
 }
 
@@ -131,6 +163,9 @@ export function wilsonInterval(successes, n, z = DEFAULT_WILSON_Z) {
   if (typeof z !== "number" || !Number.isFinite(z) || z <= 0) return bad;
   const p = successes / n;
   const z2 = z * z;
+  if (!Number.isFinite(z2)) {
+    return Object.assign({}, bad, { reason: "z * z overflows; z is too large" });
+  }
   const denom = 1 + z2 / n;
   const center = (p + z2 / (2 * n)) / denom;
   const half = (z * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))) / denom;
@@ -140,20 +175,29 @@ export function wilsonInterval(successes, n, z = DEFAULT_WILSON_Z) {
   if (successes === n) high = 1;
   low = Math.max(0, Math.min(1, low));
   high = Math.max(0, Math.min(1, high));
+  if (![low, high, center, p].every((v) => Number.isFinite(v))) {
+    return Object.assign({}, bad, { reason: "non-finite intermediate" });
+  }
   return { low, high, center, p, n, successes, z, ok: true };
 }
 
 /* Exact one-sided upper confidence bound on a failure probability after n
- * trials with zero failures: 1 - alpha^(1/n), which is about 3/n for
- * alpha = 0.05 and large n (since -ln(0.05) = 2.9957...).
+ * trials with zero failures: 1 - alpha^(1/n) = -expm1(log(alpha) / n),
+ * evaluated with expm1 so small alpha or large n (where alpha^(1/n) rounds
+ * to 1) stay accurate. The bound is about 3/n for alpha = 0.05 and large n
+ * (since -ln(0.05) = 2.9957...).
  */
 export function zeroFailureUpperBound(n, alpha = 0.05) {
   if (!Number.isSafeInteger(n) || n < 1) return { bound: null, n, alpha, ruleOfThree: null, ok: false };
   if (typeof alpha !== "number" || !Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) {
     return { bound: null, n, alpha, ruleOfThree: null, ok: false };
   }
-  const bound = 1 - Math.pow(alpha, 1 / n);
-  return { bound, n, alpha, ruleOfThree: -Math.log(alpha) / n, ok: true };
+  const bound = -Math.expm1(Math.log(alpha) / n);
+  const rule = -Math.log(alpha) / n;
+  if (!Number.isFinite(bound) || !Number.isFinite(rule)) {
+    return { bound: null, n, alpha, ruleOfThree: null, ok: false, reason: "non-finite intermediate" };
+  }
+  return { bound, n, alpha, ruleOfThree: rule, ok: true };
 }
 
 function toComponents(v) {
@@ -165,8 +209,12 @@ function toComponents(v) {
 /* Componentwise comparison: pass when |actual - ref| <= atol + rtol * |ref|
  * for every component. Scalars or equal-length arrays. Returns
  * { pass, count, failedCount, nonFiniteCount, maxAbsError, maxNormalizedRatio,
- *   atol, rtol, failedIndices, ok }. maxNormalizedRatio is
- * max |a - r| / (atol + rtol * |r|); <= 1 means pass.
+ *   atol, rtol, failedIndices, ok, maxNormalizedRatioDefined }. maxNormalizedRatio is
+ * max |a - r| / (atol + rtol * |r|); <= 1 means pass. The comparison is
+ * scaled so extreme magnitudes never overflow. When the ratio or the absolute
+ * error is not representable (zero tolerance with nonzero error, or a
+ * difference beyond Number.MAX_VALUE) the field is null and, for the ratio,
+ * maxNormalizedRatioDefined is false. Never returns Infinity.
  */
 export function compareResiduals(actual, reference, options = {}) {
   const atol = options && options.atol !== undefined ? options.atol : 1e-9;
@@ -185,7 +233,9 @@ export function compareResiduals(actual, reference, options = {}) {
   let failedCount = 0;
   let nonFiniteCount = 0;
   let maxAbsError = 0;
+  let maxAbsErrorDefined = true;
   let maxRatio = 0;
+  let ratioDefined = true;
   const failedIndices = [];
   for (let i = 0; i < a.length; i++) {
     const x = a[i];
@@ -196,25 +246,47 @@ export function compareResiduals(actual, reference, options = {}) {
       failedIndices.push(i);
       continue;
     }
-    const absErr = Math.abs(x - y);
-    const tol = atol + rtol * Math.abs(y);
+    // Scaled comparison: divide by a scale >= max(|x|, |y|, atol) so that
+    // x - y, atol + rtol * |y|, and their ratio never overflow to Infinity
+    // (for example x = MAX_VALUE, y = -MAX_VALUE, rtol = 1.5).
+    const scale = Math.max(Math.abs(x), Math.abs(y), atol);
+    let pass;
     let ratio;
-    if (tol > 0) ratio = absErr / tol;
-    else ratio = absErr === 0 ? 0 : Infinity;
-    if (absErr > maxAbsError) maxAbsError = absErr;
-    if (ratio > maxRatio) maxRatio = ratio;
-    if (!(absErr <= tol)) {
+    let absErr;
+    if (scale === 0) {
+      absErr = 0;
+      pass = true;
+      ratio = 0;
+    } else {
+      const xs = x / scale;
+      const ys = y / scale;
+      const errS = Math.abs(xs - ys);
+      const tolS = atol / scale + rtol * Math.abs(ys);
+      pass = errS <= tolS;
+      absErr = Math.abs(x - y);
+      if (!Number.isFinite(absErr)) absErr = null; // unrepresentable difference
+      if (tolS > 0) ratio = errS / tolS;
+      else ratio = errS === 0 ? 0 : null; // undefined ratio: zero tolerance, nonzero error
+      if (ratio !== null && !Number.isFinite(ratio)) ratio = null;
+    }
+    if (absErr === null) maxAbsErrorDefined = false;
+    else if (absErr > maxAbsError) maxAbsError = absErr;
+    if (ratio === null) ratioDefined = false;
+    else if (ratio > maxRatio) maxRatio = ratio;
+    if (!pass) {
       failedCount++;
       failedIndices.push(i);
     }
   }
+  const allBad = nonFiniteCount === a.length;
   return {
     pass: failedCount === 0,
     count: a.length,
     failedCount,
     nonFiniteCount,
-    maxAbsError: nonFiniteCount === a.length ? null : maxAbsError,
-    maxNormalizedRatio: nonFiniteCount === a.length ? null : maxRatio,
+    maxAbsError: allBad || !maxAbsErrorDefined ? null : maxAbsError,
+    maxNormalizedRatio: allBad || !ratioDefined ? null : maxRatio,
+    maxNormalizedRatioDefined: !(allBad || !ratioDefined),
     atol,
     rtol,
     failedIndices,

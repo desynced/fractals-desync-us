@@ -75,7 +75,7 @@ const good = {
   seed: 12345,
   replicates: 4,
   sweep: [{ name: "x", values: [0, 0.5, 1] }],
-  parameters: { scale: 2 },
+  parameters: { residualAtol: 1e-12, residualRtol: 0 },
 };
 const g = validateExperimentRecipe(good);
 ok(g.ok, "valid recipe accepted: " + JSON.stringify(g.errors || []));
@@ -132,7 +132,7 @@ rejects(Object.assign({}, good, {
   budget: { maxSweepPoints: 2000 },
 }), "SWEEP_BUDGET_EXCEEDED", "Cartesian overflow vs recipe budget");
 ok(validateExperimentRecipe(Object.assign({}, good, {
-  sweep: [{ name: "a", values: new Array(100).fill(1) }, { name: "b", values: new Array(100).fill(2) }],
+  sweep: [{ name: "x", values: new Array(100).fill(1) }, { name: "b", values: new Array(100).fill(2) }],
 })).ok, "Cartesian product exactly 10000 accepted");
 rejects(Object.assign({}, good, { sweep: [{ name: "a", values: [1] }, { name: "a", values: [2] }] }), "DUPLICATE_AXIS", "duplicate axis");
 rejects(Object.assign({}, good, { sweep: [{ name: "a", values: [] }] }), "EMPTY_AXIS", "empty axis");
@@ -156,9 +156,12 @@ const slotted = Object.assign({}, good, {
 });
 const sl = validateExperimentRecipe(slotted);
 ok(sl.ok, "optional slots accepted: " + JSON.stringify(sl.errors || []));
-assert.deepEqual(sl.value.extensions, slotted.extensions);
-assert.deepEqual(sl.value.adaptive, slotted.adaptive);
-assert.deepEqual(sl.value.manifest, slotted.manifest);
+eq(JSON.stringify(sl.value.extensions), JSON.stringify(slotted.extensions), "slot extensions preserved");
+ok(Object.getPrototypeOf(sl.value.extensions) === null, "slot extensions copied with null prototype");
+eq(JSON.stringify(sl.value.adaptive), JSON.stringify(slotted.adaptive), "slot adaptive preserved");
+ok(Object.getPrototypeOf(sl.value.adaptive) === null, "slot adaptive copied with null prototype");
+eq(JSON.stringify(sl.value.manifest), JSON.stringify(slotted.manifest), "slot manifest preserved");
+ok(Object.getPrototypeOf(sl.value.manifest) === null, "slot manifest copied with null prototype");
 // normalized copy is independent of caller
 sl.value.sweep[0].values[0] = 99;
 eq(good.sweep[0].values[0], 0, "normalized copy independent");
@@ -202,7 +205,8 @@ rejectsReport(Object.assign({}, report, { resultHash: null }), "MISSING_HASH", "
 rejectsReport(Object.assign({}, report, { recipeHash: "XYZ" }), "INVALID_HASH", "bad recipeHash");
 rejectsReport(Object.assign({}, report, { experimentId: "EXP-01-001" }), "EXPERIMENT_MISMATCH", "recipe/report mismatch");
 rejectsReport(Object.assign({}, report, { completedSamples: 13 }), "OUT_OF_RANGE", "completed > sample");
-rejectsReport(Object.assign({}, report, { recipe: undefined }), "MISSING_FIELD", "missing recipe");
+{ const noRecipe = Object.assign({}, report); delete noRecipe.recipe; rejectsReport(noRecipe, "MISSING_FIELD", "missing recipe"); }
+rejectsReport(Object.assign({}, report, { recipe: undefined }), "NON_JSON_VALUE", "undefined recipe value");
 const incomplete = Object.assign({}, report, { status: "INCOMPLETE", completedSamples: 5, resultHash: null });
 ok(validateExperimentReport(incomplete).ok, "INCOMPLETE partial report accepted without resultHash");
 const notImpl = {
@@ -210,8 +214,9 @@ const notImpl = {
   recipe: { experimentSchemaVersion: 1, experimentId: "EXP-03-001" },
 };
 ok(validateExperimentReport(notImpl).ok, "NOT_IMPLEMENTED report accepted");
-ok(validateExperimentReport(Object.assign({}, report, { manifest: { runId: "x" }, extensions: {}, adaptive: { enabled: true } })).ok,
+ok(validateExperimentReport(Object.assign({}, report, { manifest: { runId: "x" }, extensions: {}, adaptive: { enabled: false } })).ok,
   "report optional slots accepted");
+rejectsReport(Object.assign({}, report, { adaptive: { enabled: true } }), "ADAPTIVE_NOT_IMPLEMENTED", "report adaptive enabled");
 console.log("schema: ok");
 
 // -------------------------------------------------------------------- prng
@@ -340,7 +345,8 @@ ok(computeDeterministicResultHash(rep1) !== computeDeterministicResultHash(Objec
   "result hash changes with summary");
 const nested1 = { results: [{ v: 1, elapsedMs: 1 }], summary: { telemetry: 1, m: 2 } };
 const nested2 = { results: [{ v: 1, elapsedMs: 50 }], summary: { m: 2 } };
-eq(computeDeterministicResultHash(nested1), computeDeterministicResultHash(nested2), "nested volatile keys ignored");
+ok(computeDeterministicResultHash(nested1) !== computeDeterministicResultHash(nested2),
+  "nested keys named like volatile fields are scientific content and affect the hash (hashSchemaVersion 1)");
 
 const man = createRunManifest({ runId: "r1", startedAt: "2026-12-22T00:00:00Z", elapsedMs: 12, userAgent: "node" });
 eq(man.manifestVersion, 1, "manifest version");
@@ -414,7 +420,8 @@ eq(wilsonInterval(11, 10).ok, false, "wilson successes > n");
 eq(wilsonInterval(1.5, 10).ok, false, "wilson fractional");
 
 const zf = zeroFailureUpperBound(1000);
-near(zf.bound, 1 - Math.pow(0.05, 1 / 1000), 0, "zero failure exact");
+near(zf.bound, -Math.expm1(Math.log(0.05) / 1000), 0, "zero failure exact (expm1 form)");
+near(zf.bound, 1 - Math.pow(0.05, 1 / 1000), 1e-15, "zero failure agrees with 1 - alpha^(1/n)");
 near(zf.bound, 0.0029913, 1e-7, "zero failure n=1000 value");
 ok(Math.abs(zf.bound - 3 / 1000) / (3 / 1000) < 0.01, "zero failure ~ 3/N");
 near(zeroFailureUpperBound(1).bound, 0.95, 1e-15, "zero failure n=1");
@@ -438,5 +445,284 @@ eq(compareResiduals([], []).ok, false, "empty compare");
 ok(compareResiduals([1 + 1e-7], [1], { atol: 1e-6, rtol: 0 }).pass, "custom atol");
 ok(!compareResiduals([1 + 1e-7], [1], { atol: 1e-9, rtol: 0 }).pass, "custom atol fail");
 console.log("stats: ok");
+
+
+// ------------------------------------------------- P1-Hardening H1 checks
+import {
+  validateExperimentReportStructure, verifyExperimentReportIntegrity, BUDGET_FIELD_LIMITS,
+} from "../site/fractals/experiments/schema.js";
+import {
+  HASH_SCHEMA_VERSION, scientificHashPayload, canonicalJson as canonicalJsonH1,
+} from "../site/fractals/experiments/provenance.js";
+import { runExperiment, getDefaultSmokeRecipe } from "../site/fractals/experiments/runner.js";
+import { SMOKE_PARAMS_SCHEMA } from "../site/fractals/experiments/registry.js";
+
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const hcodes = (res) => (res.errors || []).map((e) => e.code);
+const rehash = (rep) => { rep.resultHash = computeDeterministicResultHash(rep); return rep; };
+
+// B02: versioned scientific payload
+eq(HASH_SCHEMA_VERSION, 1, "hash schema version 1");
+const smokeRep = await runExperiment(getDefaultSmokeRecipe());
+eq(smokeRep.status, "PASS", "smoke PASS");
+{
+  const payload = scientificHashPayload(smokeRep);
+  eq(JSON.stringify(Object.keys(payload).sort()), JSON.stringify([
+    "completedSamples", "experimentId", "experimentSchemaVersion", "hashSchemaVersion", "recipeHash",
+    "results", "sampleCount", "status", "summary", "sweepPointCount",
+  ]), "scientific payload fields");
+  eq(payload.hashSchemaVersion, 1, "payload carries hashSchemaVersion");
+  eq(smokeRep.resultHash, sha256Hex(canonicalJson(payload)), "resultHash = sha256(canonical scientific payload)");
+  const rt = clone(smokeRep);
+  rt.generatedAt = "2099-01-01T00:00:00Z";
+  rt.elapsedMs = 12345;
+  rt.manifest = Object.assign({}, rt.manifest, { device: { gpu: "other" }, startedAt: "2099-01-01T00:00:00Z" });
+  rt.telemetry = { gpu: "other" };
+  rt.warnings = ["annotation"];
+  eq(computeDeterministicResultHash(rt), smokeRep.resultHash, "top-level runtime metadata does not change resultHash");
+  for (const k of ["gpu", "device", "timestamp", "durationMs"]) {
+    const n1 = clone(smokeRep);
+    n1.results[0][k] = "nested";
+    ok(computeDeterministicResultHash(n1) !== smokeRep.resultHash, "nested results." + k + " changes resultHash");
+    const n2 = clone(smokeRep);
+    n2.summary[k] = "nested";
+    ok(computeDeterministicResultHash(n2) !== smokeRep.resultHash, "nested summary." + k + " changes resultHash");
+  }
+  const before = JSON.stringify(smokeRep);
+  scientificHashPayload(smokeRep);
+  eq(JSON.stringify(smokeRep), before, "scientificHashPayload does not mutate");
+}
+console.log("B02 hash payload: ok");
+
+// B01: structure vs integrity
+ok(validateExperimentReportStructure(smokeRep).ok, "structure ok for smoke report");
+ok(verifyExperimentReportIntegrity(smokeRep).ok, "integrity ok for smoke report: " + JSON.stringify(verifyExperimentReportIntegrity(smokeRep).errors || []));
+ok(verifyExperimentReportIntegrity(JSON.stringify(smokeRep)).ok, "integrity ok for JSON string report");
+{
+  const ni = await runExperiment({ experimentSchemaVersion: 1, experimentId: "EXP-05-001" });
+  eq(ni.status, "NOT_IMPLEMENTED", "research NOT_IMPLEMENTED");
+  ok(verifyExperimentReportIntegrity(ni).ok, "integrity ok for NOT_IMPLEMENTED report: " + JSON.stringify(verifyExperimentReportIntegrity(ni).errors || []));
+  const nip = clone(ni);
+  nip.status = "PASS";
+  nip.completedSamples = nip.sampleCount;
+  rehash(nip);
+  ok(hcodes(verifyExperimentReportIntegrity(nip)).includes("PASS_NOT_IMPLEMENTED"), "PASS for unimplemented experiment rejected");
+  const nis = clone(ni);
+  nis.results = [clone(smokeRep.results[0])];
+  nis.completedSamples = 1;
+  rehash(nis);
+  ok(hcodes(verifyExperimentReportIntegrity(nis)).includes("NOT_IMPLEMENTED_WITH_SAMPLES"), "NOT_IMPLEMENTED with samples rejected");
+
+  const ac = new AbortController();
+  ac.abort();
+  const inc = await runExperiment(getDefaultSmokeRecipe(), { signal: ac.signal });
+  eq(inc.status, "INCOMPLETE", "pre-aborted run INCOMPLETE");
+  ok(verifyExperimentReportIntegrity(inc).ok, "integrity ok for INCOMPLETE report: " + JSON.stringify(verifyExperimentReportIntegrity(inc).errors || []));
+}
+{
+  // forged PASS with zero samples (acceptance test 1)
+  const forged = clone(smokeRep);
+  forged.results = [];
+  forged.completedSamples = 0;
+  forged.summary = {};
+  rehash(forged);
+  const fv = verifyExperimentReportIntegrity(forged);
+  ok(!fv.ok, "forged zero-sample PASS rejected");
+  ok(hcodes(fv).includes("PASS_INCOMPLETE"), "forged PASS has PASS_INCOMPLETE: " + hcodes(fv).join(","));
+
+  const badRecipeHash = clone(smokeRep);
+  badRecipeHash.recipe.seed = 999;
+  ok(hcodes(verifyExperimentReportIntegrity(badRecipeHash)).includes("RECIPE_HASH_MISMATCH"), "recipeHash mismatch rejected");
+
+  const badResultHash = clone(smokeRep);
+  badResultHash.resultHash = "0".repeat(64);
+  ok(hcodes(verifyExperimentReportIntegrity(badResultHash)).includes("RESULT_HASH_MISMATCH"), "resultHash mismatch rejected");
+
+  const badCount = clone(smokeRep);
+  badCount.sampleCount = 21;
+  rehash(badCount);
+  ok(hcodes(verifyExperimentReportIntegrity(badCount)).includes("COUNT_MISMATCH"), "sampleCount != sweepPointCount * replicates rejected");
+
+  const badCompleted = clone(smokeRep);
+  badCompleted.completedSamples = 19;
+  rehash(badCompleted);
+  ok(hcodes(verifyExperimentReportIntegrity(badCompleted)).includes("COUNT_MISMATCH"), "completedSamples != results.length rejected");
+
+  const dup = clone(smokeRep);
+  dup.results[1] = clone(dup.results[0]);
+  rehash(dup);
+  ok(hcodes(verifyExperimentReportIntegrity(dup)).includes("DUPLICATE_SAMPLE"), "duplicate sample identity rejected");
+
+  const oor = clone(smokeRep);
+  oor.results[2].replicateIndex = 4;
+  rehash(oor);
+  ok(hcodes(verifyExperimentReportIntegrity(oor)).includes("INVALID_SAMPLE_IDENTITY"), "out-of-range replicateIndex rejected");
+
+  const frac = clone(smokeRep);
+  frac.results[2].sweepIndex = 1.5;
+  rehash(frac);
+  ok(hcodes(verifyExperimentReportIntegrity(frac)).includes("INVALID_SAMPLE_IDENTITY"), "non-integer sweepIndex rejected");
+
+  const ident = clone(smokeRep);
+  ident.results[3].sampleIndex = 7;
+  rehash(ident);
+  const ic = hcodes(verifyExperimentReportIntegrity(ident));
+  ok(ic.includes("INVALID_SAMPLE_IDENTITY") || ic.includes("DUPLICATE_SAMPLE"), "inconsistent sampleIndex rejected");
+
+  const tamperedY = clone(smokeRep);
+  tamperedY.results[0].y += 0.001;
+  rehash(tamperedY);
+  ok(hcodes(verifyExperimentReportIntegrity(tamperedY)).includes("SAMPLE_INCONSISTENT"), "tampered sample output rejected even when rehashed");
+
+  const tamperedMean = clone(smokeRep);
+  tamperedMean.summary.mean += 0.001;
+  rehash(tamperedMean);
+  ok(hcodes(verifyExperimentReportIntegrity(tamperedMean)).includes("SUMMARY_INCONSISTENT"), "inconsistent summary rejected even when rehashed");
+
+  const nonFinite = clone(smokeRep);
+  nonFinite.results[0].u = null;
+  ok(!verifyExperimentReportIntegrity(nonFinite).ok, "null sample output rejected");
+
+  // legacy structural fixtures without real hashes pass structure but fail integrity
+  ok(validateExperimentReport(report).ok, "legacy structural report still accepted by wrapper");
+  ok(!verifyExperimentReportIntegrity(report).ok, "legacy structural fixture fails integrity");
+}
+console.log("B01 integrity: ok");
+
+// B03: prototype safety, cycles, hostile keys
+{
+  const hostile = JSON.parse('{"experimentSchemaVersion":1,"experimentId":"EXP-00-SMOKE","sweep":[{"name":"x","values":[1]}],' +
+    '"extensions":{"__proto__":{"polluted":true},"constructor":1,"prototype":2,"toString":3,"hasOwnProperty":4}}');
+  const hv = validateExperimentRecipe(hostile);
+  ok(hv.ok, "hostile extension keys accepted: " + JSON.stringify(hv.errors || []));
+  for (const k of ["__proto__", "constructor", "prototype", "toString", "hasOwnProperty"]) {
+    ok(Object.hasOwn(hv.value.extensions, k), "own key preserved: " + k);
+  }
+  eq(Object.getPrototypeOf(hv.value.extensions), null, "normalized copy has null prototype");
+  eq(Object.getPrototypeOf(hv.value), null, "normalized recipe has null prototype");
+  eq({}.polluted, undefined, "Object.prototype not polluted");
+  ok(canonicalJsonH1(hv.value.extensions).includes('"__proto__"'), "canonical JSON keeps __proto__ own key");
+  for (const b of ["constructor", "toString", "__proto__", "hasOwnProperty", "prototype"]) {
+    const bv = validateExperimentRecipe({ experimentSchemaVersion: 1, experimentId: "EXP-00-SMOKE", backend: b, sweep: [{ name: "x", values: [1] }] });
+    ok(!bv.ok && hcodes(bv).includes("UNSUPPORTED_BACKEND"), "hostile backend rejected cleanly: " + b);
+  }
+  const cyc = { experimentSchemaVersion: 1, experimentId: "EXP-00-SMOKE" };
+  cyc.extensions = { self: null };
+  cyc.extensions.self = cyc;
+  const cv = validateExperimentRecipe(cyc);
+  ok(!cv.ok && hcodes(cv).includes("CYCLIC_REFERENCE"), "cyclic recipe rejected");
+  const cycArr = { experimentSchemaVersion: 1, experimentId: "EXP-00-SMOKE", extensions: {} };
+  cycArr.extensions.list = [cycArr.extensions];
+  ok(hcodes(validateExperimentRecipe(cycArr)).includes("CYCLIC_REFERENCE"), "cyclic array rejected");
+  const rc = clone(smokeRep);
+  rc.summary.loop = rc.summary;
+  ok(hcodes(validateExperimentReportStructure(rc)).includes("CYCLIC_REFERENCE"), "cyclic report rejected");
+  const cj = {};
+  cj.self = cj;
+  assert.throws(() => canonicalJsonH1(cj), TypeError, "canonicalJson rejects cycles");
+  let deep = 1;
+  for (let i = 0; i < 300; i++) deep = [deep];
+  assert.throws(() => canonicalJsonH1(deep), RangeError, "canonicalJson rejects excessive depth");
+  const shared = { a: 1 };
+  eq(canonicalJsonH1({ x: shared, y: shared }), '{"x":{"a":1},"y":{"a":1}}', "shared (non-cyclic) references allowed");
+}
+console.log("B03 prototype safety: ok");
+
+// B04: budget rules
+{
+  const smokeBase = { experimentSchemaVersion: 1, experimentId: "EXP-00-SMOKE", sweep: [{ name: "x", values: [1] }] };
+  const withBudget = (b, extra) => Object.assign({}, smokeBase, { budget: b }, extra || {});
+  const rej = (input, code, label, options) => {
+    const res = validateExperimentRecipe(input, options);
+    ok(!res.ok && hcodes(res).includes(code), label + " (got " + hcodes(res).join(",") + ")");
+  };
+  ok(validateExperimentRecipe(smokeBase).ok, "smoke base valid");
+  rej(withBudget({ maxSweepPoints: 10001 }), "BUDGET_ABOVE_EXPERIMENT_LIMIT", "raise maxSweepPoints above entry limit");
+  rej(withBudget({ maxSamples: 1000001 }), "BUDGET_ABOVE_EXPERIMENT_LIMIT", "raise maxSamples above entry limit");
+  rej(withBudget({ maxReplicates: 1001 }), "BUDGET_ABOVE_EXPERIMENT_LIMIT", "raise maxReplicates above entry limit");
+  rej(withBudget({ maxWallMs: 30001 }), "BUDGET_ABOVE_EXPERIMENT_LIMIT", "raise maxWallMs above entry limit");
+  ok(validateExperimentRecipe(withBudget({ maxSweepPoints: 5000, maxReplicates: 10 })).ok, "lowering budgets allowed");
+  ok(validateExperimentRecipe(withBudget({ maxWallMs: 60000 }), { allowBudgetOverride: true }).ok, "authorized override may raise budget");
+  rej(withBudget({ maxWallMs: BUDGET_FIELD_LIMITS.maxWallMs + 1 }), "OUT_OF_RANGE", "override cannot exceed absolute field limit", { allowBudgetOverride: true });
+  rej(withBudget({ maxReplicates: BUDGET_FIELD_LIMITS.maxReplicates + 1 }), "OUT_OF_RANGE", "maxReplicates dedicated hard limit", { allowBudgetOverride: true });
+  rej(Object.assign({}, smokeBase, { replicates: 1001 }), "REPLICATE_BUDGET_EXCEEDED", "replicates > default maxReplicates");
+  rej(withBudget({ maxReplicates: 5 }, { replicates: 6 }), "REPLICATE_BUDGET_EXCEEDED", "replicates > budget.maxReplicates");
+  ok(validateExperimentRecipe(withBudget({ maxReplicates: 5 }, { replicates: 5 })).ok, "replicates == budget.maxReplicates");
+  rej(withBudget({ maxSamples: 10 }, { replicates: 11 }), "SAMPLE_BUDGET_EXCEEDED", "sweepPointCount * replicates > maxSamples");
+  const nb = validateExperimentRecipe(smokeBase);
+  eq(nb.value.budget.maxReplicates, 1000, "normalized budget includes maxReplicates ceiling");
+  eq(nb.value.budget.maxSamples, 1000000, "normalized budget includes maxSamples ceiling");
+  eq(nb.value.budget.maxWallMs, 30000, "normalized budget includes maxWallMs ceiling");
+}
+console.log("B04 budget rules: ok");
+
+// B08: numerical limits
+{
+  const M = Number.MAX_VALUE;
+  const finiteOrNull = (v) => v === null || (typeof v === "number" && Number.isFinite(v));
+  const w = welfordSummary([M, M, -M, -M]);
+  eq(w.mean, 0, "welford extreme mean");
+  for (const k of ["mean", "sampleVariance", "populationVariance", "sampleStd"]) ok(finiteOrNull(w[k]), "welford " + k + " finite or null");
+  eq(w.sampleVariance, null, "unrepresentable variance reported null");
+  eq(w.ok, false, "unrepresentable variance ok false");
+  const w2 = welfordSummary([1e150, -1e150, 1e150, -1e150]);
+  ok(w2.ok && Number.isFinite(w2.sampleVariance), "large but representable variance ok");
+  near(w2.sampleStd / 1e150, Math.sqrt(4 / 3), 1e-12, "scaled std correct");
+  const w3 = welfordSummary([2, 4, 4, 4, 5, 5, 7, 9]);
+  eq(w3.ok, true, "ordinary welford ok");
+  near(w3.sampleVariance, 32 / 7, 1e-12, "ordinary welford unchanged");
+  ok(JSON.stringify(welfordSummary([M, -M])).indexOf("Infinity") < 0, "no Infinity in welford JSON");
+
+  eq(quantileR7([-M, M], 0.5).value, 0, "r7 extreme opposite signs median");
+  eq(quantileR7([-M, M], 0.5).ok, true, "r7 extreme ok");
+  near(quantileR7([-M, M], 0.25).value / M, -0.5, 1e-15, "r7 extreme q25");
+  near(quantileR7([-M, -M / 2], 0.5).value / M, -0.75, 1e-15, "r7 extreme same sign");
+
+  const wz = wilsonInterval(5, 10, 1e200);
+  eq(wz.ok, false, "wilson huge z rejected");
+  eq(wz.low, null, "wilson huge z low null");
+  ok(wilsonInterval(5, 10, Number.MAX_VALUE).ok === false, "wilson MAX_VALUE z rejected");
+
+  const zf1 = zeroFailureUpperBound(1e9, 1e-300);
+  ok(zf1.ok && zf1.bound > 0, "zero failure tiny alpha positive bound");
+  near(zf1.bound / (-Math.log(1e-300) / 1e9), 1, 1e-6, "zero failure tiny alpha accurate");
+  ok(zeroFailureUpperBound(1e15, 0.5).bound > 0, "zero failure huge n positive bound");
+
+  const cr = compareResiduals(M, -M, { atol: 0, rtol: 1.5 });
+  eq(cr.pass, false, "extreme residual does not falsely pass");
+  ok(finiteOrNull(cr.maxAbsError) && finiteOrNull(cr.maxNormalizedRatio), "extreme residual outputs finite or null");
+  ok(JSON.stringify(cr).indexOf("Infinity") < 0, "no Infinity in compare JSON");
+  const cz = compareResiduals(1, 2, { atol: 0, rtol: 0 });
+  eq(cz.pass, false, "zero tolerance nonzero error fails");
+  eq(cz.maxNormalizedRatio, null, "undefined ratio is null");
+  eq(cz.maxNormalizedRatioDefined, false, "undefined ratio flagged");
+  ok(compareResiduals(M, M, { atol: 0, rtol: 0 }).pass, "extreme equal values pass");
+}
+console.log("B08 numerical limits: ok");
+
+// B09: parameter descriptors, unknown params, adaptive
+{
+  const smokeBase = { experimentSchemaVersion: 1, experimentId: "EXP-00-SMOKE", sweep: [{ name: "x", values: [1] }] };
+  const rej = (input, code, label) => {
+    const res = validateExperimentRecipe(input);
+    ok(!res.ok && hcodes(res).includes(code), label + " (got " + hcodes(res).join(",") + ")");
+  };
+  ok(Object.hasOwn(SMOKE_PARAMS_SCHEMA, "residualAtol"), "smoke params schema");
+  ok(RESEARCH_EXPERIMENTS.every((e) => e.paramsSchema && typeof e.validateParams === "function"), "every research entry has params validator");
+  ok(validateExperimentRecipe(Object.assign({}, smokeBase, { parameters: { residualAtol: 0, residualRtol: 1 } })).ok, "valid smoke params");
+  rej(Object.assign({}, smokeBase, { parameters: { scale: 2 } }), "UNKNOWN_PARAMETER", "unknown smoke parameter");
+  rej(Object.assign({}, smokeBase, { parameters: { residualAtol: -1 } }), "INVALID_PARAMETER", "negative residualAtol");
+  rej(Object.assign({}, smokeBase, { parameters: { residualRtol: "x" } }), "INVALID_PARAMETER", "string residualRtol");
+  rej({ experimentSchemaVersion: 1, experimentId: "EXP-03-001", parameters: { residualAtol: 1e-12 } }, "UNKNOWN_PARAMETER", "research unknown parameter");
+  rej(Object.assign({}, smokeBase, { sweep: [{ name: "x", values: ["a"] }] }), "INVALID_SWEEP_VALUE", "string x value");
+  rej(Object.assign({}, smokeBase, { sweep: [{ name: "a", values: [1] }] }), "MISSING_SWEEP_AXIS", "missing x axis");
+  rej({ experimentSchemaVersion: 1, experimentId: "EXP-00-SMOKE" }, "MISSING_SWEEP_AXIS", "no sweep");
+  rej(Object.assign({}, smokeBase, { adaptive: { enabled: true } }), "ADAPTIVE_NOT_IMPLEMENTED", "adaptive enabled");
+  ok(validateExperimentRecipe(Object.assign({}, smokeBase, { adaptive: { enabled: false } })).ok, "adaptive disabled allowed");
+  ok(validateExperimentRecipe(Object.assign({}, smokeBase, { extensions: { future: 1 } })).ok, "inert extensions allowed");
+  const hp = JSON.parse('{"experimentSchemaVersion":1,"experimentId":"EXP-00-SMOKE","sweep":[{"name":"x","values":[1]}],"parameters":{"__proto__":1}}');
+  rej(hp, "UNKNOWN_PARAMETER", "hostile __proto__ parameter rejected");
+}
+console.log("B09 parameters: ok");
 
 console.log("test_experiment_core: all " + checks + " checks passed");

@@ -185,6 +185,8 @@ def run(base_url):
 
     research_recipe = default_smoke_recipe()
     research_recipe["experimentId"] = "EXP-09-001"
+    # Research entries reject unknown (smoke-only) parameters.
+    research_recipe.pop("parameters", None)
     cli_research = cli_run(research_recipe, tmpdir, "research09")
 
     with sync_playwright() as p:

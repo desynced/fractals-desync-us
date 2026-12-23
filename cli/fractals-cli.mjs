@@ -13,8 +13,7 @@ import { runPropertySweeps } from "../site/fractals/property-sweeps.js";
 import { catalogRows, resolveEntry, runKernel, flattenRow } from "./kernels.mjs";
 import { buildRecipeObject, parseRecipeJson, recipeToCliParams } from "../site/fractals/recipe.js";
 import { listAllExperiments, getExperimentById } from "../site/fractals/experiments/registry.js";
-import { validateExperimentReport } from "../site/fractals/experiments/schema.js";
-import { computeDeterministicResultHash } from "../site/fractals/experiments/provenance.js";
+import { validateExperimentReportStructure, verifyExperimentReportIntegrity } from "../site/fractals/experiments/schema.js";
 import { runExperiment } from "../site/fractals/experiments/runner.js";
 import { exportReportCsv, exportReportLatex, exportReportJson } from "../site/fractals/experiments/export.js";
 
@@ -379,21 +378,13 @@ async function cmdExperiment(opts) {
       process.stderr.write("INVALID  report is not valid JSON\n");
       return 1;
     }
-    const v = validateExperimentReport(parsed);
+    const v = verifyExperimentReportIntegrity(parsed);
     if (!v.ok) {
-      process.stderr.write("INVALID  " + JSON.stringify(v.errors) + "\n");
+      const st = validateExperimentReportStructure(parsed);
+      process.stderr.write((st.ok ? "INVALID  integrity check failed " : "INVALID  ") + JSON.stringify(v.errors) + "\n");
       return 1;
     }
-    if (typeof parsed.resultHash === "string") {
-      const expected = computeDeterministicResultHash(parsed);
-      if (expected !== parsed.resultHash) {
-        process.stderr.write("INVALID  resultHash mismatch: stored " + parsed.resultHash + " computed " + expected + "\n");
-        return 1;
-      }
-      writeOut("VALID  " + parsed.experimentId + "  status " + parsed.status + "  resultHash ok\n");
-      return 0;
-    }
-    writeOut("VALID  " + parsed.experimentId + "  status " + parsed.status + "  no resultHash recorded\n");
+    writeOut("VALID  " + parsed.experimentId + "  status " + parsed.status + "  recipeHash ok  resultHash ok  integrity ok\n");
     return 0;
   }
   if (sub === "export") {
@@ -409,9 +400,9 @@ async function cmdExperiment(opts) {
       process.stderr.write("INVALID  report is not valid JSON\n");
       return 1;
     }
-    const v = validateExperimentReport(parsed);
+    const v = verifyExperimentReportIntegrity(parsed);
     if (!v.ok) {
-      process.stderr.write("INVALID  " + JSON.stringify(v.errors) + "\n");
+      process.stderr.write("INVALID  refusing to export: " + JSON.stringify(v.errors) + "\n");
       return 1;
     }
     emitText(fmt === "csv" ? exportReportCsv(parsed) : exportReportLatex(parsed), opts.out);

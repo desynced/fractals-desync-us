@@ -126,11 +126,14 @@ function smokeSample(recipe, recipeHash, point, replicateIndex, linearIndex, rep
   const seedHex = deriveSampleSeed(recipeHash, point.indexTuple, replicateIndex);
   const prng = createPrng(seedHex);
   const u = prng.nextFloat();
-  let x = point.values.x;
+  // No fallback x value: schema validation rejects smoke recipes without a
+  // finite numeric x axis, and an invalid value reaching execution fails.
+  const x = point.values.x;
   if (!isFiniteNumber(x)) {
-    const keys = Object.keys(point.values);
-    const first = keys.length ? point.values[keys[0]] : 0;
-    x = isFiniteNumber(first) ? first : 0;
+    throw new ExperimentRecipeError([{
+      path: "$.sweep", code: "INVALID_SWEEP_VALUE",
+      message: "EXP-00-SMOKE sample has no finite numeric x value",
+    }]);
   }
   const k = point.sweepIndex + replicateIndex;
   const harmonic = 1 / (k + 1);
@@ -163,8 +166,22 @@ function summarizeSmoke(samples, recipe) {
   const ks = kahanSumValues(ys);
   const q = (p) => quantileR7(ys, p).value;
   const p = recipe.parameters || {};
-  const atol = isFiniteNumber(p.residualAtol) && p.residualAtol >= 0 ? p.residualAtol : SMOKE_DEFAULT_TOLERANCE.atol;
-  const rtol = isFiniteNumber(p.residualRtol) && p.residualRtol >= 0 ? p.residualRtol : SMOKE_DEFAULT_TOLERANCE.rtol;
+  // Defaults apply only when a tolerance is omitted. Invalid tolerances are
+  // rejected by schema validation; if one reaches execution, fail cleanly
+  // instead of silently substituting the default.
+  const tol = (name, dflt) => {
+    if (!Object.hasOwn(p, name) || p[name] === undefined) return dflt;
+    const v = p[name];
+    if (!isFiniteNumber(v) || v < 0) {
+      throw new ExperimentRecipeError([{
+        path: "$.parameters." + name, code: "INVALID_PARAMETER",
+        message: name + " must be a finite non-negative number",
+      }]);
+    }
+    return v;
+  };
+  const atol = tol("residualAtol", SMOKE_DEFAULT_TOLERANCE.atol);
+  const rtol = tol("residualRtol", SMOKE_DEFAULT_TOLERANCE.rtol);
   const check = samples.length ? compareResiduals(residuals, refs, { atol, rtol }) : null;
   return {
     count: ys.length,

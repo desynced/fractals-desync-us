@@ -41,6 +41,83 @@ const RESEARCH_PLAN = [
   { n: "14", scopeTag: "multivariate-quadric", backends: ["cpu-exact", "cpu-f64"], plannedPacket: "later" },
 ];
 
+/* Registry-owned parameter descriptors (B09). Each entry lists the parameter
+ * names it accepts with a type and range. Unknown parameters are rejected by
+ * schema validation, never silently ignored.
+ */
+export const NO_PARAMS_SCHEMA = Object.freeze({});
+
+export const SMOKE_PARAMS_SCHEMA = Object.freeze({
+  residualAtol: Object.freeze({ type: "number", min: 0, description: "absolute tolerance of the smoke residual check" }),
+  residualRtol: Object.freeze({ type: "number", min: 0, description: "relative tolerance of the smoke residual check" }),
+});
+
+function isPlainObject(v) {
+  if (v === null || typeof v !== "object") return false;
+  const proto = Object.getPrototypeOf(v);
+  return proto === Object.prototype || proto === null;
+}
+
+/* Validate parameters against a descriptor map. report(path, code, message)
+ * receives each error. Returns the number of errors reported.
+ */
+export function validateParamsAgainstSchema(paramsSchema, params, path, report) {
+  let n = 0;
+  const fail = (p, code, message) => { n++; report(p, code, message); };
+  if (params === undefined) return 0;
+  if (!isPlainObject(params)) {
+    fail(path, "NOT_OBJECT", "parameters must be an object");
+    return n;
+  }
+  for (const k of Object.keys(params)) {
+    const kp = path + "." + k;
+    if (!Object.hasOwn(paramsSchema, k)) {
+      fail(kp, "UNKNOWN_PARAMETER", "unknown parameter " + k);
+      continue;
+    }
+    const d = paramsSchema[k];
+    const v = params[k];
+    if (d.type === "number") {
+      if (typeof v !== "number" || !Number.isFinite(v)) {
+        fail(kp, "INVALID_PARAMETER", k + " must be a finite number");
+      } else if ((d.min !== undefined && v < d.min) || (d.max !== undefined && v > d.max)) {
+        fail(kp, "INVALID_PARAMETER", k + " is outside its allowed range");
+      }
+    }
+  }
+  return n;
+}
+
+function noParamsValidator(params, path, report) {
+  return validateParamsAgainstSchema(NO_PARAMS_SCHEMA, params, path, report);
+}
+
+function smokeParamsValidator(params, path, report) {
+  return validateParamsAgainstSchema(SMOKE_PARAMS_SCHEMA, params, path, report);
+}
+
+/* EXP-00-SMOKE sweep: every sweep point needs a finite numeric x value from an
+ * axis named x. No fallback x is substituted at execution time.
+ */
+function smokeSweepValidator(sweep, path, report) {
+  if (sweep.length === 0) {
+    report(path, "MISSING_SWEEP_AXIS", "EXP-00-SMOKE requires a sweep axis named x with finite numeric values");
+    return;
+  }
+  const idx = sweep.findIndex((a) => isPlainObject(a) && a.name === "x");
+  if (idx < 0) {
+    report(path, "MISSING_SWEEP_AXIS", "EXP-00-SMOKE requires a sweep axis named x");
+    return;
+  }
+  const vals = sweep[idx].values;
+  if (!Array.isArray(vals)) return;
+  vals.forEach((v, j) => {
+    if (typeof v !== "number" || !Number.isFinite(v)) {
+      report(path + "[" + idx + "].values[" + j + "]", "INVALID_SWEEP_VALUE", "EXP-00-SMOKE x values must be finite numbers");
+    }
+  });
+}
+
 const DEFAULT_RESEARCH_BUDGET = Object.freeze({
   maxSweepPoints: 10000,
   maxSamples: 1000000,
@@ -69,6 +146,8 @@ function buildResearchExperiment(plan) {
     defaultBudget: DEFAULT_RESEARCH_BUDGET,
     status: "NOT_IMPLEMENTED",
     isSmokeFixture: false,
+    paramsSchema: NO_PARAMS_SCHEMA,
+    validateParams: noParamsValidator,
     extensions: Object.freeze({ plannedPacket: plan.plannedPacket }),
   });
 }
@@ -97,6 +176,9 @@ export const SMOKE_EXPERIMENT = Object.freeze({
   }),
   status: "PASS",
   isSmokeFixture: true,
+  paramsSchema: SMOKE_PARAMS_SCHEMA,
+  validateParams: smokeParamsValidator,
+  validateSweep: smokeSweepValidator,
   definition: Object.freeze({
     formula: "y = x * x + 0.5 * u, u = nextFloat() from deriveSampleSeed(recipeHash, sweepIndexTuple, replicateIndex)",
     defaultSeed: 12345,

@@ -489,6 +489,132 @@ def verify_report(original_recipe: dict, rep: dict, seed_cache: dict) -> int:
     return checks
 
 
+def curve_key_py(pts) -> str:
+    return "|".join(sorted(pt_key(x) for x in pts))
+
+
+def forward_dual_kernel_py(F: Fp2, source_f: list, forward_idx: int):
+    """Recompute (G_1, G_2, G_3) -> (H_1, H_2, H_3) for (source curve, forward partition)."""
+    src_pts = weierstrass_pts_py(F, source_f)
+    assert len(src_pts) == 6
+    part = PARTS_15_PY[forward_idx]
+    G = [pair_poly_py(F, src_pts[part[k][0]], src_pts[part[k][1]]) for k in range(3)]
+    d = det3_py(F, G[0], G[1], G[2])
+    if d == F.zero:
+        return None
+    H = [
+        dual_quad_py(F, G[1], G[2], d),
+        dual_quad_py(F, G[2], G[0], d),
+        dual_quad_py(F, G[0], G[1], d),
+    ]
+    h_keys = []
+    for h in H:
+        roots = weierstrass_pts_py(F, h)
+        if poly_deg(F, h) == 1:
+            roots.append(None)
+        h_keys.append("+".join(sorted(pt_key(r) for r in roots)))
+    cod_pts = weierstrass_pts_py(F, poly_mul(F, poly_mul(F, H[0], H[1]), H[2]))
+    return {"dual_key": "/".join(sorted(h_keys)), "cod_pts": cod_pts, "src_pts": src_pts}
+
+
+def endpoint_returns_to_py(F: Fp2, cur_pts, part_idx: int, source_key: str) -> bool:
+    """Endpoint-only round-trip: apply Richelot to the partition on the current curve."""
+    part = PARTS_15_PY[part_idx]
+    H = [pair_poly_py(F, cur_pts[part[k][0]], cur_pts[part[k][1]]) for k in range(3)]
+    dd = det3_py(F, H[0], H[1], H[2])
+    if dd == F.zero:
+        return False
+    K = [
+        dual_quad_py(F, H[1], H[2], dd),
+        dual_quad_py(F, H[2], H[0], dd),
+        dual_quad_py(F, H[0], H[1], dd),
+    ]
+    back = weierstrass_pts_py(F, poly_mul(F, poly_mul(F, K[0], K[1]), K[2]))
+    return len(back) == 6 and curve_key_py(back) == source_key
+
+
+def nb_filter_kernel_bound_py(F: Fp2, cur_f: list, cert: dict, prev_source_f, prev_forward_idx) -> list:
+    """Independent B31 non-backtracking filter bound to the actual forward kernel.
+    Returns the list of remaining partition indices, or raises AssertionError (fail closed)."""
+    assert isinstance(cert, dict), "missing certificate"
+    for fld in ("source_key", "codomain_key", "dual_key"):
+        assert isinstance(cert.get(fld), str) and cert.get(fld), f"missing {fld}"
+    dk = cert["dual_key"].split("/")
+    assert len(dk) == 3 and all(len(x.split("+")) == 2 and all(x.split("+")) for x in dk), "malformed dual key"
+    assert prev_source_f is not None, "missing preceding source curve"
+    assert isinstance(prev_forward_idx, int) and 0 <= prev_forward_idx < 15, "missing forward index"
+    assert cert.get("part_idx") == prev_forward_idx, "cert.part_idx != forward index"
+    fwd = forward_dual_kernel_py(F, prev_source_f, prev_forward_idx)
+    assert fwd is not None, "forward partition split"
+    assert curve_key_py(fwd["src_pts"]) == cert["source_key"], "source key mismatch"
+    cur_pts = weierstrass_pts_py(F, cur_f)
+    assert curve_key_py(cur_pts) == cert["codomain_key"], "codomain key mismatch"
+    assert curve_key_py(fwd["cod_pts"]) == curve_key_py(cur_pts), "forward codomain mismatch"
+    expected = fwd["dual_key"]
+    assert cert["dual_key"] == expected, "dual key is not the actual dual kernel"
+    keys = [part_key_py(cur_pts, PARTS_15_PY[i]) for i in range(15)]
+    matched = [i for i in range(15) if keys[i] == expected]
+    assert len(matched) == 1, "matchCount != 1"
+    remaining = [i for i in range(15) if keys[i] != expected]
+    assert len(remaining) == 14, "filtered != 14"
+    assert endpoint_returns_to_py(F, cur_pts, matched[0], cert["source_key"]), "endpoint round trip failed"
+    return remaining
+
+
+def verify_parallel_edge_p11_py() -> int:
+    checks = 0
+    F = Fp2(11)
+    seed = verify_seed_py(11)["seed_f"]
+    assert seed == [F.one, F.zero, F.zero, F.zero, F.zero, F.zero, F.one], "seed must be y^2 = x^6 + 1"
+    checks += 1
+    _, seed_parts = enum_partitions_py(F, seed)
+    br_a = seed_parts[3]
+    assert not br_a["is_split"]
+    curve_a = br_a["codomain_f"]
+    a_pts = weierstrass_pts_py(F, curve_a)
+    assert sorted(a_pts) == sorted([(1, 1), (1, 10), (6, 3), (6, 5), (6, 6), (6, 8)])
+    checks += 1
+    _, a_parts = enum_partitions_py(F, curve_a)
+    br_b = a_parts[4]
+    assert not br_b["is_split"]
+    curve_b = br_b["codomain_f"]
+    b_pts = weierstrass_pts_py(F, curve_b)
+    assert sorted(b_pts) == sorted([(5, 3), (5, 5), (5, 6), (5, 8), (10, 1), (10, 10)])
+    checks += 1
+    a_key = curve_key_py(a_pts)
+    returning = [i for i in range(15) if endpoint_returns_to_py(F, b_pts, i, a_key)]
+    assert returning == [4, 10], f"expected partitions 4 and 10 to return to Curve A, got {returning}"
+    checks += 1
+    kernel = forward_dual_kernel_py(F, curve_a, 4)
+    key4 = part_key_py(b_pts, PARTS_15_PY[4])
+    key10 = part_key_py(b_pts, PARTS_15_PY[10])
+    assert kernel["dual_key"] == key10 and kernel["dual_key"] != key4, "only partition 10 is the dual kernel"
+    assert curve_key_py(kernel["cod_pts"]) == curve_key_py(b_pts)
+    checks += 1
+    cert = {"source_key": a_key, "codomain_key": curve_key_py(b_pts), "dual_key": key10, "part_idx": 4}
+    remaining = nb_filter_kernel_bound_py(F, curve_b, cert, curve_a, 4)
+    assert len(remaining) == 14 and 10 not in remaining and 4 in remaining
+    checks += 1
+
+    def rejected(cur_f, c, src, idx) -> bool:
+        try:
+            nb_filter_kernel_bound_py(F, cur_f, c, src, idx)
+        except AssertionError:
+            return True
+        return False
+
+    assert rejected(curve_b, {**cert, "dual_key": key4}, curve_a, 4), "parallel partition 4 must be rejected"
+    checks += 1
+    assert rejected(curve_b, cert, curve_a, 3), "mutated forward index must be rejected"
+    checks += 1
+    other = next(br["idx"] for br in a_parts if not br["is_split"] and br["idx"] != 4)
+    assert rejected(curve_b, {**cert, "part_idx": other}, curve_a, other), "jointly mutated forward index must be rejected"
+    checks += 1
+    assert rejected(curve_b, cert, None, 4) and rejected(curve_b, cert, curve_a, None)
+    checks += 1
+    return checks
+
+
 def main() -> int:
     seed_cache = {}
     total = 0
@@ -521,7 +647,10 @@ def main() -> int:
         assert len(err) > 0, f"expected error for {label}"
         total += 1
 
-    print(f"PASS test_exp13_cross_check.py ({total} checks across primes {sorted(seed_cache)} + 5 strict rejections)")
+    parallel_checks = verify_parallel_edge_p11_py()
+    total += parallel_checks
+
+    print(f"PASS test_exp13_cross_check.py ({total} checks across primes {sorted(seed_cache)} + 5 strict rejections + {parallel_checks} B31 p=11 parallel-edge checks)")
     return 0
 
 

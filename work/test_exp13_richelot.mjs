@@ -12,6 +12,7 @@ import {
   chooseSuperspecialSeed,
   isSuperspecialExact,
   weierstrassPointsExact,
+  curvePointsKey,
   richelotDet3,
   richelotDualQuad,
   hasLinearDependenceOracle,
@@ -105,6 +106,8 @@ function eq(a, b, msg) {
   eq(nanD.executionStatus, "NONFINITE_VALUE", "N03: NaN classified as NONFINITE_VALUE");
 }
 
+const curveKeyOf = (F, poly) => curvePointsKey(weierstrassPointsExact(F, poly));
+
 // ------------------------------------------------------------ 5. Adversarial mutation tests (4 substantive mutations)
 {
   const F = makeFp2Exact(11);
@@ -158,7 +161,7 @@ function eq(a, b, msg) {
   const codPts = weierstrassPointsExact(F, codF);
   const trueCert = smoothBr.transitionCertificate;
   const trueDualKey = smoothBr.dualPartitionKey;
-  const validNb = filterNonBacktrackingPartitions(F, codPts, codParts, trueCert);
+  const validNb = filterNonBacktrackingPartitions(F, codPts, codParts, trueCert, seed, smoothBr.partIdx);
   eq(validNb.matchCount, 1, "B31 baseline: valid transition certificate matches exactly 1 partition");
   eq(validNb.filtered.length, 14, "B31 baseline: valid transition certificate leaves exactly 14 forward partitions");
 
@@ -174,25 +177,25 @@ function eq(a, b, msg) {
 
   // B31(a): null / missing transition certificate -> fails closed
   expectMismatch(
-    () => filterNonBacktrackingPartitions(F, codPts, codParts, null),
+    () => filterNonBacktrackingPartitions(F, codPts, codParts, null, seed, smoothBr.partIdx),
     "B31(a1): null transitionCertificate fails closed"
   );
   expectMismatch(
-    () => filterNonBacktrackingPartitions(F, codPts, codParts, undefined),
+    () => filterNonBacktrackingPartitions(F, codPts, codParts, undefined, seed, smoothBr.partIdx),
     "B31(a2): undefined transitionCertificate fails closed"
   );
 
   // B31(b): empty / malformed / nonexistent dual partition key -> fails closed
   expectMismatch(
-    () => filterNonBacktrackingPartitions(F, codPts, codParts, Object.assign({}, trueCert, { dualPartitionKey: "" })),
+    () => filterNonBacktrackingPartitions(F, codPts, codParts, Object.assign({}, trueCert, { dualPartitionKey: "" }), seed, smoothBr.partIdx),
     "B31(b1): empty dualPartitionKey fails closed"
   );
   expectMismatch(
-    () => filterNonBacktrackingPartitions(F, codPts, codParts, Object.assign({}, trueCert, { dualPartitionKey: "MALFORMED_KEY" })),
+    () => filterNonBacktrackingPartitions(F, codPts, codParts, Object.assign({}, trueCert, { dualPartitionKey: "MALFORMED_KEY" }), seed, smoothBr.partIdx),
     "B31(b2): malformed dualPartitionKey fails closed"
   );
   expectMismatch(
-    () => filterNonBacktrackingPartitions(F, codPts, codParts, Object.assign({}, trueCert, { dualPartitionKey: "0,0+1,0/2,0+3,0/4,0+5,0" })),
+    () => filterNonBacktrackingPartitions(F, codPts, codParts, Object.assign({}, trueCert, { dualPartitionKey: "0,0+1,0/2,0+3,0/4,0+5,0" }), seed, smoothBr.partIdx),
     "B31(b3): nonexistent well-formed dualPartitionKey (matchCount=0) fails closed"
   );
 
@@ -200,7 +203,7 @@ function eq(a, b, msg) {
   const allCodKeys = PARTITIONS_15.map((pp) => partitionKeyOf(F, codPts, pp));
   const wrongKey = allCodKeys.find((k) => k !== trueDualKey);
   expectMismatch(
-    () => filterNonBacktrackingPartitions(F, codPts, codParts, Object.assign({}, trueCert, { dualPartitionKey: wrongKey })),
+    () => filterNonBacktrackingPartitions(F, codPts, codParts, Object.assign({}, trueCert, { dualPartitionKey: wrongKey }), seed, smoothBr.partIdx),
     "B31(c): wrong existing codomain partition key explicitly rejected by transition certificate"
   );
 
@@ -209,9 +212,83 @@ function eq(a, b, msg) {
   const otherIdx = dupKeys.findIndex((k) => k !== trueDualKey);
   dupKeys[otherIdx] = trueDualKey;
   expectMismatch(
-    () => filterNonBacktrackingPartitions(F, codPts, codParts, trueCert, dupKeys),
+    () => filterNonBacktrackingPartitions(F, codPts, codParts, trueCert, seed, smoothBr.partIdx, dupKeys),
     "B31(d): duplicated dual partition keys (matchCount=2, filtered=13) fails closed"
   );
+
+  // B31 parallel-edge regression: p = 11 counterexample over F_{11^2} = F_11[i]/(i^2 + 1)
+  // Seed C_0: y^2 = x^6 + 1 -> Curve A via partition 3 -> Curve B via partition 4.
+  {
+    const ptSet = (poly) => weierstrassPointsExact(F, poly).map((pt) => pt.key).sort().join(" ");
+    eq(ptSet(seed), "0,1 0,10 3,5 3,6 8,5 8,6", "B31 parallel: seed is C_0: y^2 = x^6 + 1");
+    const seedParts11 = enumerateRichelotPartitions(F, seed);
+    const brA = seedParts11[3];
+    eq(brA.isSplit, false, "B31 parallel: Seed -> Curve A via partition 3 is smooth");
+    const curveA = brA.codomainF;
+    eq(ptSet(curveA), "1,1 1,10 6,3 6,5 6,6 6,8", "B31 parallel: Curve A Weierstrass points");
+    const aParts = enumerateRichelotPartitions(F, curveA);
+    const brB = aParts[4];
+    eq(brB.isSplit, false, "B31 parallel: Curve A -> Curve B via partition 4 is smooth");
+    const curveB = brB.codomainF;
+    eq(ptSet(curveB), "10,1 10,10 5,3 5,5 5,6 5,8", "B31 parallel: Curve B Weierstrass points");
+    const bPts = weierstrassPointsExact(F, curveB);
+    const bParts = enumerateRichelotPartitions(F, curveB);
+    const aKey = curveKeyOf(F, curveA);
+    const returnsToA = (i) => !bParts[i].isSplit && curveKeyOf(F, bParts[i].codomainF) === aKey;
+    ok(returnsToA(4), "B31 parallel: partition 4 on Curve B recovers Curve A's exact Weierstrass point set");
+    ok(returnsToA(10), "B31 parallel: partition 10 on Curve B recovers Curve A's exact Weierstrass point set");
+    const recovering = bParts.filter((br) => !br.isSplit && curveKeyOf(F, br.codomainF) === aKey).map((br) => br.partIdx);
+    eq(recovering.join(","), "4,10", "B31 parallel: exactly partitions 4 and 10 on Curve B return to Curve A");
+    const key4 = partitionKeyOf(F, bPts, PARTITIONS_15[4]);
+    const key10 = partitionKeyOf(F, bPts, PARTITIONS_15[10]);
+    eq(brB.dualPartitionKey, key10, "B31 parallel: only partition 10 is the actual dual kernel of (Curve A, partition 4)");
+    ok(key4 !== key10, "B31 parallel: parallel edge 4 has a distinct partition key from dual kernel 10");
+    const certAB = brB.transitionCertificate;
+    eq(certAB.partIdx, 4, "B31 parallel: certificate records forward partition 4");
+
+    const okNb = filterNonBacktrackingPartitions(F, bPts, bParts, certAB, curveA, 4);
+    eq(okNb.matchCount, 1, "B31 parallel: correct dual kernel 10 accepted with matchCount=1");
+    eq(okNb.filtered.length, 14, "B31 parallel: correct dual kernel 10 leaves exactly 14 partitions");
+    eq(okNb.excludedPartIdx, 10, "B31 parallel: excluded partition is the actual inverse edge 10");
+    ok(okNb.filtered.some((br) => br.partIdx === 4), "B31 parallel: parallel edge 4 returning to Curve A stays in the 14-partition pool");
+
+    // Incorrect parallel partition 4 substituted into cert.dualPartitionKey -> rejected despite endpoint recovery
+    expectMismatch(
+      () => filterNonBacktrackingPartitions(F, bPts, bParts, Object.assign({}, certAB, { dualPartitionKey: key4 }), curveA, 4),
+      "B31 parallel: parallel partition 4 substituted as dualPartitionKey rejected despite recovering Curve A"
+    );
+    // Mutated forward partition index, mismatched against cert.partIdx -> rejected
+    expectMismatch(
+      () => filterNonBacktrackingPartitions(F, bPts, bParts, certAB, curveA, 3),
+      "B31 parallel: mutated forward index mismatched against cert.partIdx rejected"
+    );
+    expectMismatch(
+      () => filterNonBacktrackingPartitions(F, bPts, bParts, Object.assign({}, certAB, { partIdx: 10 }), curveA, 4),
+      "B31 parallel: mutated cert.partIdx mismatched against forward index rejected"
+    );
+    // Both mutated together to another (smooth) partition -> rejected by recomputed dual kernel
+    const otherSmooth = aParts.find((br) => !br.isSplit && br.partIdx !== 4);
+    expectMismatch(
+      () => filterNonBacktrackingPartitions(
+        F, bPts, bParts, Object.assign({}, certAB, { partIdx: otherSmooth.partIdx }), curveA, otherSmooth.partIdx
+      ),
+      "B31 parallel: forward index and cert.partIdx mutated together rejected"
+    );
+    // Missing preceding source curve / forward index -> fail closed
+    expectMismatch(
+      () => filterNonBacktrackingPartitions(F, bPts, bParts, certAB),
+      "B31 parallel: missing preceding source curve and forward index rejected"
+    );
+    expectMismatch(
+      () => filterNonBacktrackingPartitions(F, bPts, bParts, certAB, curveA, null),
+      "B31 parallel: missing preceding forward index rejected"
+    );
+    // Wrong preceding source curve (the seed instead of Curve A) -> rejected
+    expectMismatch(
+      () => filterNonBacktrackingPartitions(F, bPts, bParts, certAB, seed, 4),
+      "B31 parallel: wrong preceding source curve rejected"
+    );
+  }
 
   // B31(e): completed-walk invariant check (dualPartitionMatchCount === nonBacktrackingStepsTaken - 1)
   for (const s of rep.results) {

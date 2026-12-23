@@ -469,34 +469,95 @@ export function partitionKeyOf(F, pts, part) {
   return part.map(([i, j]) => [pts[i].key, pts[j].key].sort().join("+")).sort().join("/");
 }
 
-/* B31: Strict non-backtracking filter enforcing exact 1 dual match, 14 forward partitions,
- * and independent algebraic validation of the transition certificate so a wrong existing
- * codomain partition key cannot evade the non-backtracking guard.
+/* B31: Canonical key of the dual (2,2)-partition {H_1, H_2, H_3} on the codomain curve.
+ * When a factor H_k is linear (deg 1), its second Weierstrass root is the point at infinity INF.
  */
-export function filterNonBacktrackingPartitions(F, pts, curParts, transitionCertificate, customKeys = null) {
+function dualKernelPartitionKey(F, H1, H2, H3) {
+  return [H1, H2, H3].map((H) => {
+    const roots = weierstrassPointsExact(F, H);
+    if (polyDeg(F, H) === 1) roots.push({ inf: true, x: null, key: "INF" });
+    return roots.map((r) => r.key).sort().join("+");
+  }).sort().join("/");
+}
+
+/* B31: Strict non-backtracking filter bound to the ACTUAL forward kernel, not merely to the
+ * source/destination curve endpoints. On multigraphs with parallel Richelot edges several
+ * partitions on the current curve can return to the previous curve's Weierstrass point set,
+ * so endpoint round-trip recovery is necessary but not sufficient. The preceding source curve
+ * polynomial (prevSourceF) and the selected forward partition index (prevForwardPartIdx) are
+ * retained independently of the transition certificate and passed explicitly; the certificate
+ * is validated against them, and the expected dual kernel partition key is recomputed from
+ * (prevSourceF, prevForwardPartIdx) via G_1, G_2, G_3 -> H_1, H_2, H_3. Only the single actual
+ * inverse edge (expectedDualPartitionKey) is excluded; any parallel edge returning to the
+ * previous curve stays in the 14-partition pool. Fails closed on any mismatch.
+ */
+export function filterNonBacktrackingPartitions(
+  F, pts, curParts, transitionCertificate, prevSourceF, prevForwardPartIdx, customKeys = null
+) {
+  const fail = (msg) => { throw new Error("NON_BACKTRACKING_DUAL_KEY_MISMATCH: " + msg); };
   if (!transitionCertificate || typeof transitionCertificate !== "object") {
-    throw new Error("NON_BACKTRACKING_DUAL_KEY_MISMATCH: missing transitionCertificate");
+    fail("missing transitionCertificate");
   }
-  const { sourceCurveKey, codomainCurveKey, dualPartitionKey } = transitionCertificate;
+  const { sourceCurveKey, codomainCurveKey, dualPartitionKey, partIdx } = transitionCertificate;
   if (typeof sourceCurveKey !== "string" || sourceCurveKey.length === 0) {
-    throw new Error("NON_BACKTRACKING_DUAL_KEY_MISMATCH: missing sourceCurveKey in transitionCertificate");
+    fail("missing sourceCurveKey in transitionCertificate");
   }
   if (typeof codomainCurveKey !== "string" || codomainCurveKey.length === 0) {
-    throw new Error("NON_BACKTRACKING_DUAL_KEY_MISMATCH: missing codomainCurveKey in transitionCertificate");
+    fail("missing codomainCurveKey in transitionCertificate");
   }
   if (!isValidDualPartitionKey(dualPartitionKey)) {
-    throw new Error("NON_BACKTRACKING_DUAL_KEY_MISMATCH: missing or malformed dualPartitionKey");
+    fail("missing or malformed dualPartitionKey");
+  }
+  if (!Array.isArray(prevSourceF) || prevSourceF.length === 0) {
+    fail("missing preceding source curve");
+  }
+  if (!Number.isInteger(prevForwardPartIdx) || prevForwardPartIdx < 0 || prevForwardPartIdx >= PARTITIONS_15.length) {
+    fail("missing or invalid preceding forward partition index");
+  }
+  if (!Number.isInteger(partIdx) || partIdx !== prevForwardPartIdx) {
+    fail("transitionCertificate.partIdx does not match preceding forward partition index");
+  }
+  const srcPts = weierstrassPointsExact(F, prevSourceF);
+  if (srcPts.length !== 6 || curvePointsKey(srcPts) !== sourceCurveKey) {
+    fail("sourceCurveKey does not match preceding source curve");
   }
   const curCurveKey = curvePointsKey(pts);
   if (curCurveKey !== codomainCurveKey) {
-    throw new Error("NON_BACKTRACKING_DUAL_KEY_MISMATCH: codomainCurveKey does not match current curve");
+    fail("codomainCurveKey does not match current curve");
   }
+
+  // Reconstruct the forward kernel factors G_1, G_2, G_3 from (prevSourceF, prevForwardPartIdx).
+  const fwdPart = PARTITIONS_15[prevForwardPartIdx];
+  const G1 = pairPoly(F, srcPts[fwdPart[0][0]], srcPts[fwdPart[0][1]]);
+  const G2 = pairPoly(F, srcPts[fwdPart[1][0]], srcPts[fwdPart[1][1]]);
+  const G3 = pairPoly(F, srcPts[fwdPart[2][0]], srcPts[fwdPart[2][1]]);
+  const deltaFwd = richelotDet3(F, G1, G2, G3);
+  if (F.isZero(deltaFwd)) {
+    fail("preceding forward partition is split and has no smooth dual kernel");
+  }
+  // Recompute the Richelot factors H_1, H_2, H_3 and derive the expected dual kernel key.
+  const FH1 = richelotDualQuad(F, G2, G3, deltaFwd);
+  const FH2 = richelotDualQuad(F, G3, G1, deltaFwd);
+  const FH3 = richelotDualQuad(F, G1, G2, deltaFwd);
+  const fwdCodPts = weierstrassPointsExact(F, polyMul(F, polyMul(F, FH1, FH2), FH3));
+  if (fwdCodPts.length !== 6 || curvePointsKey(fwdCodPts) !== curCurveKey) {
+    fail("codomain of (preceding source curve, forward partition) does not match current curve");
+  }
+  const expectedDualPartitionKey = dualKernelPartitionKey(F, FH1, FH2, FH3);
+  if (!isValidDualPartitionKey(expectedDualPartitionKey)) {
+    fail("could not derive expected dual kernel partition key");
+  }
+  if (dualPartitionKey !== expectedDualPartitionKey) {
+    fail("dualPartitionKey is not the actual dual kernel of the preceding forward transition");
+  }
+
+  // Exclude ONLY the single actual inverse edge; parallel edges back to the previous curve remain.
   const filtered = [];
   let matchCount = 0;
   let matchedIdx = -1;
   for (let i = 0; i < curParts.length; i++) {
     const key = customKeys ? customKeys[i] : partitionKeyOf(F, pts, PARTITIONS_15[i]);
-    if (key === dualPartitionKey) {
+    if (key === expectedDualPartitionKey) {
       matchCount++;
       matchedIdx = i;
     } else {
@@ -504,19 +565,17 @@ export function filterNonBacktrackingPartitions(F, pts, curParts, transitionCert
     }
   }
   if (matchCount !== 1 || filtered.length !== 14) {
-    throw new Error(
-      "NON_BACKTRACKING_DUAL_KEY_MISMATCH: expected matchCount=1 and filtered=14, got matchCount=" +
-      matchCount + " filtered=" + filtered.length
-    );
+    fail("expected matchCount=1 and filtered=14, got matchCount=" + matchCount + " filtered=" + filtered.length);
   }
-  // Independently verify that the excluded partition maps back to sourceCurveKey under Richelot duality.
+  // Endpoint round-trip recovery check (necessary, retained): the excluded partition maps back
+  // to sourceCurveKey under Richelot duality.
   const matchedPart = PARTITIONS_15[matchedIdx];
   const H1 = pairPoly(F, pts[matchedPart[0][0]], pts[matchedPart[0][1]]);
   const H2 = pairPoly(F, pts[matchedPart[1][0]], pts[matchedPart[1][1]]);
   const H3 = pairPoly(F, pts[matchedPart[2][0]], pts[matchedPart[2][1]]);
   const deltaDual = richelotDet3(F, H1, H2, H3);
   if (F.isZero(deltaDual)) {
-    throw new Error("NON_BACKTRACKING_DUAL_KEY_MISMATCH: matched partition is split and cannot be the smooth dual kernel");
+    fail("matched partition is split and cannot be the smooth dual kernel");
   }
   const K1 = richelotDualQuad(F, H2, H3, deltaDual);
   const K2 = richelotDualQuad(F, H3, H1, deltaDual);
@@ -524,9 +583,9 @@ export function filterNonBacktrackingPartitions(F, pts, curParts, transitionCert
   const fBack = polyMul(F, polyMul(F, K1, K2), K3);
   const backPts = weierstrassPointsExact(F, fBack);
   if (backPts.length !== 6 || curvePointsKey(backPts) !== sourceCurveKey) {
-    throw new Error("NON_BACKTRACKING_DUAL_KEY_MISMATCH: matched partition does not map back to sourceCurveKey");
+    fail("matched partition does not map back to sourceCurveKey");
   }
-  return { filtered, matchCount };
+  return { filtered, matchCount, excludedPartIdx: matchedIdx, expectedDualPartitionKey };
 }
 
 /* N03 pattern: Float64 probability diagnostic status strictly independent of disagreement. */
@@ -728,6 +787,8 @@ export function executeExp13Sample(ctx) {
   curF = seedF;
   curParts = seedParts;
   let prevCert = null;
+  let prevSourceF = null;
+  let prevForwardPartIdx = null;
   let nonBacktrackingHitHumbert = false;
   let nonBacktrackingStepsTaken = 0;
   let dualPartitionMatchCount = 0;
@@ -737,7 +798,7 @@ export function executeExp13Sample(ctx) {
     let pool = curParts;
     if (step > 1) {
       const pts = weierstrassPointsExact(F, curF);
-      const nb = filterNonBacktrackingPartitions(F, pts, curParts, prevCert);
+      const nb = filterNonBacktrackingPartitions(F, pts, curParts, prevCert, prevSourceF, prevForwardPartIdx);
       dualPartitionMatchCount += nb.matchCount;
       if (nb.matchCount !== 1 || nb.filtered.length !== 14) nonBacktrackingPolicyValid = false;
       pool = nb.filtered;
@@ -752,6 +813,8 @@ export function executeExp13Sample(ctx) {
       throw new Error("NON_BACKTRACKING_DUAL_KEY_MISMATCH: missing or malformed dual key at smooth transition boundary");
     }
     prevCert = choice.transitionCertificate;
+    prevSourceF = curF;
+    prevForwardPartIdx = choice.partIdx;
     curF = choice.codomainF;
     if (step < walkSteps) curParts = enumerateRichelotPartitions(F, curF);
   }

@@ -122,6 +122,23 @@ def wait_compare_settled(page, timeout_s=40.0):
     raise AssertionError("Compare Mode did not freeze Snapshot A: %r" % (cur,))
 
 
+def ensure_drawer_toggle(page, timeout=90000):
+    """Wait for the viewer [ experiment ] toggle. On slow CI renderers the
+    viewer can mount late, and the toggle lives in the scrollable panel body,
+    so wait for attachment, expand a collapsed panel, and scroll it into view."""
+    page.wait_for_selector("#experimentDrawerBtn", state="attached", timeout=timeout)
+    page.evaluate("""() => {
+      const panel = document.querySelector('.stage .panel');
+      if (panel && panel.classList.contains('collapsed')) {
+        const c = panel.querySelector('#collapseBtn');
+        if (c) c.click();
+      }
+      const b = document.getElementById('experimentDrawerBtn');
+      if (b) b.scrollIntoView({ block: 'center', inline: 'nearest' });
+    }""")
+    page.wait_for_selector("#experimentDrawerBtn", state="visible", timeout=15000)
+
+
 def wait_status_settled(page, selector, timeout=30000):
     page.wait_for_function(
         "(sel) => { const el = document.querySelector(sel); return el && !['IDLE', 'RUNNING'].includes(el.getAttribute('data-status')); }",
@@ -215,7 +232,7 @@ def run(base_url):
             # 2. Viewer drawer + browser vs CLI hash parity
             print("2/6 Viewer [ experiment ] drawer + browser/CLI resultHash parity...")
             page.goto(base + "/lwe-lattice-horizon", wait_until="load")
-            page.wait_for_selector("#experimentDrawerBtn", timeout=30000)
+            ensure_drawer_toggle(page)
             page.wait_for_function("() => !!window.fractalsExperimentDrawer", timeout=15000)
             assert page.get_attribute("#experimentDrawerBtn", "aria-expanded") == "false"
             page.click("#experimentDrawerBtn")

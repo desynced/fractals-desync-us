@@ -28,6 +28,23 @@ import {
   verifyExp07Sample,
   verifyExp07Summary,
 } from "./entries/exp07_lwe.js";
+import {
+  EXP09_ID,
+  EXP09_IMPLEMENTATION_VERSION,
+  EXP09_PARAMETER_SCHEMA,
+  EXP09_SWEEP_SCHEMA,
+  EXP09_METRIC_SCHEMA,
+  EXP09_DEFAULT_BUDGET,
+  buildDefaultExp09Recipe,
+  executeExp09Sample,
+  summarizeExp09,
+  evaluateExp09Status,
+  validateExp09Params,
+  validateExp09Sweep,
+  estimateExp09Workload,
+  verifyExp09Sample,
+  verifyExp09Summary,
+} from "./entries/exp09_isogeny.js";
 
 export const EXPERIMENT_STATUSES = Object.freeze([
   "PASS",
@@ -485,6 +502,11 @@ function exp07ParamsValidator(params, path, report) {
   return validateParamsAgainstSchema(EXP07_PARAMETER_SCHEMA, params, path, report);
 }
 
+function exp09ParamsValidator(params, path, report) {
+  return validateParamsAgainstSchema(EXP09_PARAMETER_SCHEMA, params, path, report) +
+    validateExp09Params(params, path, report);
+}
+
 const IMPLEMENTED_RESEARCH_ENTRIES = Object.assign(Object.create(null), {
   [EXP07_ID]: Object.freeze({
     status: "IMPLEMENTED",
@@ -505,6 +527,26 @@ const IMPLEMENTED_RESEARCH_ENTRIES = Object.assign(Object.create(null), {
     evaluateStatus: evaluateExp07Status,
     verifySample: verifyExp07Sample,
     verifySummary: verifyExp07Summary,
+  }),
+  [EXP09_ID]: Object.freeze({
+    status: "IMPLEMENTED",
+    implemented: true,
+    allowedStatuses: SMOKE_ALLOWED_STATUSES,
+    implementationVersion: EXP09_IMPLEMENTATION_VERSION,
+    defaultBudget: EXP09_DEFAULT_BUDGET,
+    defaultRecipe: buildDefaultExp09Recipe,
+    estimateWorkload: estimateExp09Workload,
+    parameterSchema: EXP09_PARAMETER_SCHEMA,
+    paramsSchema: EXP09_PARAMETER_SCHEMA,
+    sweepSchema: EXP09_SWEEP_SCHEMA,
+    metricSchema: EXP09_METRIC_SCHEMA,
+    validateParams: exp09ParamsValidator,
+    validateSweep: validateExp09Sweep,
+    executeSample: executeExp09Sample,
+    summarize: summarizeExp09,
+    evaluateStatus: evaluateExp09Status,
+    verifySample: verifyExp09Sample,
+    verifySummary: verifyExp09Summary,
   }),
 });
 

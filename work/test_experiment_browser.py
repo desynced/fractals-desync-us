@@ -261,7 +261,7 @@ def run_all_viewer_presets(browser, base, tmpdir, build_meta, page_errors, conso
                 arg=slug, timeout=60000)
             opts = page.evaluate("""() => Array.from(document.querySelectorAll('#experimentPreset option')).map(o => o.value + '|' + o.textContent)""")
             assert len(opts) == 2 and opts[0].startswith("smoke|"), (slug, opts)
-            is_impl = exp_id == "EXP-07-001"
+            is_impl = exp_id in ("EXP-07-001", "EXP-09-001")
             expected_label = "IMPLEMENTED" if is_impl else "NOT_IMPLEMENTED"
             assert opts[1].startswith("research|") and exp_id in opts[1] and expected_label in opts[1], (slug, opts)
             page.evaluate("""() => {
@@ -277,15 +277,17 @@ def run_all_viewer_presets(browser, base, tmpdir, build_meta, page_errors, conso
             assert rep and "error" not in rep, (slug, rep)
             assert rep["experimentId"] == exp_id, (slug, rep["experimentId"], exp_id)
             if is_impl:
+                expected_n = 48 if exp_id == "EXP-07-001" else 36
                 assert rep["status"] == "PASS", (slug, rep["status"])
-                assert rep["completedSamples"] == 48 and len(rep["results"]) == 48, (slug, rep["completedSamples"])
+                assert rep["completedSamples"] == expected_n and len(rep["results"]) == expected_n, (slug, rep["completedSamples"])
                 assert page.evaluate("() => document.getElementById('experimentDrawer').getAttribute('data-status')") == "PASS", slug
                 d_json = page.evaluate("() => window.fractalsExperimentDrawer.getLastExport('json')")
                 d_csv = page.evaluate("() => window.fractalsExperimentDrawer.getLastExport('csv')")
                 d_tex = page.evaluate("() => window.fractalsExperimentDrawer.getLastExport('tex')")
                 assert json.loads(d_json)["resultHash"] == rep["resultHash"], (slug, "drawer json export hash mismatch")
-                assert "kappaF" in d_csv and "\r\n" in d_csv, (slug, "drawer csv export invalid")
-                assert "\\begin{tikzpicture}" in d_tex and "ylabel={kappaF}" in d_tex, (slug, "drawer tex export invalid")
+                expected_col = "kappaF" if exp_id == "EXP-07-001" else "lambdaStar"
+                assert expected_col in d_csv and "\r\n" in d_csv, (slug, "drawer csv export invalid")
+                assert "\\begin{tikzpicture}" in d_tex, (slug, "drawer tex export invalid")
             else:
                 assert rep["status"] == "NOT_IMPLEMENTED", (slug, rep["status"])
                 assert rep["completedSamples"] == 0 and rep["results"] == [], (slug, rep["completedSamples"])
@@ -356,7 +358,7 @@ def run(base_url):
             ids = [c["id"] for c in cards]
             assert ids == ["EXP-%02d-001" % i for i in range(1, 15)], ids
             for c in cards:
-                exp_status = "IMPLEMENTED" if c["id"] == "EXP-07-001" else "NOT_IMPLEMENTED"
+                exp_status = "IMPLEMENTED" if c["id"] in ("EXP-07-001", "EXP-09-001") else "NOT_IMPLEMENTED"
                 assert c["status"] == exp_status and c["badge"] == exp_status, c
                 assert c["href"] and c["href"].startswith("/"), c
                 assert "Scope" in c["text"] and "Backends" in c["text"] and "Budget" in c["text"], c
@@ -389,13 +391,33 @@ def run(base_url):
             assert json.loads(exp07_json)["resultHash"] == cli_exp07["resultHash"]
             assert "kappaF" in exp07_csv and "\r\n" in exp07_csv
             assert "\\begin{tikzpicture}" in exp07_tex and "ylabel={kappaF}" in exp07_tex
+            # Live EXP-09-001 card on /research: run, parity with CLI, JSON/CSV/LaTeX exports, isolated from EXP-07-001 & smoke
+            cli_exp09 = cli_default_report("EXP-09-001", tmpdir)
+            page.click('[data-exp-run="EXP-09-001"]')
+            page.wait_for_function("""() => document.querySelector('[data-live-experiment="EXP-09-001"]').getAttribute('data-run-status') === 'PASS'""", timeout=20000)
+            exp09_rep = page.evaluate("() => window.fractalsResearch.getExperimentReport('EXP-09-001')")
+            assert exp09_rep and exp09_rep["status"] == "PASS" and exp09_rep["completedSamples"] == 36, exp09_rep
+            assert exp09_rep["recipeHash"] == cli_exp09["recipeHash"], "EXP-09-001 /research recipeHash != CLI"
+            assert exp09_rep["resultHash"] == cli_exp09["resultHash"], "EXP-09-001 /research resultHash != CLI"
+            exp09_json = page.evaluate("() => window.fractalsResearch.getExperimentExport('EXP-09-001', 'json')")
+            exp09_csv = page.evaluate("() => window.fractalsResearch.getExperimentExport('EXP-09-001', 'csv')")
+            exp09_tex = page.evaluate("() => window.fractalsResearch.getExperimentExport('EXP-09-001', 'tex')")
+            assert json.loads(exp09_json)["resultHash"] == cli_exp09["resultHash"]
+            assert "lambdaStar" in exp09_csv and "\r\n" in exp09_csv
+            assert "\\begin{tikzpicture}" in exp09_tex
+            # Verify EXP-07-001 PASS report remained isolated after EXP-09-001 ran
+            exp07_still = page.evaluate("() => window.fractalsResearch.getExperimentReport('EXP-07-001')")
+            assert exp07_still and exp07_still["resultHash"] == cli_exp07["resultHash"], "EXP-07-001 report contaminated after EXP-09-001"
             exp07_cancel = page.evaluate("""async () => {
               const ac = new AbortController();
               ac.abort();
               return await window.fractalsResearch.runExperimentById('EXP-07-001', { signal: ac.signal });
             }""")
             assert exp07_cancel["status"] == "INCOMPLETE" and exp07_cancel["manifest"]["cancelled"] is True, exp07_cancel
-            print("    PASS /research: 1 IMPLEMENTED (EXP-07-001 PASS, 48 samples, hash==CLI, JSON/CSV/LaTeX, cancel) + 13 NOT_IMPLEMENTED + smoke PASS")
+            # Verify EXP-09-001 PASS report remained isolated after EXP-07-001 cancel
+            exp09_still = page.evaluate("() => window.fractalsResearch.getExperimentReport('EXP-09-001')")
+            assert exp09_still and exp09_still["resultHash"] == cli_exp09["resultHash"], "EXP-09-001 report contaminated after EXP-07-001 cancel"
+            print("    PASS /research: 2 IMPLEMENTED (EXP-07-001 & EXP-09-001 PASS, hash==CLI, JSON/CSV/LaTeX, isolated) + 12 NOT_IMPLEMENTED + smoke PASS")
 
             # 2. Viewer drawer + browser vs CLI hash parity
             print("2/6 Viewer [ experiment ] drawer + browser/CLI resultHash parity...")
@@ -408,7 +430,7 @@ def run(base_url):
             assert page.is_visible("#experimentDrawer")
             opts = page.evaluate("() => Array.from(document.querySelectorAll('#experimentPreset option')).map(o => o.value + '|' + o.textContent)")
             assert opts[0].startswith("smoke|EXP-00-SMOKE"), opts
-            assert len(opts) == 2 and "EXP-09-001" in opts[1] and "NOT_IMPLEMENTED" in opts[1], opts
+            assert len(opts) == 2 and "EXP-09-001" in opts[1] and "IMPLEMENTED" in opts[1] and "NOT_IMPLEMENTED" not in opts[1], opts
             before_workers = len(workers_created)
             page.click("#experimentRunBtn")
             wait_status_settled(page, "#experimentDrawer")
@@ -421,15 +443,16 @@ def run(base_url):
             assert st["workers"] == 1
             print("    PASS drawer EXP-00-SMOKE PASS, browser resultHash == CLI resultHash (" + cli_hash[:16] + "...)")
 
-            # Research preset reports honest NOT_IMPLEMENTED
+            # Research preset EXP-09-001 runs live and matches CLI bit-for-bit
             page.select_option("#experimentPreset", "research")
             page.click("#experimentRunBtn")
-            page.wait_for_function("() => document.getElementById('experimentDrawer').getAttribute('data-status') === 'NOT_IMPLEMENTED'", timeout=15000)
+            page.wait_for_function("() => document.getElementById('experimentDrawer').getAttribute('data-status') === 'PASS'", timeout=20000)
             rrep = page.evaluate("() => window.fractalsExperimentDrawer.getLastReport()")
-            assert rrep["experimentId"] == "EXP-09-001" and rrep["status"] == "NOT_IMPLEMENTED"
-            assert rrep["resultHash"] == cli_research["resultHash"], "research preset hash differs from CLI"
+            assert rrep["experimentId"] == "EXP-09-001" and rrep["status"] == "PASS" and rrep["completedSamples"] == 36
+            assert rrep["recipeHash"] == cli_research["recipeHash"], "EXP-09-001 drawer recipeHash differs from CLI"
+            assert rrep["resultHash"] == cli_research["resultHash"], "EXP-09-001 drawer resultHash differs from CLI"
             page.select_option("#experimentPreset", "smoke")
-            print("    PASS research preset EXP-09-001 reports NOT_IMPLEMENTED (hash matches CLI)")
+            print("    PASS research preset EXP-09-001 PASS (36 samples, browser recipeHash/resultHash == CLI)")
 
             # 4. JSON / CSV export
             print("3/6 JSON + CSV export...")
@@ -718,3 +741,5 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
+

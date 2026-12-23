@@ -385,8 +385,9 @@ function rehash(rep) {
 {
   const exp07 = getExperimentById("EXP-07-001");
   ok(exp07 && exp07.implemented === true && exp07.status === "IMPLEMENTED", "EXP-07-001 is IMPLEMENTED in registry");
-  const others = listResearchExperiments().filter((e) => e.id !== "EXP-07-001");
-  eq(others.length, 13, "13 other research entries remain");
+  const implementedIds = new Set(["EXP-07-001", "EXP-09-001"]);
+  const others = listResearchExperiments().filter((e) => !implementedIds.has(e.id));
+  eq(others.length, 12, "12 unimplemented research entries remain");
   for (const e of others) {
     eq(e.implemented, false, e.id + " remains not implemented");
     eq(e.status, "NOT_IMPLEMENTED", e.id + " remains NOT_IMPLEMENTED");
@@ -743,3 +744,5 @@ function rehash(rep) {
 }
 
 console.log("test_exp07_lwe: all " + checks + " checks passed");
+
+

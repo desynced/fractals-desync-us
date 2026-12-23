@@ -83,8 +83,22 @@ function loadBuildProvenance(runSignal) {
 function formatExpSummary(rep) {
   const s = rep && rep.summary;
   const pooled = s && s.pooledDescriptive;
-  const d = pooled && pooled.decoders;
-  if (!s || !d || !s.conditionNumber) return "";
+  if (!s || !pooled) return "";
+  if (s.invariants && Array.isArray(s.primes)) {
+    const cells = Array.isArray(s.stratified) ? s.stratified.length : 0;
+    const inv = s.invariants;
+    const minMargin = typeof inv.minRamanujanMargin === "number" ? inv.minRamanujanMargin.toFixed(4) : "-";
+    return "recipeHash " + (rep.recipeHash || "-").slice(0, 12) +
+      " | cells:" + cells +
+      " | primes:[" + s.primes.join(",") + "]" +
+      " | minRamanujanMargin:" + minMargin +
+      " | pooled descriptive autMixed:" + pooled.autWithinThresholdCount +
+      " unifMixed:" + pooled.unifWithinThresholdCount +
+      " empMixed:" + pooled.empWithinThresholdCount +
+      " | f64Disagree:" + pooled.f64WalkDisagreeCount;
+  }
+  const d = pooled.decoders;
+  if (!d || !s.conditionNumber) return "";
   const kMin = typeof s.conditionNumber.min === "number" ? s.conditionNumber.min.toFixed(1) : "-";
   const kMax = typeof s.conditionNumber.max === "number" ? s.conditionNumber.max.toFixed(1) : "-";
   const cells = Array.isArray(s.stratified) ? s.stratified.length : 0;

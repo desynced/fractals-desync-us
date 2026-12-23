@@ -333,7 +333,7 @@ EXP-05-001 05 apollonian-crystal-tunnel sphere-inversion-geometry NOT_IMPLEMENTE
 EXP-06-001 06 hyperbolic-modular-honeycomb modular-group-geometry NOT_IMPLEMENTED P4 ["cpu-f64","cpu-exact"]
 EXP-07-001 07 lwe-lattice-horizon lattice-decoding IMPLEMENTED P2 ["cpu-exact","cpu-f64"]
 EXP-08-001 08 delay-differential-silk-attractor delay-embedding-dynamics NOT_IMPLEMENTED P4 ["cpu-f64"]
-EXP-09-001 09 supersingular-isogeny-expander isogeny-graph NOT_IMPLEMENTED P3 ["cpu-exact","cpu-f64"]
+EXP-09-001 09 supersingular-isogeny-expander isogeny-graph IMPLEMENTED P3 ["cpu-exact","cpu-f64"]
 EXP-10-001 10 fricke-vogt-quasicrystal-cavity trace-map-surface NOT_IMPLEMENTED P2 ["cpu-f64","cpu-mpmath"]
 EXP-11-001 11 hqc-syndrome-decoding syndrome-decoding NOT_IMPLEMENTED P3 ["cpu-exact"]
 EXP-12-001 12 fri-polynomial-folding polynomial-folding NOT_IMPLEMENTED P2 ["cpu-exact"]
@@ -369,7 +369,7 @@ node cli/fractals-cli.mjs experiments describe EXP-09-001
     "maxReplicates": 1000,
     "maxWallMs": 120000
   },
-  "status": "NOT_IMPLEMENTED",
+  "status": "IMPLEMENTED",
   "isSmokeFixture": false,
   "extensions": {
     "plannedPacket": "P3"
@@ -380,8 +380,16 @@ node cli/fractals-cli.mjs experiments describe EXP-09-001
     "backend": "cpu-exact",
     "precision": "exact",
     "seed": 12345,
-    "replicates": 1,
-    "sweep": [],
+    "replicates": 4,
+    "sweep": [
+      { "name": "prime", "values": [47, 83, 131] },
+      { "name": "walkSteps", "values": [2, 4, 8] }
+    ],
+    "parameters": {
+      "startMode": "uniform",
+      "tvThreshold": 0.15,
+      "empiricalWalks": 64
+    },
     "budget": {
       "maxSweepPoints": 10000,
       "maxSamples": 1000000,
@@ -550,3 +558,4 @@ Mounted by `site/fractals/viewer-tools.js` in every viewer, next to `[ compare ]
 - Zero telemetry: no experiment data leaves the device. Exports are local Blob downloads.
 - Non-blocking: browser runs execute in a Web Worker. If Worker construction fails, the inline fallback yields between time-bounded slices, so cancellation stays responsive.
 - Offline: `site/sw.js` precaches `/research`, `/research.html`, `research.js`, `research.css`, and all nine experiment modules for the zero-telemetry offline classroom mode.
+

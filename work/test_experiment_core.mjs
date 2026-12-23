@@ -44,7 +44,7 @@ RESEARCH_EXPERIMENTS.forEach((e, i) => {
   eq(e.slug, entry.slug, "slug matches directory " + n);
   eq(e.title, entry.title, "title matches directory " + n);
   eq(e.entryUrl, "/" + entry.slug, "entryUrl " + n);
-  eq(e.status, n === "07" ? "IMPLEMENTED" : "NOT_IMPLEMENTED", "research status " + n);
+  eq(e.status, (n === "07" || n === "09") ? "IMPLEMENTED" : "NOT_IMPLEMENTED", "research status " + n);
   ok(typeof e.scopeTag === "string" && e.scopeTag.length > 0, "scopeTag " + n);
   ok(Array.isArray(e.backends) && e.backends.length > 0, "backends " + n);
   for (const b of e.backends) ok(SUPPORTED_BACKENDS.includes(b), "backend known " + b);
@@ -1157,3 +1157,4 @@ console.log("H5 B10 provenance incompleteReason & trust: ok");
 console.log("H5 reverse-mutation core checks: ok");
 
 console.log("test_experiment_core: all " + checks + " checks passed");
+

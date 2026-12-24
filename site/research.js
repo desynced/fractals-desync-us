@@ -372,7 +372,7 @@ function renderResearchGrid() {
   }
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
-    const card = el("article", { className: "research-exp", "data-experiment-id": e.id, "data-status": e.status });
+    const card = el("article", { id: e.id, className: "research-exp", "data-experiment-id": e.id, "data-status": e.status });
     const top = el("div", { className: "research-exp-top" });
     top.appendChild(el("span", { className: "research-exp-id" }, e.id));
     top.appendChild(el("span", {
@@ -629,7 +629,6 @@ function mountPortal() {
             experimentMeta: expMeta,
             archived,
             buildMeta: cachedBuildMeta,
-            executionMode: "worker",
           });
           downloadText(serializeVerificationReceipt(receipt), receipt.receiptId + "-" + rcId + "-receipt.json", "application/json");
         }

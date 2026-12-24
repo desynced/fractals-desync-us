@@ -91,10 +91,16 @@ export function buildVerificationReceipt(opts) {
         ? Math.round(report.elapsedMs * 10) / 10
         : 0;
 
-  const envRuntime =
+  const rawExecMode =
     (opts && opts.executionMode) ||
     (report.manifest && report.manifest.executionMode) ||
-    "worker";
+    (typeof Worker !== "undefined" ? "worker" : "main-thread");
+  const envRuntime =
+    rawExecMode === "inline" || rawExecMode === "main-thread"
+      ? "main-thread"
+      : rawExecMode === "cli"
+        ? "cli"
+        : "worker";
 
   const bm = (opts && opts.buildMeta) || {};
   const receipt = {

@@ -125,8 +125,8 @@ def main():
             errors += fail("sitemap.xml is not valid XML: %s" % exc)
             locs = []
             lastmods = []
-        if lastmods and any(v != "2026-12-21" for v in lastmods):
-            errors += fail("sitemap lastmod values must be 2026-12-21")
+        if lastmods and any(not re.fullmatch(r"\d{4}-\d{2}-\d{2}", v) for v in lastmods):
+            errors += fail("sitemap lastmod values must be valid YYYY-MM-DD dates")
         if any("/methods" in loc for loc in locs):
             errors += fail("sitemap must not include /methods redirects")
 

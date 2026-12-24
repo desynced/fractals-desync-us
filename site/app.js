@@ -73,6 +73,7 @@ function applyIndexTheme(mode, { writeQuery = true } = {}) {
     const on = btn.getAttribute("data-index-theme") === next;
     btn.setAttribute("aria-pressed", on ? "true" : "false");
   });
+  preserveIndexThemeOnLinks(next);
   if (writeQuery) {
     try {
       const url = new URL(location.href);
@@ -82,6 +83,41 @@ function applyIndexTheme(mode, { writeQuery = true } = {}) {
     } catch (_) {}
   }
   return next;
+}
+
+const INDEX_THEME_LINK_PATHS = {
+  "/": 1,
+  "/index.html": 1,
+  "/findings": 1,
+  "/findings.html": 1,
+  "/research": 1,
+  "/research.html": 1,
+  "/teach": 1,
+  "/teach.html": 1,
+  "/labs": 1,
+  "/labs.html": 1,
+  "/verify": 1,
+  "/verify.html": 1,
+  "/benchmarks": 1,
+  "/benchmarks.html": 1,
+};
+
+function preserveIndexThemeOnLinks(mode) {
+  const links = document.querySelectorAll("a[href]");
+  for (let i = 0; i < links.length; i++) {
+    const a = links[i];
+    const href = a.getAttribute("href") || "";
+    if (!href || href.charAt(0) === "#" || href.indexOf("://") >= 0) continue;
+    try {
+      const url = new URL(href, location.origin);
+      if (url.origin !== location.origin) continue;
+      const path = url.pathname.replace(/\/+$/, "") || "/";
+      if (!INDEX_THEME_LINK_PATHS[path] && !INDEX_THEME_LINK_PATHS[path + ".html"]) continue;
+      if (mode === "light") url.searchParams.set("theme", "light");
+      else url.searchParams.delete("theme");
+      a.setAttribute("href", url.pathname + url.search + url.hash);
+    } catch (_) {}
+  }
 }
 
 function bindIndexTheme() {
@@ -844,8 +880,8 @@ applyEmbedMode();
 registerServiceWorker();
 activeTrack = trackFromURL();
 activeView = viewFromURL();
-bindIndexTheme();
 renderFindingsStrip();
+bindIndexTheme();
 bindFilters();
 bindViews();
 bindCite();

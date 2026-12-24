@@ -167,11 +167,19 @@ export function toInvenioRecord(artifact, options = {}) {
       null,
   };
 
+  const descParts = [];
+  for (const field of [artifact.summary, artifact.description, artifact.claim, artifact.statement]) {
+    if (typeof field === "string") {
+      const trimmed = field.trim();
+      if (trimmed.length > 0 && descParts.indexOf(trimmed) === -1) {
+        descParts.push(trimmed);
+      }
+    }
+  }
   const descriptionText =
-    artifact.summary ||
-    artifact.description ||
-    artifact.claim ||
-    (artifact.title + " (" + artifact.id + ") in fractals.desync.us.");
+    descParts.length > 0
+      ? descParts.join(" ")
+      : (artifact.title + " (" + artifact.id + ") in fractals.desync.us.");
 
   return {
     schema: "https://zenodo.org/schemas/records/record-v1.0.0.json",

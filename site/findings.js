@@ -269,7 +269,6 @@ async function runFindingReproduction(findingId) {
       archived: baseline,
       buildMeta,
       elapsedMs,
-      executionMode: "worker",
     });
     receiptsByFinding.set(findingId, receipt);
     if (prog) prog.value = 1;

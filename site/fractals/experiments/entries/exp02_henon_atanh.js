@@ -47,7 +47,7 @@ export const EXP02_METRIC_SCHEMA = Object.freeze({
   initialBranchCutStraddle: Object.freeze({ type: "boolean" }),
   branchJumpMagnitude: Object.freeze({ type: "number", nullable: true }),
   finiteOrbitSeparation: Object.freeze({ type: "number", nullable: true }),
-  escapeClassificationDisagrees: Object.freeze({ type: "boolean" }),
+  escapeClassificationDisagrees: Object.freeze({ type: "boolean", nullable: true }),
   precisionDisagrees: Object.freeze({ type: "boolean" }),
   refPlusStatus: Object.freeze({ type: "string" }),
   refMinusStatus: Object.freeze({ type: "string" }),
@@ -564,10 +564,10 @@ export function compareOrbitAgainstRef(refOrb, fltOrb, driftTol) {
     throw new RangeError("TRACE_MALFORMED: refOrb.maxIter (" + refOrb.maxIter + ") != fltOrb.maxIter (" + fltOrb.maxIter + ")");
   }
   if (refOrb.status !== "OK") {
-    return { drift: null, executionStatus: refOrb.status, disagrees: true, escapeClassificationDisagrees: true };
+    return { drift: null, executionStatus: refOrb.status, disagrees: true, escapeClassificationDisagrees: null };
   }
   if (fltOrb.status !== "OK") {
-    return { drift: null, executionStatus: fltOrb.status, disagrees: true, escapeClassificationDisagrees: true };
+    return { drift: null, executionStatus: fltOrb.status, disagrees: true, escapeClassificationDisagrees: null };
   }
   const n = refOrb.trace.length < fltOrb.trace.length ? refOrb.trace.length : fltOrb.trace.length;
   let maxDist = 0;
@@ -578,11 +578,11 @@ export function compareOrbitAgainstRef(refOrb, fltOrb, driftTol) {
     const dy = fltOrb.trace[i][1] - refOrb.trace[i][1];
     const sq = dx * dx + dy * dy;
     if (!Number.isFinite(sq)) {
-      return { drift: null, executionStatus: "NONFINITE_VALUE", disagrees: true, escapeClassificationDisagrees: true };
+      return { drift: null, executionStatus: "NONFINITE_VALUE", disagrees: true, escapeClassificationDisagrees: null };
     }
     const d = Math.sqrt(sq);
     if (!Number.isFinite(d)) {
-      return { drift: null, executionStatus: "NONFINITE_VALUE", disagrees: true, escapeClassificationDisagrees: true };
+      return { drift: null, executionStatus: "NONFINITE_VALUE", disagrees: true, escapeClassificationDisagrees: null };
     }
     if (d > maxDist) maxDist = d;
   }
@@ -719,7 +719,10 @@ export function executeExp02Sample(ctx) {
     ? (atPlus.ok && atMinus.ok && imJumpFp > (FP_PI * 8n) / 10n)
     : (atPlus.ok && atMinus.ok && imJumpFp < FP_ONE / 10n);
 
-  const initialBranchCutStraddle = regime === "branch-cut" && atPlus.ok && atMinus.ok && imJumpFp > (FP_PI * 8n) / 10n;
+  // B38 finish: Compute initialBranchCutStraddle purely from input coordinates/geometry
+  // (|Re(z)| >= 1 with Im+ and Im- on opposite sides of the real axis), independent of numerical atanh evaluation.
+  const initialBranchCutStraddle = bigAbs(x0ReFp) >= FP_ONE
+    && ((x0ImPlusFp > 0n && x0ImMinusFp < 0n) || (x0ImPlusFp < 0n && x0ImMinusFp > 0n));
   const rawJumpMag = (atPlus.ok && atMinus.ok) ? fpToFloat64(imJumpFp) : Number.NaN;
   const branchJumpMagnitude = Number.isFinite(rawJumpMag) ? rawJumpMag : null;
 
@@ -740,7 +743,10 @@ export function executeExp02Sample(ctx) {
     if (!Number.isFinite(d)) { finiteOrbitSeparation = null; break; }
     if (d > finiteOrbitSeparation) finiteOrbitSeparation = d;
   }
-  const escapeClassificationDisagrees = (refPlus.escaped !== refMinus.escaped) || (refPlus.status !== refMinus.status);
+  // B38 finish: Execution failure (ATANH_EVAL_FAILURE / NONFINITE_VALUE) yields null (unresolved), never true.
+  const escapeClassificationDisagrees = (refPlus.status !== "OK" || refMinus.status !== "OK")
+    ? null
+    : (refPlus.escaped !== refMinus.escaped);
 
   const x0ReF64 = baseReNum / 100;
   const x0ImPlusF64 = baseImNum / 100 + epsF64;
@@ -799,9 +805,15 @@ export function executeExp02Sample(ctx) {
 
 /* ---------- Summary & status ---------- */
 
-function rateWilsonBlock(rows, field) {
+export function rateWilsonBlock(rows, field) {
   let count = 0;
-  for (let i = 0; i < rows.length; i++) if (rows[i][field]) count++;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row || !Object.hasOwn(row, field) || typeof row[field] !== "boolean") {
+      throw new TypeError("Invalid Bernoulli metric: " + field);
+    }
+    if (row[field]) count++;
+  }
   const n = rows.length;
   const w = wilsonInterval(count, n);
   return { count, rate: n > 0 ? count / n : 0, wilson95: { low: w.low, high: w.high } };
@@ -851,6 +863,7 @@ export function summarizeExp02(samples, _recipe) {
   let allRefBranchJumpsConfirmed = true;
   let initialBranchCutStraddleCount = 0;
   let escapeClassificationDisagreesCount = 0;
+  let escapeClassificationUnresolvedCount = 0;
   let precisionDisagreesCount = 0;
   let f64DisagreeCount = 0;
   let f64ExecutionFailureCount = 0;
@@ -863,7 +876,8 @@ export function summarizeExp02(samples, _recipe) {
     epsSet.add(s.epsExp);
     if (!s.refBranchJumpConfirmed) allRefBranchJumpsConfirmed = false;
     if (s.initialBranchCutStraddle) initialBranchCutStraddleCount++;
-    if (s.escapeClassificationDisagrees) escapeClassificationDisagreesCount++;
+    if (s.escapeClassificationDisagrees === null) escapeClassificationUnresolvedCount++;
+    else if (s.escapeClassificationDisagrees) escapeClassificationDisagreesCount++;
     if (s.precisionDisagrees) precisionDisagreesCount++;
     if (s.f64Disagrees) f64DisagreeCount++;
     if (s.f64ExecutionStatus !== "OK") f64ExecutionFailureCount++;
@@ -883,26 +897,38 @@ export function summarizeExp02(samples, _recipe) {
     a.regime !== b.regime ? (a.regime < b.regime ? -1 : 1) : a.epsExp - b.epsExp
   );
 
-  const stratified = ordered.map((g) => ({
-    key: g.key,
-    regime: g.regime,
-    epsExp: g.epsExp,
-    n: g.rows.length,
-    initialBranchCutStraddle: rateWilsonBlock(g.rows, "initialBranchCutStraddle"),
-    escapeClassificationDisagrees: rateWilsonBlock(g.rows, "escapeClassificationDisagrees"),
-    precisionDisagrees: rateWilsonBlock(g.rows, "precisionDisagrees"),
-    f64Disagrees: rateWilsonBlock(g.rows, "f64Disagrees"),
-    f32Disagrees: rateWilsonBlock(g.rows, "f32Disagrees"),
-    branchJumpMagnitude: finiteDistBlock(g.rows.map((r) => r.branchJumpMagnitude)),
-    finiteOrbitSeparation: finiteDistBlock(g.rows.map((r) => r.finiteOrbitSeparation)),
-    f64OrbitDrift: finiteDistBlock(g.rows.map((r) => r.f64OrbitDrift)),
-    f32OrbitDrift: finiteDistBlock(g.rows.map((r) => r.f32OrbitDrift)),
-    pairedDiscordance: {
-      f64VsF32: pairedDiscordanceBlock(g.rows, "f64Disagrees", "f32Disagrees"),
-      branchStraddleVsPrecision: pairedDiscordanceBlock(g.rows, "initialBranchCutStraddle", "precisionDisagrees"),
-      escapeDisagreeVsPrecision: pairedDiscordanceBlock(g.rows, "escapeClassificationDisagrees", "precisionDisagrees"),
-    },
-  }));
+  const stratified = ordered.map((g) => {
+    const resolvedEscRows = g.rows.filter((r) => r.escapeClassificationDisagrees !== null);
+    const unresolvedEscCount = g.rows.length - resolvedEscRows.length;
+    return {
+      key: g.key,
+      regime: g.regime,
+      epsExp: g.epsExp,
+      n: g.rows.length,
+      initialBranchCutStraddle: rateWilsonBlock(g.rows, "initialBranchCutStraddle"),
+      escapeClassificationDisagrees: {
+        ...rateWilsonBlock(resolvedEscRows, "escapeClassificationDisagrees"),
+        resolvedCount: resolvedEscRows.length,
+        unresolvedCount: unresolvedEscCount,
+      },
+      precisionDisagrees: rateWilsonBlock(g.rows, "precisionDisagrees"),
+      f64Disagrees: rateWilsonBlock(g.rows, "f64Disagrees"),
+      f32Disagrees: rateWilsonBlock(g.rows, "f32Disagrees"),
+      branchJumpMagnitude: finiteDistBlock(g.rows.map((r) => r.branchJumpMagnitude)),
+      finiteOrbitSeparation: finiteDistBlock(g.rows.map((r) => r.finiteOrbitSeparation)),
+      f64OrbitDrift: finiteDistBlock(g.rows.map((r) => r.f64OrbitDrift)),
+      f32OrbitDrift: finiteDistBlock(g.rows.map((r) => r.f32OrbitDrift)),
+      pairedDiscordance: {
+        f64VsF32: pairedDiscordanceBlock(g.rows, "f64Disagrees", "f32Disagrees"),
+        branchStraddleVsPrecision: pairedDiscordanceBlock(g.rows, "initialBranchCutStraddle", "precisionDisagrees"),
+        escapeDisagreeVsPrecision: {
+          ...pairedDiscordanceBlock(resolvedEscRows, "escapeClassificationDisagrees", "precisionDisagrees"),
+          resolvedCount: resolvedEscRows.length,
+          unresolvedCount: unresolvedEscCount,
+        },
+      },
+    };
+  });
 
   return {
     count: samples.length,
@@ -914,6 +940,7 @@ export function summarizeExp02(samples, _recipe) {
       note: "Descriptive pooled counts across heterogeneous (regime, epsExp) cells; use stratified[].* wilson95 for per-cell inference.",
       initialBranchCutStraddleCount,
       escapeClassificationDisagreesCount,
+      escapeClassificationUnresolvedCount,
       precisionDisagreesCount,
       f64DisagreeCount,
       f64ExecutionFailureCount,

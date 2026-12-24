@@ -310,7 +310,8 @@ def main():
             key = (wl, rc)
             strat_buckets.setdefault(key, []).append(py_row)
 
-        # Verify stratified Wilson 95% CIs and paired discordance
+        # Verify stratified Wilson 95% CIs, rates, paired discordance, and pooledDescriptive (B42)
+        all_rows = [r for rows in strat_buckets.values() for r in rows]
         check(len(rep_obj["summary"]["stratified"]) == len(strat_buckets), "stratified cell count matches")
         for cell in rep_obj["summary"]["stratified"]:
             rows = strat_buckets[(cell["wordLength"], cell["relatorCount"])]
@@ -319,6 +320,7 @@ def main():
                 k = sum(1 for r in rows if r[field])
                 lo, hi = wilson95(k, len(rows))
                 check(cell[field]["count"] == k, f"{field} count")
+                cmp_prob_or_val(k / len(rows), cell[field]["rate"], 1e-12, f"{field}.rate")
                 cmp_prob_or_val(lo, cell[field]["wilson95"]["low"], 1e-12, f"{field}.low")
                 cmp_prob_or_val(hi, cell[field]["wilson95"]["high"], 1e-12, f"{field}.high")
             n00 = sum(1 for r in rows if (not r["f64Disagrees"]) and (not r["f32Disagrees"]))
@@ -327,6 +329,12 @@ def main():
             n11 = sum(1 for r in rows if r["f64Disagrees"] and r["f32Disagrees"])
             pd = cell["pairedDiscordance"]["f64VsF32"]
             check((pd["n00"], pd["n01"], pd["n10"], pd["n11"]) == (n00, n01, n10, n11), "paired discordance exact")
+            cmp_prob_or_val((n10 - n01) / len(rows), pd["pairedRateDiff"], 1e-12, "pairedRateDiff")
+        pooled = rep_obj["summary"]["pooledDescriptive"]
+        check(pooled["f64DisagreeCount"] == sum(1 for r in all_rows if r["f64Disagrees"]), "pooled f64DisagreeCount")
+        check(pooled["f32DisagreeCount"] == sum(1 for r in all_rows if r["f32Disagrees"]), "pooled f32DisagreeCount")
+        check(pooled["f64ExecutionFailureCount"] == sum(1 for s in rep_obj["results"] if s["f64ExecutionStatus"] != "OK"), "pooled f64ExecutionFailureCount")
+        check(pooled["f32ExecutionFailureCount"] == sum(1 for s in rep_obj["results"] if s["f32ExecutionStatus"] != "OK"), "pooled f32ExecutionFailureCount")
 
     verify_scientific(rep)
 
@@ -338,6 +346,12 @@ def main():
         k = sum(1 for r in crows if r["f64Disagrees"])
         lo, hi = wilson95(k, len(crows))
         cell["f64Disagrees"] = {"count": k, "rate": k / len(crows), "wilson95": {"low": lo, "high": hi}}
+        n00 = sum(1 for r in crows if (not r["f64Disagrees"]) and (not r["f32Disagrees"]))
+        n01 = sum(1 for r in crows if (not r["f64Disagrees"]) and r["f32Disagrees"])
+        n10 = sum(1 for r in crows if r["f64Disagrees"] and (not r["f32Disagrees"]))
+        n11 = sum(1 for r in crows if r["f64Disagrees"] and r["f32Disagrees"])
+        cell["pairedDiscordance"]["f64VsF32"] = {"n00": n00, "n01": n01, "n10": n10, "n11": n11, "pairedRateDiff": (n10 - n01) / len(crows)}
+    forged["summary"]["pooledDescriptive"]["f64DisagreeCount"] = sum(1 for r in forged["results"] if r["f64Disagrees"])
     forged_rejected = False
     try:
         verify_scientific(forged)

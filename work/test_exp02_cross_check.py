@@ -226,7 +226,8 @@ def main():
             )
             f32_dis = (st32_p != "OK" or st32_m != "OK" or esc32_p != esc_p or esc32_m != esc_m or drift32 > drift_tol)
 
-            init_straddle = (regime == "branch-cut" and at_jump > 0.8 * math.pi)
+            # B38 finish: pure input-coordinate geometry for initialBranchCutStraddle
+            init_straddle = (abs(base_re) >= 1.0 and ((z_plus.imag > 0.0 and z_minus.imag < 0.0) or (z_plus.imag < 0.0 and z_minus.imag > 0.0)))
             esc_dis = (esc_p != esc_m)
             prec_dis = (f64_dis or f32_dis)
 
@@ -245,23 +246,41 @@ def main():
             }
             strat_buckets.setdefault((regime, eps_exp), []).append(py_row)
 
+        all_rows = [r for rows in strat_buckets.values() for r in rows]
         check(len(rep_obj["summary"]["stratified"]) == len(strat_buckets), "stratified cell count")
         for cell in rep_obj["summary"]["stratified"]:
             rows = strat_buckets[(cell["regime"], cell["epsExp"])]
             check(cell["n"] == len(rows), "cell n matches")
             for field in ("initialBranchCutStraddle", "escapeClassificationDisagrees", "precisionDisagrees", "f64Disagrees", "f32Disagrees"):
-                k = sum(1 for r in rows if r[field])
-                lo, hi = wilson95(k, len(rows))
+                eval_rows = [r for r in rows if r[field] is not None] if field == "escapeClassificationDisagrees" else rows
+                k = sum(1 for r in eval_rows if r[field])
+                lo, hi = wilson95(k, len(eval_rows))
                 check(cell[field]["count"] == k, f"{field} count")
+                cmp_val(k / len(eval_rows) if eval_rows else 0.0, cell[field]["rate"], rtol=1e-12, atol=1e-15, label=f"{field}.rate")
                 cmp_val(lo, cell[field]["wilson95"]["low"], rtol=1e-12, atol=1e-15, label=f"{field}.low")
                 cmp_val(hi, cell[field]["wilson95"]["high"], rtol=1e-12, atol=1e-15, label=f"{field}.high")
+                if field == "escapeClassificationDisagrees":
+                    check(cell[field]["resolvedCount"] == len(eval_rows), "escape resolvedCount")
+                    check(cell[field]["unresolvedCount"] == len(rows) - len(eval_rows), "escape unresolvedCount")
             for pname, ka, kb in (
                 ("f64VsF32", "f64Disagrees", "f32Disagrees"),
                 ("branchStraddleVsPrecision", "initialBranchCutStraddle", "precisionDisagrees"),
                 ("escapeDisagreeVsPrecision", "escapeClassificationDisagrees", "precisionDisagrees"),
             ):
+                eval_rows = [r for r in rows if r[ka] is not None and r[kb] is not None]
                 pd = cell["pairedDiscordance"][pname]
-                check((pd["n00"], pd["n01"], pd["n10"], pd["n11"]) == paired_counts(rows, ka, kb), f"paired {pname}")
+                n00, n01, n10, n11 = paired_counts(eval_rows, ka, kb)
+                check((pd["n00"], pd["n01"], pd["n10"], pd["n11"]) == (n00, n01, n10, n11), f"paired {pname}")
+                cmp_val((n10 - n01) / len(eval_rows) if eval_rows else 0.0, pd["pairedRateDiff"], rtol=1e-12, atol=1e-15, label=f"paired {pname} diff")
+        pooled = rep_obj["summary"]["pooledDescriptive"]
+        check(pooled["initialBranchCutStraddleCount"] == sum(1 for r in all_rows if r["initialBranchCutStraddle"]), "pooled straddle")
+        check(pooled["escapeClassificationDisagreesCount"] == sum(1 for r in all_rows if r["escapeClassificationDisagrees"] is True), "pooled esc dis")
+        check(pooled["escapeClassificationUnresolvedCount"] == sum(1 for r in all_rows if r["escapeClassificationDisagrees"] is None), "pooled esc unres")
+        check(pooled["precisionDisagreesCount"] == sum(1 for r in all_rows if r["precisionDisagrees"]), "pooled prec dis")
+        check(pooled["f64DisagreeCount"] == sum(1 for r in all_rows if r["f64Disagrees"]), "pooled f64 dis")
+        check(pooled["f32DisagreeCount"] == sum(1 for r in all_rows if r["f32Disagrees"]), "pooled f32 dis")
+        check(pooled["f64ExecutionFailureCount"] == sum(1 for s in rep_obj["results"] if s["f64ExecutionStatus"] != "OK"), "pooled f64 exec fail")
+        check(pooled["f32ExecutionFailureCount"] == sum(1 for s in rep_obj["results"] if s["f32ExecutionStatus"] != "OK"), "pooled f32 exec fail")
 
     verify_scientific(rep)
 
@@ -275,6 +294,20 @@ def main():
             k = sum(1 for r in crows if r[field])
             lo, hi = wilson95(k, len(crows))
             cell[field] = {"count": k, "rate": k / len(crows), "wilson95": {"low": lo, "high": hi}}
+        for pname, ka, kb in (
+            ("f64VsF32", "f64Disagrees", "f32Disagrees"),
+            ("branchStraddleVsPrecision", "initialBranchCutStraddle", "precisionDisagrees"),
+            ("escapeDisagreeVsPrecision", "escapeClassificationDisagrees", "precisionDisagrees"),
+        ):
+            erows = [r for r in crows if r[ka] is not None and r[kb] is not None]
+            n00, n01, n10, n11 = paired_counts(erows, ka, kb)
+            blk = {"n00": n00, "n01": n01, "n10": n10, "n11": n11, "pairedRateDiff": (n10 - n01) / len(erows) if erows else 0.0}
+            if pname == "escapeDisagreeVsPrecision":
+                blk["resolvedCount"] = len(erows)
+                blk["unresolvedCount"] = len(crows) - len(erows)
+            cell["pairedDiscordance"][pname] = blk
+    forged["summary"]["pooledDescriptive"]["f32DisagreeCount"] = sum(1 for r in forged["results"] if r["f32Disagrees"])
+    forged["summary"]["pooledDescriptive"]["precisionDisagreesCount"] = sum(1 for r in forged["results"] if r["precisionDisagrees"])
     forged_rejected = False
     try:
         verify_scientific(forged)

@@ -92,7 +92,7 @@ ok(!Object.hasOwn(report.summary.pooledDescriptive, "wilson95"), "no pooled wils
 for (const s of report.results) {
   ok(!Object.hasOwn(s, "anisotropyRatio"), "B39: anisotropyRatio renamed to columnStretchRatio");
   ok(s.columnStretchRatio === null || (typeof s.columnStretchRatio === "number" && Number.isFinite(s.columnStretchRatio)), "B39: columnStretchRatio finite or null");
-  ok(typeof s.sigmaMax === "number" && typeof s.sigmaMin === "number" && s.sigmaMax >= s.sigmaMin, "B39: true singular values ordered");
+  ok(typeof s.sigmaMax === "number" && (s.sigmaMin === null ? s.singularConditionNumber === null : (typeof s.sigmaMin === "number" && s.sigmaMax >= s.sigmaMin)), "B39/B46: true singular values ordered or SIGMA_MIN_UNRESOLVED");
   ok(EXP04_RAY_STATUS_CODES.includes(s.refRayStatus), "B37: valid refRayStatus");
   ok(EXP04_RAY_STATUS_CODES.includes(s.jacMarchRayStatus), "B37: valid jacMarchRayStatus");
   ok(EXP04_RAY_STATUS_CODES.includes(s.scalarMarchRayStatus), "B37: valid scalarMarchRayStatus");
@@ -142,9 +142,10 @@ eq(report.resultHash, report2.resultHash, "deterministic resultHash");
   ok(Math.abs(svDiag.conditionNumber - 5) < 1e-12, "B39: diagonal condition number 5");
 
   const svRank2 = singularValues4x4([[0, -2, 0, 0], [2, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
-  eq(svRank2.status, "OK", "B39: rank-2 SVD OK");
-  ok(Math.abs(svRank2.sigmaMax - 2) < 1e-12 && Math.abs(svRank2.sigmaMin) < 1e-12, "B39: rank-2 singular values [2,2,0,0]");
-  eq(svRank2.conditionNumber, null, "B39: rank-deficient conditionNumber is null");
+  eq(svRank2.status, "SIGMA_MIN_UNRESOLVED", "B39/B46: rank-2 Gram SVD classified as SIGMA_MIN_UNRESOLVED");
+  ok(Math.abs(svRank2.sigmaMax - 2) < 1e-12 && Math.abs(svRank2.singularValues[3]) < 1e-12, "B39/B46: rank-2 singular values [2,2,0,0]");
+  eq(svRank2.sigmaMin, null, "B46: unresolved sigmaMin is null");
+  eq(svRank2.conditionNumber, null, "B39/B46: unresolved conditionNumber is null");
 
   const svNan = singularValues4x4([[1, 0, 0, 0], [0, Number.NaN, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]);
   eq(svNan.status, "NONFINITE_VALUE", "B39: NaN matrix entry rejected with NONFINITE_VALUE");
@@ -218,6 +219,36 @@ try {
   ok(csvText.includes("columnStretchRatio") && csvText.includes("sigmaMax") && csvText.includes("refRayStatus") && csvText.includes("\r\n"), "CSV export valid RFC 4180");
   const texText = fs.readFileSync(outTex, "utf8");
   ok(texText.includes("\\begin{tikzpicture}"), "LaTeX export valid");
+
+  // B46: Full-rank nearly singular matrix [[1,1,0,0],[0,1e-9,0,0],[0,0,1,0],[0,0,0,1]]
+  // True sigma_min ~= 7.0710678e-10 falls below Gram-matrix J^T J Float64 resolution floor (~16*eps*sigma_max^2).
+  // Must be classified as SIGMA_MIN_UNRESOLVED (conditionNumber: null), NOT falsely declared rank-deficient or OK.
+  {
+    const nearlySingular = [
+      [1, 1, 0, 0],
+      [0, 1e-9, 0, 0],
+      [0, 0, 1, 0],
+      [0, 0, 0, 1],
+    ];
+    const svdNS = singularValues4x4(nearlySingular);
+    eq(svdNS.status, "SIGMA_MIN_UNRESOLVED", "B46: nearly singular 4x4 matrix classified as SIGMA_MIN_UNRESOLVED");
+    ok(Math.abs(svdNS.sigmaMax - Math.SQRT2) < 1e-12, "B46: sigmaMax accurately resolved (~sqrt(2))");
+    eq(svdNS.sigmaMin, null, "B46: unresolved sigmaMin is null");
+    eq(svdNS.conditionNumber, null, "B46: unresolved conditionNumber is null (not reported as reliable)");
+    ok(svdNS.maxOffDiagResidual !== null && svdNS.maxOffDiagResidual <= 1e-12 * 2.0, "B46: Jacobi residual checked");
+    ok(svdNS.gramResolutionFloor > 0, "B46: gramResolutionFloor reported");
+
+    // Well-conditioned full-rank matrix remains OK with accurate condition number
+    const wellCond = [
+      [3, 0, 0, 0],
+      [0, 2, 0, 0],
+      [0, 0, 1, 0],
+      [0, 0, 0, 0.5],
+    ];
+    const svdWC = singularValues4x4(wellCond);
+    eq(svdWC.status, "OK", "B46: well-conditioned diagonal matrix stays OK");
+    ok(Math.abs(svdWC.conditionNumber - 6.0) < 1e-12, "B46: well-conditioned conditionNumber == 6.0");
+  }
 
   const pyOut = execFileSync("python3", [path.join(ROOT, "work", "test_exp04_cross_check.py")], { encoding: "utf8" });
   ok(pyOut.includes("PASS test_exp04_cross_check.py"), "Python cross-check passed: " + pyOut.trim());

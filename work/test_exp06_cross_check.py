@@ -280,6 +280,7 @@ def main():
                 "f32Diverged": div32,
             })
 
+        all_rows = [r for rows in strat.values() for r in rows]
         for cell in rep_obj["summary"]["stratified"]:
             rows = strat[(cell["region"], cell["wordLen"])]
             check(len(rows) == cell["n"], "stratified n")
@@ -287,10 +288,27 @@ def main():
                 k = sum(1 for r in rows if r[field])
                 lo, hi = wilson95(k, len(rows))
                 check(cell[field]["count"] == k, f"{field} count")
+                cmp_val(cell[field]["rate"], k / len(rows), rtol=1e-12, atol=1e-12, label=f"{field}.rate")
                 cmp_val(cell[field]["wilson95"]["low"], lo, rtol=1e-12, atol=1e-12, label=f"{field}.low")
                 cmp_val(cell[field]["wilson95"]["high"], hi, rtol=1e-12, atol=1e-12, label=f"{field}.high")
             pd = cell["pairedF32vsF64Misclass"]
-            check((pd["n00"], pd["n01"], pd["n10"], pd["n11"]) == paired_counts(rows, "f32DomainMisclassified", "f64DomainMisclassified"), "pairedF32vsF64Misclass")
+            n00, n01, n10, n11 = paired_counts(rows, "f32DomainMisclassified", "f64DomainMisclassified")
+            check((pd["n00"], pd["n01"], pd["n10"], pd["n11"]) == (n00, n01, n10, n11), "pairedF32vsF64Misclass")
+            cmp_val(pd["pairedRateDiff"], (n10 - n01) / len(rows), rtol=1e-12, atol=1e-12, label="pairedRateDiff")
+        pooled = rep_obj["summary"]["pooledDescriptive"]
+        n_tot = len(all_rows)
+        check(pooled["n"] == n_tot, "pooled n")
+        for fld, ck, rk in (
+            ("f64TrajectoryFailed", "f64TrajectoryFailedCount", "f64TrajectoryFailedRate"),
+            ("f32TrajectoryFailed", "f32TrajectoryFailedCount", "f32TrajectoryFailedRate"),
+            ("f64DomainMisclassified", "f64DomainMisclassifiedCount", "f64DomainMisclassifiedRate"),
+            ("f32DomainMisclassified", "f32DomainMisclassifiedCount", "f32DomainMisclassifiedRate"),
+            ("f64Diverged", "f64DivergedCount", "f64DivergedRate"),
+            ("f32Diverged", "f32DivergedCount", "f32DivergedRate"),
+        ):
+            cnt = sum(1 for r in all_rows if r[fld])
+            check(pooled[ck] == cnt, f"pooled {ck}")
+            cmp_val(pooled[rk], cnt / n_tot, rtol=1e-12, atol=1e-12, label=f"pooled {rk}")
 
     verify_scientific(report)
 
@@ -302,6 +320,11 @@ def main():
         k = sum(1 for r in crows if r["f32DomainMisclassified"])
         lo, hi = wilson95(k, len(crows))
         cell["f32DomainMisclassified"] = {"count": k, "rate": k / len(crows), "wilson95": {"low": lo, "high": hi}}
+        n00, n01, n10, n11 = paired_counts(crows, "f32DomainMisclassified", "f64DomainMisclassified")
+        cell["pairedF32vsF64Misclass"] = {"n00": n00, "n01": n01, "n10": n10, "n11": n11, "pairedRateDiff": (n10 - n01) / len(crows)}
+    f32_mc = sum(1 for r in forged["results"] if r["f32DomainMisclassified"])
+    forged["summary"]["pooledDescriptive"]["f32DomainMisclassifiedCount"] = f32_mc
+    forged["summary"]["pooledDescriptive"]["f32DomainMisclassifiedRate"] = f32_mc / len(forged["results"])
     forged_rejected = False
     try:
         verify_scientific(forged)

@@ -22,6 +22,7 @@ import {
   validateOrbitTrace,
   compareOrbitAgainstRef,
   summarizeExp02,
+  rateWilsonBlock,
 } from "../site/fractals/experiments/entries/exp02_henon_atanh.js";
 import { isCanonicalNumber } from "../site/fractals/experiments/canonical_grid.js";
 import { runExperiment } from "../site/fractals/experiments/runner.js";
@@ -213,6 +214,44 @@ try {
   ok(csvText.includes("initialBranchCutStraddle") && csvText.includes("branchJumpMagnitude") && csvText.includes("finiteOrbitSeparation") && csvText.includes("\r\n"), "CSV export valid RFC 4180");
   const texText = fs.readFileSync(outTex, "utf8");
   ok(texText.includes("\\begin{tikzpicture}"), "LaTeX export valid");
+
+  // B38 finish: execution failure (ATANH_EVAL_FAILURE / NONFINITE_VALUE) must return
+  // escapeClassificationDisagrees: null (NOT true), and summary reports unresolved count separately.
+  {
+    const okRef = { status: "OK", escaped: false, escapeStep: 3, maxIter: 3, trace: [[0, 0], [0.1, 0], [0.2, 0]] };
+    const atanhFail = { status: "ATANH_EVAL_FAILURE", escaped: false, escapeStep: 1, maxIter: 3, trace: [[0, 0]] };
+    const nfFail = { status: "NONFINITE_VALUE", escaped: false, escapeStep: 1, maxIter: 3, trace: [[0, 0]] };
+    const cmpAtanh = compareOrbitAgainstRef(okRef, atanhFail, 1e-4);
+    eq(cmpAtanh.executionStatus, "ATANH_EVAL_FAILURE", "B38: ATANH_EVAL_FAILURE status propagated");
+    eq(cmpAtanh.disagrees, true, "B38: execution failure marks disagrees=true");
+    eq(cmpAtanh.escapeClassificationDisagrees, null, "B38: ATANH_EVAL_FAILURE returns escapeClassificationDisagrees=null (not true)");
+
+    const cmpNf = compareOrbitAgainstRef(okRef, nfFail, 1e-4);
+    eq(cmpNf.executionStatus, "NONFINITE_VALUE", "B38: NONFINITE_VALUE status propagated");
+    eq(cmpNf.escapeClassificationDisagrees, null, "B38: NONFINITE_VALUE returns escapeClassificationDisagrees=null (not true)");
+
+    const cmpRefFail = compareOrbitAgainstRef(atanhFail, okRef, 1e-4);
+    eq(cmpRefFail.escapeClassificationDisagrees, null, "B38: ref execution failure returns escapeClassificationDisagrees=null");
+
+    // Summarize with one unresolved escapeClassificationDisagrees: null row
+    const synthRows = [
+      { ...report.results[0], escapeClassificationDisagrees: false },
+      { ...report.results[0], escapeClassificationDisagrees: null },
+    ];
+    const synthSum = summarizeExp02(synthRows, recipe);
+    eq(synthSum.stratified[0].escapeClassificationDisagrees.count, 0, "B38: unresolved null not counted as disagreement");
+    eq(synthSum.stratified[0].escapeClassificationDisagrees.resolvedCount, 1, "B38: resolvedCount tracks resolved rows");
+    eq(synthSum.stratified[0].escapeClassificationDisagrees.unresolvedCount, 1, "B38: unresolvedCount tracks execution-failure rows");
+    eq(synthSum.pooledDescriptive.escapeClassificationUnresolvedCount, 1, "B38: pooled unresolved count tracked");
+
+    // B43: rateWilsonBlock fails closed on missing or non-boolean fields
+    let threwMissing = false;
+    try { rateWilsonBlock([{ a: true }], "missingField"); } catch (e) { threwMissing = e instanceof TypeError; }
+    ok(threwMissing, "B43: rateWilsonBlock throws TypeError on missing field");
+    let threwNull = false;
+    try { rateWilsonBlock([{ a: null }], "a"); } catch (e) { threwNull = e instanceof TypeError; }
+    ok(threwNull, "B43: rateWilsonBlock throws TypeError on null non-boolean field");
+  }
 
   const pyOut = execFileSync("python3", [path.join(ROOT, "work", "test_exp02_cross_check.py")], { encoding: "utf8" });
   ok(pyOut.includes("PASS test_exp02_cross_check.py"), "Python cross-check passed: " + pyOut.trim());

@@ -192,8 +192,15 @@ def main():
             cmp_val(row["rk4TailAmpH4"], rk4_h4, label="rk4TailAmpH4")
             cmp_val(row["rk4TailAmpH8"], rk4_h8, label="rk4TailAmpH8")
             cmp_val(row["eulerTailAmp"], eul_amp, label="eulerTailAmp")
-            strat.setdefault((tau, dt), []).append({"rk4RegimeDisagrees": rk4_dis, "eulerRegimeDisagrees": eul_dis})
+            amp_fb = not (ref_amp is not None and ref_amp > 1e-6)
+            check(row["ampErrFallbackToAbs"] == amp_fb, "B45 ampErrFallbackToAbs matches")
+            strat.setdefault((tau, dt), []).append({
+                "rk4RegimeDisagrees": rk4_dis,
+                "eulerRegimeDisagrees": eul_dis,
+                "refMatchesLinearHopf": row["refMatchesLinearHopf"],
+            })
 
+        all_rows = [r for rows in strat.values() for r in rows]
         for cell in rep_obj["summary"]["stratified"]:
             rows = strat[(cell["tau"], cell["dt"])]
             check(len(rows) == cell["n"], "stratified n")
@@ -201,14 +208,39 @@ def main():
                 k = sum(1 for r in rows if r[field])
                 lo, hi = wilson95(k, len(rows))
                 check(cell[field]["count"] == k, f"{field} count")
+                cmp_val(cell[field]["rate"], k / len(rows), rtol=1e-12, atol=1e-12, label=f"{field}.rate")
                 cmp_val(cell[field]["wilson95"]["low"], lo, rtol=1e-12, atol=1e-12, label=f"{field}.low")
                 cmp_val(cell[field]["wilson95"]["high"], hi, rtol=1e-12, atol=1e-12, label=f"{field}.high")
             pd = cell["pairedEulerVsRk4"]
-            check((pd["n00"], pd["n01"], pd["n10"], pd["n11"]) == paired_counts(rows, "eulerRegimeDisagrees", "rk4RegimeDisagrees"), "pairedEulerVsRk4")
+            n00, n01, n10, n11 = paired_counts(rows, "eulerRegimeDisagrees", "rk4RegimeDisagrees")
+            check((pd["n00"], pd["n01"], pd["n10"], pd["n11"]) == (n00, n01, n10, n11), "pairedEulerVsRk4")
+            cmp_val(pd["pairedRateDiff"], (n10 - n01) / len(rows), rtol=1e-12, atol=1e-12, label="pairedRateDiff")
+        pooled = rep_obj["summary"]["pooledDescriptive"]
+        n_tot = len(all_rows)
+        rk4_c = sum(1 for r in all_rows if r["rk4RegimeDisagrees"])
+        eul_c = sum(1 for r in all_rows if r["eulerRegimeDisagrees"])
+        hopf_obs = sum(1 for r in all_rows if r["refMatchesLinearHopf"] is not None)
+        hopf_m = sum(1 for r in all_rows if r["refMatchesLinearHopf"] is True)
+        check(pooled["n"] == n_tot, "pooled n")
+        check(pooled["hopfObservedCount"] == hopf_obs, "pooled hopfObservedCount")
+        check(pooled["hopfMatchCount"] == hopf_m, "pooled hopfMatchCount")
+        cmp_val(pooled["hopfMatchRate"], (hopf_m / hopf_obs) if hopf_obs > 0 else None, rtol=1e-12, atol=1e-12, label="pooled hopfMatchRate")
+        check(pooled["rk4DisagreeCount"] == rk4_c, "pooled rk4DisagreeCount")
+        cmp_val(pooled["rk4DisagreeRate"], rk4_c / n_tot, rtol=1e-12, atol=1e-12, label="pooled rk4DisagreeRate")
+        check(pooled["eulerDisagreeCount"] == eul_c, "pooled eulerDisagreeCount")
+        cmp_val(pooled["eulerDisagreeRate"], eul_c / n_tot, rtol=1e-12, atol=1e-12, label="pooled eulerDisagreeRate")
 
     verify_scientific(report)
 
-    # B42 negative forged-outcome mutation test
+    # B45: Independently verify MG_HOPF_TAU_C against math.acos(-0.25) / math.sqrt(0.15)
+    js_tau_c = float(subprocess.check_output(
+        ["node", "-e", "import('./site/fractals/experiments/entries/exp08_dde_silk.js').then(m => console.log(m.MG_HOPF_TAU_C))"],
+        cwd=ROOT, text=True,
+    ).strip())
+    py_tau_c = math.acos(-0.25) / math.sqrt(0.15)
+    cmp_val(js_tau_c, py_tau_c, rtol=1e-14, atol=1e-14, label="B45 MG_HOPF_TAU_C vs acos(-0.25)/sqrt(0.15)")
+
+    # B42 negative forged-outcome mutation test with full consistent summary rebuild
     forged = copy.deepcopy(report)
     forged["results"][0]["eulerRegimeDisagrees"] = not forged["results"][0]["eulerRegimeDisagrees"]
     for cell in forged["summary"]["stratified"]:
@@ -216,6 +248,11 @@ def main():
         k = sum(1 for r in crows if r["eulerRegimeDisagrees"])
         lo, hi = wilson95(k, len(crows))
         cell["eulerRegimeDisagrees"] = {"count": k, "rate": k / len(crows), "wilson95": {"low": lo, "high": hi}}
+        n00, n01, n10, n11 = paired_counts(crows, "eulerRegimeDisagrees", "rk4RegimeDisagrees")
+        cell["pairedEulerVsRk4"] = {"n00": n00, "n01": n01, "n10": n10, "n11": n11, "pairedRateDiff": (n10 - n01) / len(crows)}
+    eul_fc = sum(1 for r in forged["results"] if r["eulerRegimeDisagrees"])
+    forged["summary"]["pooledDescriptive"]["eulerDisagreeCount"] = eul_fc
+    forged["summary"]["pooledDescriptive"]["eulerDisagreeRate"] = eul_fc / len(forged["results"])
     forged_rejected = False
     try:
         verify_scientific(forged)

@@ -18,6 +18,7 @@ import {
   evalTraceMapF64,
   evalTraceMapF32,
   summarizeExp10,
+  rateWilsonBlock,
 } from "../site/fractals/experiments/entries/exp10_fricke_vogt.js";
 import { runExperiment } from "../site/fractals/experiments/runner.js";
 import { validateExperimentRecipe, verifyExperimentReportIntegrity } from "../site/fractals/experiments/schema.js";
@@ -122,6 +123,38 @@ try {
   execFileSync("node", [CLI, "experiment", "export", outJson, "--format", "tex", "--out", outTex], { cwd: ROOT });
   ok(fs.readFileSync(outCsv, "utf8").includes("exactTransferTraceMatch"), "CSV export valid");
   ok(fs.readFileSync(outTex, "utf8").includes("\\begin{tikzpicture}"), "LaTeX export valid");
+
+  // B43: rateWilsonBlock must fail closed on missing or non-boolean fields
+  {
+    let threwMissing = false;
+    try { rateWilsonBlock([{ exactInPeriodic21Band: true }], "exactInSpectrum"); } catch (e) { threwMissing = e instanceof TypeError; }
+    ok(threwMissing, "B43: rateWilsonBlock throws TypeError on stale/missing field exactInSpectrum");
+
+    let threwNonBool = false;
+    try { rateWilsonBlock([{ exactInPeriodic21Band: 1 }], "exactInPeriodic21Band"); } catch (e) { threwNonBool = e instanceof TypeError; }
+    ok(threwNonBool, "B43: rateWilsonBlock throws TypeError on non-boolean metric value");
+
+    // Verify summary publishes exactInPeriodic21Band (not stale exactInSpectrum)
+    for (const cell of report.summary.stratified) {
+      ok(Object.hasOwn(cell, "exactInPeriodic21Band"), "B43: stratified cell has exactInPeriodic21Band");
+      ok(!Object.hasOwn(cell, "exactInSpectrum"), "B43: stale exactInSpectrum removed from stratified cell");
+    }
+
+    // Mixed in-band + out-of-band energy fixture at lambdaVal = 1
+    const mixedRec = buildDefaultExp10Recipe();
+    mixedRec.sweep = [
+      { name: "lambdaVal", values: [1] },
+      { name: "escapeSteps", values: [8] },
+    ];
+    mixedRec.replicates = 12;
+    const mixedRep = await runExperiment(mixedRec);
+    const mCell = mixedRep.summary.stratified[0];
+    const mCount = mixedRep.results.filter((r) => r.exactInPeriodic21Band).length;
+    ok(mCount > 0 && mCount < 12, "B43: mixed fixture has both in-band and out-of-band samples (count=" + mCount + "/12)");
+    eq(mCell.exactInPeriodic21Band.count, mCount, "B43: exactInPeriodic21Band count matches exact sample count");
+    ok(Math.abs(mCell.exactInPeriodic21Band.rate - mCount / 12) < 1e-15, "B43: exactInPeriodic21Band rate matches");
+    ok(mCell.exactInPeriodic21Band.wilson95.low > 0 && mCell.exactInPeriodic21Band.wilson95.high < 1, "B43: non-degenerate Wilson 95% CI");
+  }
 
   const pyOut = execFileSync("python3", [path.join(ROOT, "work", "test_exp10_cross_check.py")], { encoding: "utf8" });
   ok(pyOut.includes("PASS test_exp10_cross_check.py"), "Python cross-check passed: " + pyOut.trim());

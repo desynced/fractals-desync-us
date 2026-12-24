@@ -693,9 +693,15 @@ export function executeExp05Sample({ recipe, point, replicateIndex, sampleIndex,
 
 /* ---------- Summary & status ---------- */
 
-function rateWilsonBlock(rows, field) {
+export function rateWilsonBlock(rows, field) {
   let count = 0;
-  for (let i = 0; i < rows.length; i++) if (rows[i][field]) count++;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row || !Object.hasOwn(row, field) || typeof row[field] !== "boolean") {
+      throw new TypeError("Invalid Bernoulli metric: " + field);
+    }
+    if (row[field]) count++;
+  }
   const n = rows.length;
   const w = wilsonInterval(count, n);
   return { count, rate: n > 0 ? count / n : 0, wilson95: { low: w.low, high: w.high } };

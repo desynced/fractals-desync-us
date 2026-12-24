@@ -226,6 +226,7 @@ def main():
             cmp_val(row["f32InvariantDrift"], d32, rtol=1e-5, atol=1e-7, label="f32InvariantDrift")
 
             strat.setdefault((lam_int, steps), []).append({
+                "exactInPeriodic21Band": in_band,
                 "f64PrecisionDisagree": f64_pdis,
                 "f32PrecisionDisagree": f32_pdis,
                 "exactFiniteVsPeriodic21Disagree": ex_fvp,
@@ -233,21 +234,67 @@ def main():
                 "f32Periodic21Disagree": f32_bdis,
             })
 
+        all_rows = [r for rows in strat.values() for r in rows]
         for cell in rep_obj["summary"]["stratified"]:
             rows = strat[(cell["lambdaVal"], cell["escapeSteps"])]
             check(len(rows) == cell["n"], "stratified n")
-            for field in ("f64PrecisionDisagree", "f32PrecisionDisagree", "exactFiniteVsPeriodic21Disagree", "f64Periodic21Disagree", "f32Periodic21Disagree"):
+            check("exactInSpectrum" not in cell, "B43 stale exactInSpectrum absent")
+            for field in ("exactInPeriodic21Band", "f64PrecisionDisagree", "f32PrecisionDisagree", "exactFiniteVsPeriodic21Disagree", "f64Periodic21Disagree", "f32Periodic21Disagree"):
                 k = sum(1 for r in rows if r[field])
                 lo, hi = wilson95(k, len(rows))
                 check(cell[field]["count"] == k, f"{field} count")
+                cmp_val(cell[field]["rate"], k / len(rows), rtol=1e-12, atol=1e-12, label=f"{field}.rate")
                 cmp_val(cell[field]["wilson95"]["low"], lo, rtol=1e-12, atol=1e-12, label=f"{field}.low")
                 cmp_val(cell[field]["wilson95"]["high"], hi, rtol=1e-12, atol=1e-12, label=f"{field}.high")
             pd = cell["pairedF32vsF64"]
-            check((pd["n00"], pd["n01"], pd["n10"], pd["n11"]) == paired_counts(rows, "f32Periodic21Disagree", "f64Periodic21Disagree"), "pairedF32vsF64")
+            n00, n01, n10, n11 = paired_counts(rows, "f32Periodic21Disagree", "f64Periodic21Disagree")
+            check((pd["n00"], pd["n01"], pd["n10"], pd["n11"]) == (n00, n01, n10, n11), "pairedF32vsF64")
+            cmp_val(pd["pairedRateDiff"], (n10 - n01) / len(rows), rtol=1e-12, atol=1e-12, label="pairedRateDiff")
+        pooled = rep_obj["summary"]["pooledDescriptive"]
+        n_tot = len(all_rows)
+        f64_c = sum(1 for r in all_rows if r["f64Periodic21Disagree"])
+        f32_c = sum(1 for r in all_rows if r["f32Periodic21Disagree"])
+        check(pooled["n"] == n_tot, "pooled n")
+        check(pooled["f64DisagreeCount"] == f64_c, "pooled f64DisagreeCount")
+        cmp_val(pooled["f64DisagreeRate"], f64_c / n_tot, rtol=1e-12, atol=1e-12, label="pooled f64DisagreeRate")
+        check(pooled["f32DisagreeCount"] == f32_c, "pooled f32DisagreeCount")
+        cmp_val(pooled["f32DisagreeRate"], f32_c / n_tot, rtol=1e-12, atol=1e-12, label="pooled f32DisagreeRate")
 
     verify_scientific(report)
 
-    # B42 negative forged-outcome mutation test
+    # B43 mixed in-band + out-of-band energy fixture independently verified in Python
+    mixed_rec = copy.deepcopy(recipe)
+    mixed_rec["sweep"] = [{"name": "lambdaVal", "values": [1]}, {"name": "escapeSteps", "values": [8]}]
+    mixed_rec["replicates"] = 12
+    with tempfile.TemporaryDirectory() as td_mix:
+        mp = os.path.join(td_mix, "mixed_rec.json")
+        mo = os.path.join(td_mix, "mixed_out.json")
+        with open(mp, "w", encoding="ascii") as f:
+            json.dump(mixed_rec, f)
+        subprocess.run(["node", CLI, "experiment", "run", "--recipe", mp, "--out", mo], check=True, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        with open(mo, "r", encoding="ascii") as f:
+            mrep = json.load(f)
+    _, m_sched = verify_report_provenance(mixed_rec, mrep)
+    m_in_band = 0
+    for m_item, m_row in zip(m_sched, mrep["results"]):
+        pr = Pcg32Py(m_item["sampleSeed"])
+        p_num = -40 + pr.next_int(101)
+        E_q = Fraction(p_num, 20)
+        lam_q = Fraction(1, 1)
+        tr_q = transfer_trace_exact(E_q, lam_q)
+        ib = abs(tr_q) <= 2
+        check(m_row["exactInPeriodic21Band"] == ib, "B43 mixed fixture exactInPeriodic21Band sample matches")
+        if ib:
+            m_in_band += 1
+    check(0 < m_in_band < 12, f"B43 mixed fixture has nonzero in-band and out-of-band samples ({m_in_band}/12)")
+    mcell = mrep["summary"]["stratified"][0]["exactInPeriodic21Band"]
+    mlo, mhi = wilson95(m_in_band, 12)
+    check(mcell["count"] == m_in_band, "B43 mixed fixture count matches")
+    cmp_val(mcell["rate"], m_in_band / 12.0, rtol=1e-12, atol=1e-12, label="B43 mixed fixture rate")
+    cmp_val(mcell["wilson95"]["low"], mlo, rtol=1e-12, atol=1e-12, label="B43 mixed fixture wilson low")
+    cmp_val(mcell["wilson95"]["high"], mhi, rtol=1e-12, atol=1e-12, label="B43 mixed fixture wilson high")
+
+    # B42 negative forged-outcome mutation test with full consistent summary rebuild
     forged = copy.deepcopy(report)
     forged["results"][0]["f64Periodic21Disagree"] = not forged["results"][0]["f64Periodic21Disagree"]
     for cell in forged["summary"]["stratified"]:
@@ -255,6 +302,11 @@ def main():
         k = sum(1 for r in crows if r["f64Periodic21Disagree"])
         lo, hi = wilson95(k, len(crows))
         cell["f64Periodic21Disagree"] = {"count": k, "rate": k / len(crows), "wilson95": {"low": lo, "high": hi}}
+        n00, n01, n10, n11 = paired_counts(crows, "f32Periodic21Disagree", "f64Periodic21Disagree")
+        cell["pairedF32vsF64"] = {"n00": n00, "n01": n01, "n10": n10, "n11": n11, "pairedRateDiff": (n10 - n01) / len(crows)}
+    f64_fc = sum(1 for r in forged["results"] if r["f64Periodic21Disagree"])
+    forged["summary"]["pooledDescriptive"]["f64DisagreeCount"] = f64_fc
+    forged["summary"]["pooledDescriptive"]["f64DisagreeRate"] = f64_fc / len(forged["results"])
     forged_rejected = False
     try:
         verify_scientific(forged)

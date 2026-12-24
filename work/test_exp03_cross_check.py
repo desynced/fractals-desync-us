@@ -358,16 +358,32 @@ def main():
             check(js_s["f32ExecutionStatus"] == f32_exec, "f32ExecutionStatus matches")
             check(js_s["f32MarchDisagrees"] == f32_dis, "f32MarchDisagrees matches")
 
+            # B44: Independently reconstruct probe point and evaluate pointDeOvershoot in Python (never copy JS flag)
+            py_overshoot = False
+            if rs == "HIT" and rd is not None and rd > 0.1:
+                offset = 0.08
+                t_probe = rd - offset
+                probe_pt = (orig[0] + t_probe * d[0], orig[1] + t_probe * d[1], orig[2] + t_probe * d[2])
+                _, pde = mandelbox_f64(probe_pt, scale, max_iter)
+                if math.isfinite(pde) and pde > offset:
+                    py_overshoot = True
+            check(js_s["pointDeOvershoot"] == py_overshoot, "B44 pointDeOvershoot independently verified")
+
             py_row = {
+                "refRayStatus": rs,
                 "refHit": (rs == "HIT"),
                 "refResolutionDisagrees": rdis,
-                "pointDeOvershoot": js_s["pointDeOvershoot"],
+                "pointDeOvershoot": py_overshoot,
+                "rawMarchRayStatus": raw_s,
+                "fudgeMarchRayStatus": fud_s,
+                "f32MarchRayStatus": f32_s,
                 "rawMarchDisagrees": raw_dis,
                 "fudgeMarchDisagrees": fud_dis,
                 "f32MarchDisagrees": f32_dis,
             }
             strat_buckets.setdefault((scale, fudge), []).append(py_row)
 
+        all_rows = [r for rows in strat_buckets.values() for r in rows]
         check(len(rep_obj["summary"]["stratified"]) == len(strat_buckets), "stratified cell count")
         for cell in rep_obj["summary"]["stratified"]:
             rows = strat_buckets[(cell["scale"], cell["fudge"])]
@@ -376,28 +392,61 @@ def main():
                 k = sum(1 for r in rows if r[field])
                 lo, hi = wilson95(k, len(rows))
                 check(cell[field]["count"] == k, f"{field} count")
+                cmp_val(k / len(rows), cell[field]["rate"], rtol=1e-12, atol=1e-15, label=f"{field}.rate")
                 cmp_val(lo, cell[field]["wilson95"]["low"], rtol=1e-12, atol=1e-15, label=f"{field}.low")
                 cmp_val(hi, cell[field]["wilson95"]["high"], rtol=1e-12, atol=1e-15, label=f"{field}.high")
             for pname, ka, kb in (("rawDeVsFudgeDe", "rawMarchDisagrees", "fudgeMarchDisagrees"), ("f64VsF32", "rawMarchDisagrees", "f32MarchDisagrees")):
                 pd = cell["pairedDiscordance"][pname]
-                check((pd["n00"], pd["n01"], pd["n10"], pd["n11"]) == paired_counts(rows, ka, kb), f"paired {pname}")
+                n00, n01, n10, n11 = paired_counts(rows, ka, kb)
+                check((pd["n00"], pd["n01"], pd["n10"], pd["n11"]) == (n00, n01, n10, n11), f"paired {pname}")
+                cmp_val((n10 - n01) / len(rows), pd["pairedRateDiff"], rtol=1e-12, atol=1e-15, label=f"paired {pname} diff")
+        pooled = rep_obj["summary"]["pooledDescriptive"]
+        check(pooled["refHitCount"] == sum(1 for r in all_rows if r["refHit"]), "pooled refHitCount")
+        check(pooled["refUnresolvedCount"] == sum(1 for r in all_rows if r["refRayStatus"] == "UNRESOLVED"), "pooled refUnresolvedCount")
+        check(pooled["pointDeOvershootCount"] == sum(1 for r in all_rows if r["pointDeOvershoot"]), "pooled pointDeOvershootCount")
+        check(pooled["rawMarchDisagreeCount"] == sum(1 for r in all_rows if r["rawMarchDisagrees"]), "pooled rawMarchDisagreeCount")
+        check(pooled["fudgeMarchDisagreeCount"] == sum(1 for r in all_rows if r["fudgeMarchDisagrees"]), "pooled fudgeMarchDisagreeCount")
+        check(pooled["f32MarchDisagreeCount"] == sum(1 for r in all_rows if r["f32MarchDisagrees"]), "pooled f32MarchDisagreeCount")
+        check(pooled["rawBudgetExhaustedCount"] == sum(1 for r in all_rows if r["rawMarchRayStatus"] == "STEP_BUDGET_EXHAUSTED"), "pooled rawBudgetExhaustedCount")
+        check(pooled["fudgeBudgetExhaustedCount"] == sum(1 for r in all_rows if r["fudgeMarchRayStatus"] == "STEP_BUDGET_EXHAUSTED"), "pooled fudgeBudgetExhaustedCount")
+        check(pooled["f32BudgetExhaustedCount"] == sum(1 for r in all_rows if r["f32MarchRayStatus"] == "STEP_BUDGET_EXHAUSTED"), "pooled f32BudgetExhaustedCount")
 
     verify_scientific(rep)
 
-    # B42 negative forged-outcome mutation test
+    def rebuild_exp03_summary(obj):
+        for cell in obj["summary"]["stratified"]:
+            crows = [r for r in obj["results"] if r["scale"] == cell["scale"] and r["fudge"] == cell["fudge"]]
+            for field in ("refHit", "refResolutionDisagrees", "pointDeOvershoot", "rawMarchDisagrees", "fudgeMarchDisagrees", "f32MarchDisagrees"):
+                k = sum(1 for r in crows if r[field])
+                lo, hi = wilson95(k, len(crows))
+                cell[field] = {"count": k, "rate": k / len(crows), "wilson95": {"low": lo, "high": hi}}
+            for pname, ka, kb in (("rawDeVsFudgeDe", "rawMarchDisagrees", "fudgeMarchDisagrees"), ("f64VsF32", "rawMarchDisagrees", "f32MarchDisagrees")):
+                n00, n01, n10, n11 = paired_counts(crows, ka, kb)
+                cell["pairedDiscordance"][pname] = {"n00": n00, "n01": n01, "n10": n10, "n11": n11, "pairedRateDiff": (n10 - n01) / len(crows)}
+        obj["summary"]["pooledDescriptive"]["pointDeOvershootCount"] = sum(1 for r in obj["results"] if r["pointDeOvershoot"])
+        obj["summary"]["pooledDescriptive"]["f32MarchDisagreeCount"] = sum(1 for r in obj["results"] if r["f32MarchDisagrees"])
+
+    # B42 negative forged-outcome mutation test (f32MarchDisagrees) with full summary rebuild
     forged = copy.deepcopy(rep)
     forged["results"][0]["f32MarchDisagrees"] = not forged["results"][0]["f32MarchDisagrees"]
-    for cell in forged["summary"]["stratified"]:
-        crows = [r for r in forged["results"] if r["scale"] == cell["scale"] and r["fudge"] == cell["fudge"]]
-        k = sum(1 for r in crows if r["f32MarchDisagrees"])
-        lo, hi = wilson95(k, len(crows))
-        cell["f32MarchDisagrees"] = {"count": k, "rate": k / len(crows), "wilson95": {"low": lo, "high": hi}}
+    rebuild_exp03_summary(forged)
     forged_rejected = False
     try:
         verify_scientific(forged)
     except AssertionError:
         forged_rejected = True
-    check(forged_rejected, "B42 forged-outcome mutation rejected despite consistent summary")
+    check(forged_rejected, "B42 forged f32MarchDisagrees mutation rejected despite full consistent summary rebuild")
+
+    # B44 dedicated pointDeOvershoot forged-outcome mutation test with full summary rebuild
+    forged_ov = copy.deepcopy(rep)
+    forged_ov["results"][0]["pointDeOvershoot"] = not forged_ov["results"][0]["pointDeOvershoot"]
+    rebuild_exp03_summary(forged_ov)
+    forged_ov_rejected = False
+    try:
+        verify_scientific(forged_ov)
+    except AssertionError:
+        forged_ov_rejected = True
+    check(forged_ov_rejected, "B44 forged pointDeOvershoot mutation rejected despite full consistent summary rebuild")
 
     # B36: Python vs CLI agreement on canonical hitTol
     for val, expected in [(0.0001, True), (0.02, True), (0.0010000000000001, False), (0.0001 + 0.0002, False)]:

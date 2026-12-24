@@ -282,6 +282,7 @@ def main():
                 py_row[prefix + "Diverged"] = div
             strat.setdefault((packing, depth), []).append(py_row)
 
+        all_rows = [r for rows in strat.values() for r in rows]
         for cell in rep_obj["summary"]["stratified"]:
             rows = strat[(cell["packing"], cell["depth"])]
             check(len(rows) == cell["n"], "stratified n matches")
@@ -289,10 +290,22 @@ def main():
                 k = sum(1 for r in rows if r[field])
                 lo, hi = wilson95(k, len(rows))
                 check(cell[field]["count"] == k, f"{field} count")
+                cmp_val(cell[field]["rate"], k / len(rows), rtol=1e-12, atol=1e-12, label=f"{field}.rate")
                 cmp_val(cell[field]["wilson95"]["low"], lo, rtol=1e-12, atol=1e-12, label=f"{field}.low")
                 cmp_val(cell[field]["wilson95"]["high"], hi, rtol=1e-12, atol=1e-12, label=f"{field}.high")
             pd = cell["pairedF32vsF64"]
-            check((pd["n00"], pd["n01"], pd["n10"], pd["n11"]) == paired_counts(rows, "f32Diverged", "f64Diverged"), "pairedF32vsF64")
+            n00, n01, n10, n11 = paired_counts(rows, "f32Diverged", "f64Diverged")
+            check((pd["n00"], pd["n01"], pd["n10"], pd["n11"]) == (n00, n01, n10, n11), "pairedF32vsF64")
+            cmp_val(pd["pairedRateDiff"], (n10 - n01) / len(rows), rtol=1e-12, atol=1e-12, label="pairedRateDiff")
+        pooled = rep_obj["summary"]["pooledDescriptive"]
+        n_tot = len(all_rows)
+        f64_c = sum(1 for r in all_rows if r["f64Diverged"])
+        f32_c = sum(1 for r in all_rows if r["f32Diverged"])
+        check(pooled["n"] == n_tot, "pooled n")
+        check(pooled["f64DivergedCount"] == f64_c, "pooled f64DivergedCount")
+        cmp_val(pooled["f64DivergedRate"], f64_c / n_tot, rtol=1e-12, atol=1e-12, label="pooled f64DivergedRate")
+        check(pooled["f32DivergedCount"] == f32_c, "pooled f32DivergedCount")
+        cmp_val(pooled["f32DivergedRate"], f32_c / n_tot, rtol=1e-12, atol=1e-12, label="pooled f32DivergedRate")
 
     verify_scientific(report)
 
@@ -304,6 +317,11 @@ def main():
         k = sum(1 for r in crows if r["f64Diverged"])
         lo, hi = wilson95(k, len(crows))
         cell["f64Diverged"] = {"count": k, "rate": k / len(crows), "wilson95": {"low": lo, "high": hi}}
+        n00, n01, n10, n11 = paired_counts(crows, "f32Diverged", "f64Diverged")
+        cell["pairedF32vsF64"] = {"n00": n00, "n01": n01, "n10": n10, "n11": n11, "pairedRateDiff": (n10 - n01) / len(crows)}
+    f64_fc = sum(1 for r in forged["results"] if r["f64Diverged"])
+    forged["summary"]["pooledDescriptive"]["f64DivergedCount"] = f64_fc
+    forged["summary"]["pooledDescriptive"]["f64DivergedRate"] = f64_fc / len(forged["results"])
     forged_rejected = False
     try:
         verify_scientific(forged)

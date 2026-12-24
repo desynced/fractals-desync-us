@@ -368,7 +368,53 @@ export function singularValues4x4(J) {
     }
   }
 
+  // B46: Check Jacobi off-diagonal convergence residual
+  let maxOffDiag = 0.0;
+  let diagScale = 0.0;
+  for (let i = 0; i < 4; i++) {
+    const dAbs = Math.abs(G[i][i]);
+    if (!Number.isFinite(dAbs)) {
+      return {
+        status: "NONFINITE_VALUE",
+        singularValues: null,
+        sigmaMax: null,
+        sigmaMin: null,
+        conditionNumber: null,
+        maxOffDiagResidual: null,
+        gramResolutionFloor: null,
+      };
+    }
+    if (dAbs > diagScale) diagScale = dAbs;
+    for (let j = i + 1; j < 4; j++) {
+      const oAbs = Math.abs(G[i][j]);
+      if (!Number.isFinite(oAbs)) {
+        return {
+          status: "NONFINITE_VALUE",
+          singularValues: null,
+          sigmaMax: null,
+          sigmaMin: null,
+          conditionNumber: null,
+          maxOffDiagResidual: null,
+          gramResolutionFloor: null,
+        };
+      }
+      if (oAbs > maxOffDiag) maxOffDiag = oAbs;
+    }
+  }
+  if (diagScale > 0.0 && maxOffDiag > 1e-12 * diagScale) {
+    return {
+      status: "JACOBI_NOT_CONVERGED",
+      singularValues: null,
+      sigmaMax: null,
+      sigmaMin: null,
+      conditionNumber: null,
+      maxOffDiagResidual: maxOffDiag,
+      gramResolutionFloor: null,
+    };
+  }
+
   const sv = [0, 0, 0, 0];
+  let lamMin = Number.POSITIVE_INFINITY;
   for (let i = 0; i < 4; i++) {
     const lam = G[i][i];
     if (!Number.isFinite(lam)) {
@@ -378,13 +424,33 @@ export function singularValues4x4(J) {
         sigmaMax: null,
         sigmaMin: null,
         conditionNumber: null,
+        maxOffDiagResidual: maxOffDiag,
+        gramResolutionFloor: null,
       };
     }
+    if (lam < lamMin) lamMin = lam;
     sv[i] = lam > 0 ? Math.sqrt(lam) : 0.0;
   }
   sv.sort((a, b) => b - a);
   const sigmaMax = sv[0];
   const sigmaMin = sv[3];
+
+  // B46: Gram-matrix J^T J Float64 resolution floor: forming G = J^T J incurs O(eps * sigma_max^2)
+  // rounding error, so eigenvalues lamMin <= 16 * Number.EPSILON * sigmaMax^2 (sigma_min <= 4*sqrt(eps)*sigma_max)
+  // cannot be reliably distinguished from zero or accurately inverted for conditionNumber.
+  const gramResolutionFloor = 16.0 * Number.EPSILON * sigmaMax * sigmaMax;
+  if (sigmaMax > 0.0 && lamMin <= gramResolutionFloor) {
+    return {
+      status: "SIGMA_MIN_UNRESOLVED",
+      singularValues: sv,
+      sigmaMax,
+      sigmaMin: null,
+      conditionNumber: null,
+      maxOffDiagResidual: maxOffDiag,
+      gramResolutionFloor,
+    };
+  }
+
   const conditionNumber = sigmaMin > 0 ? sigmaMax / sigmaMin : null;
   if (conditionNumber !== null && !Number.isFinite(conditionNumber)) {
     return {
@@ -393,6 +459,8 @@ export function singularValues4x4(J) {
       sigmaMax: null,
       sigmaMin: null,
       conditionNumber: null,
+      maxOffDiagResidual: maxOffDiag,
+      gramResolutionFloor,
     };
   }
   return {
@@ -401,6 +469,8 @@ export function singularValues4x4(J) {
     sigmaMax,
     sigmaMin,
     conditionNumber,
+    maxOffDiagResidual: maxOffDiag,
+    gramResolutionFloor,
   };
 }
 
@@ -639,9 +709,9 @@ export function finiteDiffJacobianCheck(q0, c, steps) {
   }
   const columnStretchRatio = minColNorm > 0 ? maxColNorm / minColNorm : null;
 
-  // Compute true 4x4 singular values via symmetric J^T J cyclic Jacobi
+  // Compute true 4x4 singular values via symmetric J^T J cyclic Jacobi (B39, B46)
   const svd = singularValues4x4(J);
-  if (svd.status !== "OK") return failResult;
+  if (svd.status !== "OK" && svd.status !== "SIGMA_MIN_UNRESOLVED") return failResult;
   const sigmaMax = svd.sigmaMax;
   const sigmaMin = svd.sigmaMin;
   const singularConditionNumber = svd.conditionNumber;
@@ -985,9 +1055,15 @@ export function executeExp04Sample(ctx) {
 
 /* ---------- Summary & status ---------- */
 
-function rateWilsonBlock(rows, field) {
+export function rateWilsonBlock(rows, field) {
   let count = 0;
-  for (let i = 0; i < rows.length; i++) if (rows[i][field]) count++;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row || !Object.hasOwn(row, field) || typeof row[field] !== "boolean") {
+      throw new TypeError("Invalid Bernoulli metric: " + field);
+    }
+    if (row[field]) count++;
+  }
   const n = rows.length;
   const w = wilsonInterval(count, n);
   return { count, rate: n > 0 ? count / n : 0, wilson95: { low: w.low, high: w.high } };

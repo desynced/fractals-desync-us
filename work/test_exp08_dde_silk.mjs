@@ -13,8 +13,10 @@ import {
   checkHistoryDim,
   mgRhs,
   integrateDde,
+  MG_HOPF_TAU_C,
   classifyLinearHopfStability,
   summarizeExp08,
+  rateWilsonBlock,
   evaluateExp08Status,
 } from "../site/fractals/experiments/entries/exp08_dde_silk.js";
 import { runExperiment } from "../site/fractals/experiments/runner.js";
@@ -162,6 +164,13 @@ try {
   execFileSync("node", [CLI, "experiment", "export", outJson, "--format", "tex", "--out", outTex], { cwd: ROOT });
   ok(fs.readFileSync(outCsv, "utf8").includes("linearHopfStability"), "CSV export valid");
   ok(fs.readFileSync(outTex, "utf8").includes("\\begin{tikzpicture}"), "LaTeX export valid");
+
+  // B45: Analytical Hopf threshold MG_HOPF_TAU_C = arccos(-1/4) / sqrt(0.15) ~= 4.708196289360753
+  eq(MG_HOPF_TAU_C, 4.708196289360753, "B45: MG_HOPF_TAU_C matches exact arccos(-1/4)/sqrt(0.15)");
+  for (const s of report.results) {
+    eq(typeof s.ampErrFallbackToAbs, "boolean", "B45: ampErrFallbackToAbs is boolean");
+    eq(s.ampErrFallbackToAbs, !(s.refTailAmp !== null && s.refTailAmp > 1e-6), "B45: ampErrFallbackToAbs matches refTailAmp <= 1e-6");
+  }
 
   const pyOut = execFileSync("python3", [path.join(ROOT, "work", "test_exp08_cross_check.py")], { encoding: "utf8" });
   ok(pyOut.includes("PASS test_exp08_cross_check.py"), "Python cross-check passed: " + pyOut.trim());

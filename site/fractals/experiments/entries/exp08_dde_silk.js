@@ -3,7 +3,7 @@
  * Tests which dynamical regimes (fixed point vs oscillatory/chaotic) of the algebraic-rational
  * Mackey-Glass DDE:
  *   dx/dt = beta * x(t - tau) / (1 + x(t - tau)^10) - gamma * x(t)
- *   (beta = 0.2, gamma = 0.1, exact positive equilibrium x* = 1, Hopf threshold tau_c ~ 4.70766)
+ *   (beta = 0.2, gamma = 0.1, exact positive equilibrium x* = 1, Hopf threshold tau_c ~= 4.708196289360753)
  * survive coarse step-size dt and Forward Euler vs RK4 discretization compared against a
  * refined RK4 reference integrator (dtRef = 0.05) and analytical local linear-stability baseline.
  *
@@ -45,8 +45,9 @@ export const EXP08_LINEAR_HOPF_REGIMES = Object.freeze([
 const MG_BETA = 0.2;
 const MG_GAMMA = 0.1;
 // Analytical local Hopf bifurcation delay for beta=0.2, gamma=0.1, n=10 around x*=1:
-// linearization dx/dt = -gamma*x - (3/2)*gamma*x(t-tau) -> tau_c = arccos(-2/3) / (gamma*sqrt(5)/2) ~ 4.70766039
-export const MG_HOPF_TAU_C = 4.70766039;
+// f'(1) = 0.2*(1-9)/4 = -0.4, linearization u'(t) = -0.1*u(t) - 0.4*u(t - tau),
+// omega = sqrt(0.15), tau_c = arccos(-1/4) / sqrt(0.15) ~= 4.708196289360753
+export const MG_HOPF_TAU_C = 4.708196289360753;
 const HOPF_NEAR_BAND = 0.5;
 const DT_REF = 0.05;
 const T_HORIZON = 80.0;
@@ -72,7 +73,7 @@ export const EXP08_SWEEP_SCHEMA = Object.freeze({
     type: "integer",
     min: 1,
     max: 30,
-    description: "Delay time tau (analytical Hopf threshold tau_c ~ 4.70766)",
+    description: "Delay time tau (analytical Hopf threshold tau_c = arccos(-1/4)/sqrt(0.15) ~= 4.708196289360753)",
   }),
   dt: Object.freeze({
     type: "number",
@@ -98,6 +99,7 @@ export const EXP08_METRIC_SCHEMA = Object.freeze([
   "rk4LadderDiffH2H4",
   "rk4LadderDiffH4H8",
   "eulerTailAmp",
+  "ampErrFallbackToAbs",
   "rk4AmpRelErr",
   "eulerAmpRelErr",
   "rk4RegimeDisagrees",
@@ -131,6 +133,7 @@ const SAMPLE_KEYS = Object.freeze([
   "rk4LadderDiffH2H4",
   "rk4LadderDiffH4H8",
   "eulerTailAmp",
+  "ampErrFallbackToAbs",
   "rk4AmpRelErr",
   "eulerAmpRelErr",
   "rk4RegimeDisagrees",
@@ -425,7 +428,10 @@ export function executeExp08Sample({ recipe, point, replicateIndex, sampleIndex,
     refMatchesLinearHopf = ref.status === "OK" && ref.regime === "OSCILLATORY";
   }
 
-  const ampDenom = (ref.tailAmp !== null && ref.tailAmp > 1e-6) ? ref.tailAmp : 1.0;
+  // B45: When ref.tailAmp <= 1e-6, substituting denominator 1.0 yields an absolute-error fallback
+  // (NOT an ordinary relative error).
+  const ampErrFallbackToAbs = !(ref.tailAmp !== null && ref.tailAmp > 1e-6);
+  const ampDenom = ampErrFallbackToAbs ? 1.0 : ref.tailAmp;
   const rk4AmpRelErr = (ref.tailAmp !== null && rk4.tailAmp !== null)
     ? Math.abs(rk4.tailAmp - ref.tailAmp) / ampDenom : null;
   const eulerAmpRelErr = (ref.tailAmp !== null && euler.tailAmp !== null)
@@ -459,6 +465,7 @@ export function executeExp08Sample({ recipe, point, replicateIndex, sampleIndex,
     rk4LadderDiffH2H4,
     rk4LadderDiffH4H8,
     eulerTailAmp: euler.tailAmp,
+    ampErrFallbackToAbs,
     rk4AmpRelErr,
     eulerAmpRelErr,
     rk4RegimeDisagrees,
@@ -470,9 +477,15 @@ export function executeExp08Sample({ recipe, point, replicateIndex, sampleIndex,
 
 /* ---------- Summary & status ---------- */
 
-function rateWilsonBlock(rows, field) {
+export function rateWilsonBlock(rows, field) {
   let count = 0;
-  for (let i = 0; i < rows.length; i++) if (rows[i][field]) count++;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row || !Object.hasOwn(row, field) || typeof row[field] !== "boolean") {
+      throw new TypeError("Invalid Bernoulli metric: " + field);
+    }
+    if (row[field]) count++;
+  }
   const n = rows.length;
   const w = wilsonInterval(count, n);
   return { count, rate: n > 0 ? count / n : 0, wilson95: { low: w.low, high: w.high } };

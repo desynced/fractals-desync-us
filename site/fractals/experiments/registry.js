@@ -461,9 +461,11 @@ export function isBackendRuntimeAvailable(backend, env) {
 
 function buildBackendExecutor(backend, impl) {
   const defaultPrecision = defaultPrecisionFor(backend);
+  const precision = (impl && typeof impl.precision === "string" && impl.precision) ? impl.precision : defaultPrecision;
   const implementationVersion = impl && impl.implementationVersion ? impl.implementationVersion : "0.0.0-not-implemented";
   return Object.freeze({
     backend,
+    precision,
     defaultPrecision,
     implementationVersion,
     executeSample: impl.executeSample,
@@ -474,10 +476,10 @@ function buildBackendExecutor(backend, impl) {
     isAvailable(env) {
       return isBackendRuntimeAvailable(backend, env);
     },
-    reportProvenance(recipe, executionMode) {
+    reportProvenance(_recipe, executionMode) {
       return {
         backend,
-        precision: (recipe && recipe.precision) || defaultPrecision,
+        precision,
         implementationVersion,
         executionMode,
       };

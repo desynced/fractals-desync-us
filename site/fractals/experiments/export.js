@@ -226,6 +226,52 @@ function flattenSummary(summary, prefix, out) {
 const PREFERRED_MEASURED_KEYS = [
   "y",
   "kappaF",
+  "columnStretchRatio",
+  "singularConditionNumber",
+  "scalarOverestRatio",
+  "f64ExactDrift",
+  "f32ExactDrift",
+  "f64OrbitDrift",
+  "f32OrbitDrift",
+  "finiteOrbitSeparation",
+  "rawMarchError",
+  "fudgeMarchError",
+  "f32MarchError",
+  "jacMarchError",
+  "scalarMarchError",
+  "f64SoddyRelErr",
+  "f32SoddyRelErr",
+  "f64CurvatureRelErr",
+  "f64PointDrift",
+  "f32PointDrift",
+  "f64DetErr",
+  "babaiApproxRatio",
+  "roundingApproxRatio",
+  "reducedBabaiApproxRatio",
+  "rk4AmpRelErr",
+  "eulerAmpRelErr",
+  "rk4TailAmp",
+  "tvAutExact",
+  "empTvAut",
+  "spectralGap",
+  "ramanujanMargin",
+  "f64InvariantDrift",
+  "f32InvariantDrift",
+  "syndromeWeight",
+  "gallagerIters",
+  "bpIters",
+  "minWeightFound",
+  "conditionalRejectionProbability",
+  "conditionalAcceptanceProbability",
+  "queriesFailedCount",
+  "relativeDistance",
+  "seedSplitFracExact",
+  "seedSplitCount",
+  "nonBacktrackingStepsTaken",
+  "f64RealOilResidual",
+  "unwhippedRank",
+  "firstTryRank",
+  "attemptsUsed",
   "disagreementRate",
   "failureRate",
   "escapeRate",
@@ -236,9 +282,6 @@ const PREFERRED_MEASURED_KEYS = [
   "meanError",
   "maxError",
   "residual",
-  "columnStretchRatio",
-  "singularConditionNumber",
-  "scalarOverestRatio",
   "boxDim",
   "lyapunov",
   "amplitude",
@@ -261,16 +304,46 @@ function extractSweptAxes(report) {
   return names;
 }
 
-function selectMeasuredYKey(cols, rows, sweptAxes, explicitYKey) {
+function extractRecipeParamKeys(report) {
+  const names = [];
+  const recipe = report && report.recipe;
+  if (!recipe || typeof recipe !== "object") return names;
+  for (const bag of [recipe.parameters, recipe.params]) {
+    if (isPlainObject(bag)) {
+      for (const k of Object.keys(bag)) {
+        if (typeof k === "string" && k.length > 0) names.push(k);
+      }
+    }
+  }
+  return names;
+}
+
+function selectMeasuredYKey(cols, rows, sweptAxes, explicitYKey, recipeParamKeys = []) {
   if (typeof explicitYKey === "string" && cols.includes(explicitYKey)) return explicitYKey;
   const sweptSet = new Set(sweptAxes);
+  const paramSet = new Set(recipeParamKeys);
   const skipMeta = new Set(
     CSV_LEADING.concat(["replicates", "seed", "sampleSeed", "experimentId", "status", "recipeHash", "resultHash"])
   );
   const hasNumeric = (c) => rows.some((r) => typeof r[c] === "number" && Number.isFinite(r[c]));
+  const isVarying = (c) => {
+    const vals = new Set();
+    for (const r of rows) {
+      const v = r[c];
+      if (typeof v === "number" && Number.isFinite(v)) {
+        vals.add(v);
+        if (vals.size > 1) return true;
+      }
+    }
+    return false;
+  };
   for (const pref of PREFERRED_MEASURED_KEYS) {
-    if (cols.includes(pref) && !sweptSet.has(pref) && hasNumeric(pref)) return pref;
+    if (cols.includes(pref) && !sweptSet.has(pref) && !paramSet.has(pref) && hasNumeric(pref)) return pref;
   }
+  const varyingMeasured = cols.find((c) => !skipMeta.has(c) && !sweptSet.has(c) && !paramSet.has(c) && hasNumeric(c) && isVarying(c));
+  if (varyingMeasured) return varyingMeasured;
+  const nonParam = cols.find((c) => !skipMeta.has(c) && !sweptSet.has(c) && !paramSet.has(c) && hasNumeric(c));
+  if (nonParam) return nonParam;
   const nonSwept = cols.find((c) => !skipMeta.has(c) && !sweptSet.has(c) && hasNumeric(c));
   if (nonSwept) return nonSwept;
   return cols.find((c) => !skipMeta.has(c) && hasNumeric(c)) || null;
@@ -335,6 +408,7 @@ export function exportReportLatex(report, options = {}) {
   const rows = sampleRows(report).filter(isPlainObject);
   const cols = collectColumns(rows);
   const sweptAxes = extractSweptAxes(report);
+  const recipeParamKeys = extractRecipeParamKeys(report);
   if (rows.length && cols.length) {
     const maxRows = Number.isSafeInteger(options.maxRows) && options.maxRows > 0 ? options.maxRows : Math.min(rows.length, 40);
     const maxCols = Number.isSafeInteger(options.maxCols) && options.maxCols > 0 ? options.maxCols : 16;
@@ -365,7 +439,7 @@ export function exportReportLatex(report, options = {}) {
     L.push("\\end{table}");
     L.push("");
 
-    const yKey = selectMeasuredYKey(cols, rows, sweptAxes, options.yKey);
+    const yKey = selectMeasuredYKey(cols, rows, sweptAxes, options.yKey, recipeParamKeys);
     const xKey = selectPlotXKey(cols, rows, sweptAxes, yKey);
     if (yKey) {
       const coords = [];

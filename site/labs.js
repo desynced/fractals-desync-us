@@ -6,7 +6,7 @@ import { buildBibtex, bibtexOptionsFromMeta, buildLatexBundle, copyTextToClipboa
 registerServiceWorker();
 
 let lastResults = null;
-let buildMeta = { assetVersion: "v48", commit: null };
+let buildMeta = { assetVersion: "v53", commit: null };
 
 async function loadBuildMeta() {
   try {
@@ -15,7 +15,7 @@ async function loadBuildMeta() {
       const json = await res.json();
       if (json && typeof json === "object") {
         buildMeta = {
-          assetVersion: json.assetVersion || "v48",
+          assetVersion: json.assetVersion || "v53",
           commit: isPinnedCommit(json.commit) ? json.commit : null,
           releaseStatus: json.releaseStatus === "release" ? "release" : "preview",
           version: json.version || null,
@@ -83,7 +83,7 @@ function currentLabsLatex() {
   INVARIANTS.forEach((inv) => { invById[inv.id] = inv; });
   const enriched = results.map((r) => Object.assign({}, invById[r.id] || {}, r));
   return buildLatexBundle(enriched, {
-    assetVersion: buildMeta.assetVersion || "v48",
+    assetVersion: buildMeta.assetVersion || "v53",
     commit: buildMeta.commit,
   });
 }

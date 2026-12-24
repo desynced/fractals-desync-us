@@ -1174,6 +1174,44 @@ rmSync(TMP, { recursive: true, force: true });
   eq(dispatched.manifest.precision, "float64", "Gate-A F01: manifest.precision reported by executor");
   eq(dispatched.manifest.experimentImplementationVersion, "1.4.0-exec-test", "Gate-A F01: manifest.experimentImplementationVersion reported by executor");
   eq(dispatched.manifest.executionMode, "cli", "Gate-A F01: manifest.executionMode reported by executor");
+  // Cleanup audit: executor reportProvenance takes precision from executor metadata, not recipe.precision
+  const provFromExec = realExec.reportProvenance({ precision: "float32" }, "cli");
+  eq(provFromExec.precision, "float64", "executor reportProvenance uses executor precision, not recipe.precision");
+  eq(realExec.precision, "float64", "executor exposes precision metadata");
+
+  // Cleanup audit: invalid or mismatched options.executor returns UNSUPPORTED with 0 samples
+  const badExecRep = await runExperiment(smokeRec, { executor: { backend: "cpu-f64" } });
+  eq(badExecRep.status, "UNSUPPORTED", "invalid injected executor returns UNSUPPORTED");
+  eq(badExecRep.completedSamples, 0, "invalid injected executor has 0 completedSamples");
+  const mismatchExecRep = await runExperiment(smokeRec, {
+    executor: {
+      backend: "cpu-exact",
+      executeSample: () => { throw new Error("should not execute"); },
+      summarize: () => ({}),
+    },
+  });
+  eq(mismatchExecRep.status, "UNSUPPORTED", "mismatched backend injected executor returns UNSUPPORTED");
+  eq(mismatchExecRep.completedSamples, 0, "mismatched backend injected executor has 0 completedSamples");
+
+  // Cleanup audit: exportReportLatex plots a genuine measured column (never a recipe parameter or swept axis) on all 15 default recipes
+  {
+    const { exportReportLatex } = await import("../site/fractals/experiments/export.js");
+    const allIds = ["EXP-00-SMOKE", ...Array.from({ length: 14 }, (_, i) => "EXP-" + String(i + 1).padStart(2, "0") + "-001")];
+    for (const id of allIds) {
+      const defRec = createDefaultRecipe(id);
+      const rep = await runExperiment(defRec);
+      const tex = exportReportLatex(rep);
+      const ym = tex.match(/ylabel=\{([^}]+)\}/);
+      ok(!!ym, id + " TeX export contains ylabel");
+      const plottedKey = ym[1].replace(/\\_/g, "_");
+      const paramKeys = Object.keys(defRec.parameters || {});
+      const sweptKeys = (defRec.sweep || []).map((a) => a.name);
+      ok(!paramKeys.includes(plottedKey), id + " TeX ylabel (" + plottedKey + ") is not a recipe parameter");
+      ok(!sweptKeys.includes(plottedKey), id + " TeX ylabel (" + plottedKey + ") is not a swept axis");
+      ok(rep.results.some((r) => typeof r[plottedKey] === "number" && Number.isFinite(r[plottedKey])),
+        id + " TeX ylabel (" + plottedKey + ") is a measured finite numeric sample column");
+    }
+  }
 }
 console.log("Gate A Finding 01 CLI/Worker/executor checks: ok");
 

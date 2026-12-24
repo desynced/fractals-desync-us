@@ -588,8 +588,18 @@ export async function runExperiment(recipeInput, options = {}) {
     return finalize(report, options, exp, t0, startedAt, clock, null, null);
   }
   let executor = null;
-  if (options.executor && typeof options.executor === "object") {
+  if (options.executor !== undefined && options.executor !== null) {
     const injected = options.executor;
+    if (typeof injected !== "object" || typeof injected.executeSample !== "function" || typeof injected.summarize !== "function") {
+      report.status = "UNSUPPORTED";
+      report.warnings.push("injected executor must provide executeSample and summarize functions");
+      return finalize(report, options, exp, t0, startedAt, clock, null, null, null);
+    }
+    if (typeof injected.backend === "string" && injected.backend.length > 0 && injected.backend !== recipe.backend) {
+      report.status = "UNSUPPORTED";
+      report.warnings.push("injected executor backend " + injected.backend + " does not match recipe backend " + recipe.backend);
+      return finalize(report, options, exp, t0, startedAt, clock, null, null, null);
+    }
     const avail = typeof injected.isAvailable === "function" ? injected.isAvailable(options.runtimeEnv) : true;
     if (!avail) {
       report.status = "UNSUPPORTED";
@@ -607,6 +617,7 @@ export async function runExperiment(recipeInput, options = {}) {
     executor = useSmoke
       ? {
           backend: recipe.backend,
+          precision: "float64",
           defaultPrecision: "float64",
           implementationVersion: exp.implementationVersion || "1.0.0",
           executeSample: (ctx) => smokeSample(ctx.recipe, ctx.recipeHash, ctx.point, ctx.replicateIndex, ctx.sampleIndex, ctx.replicates),
@@ -617,10 +628,10 @@ export async function runExperiment(recipeInput, options = {}) {
               ? { status: "PASS", errors: [], warnings: [] }
               : { status: "FAIL", errors: ["smoke residual check failed"], warnings: [] };
           },
-          reportProvenance(rec, mode) {
+          reportProvenance(_rec, mode) {
             return {
               backend: recipe.backend,
-              precision: rec.precision || "float64",
+              precision: "float64",
               implementationVersion: exp.implementationVersion || "1.0.0",
               executionMode: mode,
             };
@@ -640,7 +651,7 @@ export async function runExperiment(recipeInput, options = {}) {
     ? executor.reportProvenance(recipe, resolvedExecMode)
     : {
         backend: executor.backend || recipe.backend,
-        precision: recipe.precision || executor.defaultPrecision || null,
+        precision: executor.precision || executor.defaultPrecision || null,
         implementationVersion: executor.implementationVersion || (exp && exp.implementationVersion) || "0.0.0-not-implemented",
         executionMode: resolvedExecMode,
       };

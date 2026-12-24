@@ -54,20 +54,20 @@ function fetchBuildMetaOnce() {
   if (cachedBuildMeta) return Promise.resolve(cachedBuildMeta);
   if (buildMetaPromise) return buildMetaPromise;
   if (typeof fetch !== "function") {
-    cachedBuildMeta = { assetVersion: "v48", commit: null };
+    cachedBuildMeta = { assetVersion: "v53", commit: null };
     return Promise.resolve(cachedBuildMeta);
   }
   buildMetaPromise = fetch("/build-meta.json", { cache: "no-store" })
     .then((r) => (r && r.ok ? r.json() : null))
     .then((j) => {
       cachedBuildMeta = {
-        assetVersion: (j && j.assetVersion) || "v48",
+        assetVersion: (j && j.assetVersion) || "v53",
         commit: (j && j.commit && j.commit !== "stamped-at-deploy") ? String(j.commit) : null,
       };
       return cachedBuildMeta;
     })
     .catch(() => {
-      cachedBuildMeta = { assetVersion: "v48", commit: null };
+      cachedBuildMeta = { assetVersion: "v53", commit: null };
       return cachedBuildMeta;
     });
   return buildMetaPromise;
@@ -702,12 +702,12 @@ export function mountViewerTools(host, opts) {
     const hs = getActiveHashState();
     if (hs && hs.flush) hs.flush();
     const state = readMath();
-    const meta = metaOverride || cachedBuildMeta || { assetVersion: "v48", commit: null };
+    const meta = metaOverride || cachedBuildMeta || { assetVersion: "v53", commit: null };
     return buildRecipeObject({
       slug: slug,
       state: state,
       params: state,
-      assetVersion: meta.assetVersion || "v48",
+      assetVersion: meta.assetVersion || "v53",
       commit: meta.commit || null,
       hash: location.hash === "#" ? "" : (location.hash || ""),
     });

@@ -245,7 +245,11 @@ function validateRecipeObject(r, errors, path, options) {
   if (typeof backend !== "string" || !SUPPORTED_BACKENDS.includes(backend)) {
     err(errors, path + ".backend", "UNSUPPORTED_BACKEND", "unsupported backend");
   } else if (exp && !exp.backends.includes(backend)) {
-    err(errors, path + ".backend", "BACKEND_NOT_ALLOWED", "backend not offered by " + exp.id);
+    const isPlanned = Array.isArray(exp.plannedBackends) && exp.plannedBackends.includes(backend);
+    err(errors, path + ".backend", "BACKEND_NOT_ALLOWED",
+      isPlanned
+        ? "backend " + backend + " is planned only and has no executable backend for " + exp.id
+        : "backend not offered by " + exp.id);
   }
   const precision = r.precision === undefined
     ? ownOr(DEFAULT_PRECISION, backend, null)
@@ -654,6 +658,7 @@ export function verifyExperimentReportIntegrity(input, options) {
   //    registry-owned per-sample verification (B13 + B14).
   const axes = Array.isArray(recipe.sweep) ? recipe.sweep : [];
   const seen = new Set();
+  const preSampleErrors = errors.length;
   for (let i = 0; i < r.results.length; i++) {
     const s = r.results[i];
     const sp = "$.results[" + i + "]";
@@ -685,6 +690,11 @@ export function verifyExperimentReportIntegrity(input, options) {
     if (valid) {
       if (li !== si * recipe.replicates + ri) {
         err(errors, sp + ".sampleIndex", "INVALID_SAMPLE_IDENTITY", "sampleIndex differs from sweepIndex * replicates + replicateIndex");
+        valid = false;
+      }
+      if (li !== i) {
+        err(errors, sp + ".sampleIndex", "SAMPLE_ORDER_MISMATCH",
+          "sampleIndex " + li + " does not match positional index " + i + " (ordered 0..k-1 required)");
         valid = false;
       }
       if (seen.has(li)) {
@@ -738,10 +748,24 @@ export function verifyExperimentReportIntegrity(input, options) {
       err(errors, "$.status", "NOT_IMPLEMENTED_WITH_SAMPLES", "NOT_IMPLEMENTED requires zero computed samples");
     }
   }
+  if (r.status === "UNSUPPORTED") {
+    if (r.completedSamples !== 0 || r.results.length !== 0) {
+      err(errors, "$.status", "UNSUPPORTED_WITH_SAMPLES", "UNSUPPORTED requires zero computed samples");
+    }
+  }
 
-  // 7. registry-owned summary and mathematical semantics verification (B14)
-  if (exp && typeof exp.verifySummary === "function") {
-    exp.verifySummary(r, { exp, recipe, recipeHash: expectedRecipeHash }, reportError);
+  // 7. registry-owned summary and mathematical semantics verification (B14).
+  // Stop before summary recomputation when required sample fields failed
+  // validation so missing/malformed row fields return structured errors
+  // instead of throwing uncaught TypeErrors inside summary aggregation.
+  const sampleValidationFailed = errors.length > preSampleErrors;
+  if (!sampleValidationFailed && exp && typeof exp.verifySummary === "function") {
+    try {
+      exp.verifySummary(r, { exp, recipe, recipeHash: expectedRecipeHash }, reportError);
+    } catch (e) {
+      err(errors, "$.summary", "SUMMARY_VERIFICATION_ERROR",
+        "summary verification failed: " + (e && e.message ? e.message : String(e)));
+    }
   }
 
   if (errors.length > 0) return { ok: false, errors };

@@ -10,6 +10,7 @@
 
 import { createPrng } from "../prng.js";
 import { welfordSummary, quantileR7, wilsonInterval } from "../stats.js";
+import { canonicalEqual } from "../provenance.js";
 import { isCanonicalNumber } from "../canonical_grid.js";
 
 export const EXP03_ID = "EXP-03-001";
@@ -466,14 +467,14 @@ export function executeExp03Sample(ctx) {
   const refMaxIter = maxIter + 8;
   const ref = raySubdivisionReference(orig, dir, scale, refMaxIter);
 
-  let pointDeOvershoot = false;
+  let pointDeOvershoot = null;
   if (ref.rayStatus === "HIT" && ref.dist > 0.1) {
     const offset = 0.08;
     const tProbe = ref.dist - offset;
     const probePt = [orig[0] + tProbe * dir[0], orig[1] + tProbe * dir[1], orig[2] + tProbe * dir[2]];
     const pev = mandelboxEvalF64(probePt, scale, maxIter);
-    if (pev.status === "OK" && pev.de > offset) {
-      pointDeOvershoot = true;
+    if (pev.status === "OK") {
+      pointDeOvershoot = pev.de > offset;
     }
   }
 
@@ -482,11 +483,11 @@ export function executeExp03Sample(ctx) {
   const f32M = sphereTraceRay(orig, dir, scale, maxIter, 1.0, true);
 
   function marchEval(m) {
-    if (m.rayStatus === "NONFINITE" || m.rayStatus === "STEP_BUDGET_EXHAUSTED") {
-      return { dist: null, err: null, disagrees: true };
-    }
     if (ref.rayStatus === "NONFINITE" || ref.rayStatus === "UNRESOLVED") {
-      return { dist: m.dist, err: null, disagrees: true };
+      return { dist: m.dist, err: null, disagrees: null };
+    }
+    if (m.rayStatus === "NONFINITE" || m.rayStatus === "STEP_BUDGET_EXHAUSTED") {
+      return { dist: null, err: null, disagrees: null };
     }
     if (ref.rayStatus !== m.rayStatus) {
       return { dist: m.dist, err: null, disagrees: true };
@@ -574,23 +575,132 @@ function finiteDistBlock(values) {
   };
 }
 
+export function probeRateWilsonBlock(rows, field) {
+  let count = 0;
+  let probeCount = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row || !Object.hasOwn(row, field) || (row[field] !== null && typeof row[field] !== "boolean")) {
+      throw new TypeError("Invalid nullable Bernoulli metric: " + field);
+    }
+    if (typeof row[field] === "boolean") {
+      probeCount++;
+      if (row[field]) count++;
+    }
+  }
+  const excludedCount = rows.length - probeCount;
+  if (probeCount === 0) {
+    return {
+      total: rows.length,
+      probeCount: 0,
+      excludedCount,
+      count: 0,
+      rate: null,
+      wilson95: { low: null, high: null },
+      estimateAvailable: false,
+    };
+  }
+  const w = wilsonInterval(count, probeCount);
+  return {
+    total: rows.length,
+    probeCount,
+    excludedCount,
+    count,
+    rate: count / probeCount,
+    wilson95: { low: w.low, high: w.high },
+    estimateAvailable: true,
+  };
+}
+
+export function methodComparisonBlock(rows, statusField, disagreeField) {
+  let referenceUnresolved = 0;
+  let methodFailed = 0;
+  let eligibleComparison = 0;
+  let disagreementAmongEligible = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row || !Object.hasOwn(row, disagreeField) || !Object.hasOwn(row, statusField) || !Object.hasOwn(row, "refRayStatus")) {
+      throw new TypeError("Invalid comparison metric fields: " + disagreeField);
+    }
+    const v = row[disagreeField];
+    if (v !== null && typeof v !== "boolean") {
+      throw new TypeError("Invalid nullable comparison metric: " + disagreeField);
+    }
+    if (row.refRayStatus === "UNRESOLVED" || row.refRayStatus === "NONFINITE") {
+      if (v !== null) throw new TypeError("Unresolved reference must emit null comparison for " + disagreeField);
+      referenceUnresolved++;
+    } else if (row[statusField] === "STEP_BUDGET_EXHAUSTED" || row[statusField] === "NONFINITE") {
+      if (v !== null) throw new TypeError("Failed method must emit null comparison for " + disagreeField);
+      methodFailed++;
+    } else {
+      if (typeof v !== "boolean") throw new TypeError("Eligible comparison must be boolean for " + disagreeField);
+      eligibleComparison++;
+      if (v) disagreementAmongEligible++;
+    }
+  }
+  if (eligibleComparison === 0) {
+    return {
+      total: rows.length,
+      referenceUnresolved,
+      methodFailed,
+      eligibleComparison: 0,
+      disagreementAmongEligible: 0,
+      count: 0,
+      rate: null,
+      wilson95: { low: null, high: null },
+      estimateAvailable: false,
+    };
+  }
+  const w = wilsonInterval(disagreementAmongEligible, eligibleComparison);
+  return {
+    total: rows.length,
+    referenceUnresolved,
+    methodFailed,
+    eligibleComparison,
+    disagreementAmongEligible,
+    count: disagreementAmongEligible,
+    rate: disagreementAmongEligible / eligibleComparison,
+    wilson95: { low: w.low, high: w.high },
+    estimateAvailable: true,
+  };
+}
+
 function pairedDiscordanceBlock(rows, keyA, keyB) {
   let n00 = 0, n01 = 0, n10 = 0, n11 = 0;
-  const n = rows.length;
-  for (let i = 0; i < n; i++) {
-    const a = rows[i][keyA] ? 1 : 0;
-    const b = rows[i][keyB] ? 1 : 0;
+  let eligibleCount = 0;
+  let excludedRefUnresolved = 0;
+  let excludedMethodFailed = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (row.refRayStatus === "UNRESOLVED" || row.refRayStatus === "NONFINITE") {
+      excludedRefUnresolved++;
+      continue;
+    }
+    if (typeof row[keyA] !== "boolean" || typeof row[keyB] !== "boolean") {
+      excludedMethodFailed++;
+      continue;
+    }
+    eligibleCount++;
+    const a = row[keyA] ? 1 : 0;
+    const b = row[keyB] ? 1 : 0;
     if (a === 0 && b === 0) n00++;
     else if (a === 0 && b === 1) n01++;
     else if (a === 1 && b === 0) n10++;
     else n11++;
   }
+  const excludedCount = excludedRefUnresolved + excludedMethodFailed;
   const discordantCount = n01 + n10;
   return {
+    total: rows.length,
+    eligibleCount,
+    excludedCount,
+    excludedRefUnresolved,
+    excludedMethodFailed,
     n00, n01, n10, n11,
     discordantCount,
-    discordanceRate: n > 0 ? discordantCount / n : 0,
-    pairedRateDiff: n > 0 ? (n10 - n01) / n : 0,
+    discordanceRate: eligibleCount > 0 ? discordantCount / eligibleCount : null,
+    pairedRateDiff: eligibleCount > 0 ? (n10 - n01) / eligibleCount : null,
+    estimateAvailable: eligibleCount > 0,
   };
 }
 
@@ -602,9 +712,16 @@ export function summarizeExp03(samples, _recipe) {
   let allF64Finite = true;
   let refHitCount = 0;
   let refUnresolvedCount = 0;
+  let pointDeProbeCount = 0;
   let pointDeOvershootCount = 0;
+  let rawEligibleCount = 0;
+  let rawMethodFailedCount = 0;
   let rawMarchDisagreeCount = 0;
+  let fudgeEligibleCount = 0;
+  let fudgeMethodFailedCount = 0;
   let fudgeMarchDisagreeCount = 0;
+  let f32EligibleCount = 0;
+  let f32MethodFailedCount = 0;
   let f32MarchDisagreeCount = 0;
   let rawBudgetExhaustedCount = 0;
   let fudgeBudgetExhaustedCount = 0;
@@ -616,11 +733,20 @@ export function summarizeExp03(samples, _recipe) {
     fudgeSet.add(s.fudge);
     if (s.f64ExecutionStatus === "NONFINITE_VALUE") allF64Finite = false;
     if (s.refHit) refHitCount++;
-    if (s.refRayStatus === "UNRESOLVED") refUnresolvedCount++;
-    if (s.pointDeOvershoot) pointDeOvershootCount++;
-    if (s.rawMarchDisagrees) rawMarchDisagreeCount++;
-    if (s.fudgeMarchDisagrees) fudgeMarchDisagreeCount++;
-    if (s.f32MarchDisagrees) f32MarchDisagreeCount++;
+    const refUnres = s.refRayStatus === "UNRESOLVED" || s.refRayStatus === "NONFINITE";
+    if (refUnres) refUnresolvedCount++;
+    if (typeof s.pointDeOvershoot === "boolean") {
+      pointDeProbeCount++;
+      if (s.pointDeOvershoot) pointDeOvershootCount++;
+    }
+    if (!refUnres) {
+      if (s.rawMarchRayStatus === "STEP_BUDGET_EXHAUSTED" || s.rawMarchRayStatus === "NONFINITE") rawMethodFailedCount++;
+      else { rawEligibleCount++; if (s.rawMarchDisagrees === true) rawMarchDisagreeCount++; }
+      if (s.fudgeMarchRayStatus === "STEP_BUDGET_EXHAUSTED" || s.fudgeMarchRayStatus === "NONFINITE") fudgeMethodFailedCount++;
+      else { fudgeEligibleCount++; if (s.fudgeMarchDisagrees === true) fudgeMarchDisagreeCount++; }
+      if (s.f32MarchRayStatus === "STEP_BUDGET_EXHAUSTED" || s.f32MarchRayStatus === "NONFINITE") f32MethodFailedCount++;
+      else { f32EligibleCount++; if (s.f32MarchDisagrees === true) f32MarchDisagreeCount++; }
+    }
     if (s.rawMarchRayStatus === "STEP_BUDGET_EXHAUSTED") rawBudgetExhaustedCount++;
     if (s.fudgeMarchRayStatus === "STEP_BUDGET_EXHAUSTED") fudgeBudgetExhaustedCount++;
     if (s.f32MarchRayStatus === "STEP_BUDGET_EXHAUSTED") f32BudgetExhaustedCount++;
@@ -645,10 +771,10 @@ export function summarizeExp03(samples, _recipe) {
     n: g.rows.length,
     refHit: rateWilsonBlock(g.rows, "refHit"),
     refResolutionDisagrees: rateWilsonBlock(g.rows, "refResolutionDisagrees"),
-    pointDeOvershoot: rateWilsonBlock(g.rows, "pointDeOvershoot"),
-    rawMarchDisagrees: rateWilsonBlock(g.rows, "rawMarchDisagrees"),
-    fudgeMarchDisagrees: rateWilsonBlock(g.rows, "fudgeMarchDisagrees"),
-    f32MarchDisagrees: rateWilsonBlock(g.rows, "f32MarchDisagrees"),
+    pointDeOvershoot: probeRateWilsonBlock(g.rows, "pointDeOvershoot"),
+    rawMarchDisagrees: methodComparisonBlock(g.rows, "rawMarchRayStatus", "rawMarchDisagrees"),
+    fudgeMarchDisagrees: methodComparisonBlock(g.rows, "fudgeMarchRayStatus", "fudgeMarchDisagrees"),
+    f32MarchDisagrees: methodComparisonBlock(g.rows, "f32MarchRayStatus", "f32MarchDisagrees"),
     rawMarchError: finiteDistBlock(g.rows.map((r) => r.rawMarchError)),
     fudgeMarchError: finiteDistBlock(g.rows.map((r) => r.fudgeMarchError)),
     f32MarchError: finiteDistBlock(g.rows.map((r) => r.f32MarchError)),
@@ -669,9 +795,16 @@ export function summarizeExp03(samples, _recipe) {
       note: "Descriptive pooled counts across heterogeneous (scale, fudge) cells; use stratified[].* wilson95 for per-cell inference.",
       refHitCount,
       refUnresolvedCount,
+      pointDeProbeCount,
       pointDeOvershootCount,
+      rawEligibleCount,
+      rawMethodFailedCount,
       rawMarchDisagreeCount,
+      fudgeEligibleCount,
+      fudgeMethodFailedCount,
       fudgeMarchDisagreeCount,
+      f32EligibleCount,
+      f32MethodFailedCount,
       f32MarchDisagreeCount,
       rawBudgetExhaustedCount,
       fudgeBudgetExhaustedCount,
@@ -718,6 +851,14 @@ export function verifyExp03Sample(s, ctx, reportError) {
   if (!EXP03_EXEC_STATUS_CODES.includes(s.f32ExecutionStatus)) {
     reportError(sp + ".f32ExecutionStatus", "INVALID_STATUS_CODE", "unknown f32ExecutionStatus");
   }
+  if (Object.hasOwn(s, "pointDeOvershoot") && s.pointDeOvershoot !== null && typeof s.pointDeOvershoot !== "boolean") {
+    reportError(sp + ".pointDeOvershoot", "INVALID_SAMPLE_FIELD", "pointDeOvershoot must be boolean or null");
+  }
+  for (const dk of ["rawMarchDisagrees", "fudgeMarchDisagrees", "f32MarchDisagrees"]) {
+    if (Object.hasOwn(s, dk) && s[dk] !== null && typeof s[dk] !== "boolean") {
+      reportError(sp + "." + dk, "INVALID_SAMPLE_FIELD", dk + " must be boolean or null");
+    }
+  }
   if (ctx && ctx.identityValid && ctx.recipe && ctx.expectedSweepValues && ctx.expectedSeed) {
     const expected = executeExp03Sample({
       recipe: ctx.recipe,
@@ -761,7 +902,7 @@ export function verifyExp03Summary(r, _ctx, reportError) {
     if (!SUMMARY_KEYS.includes(k)) reportError("$.summary." + k, "UNKNOWN_SUMMARY_FIELD", "unexpected summary field " + k);
   }
   const recomputed = summarizeExp03(results, r.recipe);
-  if (JSON.stringify(s) !== JSON.stringify(recomputed)) {
+  if (!canonicalEqual(s, recomputed)) {
     reportError("$.summary", "SUMMARY_INCONSISTENT", "EXP-03-001 summary does not match recomputed samples");
   }
   const expectedEval = evaluateExp03Status(recomputed);

@@ -293,8 +293,8 @@ All 15 active experiments (`EXP-00-SMOKE` plus `EXP-01-001` through `EXP-14-001`
 | `EXP-00-SMOKE` | 6 | `4d922f0c058a661ff0ebc58c26d8b6ea44c6d79af857b3f35276d9a5b0e48889` | `d3050a92c6da3ce00e478c50c86334e5b7cf492055d4ab9100887dee69cd6b5b` |
 | `EXP-01-001` | 24 | `ca25a267fe76d6a3468d39825908e24e0760c724ba0c2b61fc607812fd4a535a` | `8a3a29a905d78ce308be590673799200c6412c7f33eec9cff3b2a865af01dad5` |
 | `EXP-02-001` | 24 | `1d1077b11fcba61751602120e7a8298b80663684378b222daf18533f81893bd0` | `57e7baf968b2885d01823aeacc4e0e68551b5439d88d9fa77b0f0304a70c9b53` |
-| `EXP-03-001` | 24 | `70004fa5e25d105ae6b490eaa1ebc54d33db118765b6bbd84475eb069fc916d5` | `00ef8efebf7c6014a00a6f3d24f4fbb2abf74b15f3f6391d004d962536336823` |
-| `EXP-04-001` | 24 | `8026931e58baa2291f2ab73e8ab306557d5b54e6b4874b2f1c0b74f64f3e4db0` | `2d143b78cc089af4a6aa513f7fbed80de3a5ff4f17650c29200df16bb66fd372` |
+| `EXP-03-001` | 24 | `70004fa5e25d105ae6b490eaa1ebc54d33db118765b6bbd84475eb069fc916d5` | `5d57398262805257cda9c3776fe77793c408a2f4d8ba7004c7a39b87c4384c1b` |
+| `EXP-04-001` | 24 | `8026931e58baa2291f2ab73e8ab306557d5b54e6b4874b2f1c0b74f64f3e4db0` | `43ccb009f7810e8f0cd84c9c0e8831053c7263f531b22f34f5590a9ba32c1b82` |
 | `EXP-05-001` | 24 | `4d727fcd3a336fcee1d73463aeb64f4412222640b7fbf398b81b879cb0af4b93` | `de4b787bca267921a69b8b53f6dd946190941ce4710f91e11975af53fbbc36ba` |
 | `EXP-06-001` | 24 | `01118847f42b72c3df5b2d9e117158db793b9b4caee5f1dcc9d821d14301b0df` | `aacbf25e7151294c2199137e51f87de942f84bc3cc1c78c526852113373c111a` |
 | `EXP-07-001` | 48 | `fcdfd6af9c756b79145a749eb22280ce2cc52bc31574a033ee254c9a34c2f109` | `34a2e782dc022437036c96e4e2cd6aa3452f22f47a57d6be7743ee0778b1746a` |
@@ -305,6 +305,14 @@ All 15 active experiments (`EXP-00-SMOKE` plus `EXP-01-001` through `EXP-14-001`
 | `EXP-12-001` | 24 | `776890ae63d2491ce54d6bdd05d527c2efd66f3eb12886a627d9ef40c427da3e` | `54ac12410d5044c3f98ac35637dcee3e75144b47d6ab6fd477b904ee670cb105` |
 | `EXP-13-001` | 36 | `f16b4a9175ae91da094c447f6bd1e965229a0594c62ffad3e352692c063be564` | `13ae96237e645b9cf1b4cb20f707e29f7a310999538c2d6dbc9e60e3d4c248d5` |
 | `EXP-14-001` | 24 | `104ba2176f128f33cfeea7dbf39967b4373a636f775b71329510ba8c5410e469` | `e086cd06c38782edea3450bb6fc121b7c148a29fb391145025e49e65bed294c0` |
+
+#### Gate A Methods Changelog (pre-Gate-A archived hashes at `ac22968`)
+
+In Gate A (Finding 04), `EXP-03-001` and `EXP-04-001` separated `referenceUnresolved`, `methodFailed`, `eligibleComparison`, and `disagreementAmongEligible` denominators. Rays with `UNRESOLVED` or `NONFINITE` dual-resolution references and methods with `STEP_BUDGET_EXHAUSTED` or `NONFINITE` status now emit `null` comparison outcomes (excluded from eligible Wilson denominators and common-subset paired discordance, with excluded counts reported explicitly) rather than `disagrees = true`. In `EXP-03-001`, `pointDeOvershoot` now emits `null` whenever no eligible hit/probe ran and reports `probeCount` explicitly. All 7 frozen smoke/crypto hashes (`EXP-00-SMOKE`, `EXP-07`, `09`, `11`, `12`, `13`, `14`) remain bit-for-bit identical to `7ddb6bf`.
+
+Archived pre-Gate-A (`ac22968`) result hashes before this denominator correction:
+- `EXP-03-001`: `00ef8efebf7c6014a00a6f3d24f4fbb2abf74b15f3f6391d004d962536336823` (replaced by `5d57398262805257cda9c3776fe77793c408a2f4d8ba7004c7a39b87c4384c1b`)
+- `EXP-04-001`: `2d143b78cc089af4a6aa513f7fbed80de3a5ff4f17650c29200df16bb66fd372` (replaced by `43ccb009f7810e8f0cd84c9c0e8831053c7263f531b22f34f5590a9ba32c1b82`)
 
 ## 6. Baseline dataset catalogue (planned)
 

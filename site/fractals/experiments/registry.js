@@ -289,21 +289,60 @@ const DEFAULT_PRECISION_FOR_BACKEND = Object.assign(Object.create(null), {
  * Every research experiment stays NOT_IMPLEMENTED until its packet lands.
  */
 const RESEARCH_PLAN = [
-  { n: "01", scopeTag: "limit-set-geometry", backends: ["cpu-f64", "cpu-mpmath"], plannedPacket: "P4" },
-  { n: "02", scopeTag: "orbit-dynamics", backends: ["cpu-f64"], plannedPacket: "P4" },
-  { n: "03", scopeTag: "escape-time-distance", backends: ["cpu-f64", "webgl2-f32"], plannedPacket: "P2" },
-  { n: "04", scopeTag: "escape-time-distance", backends: ["cpu-f64", "webgl2-f32"], plannedPacket: "P2" },
-  { n: "05", scopeTag: "sphere-inversion-geometry", backends: ["cpu-f64", "cpu-mpmath"], plannedPacket: "P4" },
-  { n: "06", scopeTag: "modular-group-geometry", backends: ["cpu-f64", "cpu-exact"], plannedPacket: "P4" },
-  { n: "07", scopeTag: "lattice-decoding", backends: ["cpu-exact", "cpu-f64"], plannedPacket: "P2" },
-  { n: "08", scopeTag: "delay-embedding-dynamics", backends: ["cpu-f64"], plannedPacket: "P4" },
-  { n: "09", scopeTag: "isogeny-graph", backends: ["cpu-exact", "cpu-f64"], plannedPacket: "P3" },
-  { n: "10", scopeTag: "trace-map-surface", backends: ["cpu-f64", "cpu-mpmath"], plannedPacket: "P2" },
-  { n: "11", scopeTag: "syndrome-decoding", backends: ["cpu-exact"], plannedPacket: "P3" },
-  { n: "12", scopeTag: "polynomial-folding", backends: ["cpu-exact"], plannedPacket: "P2" },
-  { n: "13", scopeTag: "genus2-isogeny-graph", backends: ["cpu-exact", "cpu-f64"], plannedPacket: "P3" },
-  { n: "14", scopeTag: "multivariate-quadric", backends: ["cpu-exact", "cpu-f64"], plannedPacket: "P3" },
+  { n: "01", scopeTag: "limit-set-geometry", backends: ["cpu-f64"], plannedBackends: ["cpu-mpmath"], plannedPacket: "P4" },
+  { n: "02", scopeTag: "orbit-dynamics", backends: ["cpu-f64"], plannedBackends: [], plannedPacket: "P4" },
+  { n: "03", scopeTag: "escape-time-distance", backends: ["cpu-f64"], plannedBackends: ["webgl2-f32"], plannedPacket: "P2" },
+  { n: "04", scopeTag: "escape-time-distance", backends: ["cpu-f64"], plannedBackends: ["webgl2-f32"], plannedPacket: "P2" },
+  { n: "05", scopeTag: "sphere-inversion-geometry", backends: ["cpu-f64"], plannedBackends: ["cpu-mpmath"], plannedPacket: "P4" },
+  { n: "06", scopeTag: "modular-group-geometry", backends: ["cpu-f64"], plannedBackends: ["cpu-exact"], plannedPacket: "P4" },
+  { n: "07", scopeTag: "lattice-decoding", backends: ["cpu-exact", "cpu-f64"], plannedBackends: [], plannedPacket: "P2" },
+  { n: "08", scopeTag: "delay-embedding-dynamics", backends: ["cpu-f64"], plannedBackends: [], plannedPacket: "P4" },
+  { n: "09", scopeTag: "isogeny-graph", backends: ["cpu-exact", "cpu-f64"], plannedBackends: [], plannedPacket: "P3" },
+  { n: "10", scopeTag: "trace-map-surface", backends: ["cpu-f64"], plannedBackends: ["cpu-mpmath"], plannedPacket: "P2" },
+  { n: "11", scopeTag: "syndrome-decoding", backends: ["cpu-exact"], plannedBackends: [], plannedPacket: "P3" },
+  { n: "12", scopeTag: "polynomial-folding", backends: ["cpu-exact"], plannedBackends: [], plannedPacket: "P2" },
+  { n: "13", scopeTag: "genus2-isogeny-graph", backends: ["cpu-exact", "cpu-f64"], plannedBackends: [], plannedPacket: "P3" },
+  { n: "14", scopeTag: "multivariate-quadric", backends: ["cpu-exact", "cpu-f64"], plannedBackends: [], plannedPacket: "P3" },
 ];
+
+export function isBackendRuntimeAvailable(backend, env) {
+  if (backend === "cpu-f64" || backend === "cpu-f32" || backend === "cpu-exact") return true;
+  if (backend === "webgl2-f32") {
+    if (env && typeof env.hasWebGL2 === "boolean") return env.hasWebGL2;
+    return typeof WebGL2RenderingContext !== "undefined";
+  }
+  if (backend === "cpu-mpmath") {
+    if (env && typeof env.hasMpmath === "boolean") return env.hasMpmath;
+    return false;
+  }
+  return false;
+}
+
+function buildBackendExecutor(backend, impl) {
+  const defaultPrecision = defaultPrecisionFor(backend);
+  const implementationVersion = impl && impl.implementationVersion ? impl.implementationVersion : "0.0.0-not-implemented";
+  return Object.freeze({
+    backend,
+    defaultPrecision,
+    implementationVersion,
+    executeSample: impl.executeSample,
+    summarize: impl.summarize,
+    evaluateStatus: typeof impl.evaluateStatus === "function"
+      ? impl.evaluateStatus
+      : () => ({ status: "PASS", errors: [], warnings: [] }),
+    isAvailable(env) {
+      return isBackendRuntimeAvailable(backend, env);
+    },
+    reportProvenance(recipe, executionMode) {
+      return {
+        backend,
+        precision: (recipe && recipe.precision) || defaultPrecision,
+        implementationVersion,
+        executionMode,
+      };
+    },
+  });
+}
 
 /* Registry-owned parameter descriptors (B09 + B14). Each entry lists the
  * parameter names it accepts with an explicit supported descriptor type and
@@ -1082,6 +1121,7 @@ function buildResearchExperiment(plan) {
     entryUrl: "/" + entry.slug,
     scopeTag: plan.scopeTag,
     backends: Object.freeze(plan.backends.slice()),
+    plannedBackends: Object.freeze((plan.plannedBackends || []).slice()),
     defaultBudget: impl ? impl.defaultBudget : DEFAULT_RESEARCH_BUDGET,
     status: impl ? impl.status : "NOT_IMPLEMENTED",
     implemented: impl ? true : false,
@@ -1100,12 +1140,17 @@ function buildResearchExperiment(plan) {
     verifySummary: impl ? impl.verifySummary : verifyUnimplementedSummary,
     extensions: Object.freeze({ plannedPacket: plan.plannedPacket }),
   };
+  const executors = Object.create(null);
   if (impl) {
     base.validateSweep = impl.validateSweep;
     base.executeSample = impl.executeSample;
     base.summarize = impl.summarize;
     base.evaluateStatus = impl.evaluateStatus;
+    for (const b of plan.backends) {
+      executors[b] = buildBackendExecutor(b, impl);
+    }
   }
+  base.executors = Object.freeze(executors);
   return Object.freeze(base);
 }
 
@@ -1138,6 +1183,7 @@ export const SMOKE_EXPERIMENT = Object.freeze({
   entryUrl: null,
   scopeTag: "engine-smoke",
   backends: Object.freeze(["cpu-f64"]),
+  plannedBackends: Object.freeze([]),
   defaultBudget: Object.freeze({
     maxSweepPoints: 10000,
     maxSamples: 1000000,
@@ -1199,3 +1245,45 @@ export function createDefaultRecipe(experimentId) {
 
 
 
+
+/* Look up the concrete backend executor for an experiment before dispatch.
+ * Rejects planned-only, unimplemented, or runtime-unavailable backends.
+ */
+export function resolveExperimentExecutor(exp, backend, env) {
+  if (!exp || typeof backend !== "string") {
+    return { ok: false, executor: null, code: "EXECUTOR_NOT_FOUND", reason: "unknown experiment or backend" };
+  }
+  if (!Array.isArray(exp.backends) || !exp.backends.includes(backend)) {
+    const isPlanned = Array.isArray(exp.plannedBackends) && exp.plannedBackends.includes(backend);
+    return {
+      ok: false,
+      executor: null,
+      code: isPlanned ? "BACKEND_PLANNED_ONLY" : "BACKEND_NOT_SUPPORTED",
+      reason: isPlanned
+        ? "backend " + backend + " is planned only and has no concrete executor for " + exp.id
+        : "backend " + backend + " is not supported by " + exp.id,
+    };
+  }
+  const hasMap = exp.executors && typeof exp.executors === "object";
+  const executor = hasMap && Object.hasOwn(exp.executors, backend) ? exp.executors[backend] : null;
+  if (!executor && !exp.isSmokeFixture) {
+    return {
+      ok: false,
+      executor: null,
+      code: "EXECUTOR_NOT_IMPLEMENTED",
+      reason: "no concrete executor is registered for " + exp.id + " on backend " + backend,
+    };
+  }
+  const available = executor && typeof executor.isAvailable === "function"
+    ? executor.isAvailable(env)
+    : isBackendRuntimeAvailable(backend, env);
+  if (!available) {
+    return {
+      ok: false,
+      executor: executor || null,
+      code: "BACKEND_UNAVAILABLE",
+      reason: "backend " + backend + " is unavailable in this runtime environment",
+    };
+  }
+  return { ok: true, executor, code: null, reason: null };
+}

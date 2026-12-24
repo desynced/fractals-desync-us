@@ -37,39 +37,75 @@ export function welfordSummary(values) {
   if (nonFiniteCount === null) return Object.assign({}, empty, { inputValid: false });
   const out = Object.assign({}, empty, { totalCount: values.length, nonFiniteCount, inputValid: true });
   if (nonFiniteCount > 0 || values.length === 0) return out;
-  // Scale by the largest magnitude whenever scale > 0 so intermediate sums and
-  // products neither overflow to Infinity nor underflow to 0 prematurely.
+  // Compute min, max, and largest magnitude in a single pass.
+  // When values share a large offset relative to their finite span (max - min),
+  // center around the permutation-invariant anchor min before scaling by span
+  // so small differences around huge offsets (e.g. [1e15, 1e15 + 1]) retain
+  // full Float64 precision. For wide opposite-sign ranges where max - min
+  // overflows (e.g. [-1e308, 1e308]), retain the magnitude-scaled Welford path.
   // sampleStd is computed in normalized coordinates before rescaling so
   // representable standard deviations (e.g. [1e-200, -1e-200]) remain nonzero
   // even when the squared variance underflows to 0 (flagged via varianceUnderflow).
-  let scale = 0;
-  for (let i = 0; i < values.length; i++) {
-    const a = Math.abs(values[i]);
-    if (a > scale) scale = a;
-  }
-  const useScale = scale > 0 && scale !== 1;
-  let n = 0;
-  let mean = 0;
-  let m2 = 0;
   let min = Infinity;
   let max = -Infinity;
+  let scale = 0;
   for (let i = 0; i < values.length; i++) {
     const x = values[i];
-    const xs = useScale ? x / scale : x;
-    n++;
-    const delta = xs - mean;
-    mean += delta / n;
-    const delta2 = xs - mean;
-    m2 += delta * delta2;
     if (x < min) min = x;
     if (x > max) max = x;
+    const a = Math.abs(x);
+    if (a > scale) scale = a;
   }
+  const n = values.length;
   out.count = n;
   out.min = min;
   out.max = max;
-  const rescale1 = (v) => (useScale ? v * scale : v);
-  const rescale2 = (v) => (useScale ? (v * scale) * scale : v);
-  const meanOut = rescale1(mean);
+  const span = max - min;
+  if (span === 0) {
+    out.mean = min;
+    out.populationVariance = 0;
+    if (n >= 2) {
+      out.sampleVariance = 0;
+      out.sampleStd = 0;
+    }
+    out.varianceUnderflow = false;
+    out.ok = true;
+    return out;
+  }
+  const useAnchored = Number.isFinite(span) && span > 0 && scale > 1e6 * span;
+  let mean = 0;
+  let m2 = 0;
+  let activeScale = scale;
+  let useScale = false;
+  if (useAnchored) {
+    activeScale = span;
+    useScale = activeScale > 0 && activeScale !== 1;
+    let c = 0;
+    for (let i = 0; i < n; i++) {
+      const d = values[i] - min;
+      const ds = useScale ? d / activeScale : d;
+      c++;
+      const delta = ds - mean;
+      mean += delta / c;
+      const delta2 = ds - mean;
+      m2 += delta * delta2;
+    }
+  } else {
+    activeScale = scale;
+    useScale = activeScale > 0 && activeScale !== 1;
+    let c = 0;
+    for (let i = 0; i < n; i++) {
+      const xs = useScale ? values[i] / activeScale : values[i];
+      c++;
+      const delta = xs - mean;
+      mean += delta / c;
+      const delta2 = xs - mean;
+      m2 += delta * delta2;
+    }
+  }
+  const rescale1 = (v) => (useScale ? v * activeScale : v);
+  const rescale2 = (v) => (useScale ? (v * activeScale) * activeScale : v);
+  const meanOut = useAnchored ? (min + rescale1(mean)) : rescale1(mean);
   out.mean = Number.isFinite(meanOut) ? meanOut : null;
   const normPopVar = Math.max(0, m2 / n);
   const popVar = rescale2(normPopVar);

@@ -13,6 +13,7 @@
 
 import { createPrng } from "../prng.js";
 import { welfordSummary, quantileR7, wilsonInterval } from "../stats.js";
+import { canonicalEqual } from "../provenance.js";
 import { isCanonicalNumber } from "../canonical_grid.js";
 
 export const EXP04_ID = "EXP-04-001";
@@ -976,11 +977,11 @@ export function executeExp04Sample(ctx) {
   const f32M = marchQuatRay(orig, dir, c, maxIter, "f32");
 
   function evalM(m) {
-    if (m.rayStatus === "NONFINITE" || m.rayStatus === "STEP_BUDGET_EXHAUSTED") {
-      return { dist: null, err: null, disagrees: true };
-    }
     if (ref.rayStatus === "NONFINITE" || ref.rayStatus === "UNRESOLVED") {
-      return { dist: m.dist, err: null, disagrees: true };
+      return { dist: m.dist, err: null, disagrees: null };
+    }
+    if (m.rayStatus === "NONFINITE" || m.rayStatus === "STEP_BUDGET_EXHAUSTED") {
+      return { dist: null, err: null, disagrees: null };
     }
     if (ref.rayStatus !== m.rayStatus) {
       return { dist: m.dist, err: null, disagrees: true };
@@ -1085,23 +1086,95 @@ function finiteDistBlock(values) {
   };
 }
 
+export function methodComparisonBlock(rows, statusField, disagreeField) {
+  let referenceUnresolved = 0;
+  let methodFailed = 0;
+  let eligibleComparison = 0;
+  let disagreementAmongEligible = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row || !Object.hasOwn(row, disagreeField) || !Object.hasOwn(row, statusField) || !Object.hasOwn(row, "refRayStatus")) {
+      throw new TypeError("Invalid comparison metric fields: " + disagreeField);
+    }
+    const v = row[disagreeField];
+    if (v !== null && typeof v !== "boolean") {
+      throw new TypeError("Invalid nullable comparison metric: " + disagreeField);
+    }
+    if (row.refRayStatus === "UNRESOLVED" || row.refRayStatus === "NONFINITE") {
+      if (v !== null) throw new TypeError("Unresolved reference must emit null comparison for " + disagreeField);
+      referenceUnresolved++;
+    } else if (row[statusField] === "STEP_BUDGET_EXHAUSTED" || row[statusField] === "NONFINITE") {
+      if (v !== null) throw new TypeError("Failed method must emit null comparison for " + disagreeField);
+      methodFailed++;
+    } else {
+      if (typeof v !== "boolean") throw new TypeError("Eligible comparison must be boolean for " + disagreeField);
+      eligibleComparison++;
+      if (v) disagreementAmongEligible++;
+    }
+  }
+  if (eligibleComparison === 0) {
+    return {
+      total: rows.length,
+      referenceUnresolved,
+      methodFailed,
+      eligibleComparison: 0,
+      disagreementAmongEligible: 0,
+      count: 0,
+      rate: null,
+      wilson95: { low: null, high: null },
+      estimateAvailable: false,
+    };
+  }
+  const w = wilsonInterval(disagreementAmongEligible, eligibleComparison);
+  return {
+    total: rows.length,
+    referenceUnresolved,
+    methodFailed,
+    eligibleComparison,
+    disagreementAmongEligible,
+    count: disagreementAmongEligible,
+    rate: disagreementAmongEligible / eligibleComparison,
+    wilson95: { low: w.low, high: w.high },
+    estimateAvailable: true,
+  };
+}
+
 function pairedDiscordanceBlock(rows, keyA, keyB) {
   let n00 = 0, n01 = 0, n10 = 0, n11 = 0;
-  const n = rows.length;
-  for (let i = 0; i < n; i++) {
-    const a = rows[i][keyA] ? 1 : 0;
-    const b = rows[i][keyB] ? 1 : 0;
+  let eligibleCount = 0;
+  let excludedRefUnresolved = 0;
+  let excludedMethodFailed = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (row.refRayStatus === "UNRESOLVED" || row.refRayStatus === "NONFINITE") {
+      excludedRefUnresolved++;
+      continue;
+    }
+    if (typeof row[keyA] !== "boolean" || typeof row[keyB] !== "boolean") {
+      excludedMethodFailed++;
+      continue;
+    }
+    eligibleCount++;
+    const a = row[keyA] ? 1 : 0;
+    const b = row[keyB] ? 1 : 0;
     if (a === 0 && b === 0) n00++;
     else if (a === 0 && b === 1) n01++;
     else if (a === 1 && b === 0) n10++;
     else n11++;
   }
+  const excludedCount = excludedRefUnresolved + excludedMethodFailed;
   const discordantCount = n01 + n10;
   return {
+    total: rows.length,
+    eligibleCount,
+    excludedCount,
+    excludedRefUnresolved,
+    excludedMethodFailed,
     n00, n01, n10, n11,
     discordantCount,
-    discordanceRate: n > 0 ? discordantCount / n : 0,
-    pairedRateDiff: n > 0 ? (n10 - n01) / n : 0,
+    discordanceRate: eligibleCount > 0 ? discordantCount / eligibleCount : null,
+    pairedRateDiff: eligibleCount > 0 ? (n10 - n01) / eligibleCount : null,
+    estimateAvailable: eligibleCount > 0,
   };
 }
 
@@ -1115,8 +1188,14 @@ export function summarizeExp04(samples, _recipe) {
   let allF64Finite = true;
   let refHitCount = 0;
   let refUnresolvedCount = 0;
+  let jacEligibleCount = 0;
+  let jacMethodFailedCount = 0;
   let jacMarchDisagreeCount = 0;
+  let scalarEligibleCount = 0;
+  let scalarMethodFailedCount = 0;
   let scalarMarchDisagreeCount = 0;
+  let f32EligibleCount = 0;
+  let f32MethodFailedCount = 0;
   let f32MarchDisagreeCount = 0;
   let jacScalarFallbackTotal = 0;
   let jacBudgetExhaustedCount = 0;
@@ -1131,10 +1210,16 @@ export function summarizeExp04(samples, _recipe) {
     if (!s.scalarBoundHolds) allScalarBoundsHold = false;
     if (s.f64ExecutionStatus === "NONFINITE_VALUE") allF64Finite = false;
     if (s.refHit) refHitCount++;
-    if (s.refRayStatus === "UNRESOLVED") refUnresolvedCount++;
-    if (s.jacMarchDisagrees) jacMarchDisagreeCount++;
-    if (s.scalarMarchDisagrees) scalarMarchDisagreeCount++;
-    if (s.f32MarchDisagrees) f32MarchDisagreeCount++;
+    const refUnres = s.refRayStatus === "UNRESOLVED" || s.refRayStatus === "NONFINITE";
+    if (refUnres) refUnresolvedCount++;
+    if (!refUnres) {
+      if (s.jacMarchRayStatus === "STEP_BUDGET_EXHAUSTED" || s.jacMarchRayStatus === "NONFINITE") jacMethodFailedCount++;
+      else { jacEligibleCount++; if (s.jacMarchDisagrees === true) jacMarchDisagreeCount++; }
+      if (s.scalarMarchRayStatus === "STEP_BUDGET_EXHAUSTED" || s.scalarMarchRayStatus === "NONFINITE") scalarMethodFailedCount++;
+      else { scalarEligibleCount++; if (s.scalarMarchDisagrees === true) scalarMarchDisagreeCount++; }
+      if (s.f32MarchRayStatus === "STEP_BUDGET_EXHAUSTED" || s.f32MarchRayStatus === "NONFINITE") f32MethodFailedCount++;
+      else { f32EligibleCount++; if (s.f32MarchDisagrees === true) f32MarchDisagreeCount++; }
+    }
     jacScalarFallbackTotal += (s.jacScalarFallbackCount || 0);
     if (s.jacMarchRayStatus === "STEP_BUDGET_EXHAUSTED") jacBudgetExhaustedCount++;
     if (s.scalarMarchRayStatus === "STEP_BUDGET_EXHAUSTED") scalarBudgetExhaustedCount++;
@@ -1160,9 +1245,9 @@ export function summarizeExp04(samples, _recipe) {
     n: g.rows.length,
     refHit: rateWilsonBlock(g.rows, "refHit"),
     refResolutionDisagrees: rateWilsonBlock(g.rows, "refResolutionDisagrees"),
-    jacMarchDisagrees: rateWilsonBlock(g.rows, "jacMarchDisagrees"),
-    scalarMarchDisagrees: rateWilsonBlock(g.rows, "scalarMarchDisagrees"),
-    f32MarchDisagrees: rateWilsonBlock(g.rows, "f32MarchDisagrees"),
+    jacMarchDisagrees: methodComparisonBlock(g.rows, "jacMarchRayStatus", "jacMarchDisagrees"),
+    scalarMarchDisagrees: methodComparisonBlock(g.rows, "scalarMarchRayStatus", "scalarMarchDisagrees"),
+    f32MarchDisagrees: methodComparisonBlock(g.rows, "f32MarchRayStatus", "f32MarchDisagrees"),
     columnStretchRatio: finiteDistBlock(g.rows.map((r) => r.columnStretchRatio)),
     singularConditionNumber: finiteDistBlock(g.rows.map((r) => r.singularConditionNumber)),
     scalarOverestRatio: finiteDistBlock(g.rows.map((r) => r.scalarOverestRatio)),
@@ -1186,8 +1271,14 @@ export function summarizeExp04(samples, _recipe) {
       note: "Descriptive pooled counts across heterogeneous (cPreset, sliceZ) cells; use stratified[].* wilson95 for per-cell inference.",
       refHitCount,
       refUnresolvedCount,
+      jacEligibleCount,
+      jacMethodFailedCount,
       jacMarchDisagreeCount,
+      scalarEligibleCount,
+      scalarMethodFailedCount,
       scalarMarchDisagreeCount,
+      f32EligibleCount,
+      f32MethodFailedCount,
       f32MarchDisagreeCount,
       jacScalarFallbackTotal,
       jacBudgetExhaustedCount,
@@ -1241,6 +1332,11 @@ export function verifyExp04Sample(s, ctx, reportError) {
   if (!EXP04_EXEC_STATUS_CODES.includes(s.f32ExecutionStatus)) {
     reportError(sp + ".f32ExecutionStatus", "INVALID_STATUS_CODE", "unknown f32ExecutionStatus");
   }
+  for (const dk of ["jacMarchDisagrees", "scalarMarchDisagrees", "f32MarchDisagrees"]) {
+    if (Object.hasOwn(s, dk) && s[dk] !== null && typeof s[dk] !== "boolean") {
+      reportError(sp + "." + dk, "INVALID_SAMPLE_FIELD", dk + " must be boolean or null");
+    }
+  }
   if (ctx && ctx.identityValid && ctx.recipe && ctx.expectedSweepValues && ctx.expectedSeed) {
     const expected = executeExp04Sample({
       recipe: ctx.recipe,
@@ -1284,7 +1380,7 @@ export function verifyExp04Summary(r, _ctx, reportError) {
     if (!SUMMARY_KEYS.includes(k)) reportError("$.summary." + k, "UNKNOWN_SUMMARY_FIELD", "unexpected summary field " + k);
   }
   const recomputed = summarizeExp04(results, r.recipe);
-  if (JSON.stringify(s) !== JSON.stringify(recomputed)) {
+  if (!canonicalEqual(s, recomputed)) {
     reportError("$.summary", "SUMMARY_INCONSISTENT", "EXP-04-001 summary does not match recomputed samples");
   }
   const expectedEval = evaluateExp04Status(recomputed);

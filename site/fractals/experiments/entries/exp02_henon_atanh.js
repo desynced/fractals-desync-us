@@ -9,6 +9,7 @@
 
 import { createPrng } from "../prng.js";
 import { welfordSummary, quantileR7, wilsonInterval } from "../stats.js";
+import { canonicalEqual } from "../provenance.js";
 import { isCanonicalNumber } from "../canonical_grid.js";
 
 export const EXP02_ID = "EXP-02-001";
@@ -1032,7 +1033,7 @@ export function verifyExp02Summary(r, _ctx, reportError) {
     if (!SUMMARY_KEYS.includes(k)) reportError("$.summary." + k, "UNKNOWN_SUMMARY_FIELD", "unexpected summary field " + k);
   }
   const recomputed = summarizeExp02(results, r.recipe);
-  if (JSON.stringify(s) !== JSON.stringify(recomputed)) {
+  if (!canonicalEqual(s, recomputed)) {
     reportError("$.summary", "SUMMARY_INCONSISTENT", "EXP-02-001 summary does not match recomputed samples");
   }
   const expectedEval = evaluateExp02Status(recomputed);

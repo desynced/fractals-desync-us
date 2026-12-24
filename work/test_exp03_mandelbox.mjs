@@ -123,19 +123,106 @@ eq(report.resultHash, report2.resultHash, "deterministic resultHash");
   // All-miss experiment is scientifically valid (no anyRefHit failure)
   const allMissSamples = report.results.map((s) => Object.assign({}, s, {
     refRayStatus: "NO_HIT_DETECTED",
+    refResolutionDisagrees: false,
     refHit: false,
     refDist: null,
-    pointDeOvershoot: false,
+    pointDeOvershoot: null,
+    rawMarchRayStatus: "NO_HIT_DETECTED",
+    fudgeMarchRayStatus: "NO_HIT_DETECTED",
+    f32MarchRayStatus: "NO_HIT_DETECTED",
+    rawMarchDisagrees: false,
+    fudgeMarchDisagrees: false,
+    f32MarchDisagrees: false,
   }));
   const allMissSummary = summarizeExp03(allMissSamples, report.recipe);
   eq(allMissSummary.pooledDescriptive.refHitCount, 0, "B37: all-miss summary has refHitCount=0");
+  eq(allMissSummary.pooledDescriptive.pointDeProbeCount, 0, "Gate-A F04: all-miss summary has pointDeProbeCount=0");
+  eq(allMissSummary.stratified[0].pointDeOvershoot.probeCount, 0, "Gate-A F04: unrun probe has probeCount=0");
+  eq(allMissSummary.stratified[0].pointDeOvershoot.rate, null, "Gate-A F04: unrun probe rate is null");
+  eq(allMissSummary.stratified[0].pointDeOvershoot.wilson95.low, null, "Gate-A F04: unrun probe CI low is null");
+  eq(allMissSummary.stratified[0].pointDeOvershoot.estimateAvailable, false, "Gate-A F04: unrun probe estimateAvailable=false");
   eq(evaluateExp03Status(allMissSummary).status, "PASS", "B37: all-miss experiment evaluates to PASS");
+
+  // Gate-A F04: Hand-constructed ray fixtures covering all 5 RayStatus values
+  const baseRow = Object.assign({}, report.results[0], {
+    scale: -2.0, fudge: 0.5, f64ExecutionStatus: "OK", f32ExecutionStatus: "OK",
+    rawMarchError: null, fudgeMarchError: null, f32MarchError: null,
+  });
+  const mixedStatusRows = [
+    // 1. Resolved HIT, raw agrees (false), fudge disagrees (true), f32 agrees (false), probe overshoot true
+    Object.assign({}, baseRow, {
+      refRayStatus: "HIT", refResolutionDisagrees: false, refHit: true, refDist: 2.0, pointDeOvershoot: true,
+      rawMarchRayStatus: "HIT", fudgeMarchRayStatus: "HIT", f32MarchRayStatus: "HIT",
+      rawMarchDisagrees: false, fudgeMarchDisagrees: true, f32MarchDisagrees: false,
+    }),
+    // 2. Resolved NO_HIT_DETECTED, raw agrees (false), fudge STEP_BUDGET_EXHAUSTED (null), f32 NONFINITE (null), no probe (null)
+    Object.assign({}, baseRow, {
+      refRayStatus: "NO_HIT_DETECTED", refResolutionDisagrees: false, refHit: false, refDist: null, pointDeOvershoot: null,
+      rawMarchRayStatus: "NO_HIT_DETECTED", fudgeMarchRayStatus: "STEP_BUDGET_EXHAUSTED", f32MarchRayStatus: "NONFINITE",
+      rawMarchDisagrees: false, fudgeMarchDisagrees: null, f32MarchDisagrees: null,
+    }),
+    // 3. UNRESOLVED dual-resolution reference -> all methods emit null (NEVER true)
+    Object.assign({}, baseRow, {
+      refRayStatus: "UNRESOLVED", refResolutionDisagrees: true, refHit: false, refDist: null, pointDeOvershoot: null,
+      rawMarchRayStatus: "HIT", fudgeMarchRayStatus: "NO_HIT_DETECTED", f32MarchRayStatus: "HIT",
+      rawMarchDisagrees: null, fudgeMarchDisagrees: null, f32MarchDisagrees: null,
+    }),
+    // 4. NONFINITE reference -> all methods emit null
+    Object.assign({}, baseRow, {
+      refRayStatus: "NONFINITE", refResolutionDisagrees: false, refHit: false, refDist: null, pointDeOvershoot: null,
+      rawMarchRayStatus: "NONFINITE", fudgeMarchRayStatus: "HIT", f32MarchRayStatus: "NO_HIT_DETECTED",
+      rawMarchDisagrees: null, fudgeMarchDisagrees: null, f32MarchDisagrees: null,
+    }),
+    // 5. Resolved HIT, raw STEP_BUDGET_EXHAUSTED (null), fudge agrees (false), f32 disagrees (true), probe overshoot false
+    Object.assign({}, baseRow, {
+      refRayStatus: "HIT", refResolutionDisagrees: false, refHit: true, refDist: 1.5, pointDeOvershoot: false,
+      rawMarchRayStatus: "STEP_BUDGET_EXHAUSTED", fudgeMarchRayStatus: "HIT", f32MarchRayStatus: "HIT",
+      rawMarchDisagrees: null, fudgeMarchDisagrees: false, f32MarchDisagrees: true,
+    }),
+  ];
+  const mixedSum = summarizeExp03(mixedStatusRows, report.recipe);
+  const mc = mixedSum.stratified[0];
+  eq(mc.pointDeOvershoot.probeCount, 2, "Gate-A F04: exact probeCount=2");
+  eq(mc.pointDeOvershoot.excludedCount, 3, "Gate-A F04: exact probe excludedCount=3");
+  eq(mc.pointDeOvershoot.count, 1, "Gate-A F04: exact pointDeOvershoot count=1");
+  eq(mc.pointDeOvershoot.rate, 0.5, "Gate-A F04: exact pointDeOvershoot rate=1/2");
+  eq(mc.rawMarchDisagrees.referenceUnresolved, 2, "Gate-A F04: raw referenceUnresolved=2");
+  eq(mc.rawMarchDisagrees.methodFailed, 1, "Gate-A F04: raw methodFailed=1");
+  eq(mc.rawMarchDisagrees.eligibleComparison, 2, "Gate-A F04: raw eligibleComparison=2");
+  eq(mc.rawMarchDisagrees.disagreementAmongEligible, 0, "Gate-A F04: raw disagreementAmongEligible=0");
+  eq(mc.rawMarchDisagrees.rate, 0, "Gate-A F04: raw rate=0/2");
+  eq(mc.fudgeMarchDisagrees.referenceUnresolved, 2, "Gate-A F04: fudge referenceUnresolved=2");
+  eq(mc.fudgeMarchDisagrees.methodFailed, 1, "Gate-A F04: fudge methodFailed=1");
+  eq(mc.fudgeMarchDisagrees.eligibleComparison, 2, "Gate-A F04: fudge eligibleComparison=2");
+  eq(mc.fudgeMarchDisagrees.disagreementAmongEligible, 1, "Gate-A F04: fudge disagreementAmongEligible=1");
+  eq(mc.fudgeMarchDisagrees.rate, 0.5, "Gate-A F04: fudge rate=1/2");
+  eq(mc.f32MarchDisagrees.referenceUnresolved, 2, "Gate-A F04: f32 referenceUnresolved=2");
+  eq(mc.f32MarchDisagrees.methodFailed, 1, "Gate-A F04: f32 methodFailed=1");
+  eq(mc.f32MarchDisagrees.eligibleComparison, 2, "Gate-A F04: f32 eligibleComparison=2");
+  eq(mc.f32MarchDisagrees.disagreementAmongEligible, 1, "Gate-A F04: f32 disagreementAmongEligible=1");
+  // Paired common eligible subset for raw vs fudge: only row 1 has both boolean
+  eq(mc.pairedDiscordance.rawDeVsFudgeDe.eligibleCount, 1, "Gate-A F04: paired common eligibleCount=1");
+  eq(mc.pairedDiscordance.rawDeVsFudgeDe.excludedCount, 4, "Gate-A F04: paired excludedCount=4");
+  eq(mc.pairedDiscordance.rawDeVsFudgeDe.excludedRefUnresolved, 2, "Gate-A F04: paired excludedRefUnresolved=2");
+  eq(mc.pairedDiscordance.rawDeVsFudgeDe.excludedMethodFailed, 2, "Gate-A F04: paired excludedMethodFailed=2");
+
+  // 0-eligible-ray cell -> unavailable estimate (null rate & CI)
+  const zeroEligSum = summarizeExp03([mixedStatusRows[2], mixedStatusRows[3]], report.recipe);
+  const zc = zeroEligSum.stratified[0];
+  eq(zc.rawMarchDisagrees.eligibleComparison, 0, "Gate-A F04: 0-eligible cell has eligibleComparison=0");
+  eq(zc.rawMarchDisagrees.rate, null, "Gate-A F04: 0-eligible cell rate=null");
+  eq(zc.rawMarchDisagrees.wilson95.low, null, "Gate-A F04: 0-eligible cell CI low=null");
+  eq(zc.rawMarchDisagrees.wilson95.high, null, "Gate-A F04: 0-eligible cell CI high=null");
+  eq(zc.rawMarchDisagrees.estimateAvailable, false, "Gate-A F04: 0-eligible cell estimateAvailable=false");
+  eq(zc.pairedDiscordance.rawDeVsFudgeDe.eligibleCount, 0, "Gate-A F04: 0-eligible paired eligibleCount=0");
+  eq(zc.pairedDiscordance.rawDeVsFudgeDe.pairedRateDiff, null, "Gate-A F04: 0-eligible pairedRateDiff=null");
 }
 
 // 4. B26 adversarial tests: tampered sample -> SAMPLE_INCONSISTENT; forged sampleSeed
 {
   const tampered = structuredClone(report);
-  tampered.results[0].rawMarchDisagrees = !tampered.results[0].rawMarchDisagrees;
+  const tIdx = tampered.results.findIndex((r) => typeof r.rawMarchDisagrees === "boolean");
+  tampered.results[tIdx >= 0 ? tIdx : 0].rawMarchDisagrees = !tampered.results[tIdx >= 0 ? tIdx : 0].rawMarchDisagrees;
   tampered.summary = summarizeExp03(tampered.results, tampered.recipe);
   tampered.resultHash = computeDeterministicResultHash(tampered);
   const chk = verifyExperimentReportIntegrity(tampered);
@@ -149,6 +236,22 @@ eq(report.resultHash, report2.resultHash, "deterministic resultHash");
   forgedSeed.resultHash = computeDeterministicResultHash(forgedSeed);
   const seedChk = verifyExperimentReportIntegrity(forgedSeed);
   ok(!seedChk.ok, "B26(b): forged sampleSeed rejected");
+
+  // Gate-A F03: Missing required row field pointDeOvershoot returns structured error (no uncaught TypeError)
+  const missingField = structuredClone(report);
+  delete missingField.results[0].pointDeOvershoot;
+  missingField.resultHash = computeDeterministicResultHash(missingField);
+  let threwTypeErr = false;
+  let missChk = null;
+  try {
+    missChk = verifyExperimentReportIntegrity(missingField);
+  } catch (_) {
+    threwTypeErr = true;
+  }
+  ok(!threwTypeErr, "Gate-A F03: missing pointDeOvershoot does not throw uncaught TypeError");
+  ok(missChk && !missChk.ok, "Gate-A F03: missing pointDeOvershoot returns ok=false");
+  ok(missChk.errors.some((e) => e.path === "$.results[0].pointDeOvershoot" && e.code === "MISSING_SAMPLE_FIELD"),
+    "Gate-A F03: structured error path & code for missing pointDeOvershoot");
 }
 
 // 5. B33 NaN/Infinity injection + Refinement C dimension mismatch

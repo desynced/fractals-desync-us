@@ -1066,6 +1066,89 @@ console.log("H5 B16/B17 lifecycle, 5-phase injected clock & supervisory timeout:
 console.log("H6 B19/B20/B21 recipe snapshot, post-validation deadline & provenance: ok");
 
 rmSync(TMP, { recursive: true, force: true });
+
+// ---------- Gate A Finding 01: Backend provenance, CLI/Worker rejection, & concrete executor dispatch ----------
+{
+  // Unavailable backends (webgl2-f32, cpu-mpmath, unknown) rejected in runExperiment, CLI, and Worker client
+  const badBackends = [
+    { id: "EXP-03-001", backend: "webgl2-f32", precision: "float32" },
+    { id: "EXP-01-001", backend: "cpu-mpmath", precision: "mpmath" },
+    { id: "EXP-03-001", backend: "nonexistent-backend", precision: "float64" },
+  ];
+  for (const bb of badBackends) {
+    const rec = Object.assign({}, createDefaultRecipe(bb.id), { backend: bb.backend, precision: bb.precision });
+    let directRejected = false;
+    try { await runExperiment(rec); } catch (e) { directRejected = e instanceof ExperimentRecipeError; }
+    ok(directRejected, "Gate-A F01: runExperiment rejects unavailable backend " + bb.backend);
+
+    const wClient = createExperimentWorkerClient({ fallbackInline: true, workerFactory: () => null });
+    let workerRejected = false;
+    try { await wClient.run(rec); } catch (e) { workerRejected = e instanceof ExperimentRecipeError; }
+    ok(workerRejected, "Gate-A F01: worker client rejects unavailable backend " + bb.backend);
+    wClient.dispose();
+
+    const gateTmp = mkdtempSync(join(tmpdir(), "gate-a-"));
+    try {
+      const rp = join(gateTmp, "bad-backend-" + bb.backend + ".json");
+      const op = join(gateTmp, "bad-backend-" + bb.backend + "-out.json");
+      writeFileSync(rp, JSON.stringify(rec));
+      const cliRes = cli(["experiment", "run", "--recipe", rp, "--out", op]);
+      ok(cliRes.status !== 0, "Gate-A F01: CLI rejects unavailable backend " + bb.backend);
+    } finally {
+      rmSync(gateTmp, { recursive: true, force: true });
+    }
+  }
+
+  // Unavailable concrete executor returns UNSUPPORTED with 0 completed samples
+  const smokeRec = getDefaultSmokeRecipe();
+  const unavailRep = await runExperiment(smokeRec, {
+    executor: {
+      backend: "cpu-f64",
+      defaultPrecision: "float64",
+      implementationVersion: "1.0.0",
+      isAvailable: () => false,
+      executeSample: () => { throw new Error("should not execute"); },
+      summarize: () => ({}),
+    },
+  });
+  eq(unavailRep.status, "UNSUPPORTED", "Gate-A F01: unavailable concrete executor returns UNSUPPORTED");
+  eq(unavailRep.completedSamples, 0, "Gate-A F01: UNSUPPORTED report has 0 completedSamples");
+  eq(unavailRep.results.length, 0, "Gate-A F01: UNSUPPORTED report has 0 results");
+
+  // Direct concrete executor dispatch & provenance reporting
+  let execCalls = 0;
+  const baseExp03 = createDefaultRecipe("EXP-03-001");
+  baseExp03.sweep = [{ name: "scale", values: [-2.0] }, { name: "fudge", values: [0.5] }];
+  baseExp03.replicates = 1;
+  const realExp03 = getExperimentById("EXP-03-001");
+  const realExec = realExp03.executors["cpu-f64"];
+  const dispatched = await runExperiment(baseExp03, {
+    executionMode: "cli",
+    executor: {
+      backend: realExec.backend,
+      defaultPrecision: realExec.defaultPrecision,
+      implementationVersion: "1.4.0-exec-test",
+      isAvailable: () => true,
+      executeSample: (ctx) => { execCalls++; return realExec.executeSample(ctx); },
+      summarize: realExec.summarize,
+      evaluateStatus: realExec.evaluateStatus,
+      reportProvenance: (rec, mode) => ({
+        backend: "cpu-f64",
+        precision: rec.precision,
+        implementationVersion: "1.4.0-exec-test",
+        executionMode: mode,
+      }),
+    },
+  });
+  eq(execCalls, 1, "Gate-A F01: concrete executor executeSample dispatched directly");
+  eq(dispatched.status, "PASS", "Gate-A F01: concrete executor dispatch completes PASS");
+  eq(dispatched.manifest.backend, "cpu-f64", "Gate-A F01: manifest.backend reported by executor");
+  eq(dispatched.manifest.precision, "float64", "Gate-A F01: manifest.precision reported by executor");
+  eq(dispatched.manifest.experimentImplementationVersion, "1.4.0-exec-test", "Gate-A F01: manifest.experimentImplementationVersion reported by executor");
+  eq(dispatched.manifest.executionMode, "cli", "Gate-A F01: manifest.executionMode reported by executor");
+}
+console.log("Gate A Finding 01 CLI/Worker/executor checks: ok");
+
 console.log("test_experiment_runner: " + checks + " checks passed");
 
 

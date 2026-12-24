@@ -340,9 +340,11 @@ def main():
             check(js_s["fudgeMarchRayStatus"] == fud_s, "fudgeMarchRayStatus matches")
 
             def eval_dis(ms, md):
+                if rs in ("NONFINITE", "UNRESOLVED"):
+                    return None
                 if ms in ("NONFINITE", "STEP_BUDGET_EXHAUSTED"):
-                    return True
-                if rs in ("NONFINITE", "UNRESOLVED") or rs != ms:
+                    return None
+                if rs != ms:
                     return True
                 if rs == "NO_HIT_DETECTED":
                     return False
@@ -352,22 +354,22 @@ def main():
             fud_dis = eval_dis(fud_s, fud_d)
             f32_s, f32_d, f32_exec = sphere_trace_f32(orig, d, scale, max_iter)
             f32_dis = eval_dis(f32_s, f32_d)
-            check(js_s["rawMarchDisagrees"] == raw_dis, "rawMarchDisagrees matches")
-            check(js_s["fudgeMarchDisagrees"] == fud_dis, "fudgeMarchDisagrees matches")
+            check(js_s["rawMarchDisagrees"] is raw_dis, "rawMarchDisagrees matches")
+            check(js_s["fudgeMarchDisagrees"] is fud_dis, "fudgeMarchDisagrees matches")
             check(js_s["f32MarchRayStatus"] == f32_s, "f32MarchRayStatus matches")
             check(js_s["f32ExecutionStatus"] == f32_exec, "f32ExecutionStatus matches")
-            check(js_s["f32MarchDisagrees"] == f32_dis, "f32MarchDisagrees matches")
+            check(js_s["f32MarchDisagrees"] is f32_dis, "f32MarchDisagrees matches")
 
-            # B44: Independently reconstruct probe point and evaluate pointDeOvershoot in Python (never copy JS flag)
-            py_overshoot = False
+            # B44 + Gate-A F04: Independently reconstruct probe point and emit None when no eligible hit/probe ran
+            py_overshoot = None
             if rs == "HIT" and rd is not None and rd > 0.1:
                 offset = 0.08
                 t_probe = rd - offset
                 probe_pt = (orig[0] + t_probe * d[0], orig[1] + t_probe * d[1], orig[2] + t_probe * d[2])
                 _, pde = mandelbox_f64(probe_pt, scale, max_iter)
-                if math.isfinite(pde) and pde > offset:
-                    py_overshoot = True
-            check(js_s["pointDeOvershoot"] == py_overshoot, "B44 pointDeOvershoot independently verified")
+                if math.isfinite(pde):
+                    py_overshoot = bool(pde > offset)
+            check(js_s["pointDeOvershoot"] is py_overshoot, "B44 pointDeOvershoot independently verified")
 
             py_row = {
                 "refRayStatus": rs,
@@ -383,52 +385,156 @@ def main():
             }
             strat_buckets.setdefault((scale, fudge), []).append(py_row)
 
+        def py_probe_block(rows, field):
+            probes = [r[field] for r in rows if isinstance(r[field], bool)]
+            pc = len(probes)
+            k = sum(1 for v in probes if v)
+            if pc == 0:
+                return {"total": len(rows), "probeCount": 0, "excludedCount": len(rows), "count": 0, "rate": None, "wilson95": {"low": None, "high": None}, "estimateAvailable": False}
+            lo, hi = wilson95(k, pc)
+            return {"total": len(rows), "probeCount": pc, "excludedCount": len(rows) - pc, "count": k, "rate": k / pc, "wilson95": {"low": lo, "high": hi}, "estimateAvailable": True}
+
+        def py_method_block(rows, sfield, dfield):
+            ref_unres = sum(1 for r in rows if r["refRayStatus"] in ("UNRESOLVED", "NONFINITE"))
+            meth_fail = sum(1 for r in rows if r["refRayStatus"] not in ("UNRESOLVED", "NONFINITE") and r[sfield] in ("STEP_BUDGET_EXHAUSTED", "NONFINITE"))
+            elig = [r for r in rows if r["refRayStatus"] not in ("UNRESOLVED", "NONFINITE") and r[sfield] not in ("STEP_BUDGET_EXHAUSTED", "NONFINITE")]
+            ec = len(elig)
+            dis = sum(1 for r in elig if r[dfield] is True)
+            if ec == 0:
+                return {"total": len(rows), "referenceUnresolved": ref_unres, "methodFailed": meth_fail, "eligibleComparison": 0, "disagreementAmongEligible": 0, "count": 0, "rate": None, "wilson95": {"low": None, "high": None}, "estimateAvailable": False}
+            lo, hi = wilson95(dis, ec)
+            return {"total": len(rows), "referenceUnresolved": ref_unres, "methodFailed": meth_fail, "eligibleComparison": ec, "disagreementAmongEligible": dis, "count": dis, "rate": dis / ec, "wilson95": {"low": lo, "high": hi}, "estimateAvailable": True}
+
+        def py_paired_block(rows, ka, kb):
+            ex_ref = sum(1 for r in rows if r["refRayStatus"] in ("UNRESOLVED", "NONFINITE"))
+            elig = [r for r in rows if r["refRayStatus"] not in ("UNRESOLVED", "NONFINITE") and isinstance(r[ka], bool) and isinstance(r[kb], bool)]
+            ex_meth = len(rows) - ex_ref - len(elig)
+            n00, n01, n10, n11 = paired_counts(elig, ka, kb)
+            ec = len(elig)
+            return {
+                "total": len(rows), "eligibleCount": ec, "excludedCount": ex_ref + ex_meth,
+                "excludedRefUnresolved": ex_ref, "excludedMethodFailed": ex_meth,
+                "n00": n00, "n01": n01, "n10": n10, "n11": n11,
+                "discordantCount": n01 + n10,
+                "discordanceRate": (n01 + n10) / ec if ec > 0 else None,
+                "pairedRateDiff": (n10 - n01) / ec if ec > 0 else None,
+                "estimateAvailable": ec > 0,
+            }
+
         all_rows = [r for rows in strat_buckets.values() for r in rows]
         check(len(rep_obj["summary"]["stratified"]) == len(strat_buckets), "stratified cell count")
         for cell in rep_obj["summary"]["stratified"]:
             rows = strat_buckets[(cell["scale"], cell["fudge"])]
             check(cell["n"] == len(rows), "cell n")
-            for field in ("refHit", "refResolutionDisagrees", "pointDeOvershoot", "rawMarchDisagrees", "fudgeMarchDisagrees", "f32MarchDisagrees"):
+            for field in ("refHit", "refResolutionDisagrees"):
                 k = sum(1 for r in rows if r[field])
                 lo, hi = wilson95(k, len(rows))
                 check(cell[field]["count"] == k, f"{field} count")
                 cmp_val(k / len(rows), cell[field]["rate"], rtol=1e-12, atol=1e-15, label=f"{field}.rate")
                 cmp_val(lo, cell[field]["wilson95"]["low"], rtol=1e-12, atol=1e-15, label=f"{field}.low")
                 cmp_val(hi, cell[field]["wilson95"]["high"], rtol=1e-12, atol=1e-15, label=f"{field}.high")
+            pb = py_probe_block(rows, "pointDeOvershoot")
+            jpb = cell["pointDeOvershoot"]
+            check(jpb["probeCount"] == pb["probeCount"] and jpb["excludedCount"] == pb["excludedCount"] and jpb["count"] == pb["count"], "pointDeOvershoot counts")
+            check(jpb["estimateAvailable"] is pb["estimateAvailable"], "pointDeOvershoot estimateAvailable")
+            cmp_val(pb["rate"], jpb["rate"], rtol=1e-12, atol=1e-15, label="pointDeOvershoot.rate")
+            cmp_val(pb["wilson95"]["low"], jpb["wilson95"]["low"], rtol=1e-12, atol=1e-15, label="pointDeOvershoot.low")
+            cmp_val(pb["wilson95"]["high"], jpb["wilson95"]["high"], rtol=1e-12, atol=1e-15, label="pointDeOvershoot.high")
+            for sfield, dfield in (("rawMarchRayStatus", "rawMarchDisagrees"), ("fudgeMarchRayStatus", "fudgeMarchDisagrees"), ("f32MarchRayStatus", "f32MarchDisagrees")):
+                mb = py_method_block(rows, sfield, dfield)
+                jmb = cell[dfield]
+                for ck in ("total", "referenceUnresolved", "methodFailed", "eligibleComparison", "disagreementAmongEligible", "count", "estimateAvailable"):
+                    check(jmb[ck] == mb[ck], f"{dfield}.{ck}")
+                cmp_val(mb["rate"], jmb["rate"], rtol=1e-12, atol=1e-15, label=f"{dfield}.rate")
+                cmp_val(mb["wilson95"]["low"], jmb["wilson95"]["low"], rtol=1e-12, atol=1e-15, label=f"{dfield}.low")
+                cmp_val(mb["wilson95"]["high"], jmb["wilson95"]["high"], rtol=1e-12, atol=1e-15, label=f"{dfield}.high")
             for pname, ka, kb in (("rawDeVsFudgeDe", "rawMarchDisagrees", "fudgeMarchDisagrees"), ("f64VsF32", "rawMarchDisagrees", "f32MarchDisagrees")):
                 pd = cell["pairedDiscordance"][pname]
-                n00, n01, n10, n11 = paired_counts(rows, ka, kb)
-                check((pd["n00"], pd["n01"], pd["n10"], pd["n11"]) == (n00, n01, n10, n11), f"paired {pname}")
-                cmp_val((n10 - n01) / len(rows), pd["pairedRateDiff"], rtol=1e-12, atol=1e-15, label=f"paired {pname} diff")
+                epd = py_paired_block(rows, ka, kb)
+                for ck in ("total", "eligibleCount", "excludedCount", "excludedRefUnresolved", "excludedMethodFailed", "n00", "n01", "n10", "n11", "discordantCount", "estimateAvailable"):
+                    check(pd[ck] == epd[ck], f"paired {pname}.{ck}")
+                cmp_val(epd["pairedRateDiff"], pd["pairedRateDiff"], rtol=1e-12, atol=1e-15, label=f"paired {pname} diff")
         pooled = rep_obj["summary"]["pooledDescriptive"]
         check(pooled["refHitCount"] == sum(1 for r in all_rows if r["refHit"]), "pooled refHitCount")
-        check(pooled["refUnresolvedCount"] == sum(1 for r in all_rows if r["refRayStatus"] == "UNRESOLVED"), "pooled refUnresolvedCount")
-        check(pooled["pointDeOvershootCount"] == sum(1 for r in all_rows if r["pointDeOvershoot"]), "pooled pointDeOvershootCount")
-        check(pooled["rawMarchDisagreeCount"] == sum(1 for r in all_rows if r["rawMarchDisagrees"]), "pooled rawMarchDisagreeCount")
-        check(pooled["fudgeMarchDisagreeCount"] == sum(1 for r in all_rows if r["fudgeMarchDisagrees"]), "pooled fudgeMarchDisagreeCount")
-        check(pooled["f32MarchDisagreeCount"] == sum(1 for r in all_rows if r["f32MarchDisagrees"]), "pooled f32MarchDisagreeCount")
+        check(pooled["refUnresolvedCount"] == sum(1 for r in all_rows if r["refRayStatus"] in ("UNRESOLVED", "NONFINITE")), "pooled refUnresolvedCount")
+        check(pooled["pointDeProbeCount"] == sum(1 for r in all_rows if isinstance(r["pointDeOvershoot"], bool)), "pooled pointDeProbeCount")
+        check(pooled["pointDeOvershootCount"] == sum(1 for r in all_rows if r["pointDeOvershoot"] is True), "pooled pointDeOvershootCount")
+        check(pooled["rawMarchDisagreeCount"] == sum(1 for r in all_rows if r["rawMarchDisagrees"] is True), "pooled rawMarchDisagreeCount")
+        check(pooled["fudgeMarchDisagreeCount"] == sum(1 for r in all_rows if r["fudgeMarchDisagrees"] is True), "pooled fudgeMarchDisagreeCount")
+        check(pooled["f32MarchDisagreeCount"] == sum(1 for r in all_rows if r["f32MarchDisagrees"] is True), "pooled f32MarchDisagreeCount")
         check(pooled["rawBudgetExhaustedCount"] == sum(1 for r in all_rows if r["rawMarchRayStatus"] == "STEP_BUDGET_EXHAUSTED"), "pooled rawBudgetExhaustedCount")
         check(pooled["fudgeBudgetExhaustedCount"] == sum(1 for r in all_rows if r["fudgeMarchRayStatus"] == "STEP_BUDGET_EXHAUSTED"), "pooled fudgeBudgetExhaustedCount")
         check(pooled["f32BudgetExhaustedCount"] == sum(1 for r in all_rows if r["f32MarchRayStatus"] == "STEP_BUDGET_EXHAUSTED"), "pooled f32BudgetExhaustedCount")
 
     verify_scientific(rep)
 
+    # Gate-A F04: Hand-constructed ray fixtures covering all 5 RayStatus values + 0-eligible cell in Python vs JS
+    fixture_js = """
+import { summarizeExp03 } from './site/fractals/experiments/entries/exp03_mandelbox.js';
+const base = {
+  scale: -2.0, fudge: 0.5, f64ExecutionStatus: 'OK', f32ExecutionStatus: 'OK',
+  rawMarchError: null, fudgeMarchError: null, f32MarchError: null,
+};
+const rows = [
+  { ...base, refRayStatus: 'HIT', refResolutionDisagrees: false, refHit: true, refDist: 2.0, pointDeOvershoot: true, rawMarchRayStatus: 'HIT', fudgeMarchRayStatus: 'HIT', f32MarchRayStatus: 'HIT', rawMarchDisagrees: false, fudgeMarchDisagrees: true, f32MarchDisagrees: false },
+  { ...base, refRayStatus: 'NO_HIT_DETECTED', refResolutionDisagrees: false, refHit: false, refDist: null, pointDeOvershoot: null, rawMarchRayStatus: 'NO_HIT_DETECTED', fudgeMarchRayStatus: 'STEP_BUDGET_EXHAUSTED', f32MarchRayStatus: 'NONFINITE', rawMarchDisagrees: false, fudgeMarchDisagrees: null, f32MarchDisagrees: null },
+  { ...base, refRayStatus: 'UNRESOLVED', refResolutionDisagrees: true, refHit: false, refDist: null, pointDeOvershoot: null, rawMarchRayStatus: 'HIT', fudgeMarchRayStatus: 'NO_HIT_DETECTED', f32MarchRayStatus: 'HIT', rawMarchDisagrees: null, fudgeMarchDisagrees: null, f32MarchDisagrees: null },
+  { ...base, refRayStatus: 'NONFINITE', refResolutionDisagrees: false, refHit: false, refDist: null, pointDeOvershoot: null, rawMarchRayStatus: 'NONFINITE', fudgeMarchRayStatus: 'HIT', f32MarchRayStatus: 'NO_HIT_DETECTED', rawMarchDisagrees: null, fudgeMarchDisagrees: null, f32MarchDisagrees: null },
+  { ...base, refRayStatus: 'HIT', refResolutionDisagrees: false, refHit: true, refDist: 1.5, pointDeOvershoot: false, rawMarchRayStatus: 'STEP_BUDGET_EXHAUSTED', fudgeMarchRayStatus: 'HIT', f32MarchRayStatus: 'HIT', rawMarchDisagrees: null, fudgeMarchDisagrees: false, f32MarchDisagrees: true },
+];
+const zeroRows = [rows[2], rows[3]];
+console.log(JSON.stringify({ mixed: summarizeExp03(rows, {}), zero: summarizeExp03(zeroRows, {}) }));
+"""
+    fix_out = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", fixture_js], cwd=ROOT, text=True))
+    mc = fix_out["mixed"]["stratified"][0]
+    check(mc["pointDeOvershoot"]["probeCount"] == 2 and mc["pointDeOvershoot"]["rate"] == 0.5, "Gate-A F04 py fixture probeCount=2, rate=0.5")
+    check(mc["rawMarchDisagrees"]["referenceUnresolved"] == 2 and mc["rawMarchDisagrees"]["methodFailed"] == 1 and mc["rawMarchDisagrees"]["eligibleComparison"] == 2 and mc["rawMarchDisagrees"]["disagreementAmongEligible"] == 0, "Gate-A F04 py fixture raw denominators")
+    check(mc["fudgeMarchDisagrees"]["referenceUnresolved"] == 2 and mc["fudgeMarchDisagrees"]["methodFailed"] == 1 and mc["fudgeMarchDisagrees"]["eligibleComparison"] == 2 and mc["fudgeMarchDisagrees"]["disagreementAmongEligible"] == 1, "Gate-A F04 py fixture fudge denominators")
+    check(mc["pairedDiscordance"]["rawDeVsFudgeDe"]["eligibleCount"] == 1 and mc["pairedDiscordance"]["rawDeVsFudgeDe"]["excludedCount"] == 4, "Gate-A F04 py fixture paired subset")
+    zc = fix_out["zero"]["stratified"][0]
+    check(zc["rawMarchDisagrees"]["eligibleComparison"] == 0 and zc["rawMarchDisagrees"]["rate"] is None and zc["rawMarchDisagrees"]["wilson95"]["low"] is None and zc["rawMarchDisagrees"]["estimateAvailable"] is False, "Gate-A F04 py fixture 0-eligible unavailable estimate")
+
     def rebuild_exp03_summary(obj):
         for cell in obj["summary"]["stratified"]:
             crows = [r for r in obj["results"] if r["scale"] == cell["scale"] and r["fudge"] == cell["fudge"]]
-            for field in ("refHit", "refResolutionDisagrees", "pointDeOvershoot", "rawMarchDisagrees", "fudgeMarchDisagrees", "f32MarchDisagrees"):
+            for field in ("refHit", "refResolutionDisagrees"):
                 k = sum(1 for r in crows if r[field])
                 lo, hi = wilson95(k, len(crows))
                 cell[field] = {"count": k, "rate": k / len(crows), "wilson95": {"low": lo, "high": hi}}
+            probes = [r["pointDeOvershoot"] for r in crows if isinstance(r["pointDeOvershoot"], bool)]
+            pc = len(probes)
+            pk = sum(1 for v in probes if v)
+            if pc == 0:
+                cell["pointDeOvershoot"] = {"total": len(crows), "probeCount": 0, "excludedCount": len(crows), "count": 0, "rate": None, "wilson95": {"low": None, "high": None}, "estimateAvailable": False}
+            else:
+                lo, hi = wilson95(pk, pc)
+                cell["pointDeOvershoot"] = {"total": len(crows), "probeCount": pc, "excludedCount": len(crows) - pc, "count": pk, "rate": pk / pc, "wilson95": {"low": lo, "high": hi}, "estimateAvailable": True}
+            for sfield, dfield in (("rawMarchRayStatus", "rawMarchDisagrees"), ("fudgeMarchRayStatus", "fudgeMarchDisagrees"), ("f32MarchRayStatus", "f32MarchDisagrees")):
+                ru = sum(1 for r in crows if r["refRayStatus"] in ("UNRESOLVED", "NONFINITE"))
+                mf = sum(1 for r in crows if r["refRayStatus"] not in ("UNRESOLVED", "NONFINITE") and r[sfield] in ("STEP_BUDGET_EXHAUSTED", "NONFINITE"))
+                el = [r for r in crows if r["refRayStatus"] not in ("UNRESOLVED", "NONFINITE") and r[sfield] not in ("STEP_BUDGET_EXHAUSTED", "NONFINITE")]
+                ec = len(el)
+                dis = sum(1 for r in el if r[dfield] is True)
+                if ec == 0:
+                    cell[dfield] = {"total": len(crows), "referenceUnresolved": ru, "methodFailed": mf, "eligibleComparison": 0, "disagreementAmongEligible": 0, "count": 0, "rate": None, "wilson95": {"low": None, "high": None}, "estimateAvailable": False}
+                else:
+                    lo, hi = wilson95(dis, ec)
+                    cell[dfield] = {"total": len(crows), "referenceUnresolved": ru, "methodFailed": mf, "eligibleComparison": ec, "disagreementAmongEligible": dis, "count": dis, "rate": dis / ec, "wilson95": {"low": lo, "high": hi}, "estimateAvailable": True}
             for pname, ka, kb in (("rawDeVsFudgeDe", "rawMarchDisagrees", "fudgeMarchDisagrees"), ("f64VsF32", "rawMarchDisagrees", "f32MarchDisagrees")):
-                n00, n01, n10, n11 = paired_counts(crows, ka, kb)
-                cell["pairedDiscordance"][pname] = {"n00": n00, "n01": n01, "n10": n10, "n11": n11, "pairedRateDiff": (n10 - n01) / len(crows)}
-        obj["summary"]["pooledDescriptive"]["pointDeOvershootCount"] = sum(1 for r in obj["results"] if r["pointDeOvershoot"])
-        obj["summary"]["pooledDescriptive"]["f32MarchDisagreeCount"] = sum(1 for r in obj["results"] if r["f32MarchDisagrees"])
+                ex_ref = sum(1 for r in crows if r["refRayStatus"] in ("UNRESOLVED", "NONFINITE"))
+                el = [r for r in crows if r["refRayStatus"] not in ("UNRESOLVED", "NONFINITE") and isinstance(r[ka], bool) and isinstance(r[kb], bool)]
+                ex_meth = len(crows) - ex_ref - len(el)
+                n00, n01, n10, n11 = paired_counts(el, ka, kb)
+                ec = len(el)
+                cell["pairedDiscordance"][pname] = {"total": len(crows), "eligibleCount": ec, "excludedCount": ex_ref + ex_meth, "excludedRefUnresolved": ex_ref, "excludedMethodFailed": ex_meth, "n00": n00, "n01": n01, "n10": n10, "n11": n11, "discordantCount": n01 + n10, "discordanceRate": (n01 + n10) / ec if ec > 0 else None, "pairedRateDiff": (n10 - n01) / ec if ec > 0 else None, "estimateAvailable": ec > 0}
+        obj["summary"]["pooledDescriptive"]["pointDeProbeCount"] = sum(1 for r in obj["results"] if isinstance(r["pointDeOvershoot"], bool))
+        obj["summary"]["pooledDescriptive"]["pointDeOvershootCount"] = sum(1 for r in obj["results"] if r["pointDeOvershoot"] is True)
+        obj["summary"]["pooledDescriptive"]["f32MarchDisagreeCount"] = sum(1 for r in obj["results"] if r["f32MarchDisagrees"] is True)
 
     # B42 negative forged-outcome mutation test (f32MarchDisagrees) with full summary rebuild
     forged = copy.deepcopy(rep)
-    forged["results"][0]["f32MarchDisagrees"] = not forged["results"][0]["f32MarchDisagrees"]
+    f32_idx = next(i for i, r in enumerate(forged["results"]) if isinstance(r["f32MarchDisagrees"], bool))
+    forged["results"][f32_idx]["f32MarchDisagrees"] = not forged["results"][f32_idx]["f32MarchDisagrees"]
     rebuild_exp03_summary(forged)
     forged_rejected = False
     try:
@@ -439,7 +545,8 @@ def main():
 
     # B44 dedicated pointDeOvershoot forged-outcome mutation test with full summary rebuild
     forged_ov = copy.deepcopy(rep)
-    forged_ov["results"][0]["pointDeOvershoot"] = not forged_ov["results"][0]["pointDeOvershoot"]
+    ov_idx = next(i for i, r in enumerate(forged_ov["results"]) if isinstance(r["pointDeOvershoot"], bool))
+    forged_ov["results"][ov_idx]["pointDeOvershoot"] = not forged_ov["results"][ov_idx]["pointDeOvershoot"]
     rebuild_exp03_summary(forged_ov)
     forged_ov_rejected = False
     try:

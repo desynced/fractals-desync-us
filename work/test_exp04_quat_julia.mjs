@@ -165,12 +165,77 @@ eq(report.resultHash, report2.resultHash, "deterministic resultHash");
   eq(nanDir.status, "NONFINITE_VALUE", "B39: NaN direction rejected with NONFINITE_VALUE");
   const nanFd = finiteDiffJacobianCheck([Number.NaN, 0, 0, 0], cClassic, 5);
   eq(nanFd.status, "NONFINITE_VALUE", "B39: finiteDiffJacobianCheck propagates NONFINITE_VALUE");
+
+  // Gate-A F04: Hand-constructed ray fixtures covering all 5 RayStatus values + 0-eligible cell
+  const baseRow4 = Object.assign({}, report.results[0], {
+    cPreset: "classic", sliceZ: 0.0, f64ExecutionStatus: "OK", f32ExecutionStatus: "OK",
+    fdJacobianVerified: true, scalarBoundHolds: true, jacScalarFallbackCount: 0,
+    columnStretchRatio: 1.5, singularConditionNumber: 2.0, scalarOverestRatio: 1.1,
+    jacMarchError: null, scalarMarchError: null,
+  });
+  const mixedStatusRows4 = [
+    Object.assign({}, baseRow4, {
+      refRayStatus: "HIT", refResolutionDisagrees: false, refHit: true, refDist: 1.8,
+      jacMarchRayStatus: "HIT", scalarMarchRayStatus: "HIT", f32MarchRayStatus: "HIT",
+      jacMarchDisagrees: false, scalarMarchDisagrees: true, f32MarchDisagrees: false,
+    }),
+    Object.assign({}, baseRow4, {
+      refRayStatus: "NO_HIT_DETECTED", refResolutionDisagrees: false, refHit: false, refDist: null,
+      jacMarchRayStatus: "NO_HIT_DETECTED", scalarMarchRayStatus: "STEP_BUDGET_EXHAUSTED", f32MarchRayStatus: "NONFINITE",
+      jacMarchDisagrees: false, scalarMarchDisagrees: null, f32MarchDisagrees: null,
+    }),
+    Object.assign({}, baseRow4, {
+      refRayStatus: "UNRESOLVED", refResolutionDisagrees: true, refHit: false, refDist: null,
+      jacMarchRayStatus: "HIT", scalarMarchRayStatus: "NO_HIT_DETECTED", f32MarchRayStatus: "HIT",
+      jacMarchDisagrees: null, scalarMarchDisagrees: null, f32MarchDisagrees: null,
+    }),
+    Object.assign({}, baseRow4, {
+      refRayStatus: "NONFINITE", refResolutionDisagrees: false, refHit: false, refDist: null,
+      jacMarchRayStatus: "NONFINITE", scalarMarchRayStatus: "HIT", f32MarchRayStatus: "NO_HIT_DETECTED",
+      jacMarchDisagrees: null, scalarMarchDisagrees: null, f32MarchDisagrees: null,
+    }),
+    Object.assign({}, baseRow4, {
+      refRayStatus: "HIT", refResolutionDisagrees: false, refHit: true, refDist: 1.2,
+      jacMarchRayStatus: "STEP_BUDGET_EXHAUSTED", scalarMarchRayStatus: "HIT", f32MarchRayStatus: "HIT",
+      jacMarchDisagrees: null, scalarMarchDisagrees: false, f32MarchDisagrees: true,
+    }),
+  ];
+  const mixedSum4 = summarizeExp04(mixedStatusRows4, report.recipe);
+  const mc4 = mixedSum4.stratified[0];
+  eq(mc4.jacMarchDisagrees.referenceUnresolved, 2, "Gate-A F04: jac referenceUnresolved=2");
+  eq(mc4.jacMarchDisagrees.methodFailed, 1, "Gate-A F04: jac methodFailed=1");
+  eq(mc4.jacMarchDisagrees.eligibleComparison, 2, "Gate-A F04: jac eligibleComparison=2");
+  eq(mc4.jacMarchDisagrees.disagreementAmongEligible, 0, "Gate-A F04: jac disagreementAmongEligible=0");
+  eq(mc4.scalarMarchDisagrees.referenceUnresolved, 2, "Gate-A F04: scalar referenceUnresolved=2");
+  eq(mc4.scalarMarchDisagrees.methodFailed, 1, "Gate-A F04: scalar methodFailed=1");
+  eq(mc4.scalarMarchDisagrees.eligibleComparison, 2, "Gate-A F04: scalar eligibleComparison=2");
+  eq(mc4.scalarMarchDisagrees.disagreementAmongEligible, 1, "Gate-A F04: scalar disagreementAmongEligible=1");
+  eq(mc4.scalarMarchDisagrees.rate, 0.5, "Gate-A F04: scalar rate=1/2");
+  eq(mc4.f32MarchDisagrees.referenceUnresolved, 2, "Gate-A F04: f32 referenceUnresolved=2");
+  eq(mc4.f32MarchDisagrees.methodFailed, 1, "Gate-A F04: f32 methodFailed=1");
+  eq(mc4.f32MarchDisagrees.eligibleComparison, 2, "Gate-A F04: f32 eligibleComparison=2");
+  eq(mc4.f32MarchDisagrees.disagreementAmongEligible, 1, "Gate-A F04: f32 disagreementAmongEligible=1");
+  eq(mc4.pairedDiscordance.jacVsScalar.eligibleCount, 1, "Gate-A F04: paired jacVsScalar eligibleCount=1");
+  eq(mc4.pairedDiscordance.jacVsScalar.excludedCount, 4, "Gate-A F04: paired jacVsScalar excludedCount=4");
+  eq(mc4.pairedDiscordance.jacVsScalar.excludedRefUnresolved, 2, "Gate-A F04: paired excludedRefUnresolved=2");
+  eq(mc4.pairedDiscordance.jacVsScalar.excludedMethodFailed, 2, "Gate-A F04: paired excludedMethodFailed=2");
+
+  const zeroElig4 = summarizeExp04([mixedStatusRows4[2], mixedStatusRows4[3]], report.recipe);
+  const zc4 = zeroElig4.stratified[0];
+  eq(zc4.jacMarchDisagrees.eligibleComparison, 0, "Gate-A F04: 0-eligible cell eligibleComparison=0");
+  eq(zc4.jacMarchDisagrees.rate, null, "Gate-A F04: 0-eligible cell rate=null");
+  eq(zc4.jacMarchDisagrees.wilson95.low, null, "Gate-A F04: 0-eligible cell CI low=null");
+  eq(zc4.jacMarchDisagrees.wilson95.high, null, "Gate-A F04: 0-eligible cell CI high=null");
+  eq(zc4.jacMarchDisagrees.estimateAvailable, false, "Gate-A F04: 0-eligible cell estimateAvailable=false");
+  eq(zc4.pairedDiscordance.jacVsScalar.eligibleCount, 0, "Gate-A F04: 0-eligible paired eligibleCount=0");
+  eq(zc4.pairedDiscordance.jacVsScalar.pairedRateDiff, null, "Gate-A F04: 0-eligible pairedRateDiff=null");
 }
 
 // 4. B26 adversarial tests: tampered sample -> SAMPLE_INCONSISTENT; forged sampleSeed
 {
   const tampered = structuredClone(report);
-  tampered.results[0].jacMarchDisagrees = !tampered.results[0].jacMarchDisagrees;
+  const tIdx = tampered.results.findIndex((r) => typeof r.jacMarchDisagrees === "boolean");
+  tampered.results[tIdx >= 0 ? tIdx : 0].jacMarchDisagrees = !tampered.results[tIdx >= 0 ? tIdx : 0].jacMarchDisagrees;
   tampered.summary = summarizeExp04(tampered.results, tampered.recipe);
   tampered.resultHash = computeDeterministicResultHash(tampered);
   const chk = verifyExperimentReportIntegrity(tampered);

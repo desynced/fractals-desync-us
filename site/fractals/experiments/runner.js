@@ -19,7 +19,7 @@
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
 
-import { getExperimentById, SMOKE_EXPERIMENT, createDefaultRecipe, DEFAULT_ESTIMATED_BYTES_PER_SAMPLE } from "./registry.js";
+import { getExperimentById, resolveExperimentExecutor, SMOKE_EXPERIMENT, createDefaultRecipe, DEFAULT_ESTIMATED_BYTES_PER_SAMPLE } from "./registry.js";
 import { EXPERIMENT_SCHEMA_VERSION, validateExperimentRecipe, validateExperimentReport } from "./schema.js";
 import { createPrng, deriveSampleSeed, PRNG_VERSION } from "./prng.js";
 import { computeRecipeHash, computeDeterministicResultHash, createRunManifest, HASH_SCHEMA_VERSION } from "./provenance.js";
@@ -297,7 +297,7 @@ function detectDefaultExecutionMode() {
   return "inline";
 }
 
-function buildAuthoritativeManifest(report, options, exp, t0, startedAt, finishedAt, elapsedMs, incompleteReason) {
+function buildAuthoritativeManifest(report, options, exp, t0, startedAt, finishedAt, elapsedMs, incompleteReason, executorProv) {
   const manifestMeta = options.manifest && isPlainObject(options.manifest) ? options.manifest : {};
   const runtimeProv = options.runtimeProvenance && isPlainObject(options.runtimeProvenance) ? options.runtimeProvenance : {};
   const callerAnnotations = options.annotations && isPlainObject(options.annotations)
@@ -358,15 +358,17 @@ function buildAuthoritativeManifest(report, options, exp, t0, startedAt, finishe
     // Authoritative execution facts (cannot be overwritten by caller annotations)
     engine: "fractals-experiments",
     engineVersion: "runner-" + RUNNER_VERSION,
-    experimentImplementationVersion: exp && exp.implementationVersion ? exp.implementationVersion : "0.0.0-not-implemented",
+    experimentImplementationVersion: executorProv && executorProv.implementationVersion
+      ? executorProv.implementationVersion
+      : (exp && exp.implementationVersion ? exp.implementationVersion : "0.0.0-not-implemented"),
     commit,
     dirty,
     build,
     assetVersion,
     releaseStatus,
-    backend: report.recipe.backend || null,
-    precision: report.recipe.precision || null,
-    executionMode,
+    backend: executorProv ? executorProv.backend : (report.status === "UNSUPPORTED" ? null : (report.recipe.backend || null)),
+    precision: executorProv ? executorProv.precision : (report.status === "UNSUPPORTED" ? null : (report.recipe.precision || null)),
+    executionMode: executorProv && executorProv.executionMode ? executorProv.executionMode : executionMode,
     prngVersion: PRNG_VERSION,
     hashSchemaVersion: HASH_SCHEMA_VERSION,
     userAgent,
@@ -383,14 +385,14 @@ function buildAuthoritativeManifest(report, options, exp, t0, startedAt, finishe
   return createRunManifest(payload);
 }
 
-function finalize(report, options, exp, t0, startedAt, clock, incompleteReason, deadlineState) {
+function finalize(report, options, exp, t0, startedAt, clock, incompleteReason, deadlineState, executorProv) {
   const getNow = typeof clock === "function" ? clock : nowMs;
   const finishedAt = new Date().toISOString();
   let elapsedMs = Math.max(0, getNow() - t0);
   report.generatedAt = finishedAt;
   report.elapsedMs = elapsedMs;
   report.resultHash = computeDeterministicResultHash(report);
-  report.manifest = buildAuthoritativeManifest(report, options, exp, t0, startedAt, finishedAt, elapsedMs, incompleteReason);
+  report.manifest = buildAuthoritativeManifest(report, options, exp, t0, startedAt, finishedAt, elapsedMs, incompleteReason, executorProv);
 
   // B20: Validate the constructed report BEFORE the final publication deadline
   // checkpoint, so validation time counts against maxWallMs.
@@ -434,7 +436,7 @@ function finalize(report, options, exp, t0, startedAt, clock, incompleteReason, 
       report.generatedAt = f2;
       report.elapsedMs = e2;
       report.resultHash = computeDeterministicResultHash(report);
-      report.manifest = buildAuthoritativeManifest(report, options, exp, t0, startedAt, f2, e2, postReason);
+      report.manifest = buildAuthoritativeManifest(report, options, exp, t0, startedAt, f2, e2, postReason, executorProv);
       const v2 = validateExperimentReport(report);
       if (!v2.ok) {
         throw new Error("runner produced an invalid downgraded report: " + JSON.stringify(v2.errors));
@@ -585,25 +587,63 @@ export async function runExperiment(recipeInput, options = {}) {
     report.summary = { implemented: false, plannedPacket: exp && exp.extensions ? exp.extensions.plannedPacket : null };
     return finalize(report, options, exp, t0, startedAt, clock, null, null);
   }
-  if (!Array.isArray(exp.backends) || !exp.backends.includes(recipe.backend)) {
-    report.status = "UNSUPPORTED";
-    report.warnings.push("backend " + recipe.backend + " is not supported by " + recipe.experimentId);
-    return finalize(report, options, exp, t0, startedAt, clock, null, null);
+  let executor = null;
+  if (options.executor && typeof options.executor === "object") {
+    const injected = options.executor;
+    const avail = typeof injected.isAvailable === "function" ? injected.isAvailable(options.runtimeEnv) : true;
+    if (!avail) {
+      report.status = "UNSUPPORTED";
+      report.warnings.push("executor for backend " + recipe.backend + " is unavailable in this runtime environment");
+      return finalize(report, options, exp, t0, startedAt, clock, null, null, null);
+    }
+    executor = injected;
+  } else {
+    const resolved = resolveExperimentExecutor(exp, recipe.backend, options.runtimeEnv);
+    if (!resolved.ok) {
+      report.status = "UNSUPPORTED";
+      report.warnings.push(resolved.reason || ("backend " + recipe.backend + " is not supported by " + recipe.experimentId));
+      return finalize(report, options, exp, t0, startedAt, clock, null, null, null);
+    }
+    executor = useSmoke
+      ? {
+          backend: recipe.backend,
+          defaultPrecision: "float64",
+          implementationVersion: exp.implementationVersion || "1.0.0",
+          executeSample: (ctx) => smokeSample(ctx.recipe, ctx.recipeHash, ctx.point, ctx.replicateIndex, ctx.sampleIndex, ctx.replicates),
+          summarize: summarizeSmoke,
+          evaluateStatus: (summary) => {
+            const rc = summary && summary.residualCheck;
+            return rc && rc.pass
+              ? { status: "PASS", errors: [], warnings: [] }
+              : { status: "FAIL", errors: ["smoke residual check failed"], warnings: [] };
+          },
+          reportProvenance(rec, mode) {
+            return {
+              backend: recipe.backend,
+              precision: rec.precision || "float64",
+              implementationVersion: exp.implementationVersion || "1.0.0",
+              executionMode: mode,
+            };
+          },
+        }
+      : resolved.executor;
   }
-  const runSample = useSmoke
-    ? (ctx) => smokeSample(ctx.recipe, ctx.recipeHash, ctx.point, ctx.replicateIndex, ctx.sampleIndex, ctx.replicates)
-    : exp.executeSample;
-  const runSummarize = useSmoke ? summarizeSmoke : exp.summarize;
-  const runEvaluateStatus = useSmoke
-    ? (summary) => {
-        const rc = summary && summary.residualCheck;
-        return rc && rc.pass
-          ? { status: "PASS", errors: [], warnings: [] }
-          : { status: "FAIL", errors: ["smoke residual check failed"], warnings: [] };
-      }
-    : (typeof exp.evaluateStatus === "function"
-        ? exp.evaluateStatus
-        : () => ({ status: "PASS", errors: [], warnings: [] }));
+  const runSample = executor.executeSample;
+  const runSummarize = executor.summarize;
+  const runEvaluateStatus = typeof executor.evaluateStatus === "function"
+    ? executor.evaluateStatus
+    : () => ({ status: "PASS", errors: [], warnings: [] });
+  const runtimeProvOpt = options.runtimeProvenance && isPlainObject(options.runtimeProvenance) ? options.runtimeProvenance : {};
+  const manifestMetaOpt = options.manifest && isPlainObject(options.manifest) ? options.manifest : {};
+  const resolvedExecMode = options.executionMode || runtimeProvOpt.executionMode || manifestMetaOpt.executionMode || detectDefaultExecutionMode();
+  const executorProv = typeof executor.reportProvenance === "function"
+    ? executor.reportProvenance(recipe, resolvedExecMode)
+    : {
+        backend: executor.backend || recipe.backend,
+        precision: recipe.precision || executor.defaultPrecision || null,
+        implementationVersion: executor.implementationVersion || (exp && exp.implementationVersion) || "0.0.0-not-implemented",
+        executionMode: resolvedExecMode,
+      };
 
   // Preflight memory & experiment-specific workload check before allocating slots.
   const preflight = preflightExperimentWorkload(recipe, exp, options);
@@ -723,7 +763,7 @@ export async function runExperiment(recipeInput, options = {}) {
     }
   }
   // Phase (e): finalize() checks deadline & abort again before terminal publication.
-  return finalize(report, options, exp, t0, startedAt, clock, incompleteReason, { signal, maxWallMs, runDeadline });
+  return finalize(report, options, exp, t0, startedAt, clock, incompleteReason, { signal, maxWallMs, runDeadline }, executorProv);
 }
 
 /* Synchronous convenience wrapper is intentionally not provided: the runner

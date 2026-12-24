@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 /* Deterministic Node tests for the v1.4 Packet P1a experiment core modules:
  * registry, schema, prng, provenance, stats.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
@@ -7,6 +8,7 @@ import { createHash } from "node:crypto";
 import {
   EXPERIMENT_STATUSES, RESEARCH_EXPERIMENTS, SMOKE_EXPERIMENT,
   listResearchExperiments, listAllExperiments, getExperimentById,
+  resolveExperimentExecutor,
   validateParamsAgainstSchema, SUPPORTED_PARAM_DESCRIPTOR_TYPES,
 } from "../site/fractals/experiments/registry.js";
 import { fractals } from "../site/fractals/registry.js";
@@ -1142,6 +1144,107 @@ console.log("H5 B10 provenance incompleteReason & trust: ok");
   eq(caught, mutations.length, "H5 reverse-mutation catch rate 100%");
 }
 console.log("H5 reverse-mutation core checks: ok");
+
+
+// ---------- Gate A tests: Finding 01, Findings 02-03, Finding 05 ----------
+{
+  // Finding 05: Large-offset sample variance (anchored around min, permutation-invariant, extreme fallback)
+  const w15a = welfordSummary([1e15, 1e15 + 1]);
+  const w15b = welfordSummary([1e15 + 1, 1e15]);
+  eq(w15a.sampleVariance, 0.5, "Gate-A F05: [1e15, 1e15+1] sampleVariance === 0.5");
+  eq(w15b.sampleVariance, 0.5, "Gate-A F05: [1e15+1, 1e15] sampleVariance === 0.5");
+  eq(w15a.mean, w15b.mean, "Gate-A F05: permutation-invariant mean at 1e15");
+
+  const w16 = welfordSummary([1e16, 1e16 + 2]);
+  eq(w16.sampleVariance, 2, "Gate-A F05: [1e16, 1e16+2] sampleVariance === 2");
+
+  const perms = [
+    [1e15, 1e15 + 1, 1e15 + 2],
+    [1e15, 1e15 + 2, 1e15 + 1],
+    [1e15 + 1, 1e15, 1e15 + 2],
+    [1e15 + 1, 1e15 + 2, 1e15],
+    [1e15 + 2, 1e15, 1e15 + 1],
+    [1e15 + 2, 1e15 + 1, 1e15],
+  ];
+  for (const p of perms) {
+    eq(welfordSummary(p).sampleVariance, 1, "Gate-A F05: permutation invariance on 1e15+{0,1,2}");
+  }
+
+  const wConst = welfordSummary([1e15, 1e15, 1e15]);
+  eq(wConst.sampleVariance, 0, "Gate-A F05: constant array sampleVariance === 0");
+  eq(wConst.mean, 1e15, "Gate-A F05: constant array mean === 1e15");
+
+  const wTiny = welfordSummary([1e-200, 2e-200]);
+  ok(wTiny.ok && wTiny.sampleStd > 0 && wTiny.varianceUnderflow === true, "Gate-A F05: tiny values retain nonzero sampleStd");
+
+  const wExt = welfordSummary([-1e308, 1e308]);
+  eq(wExt.mean, 0, "Gate-A F05: opposite-sign extreme mean === 0");
+  eq(wExt.sampleVariance, null, "Gate-A F05: opposite-sign extreme variance overflow -> null");
+  eq(wExt.ok, false, "Gate-A F05: opposite-sign extreme ok === false");
+
+  // Finding 01: Separate plannedBackends from executable backends + reject forged GPU reports in Node
+  const exp03 = getExperimentById("EXP-03-001");
+  const exp04 = getExperimentById("EXP-04-001");
+  const exp01 = getExperimentById("EXP-01-001");
+  ok(!exp03.backends.includes("webgl2-f32") && exp03.plannedBackends.includes("webgl2-f32"),
+    "Gate-A F01: EXP-03 webgl2-f32 is plannedBackends, not executable backends");
+  ok(!exp04.backends.includes("webgl2-f32") && exp04.plannedBackends.includes("webgl2-f32"),
+    "Gate-A F01: EXP-04 webgl2-f32 is plannedBackends, not executable backends");
+  ok(!exp01.backends.includes("cpu-mpmath") && exp01.plannedBackends.includes("cpu-mpmath"),
+    "Gate-A F01: EXP-01 cpu-mpmath is plannedBackends, not executable backends");
+  eq(resolveExperimentExecutor(exp03, "webgl2-f32").ok, false, "Gate-A F01: resolveExperimentExecutor rejects webgl2-f32");
+  eq(resolveExperimentExecutor(exp01, "cpu-mpmath").ok, false, "Gate-A F01: resolveExperimentExecutor rejects cpu-mpmath");
+  eq(resolveExperimentExecutor(exp03, "cpu-f64").ok, true, "Gate-A F01: resolveExperimentExecutor resolves cpu-f64");
+
+  const rep03 = await runExperiment(createDefaultRecipe("EXP-03-001"));
+  const forgedGpu = JSON.parse(JSON.stringify(rep03));
+  forgedGpu.recipe.backend = "webgl2-f32";
+  forgedGpu.recipe.precision = "float32";
+  forgedGpu.recipeHash = computeRecipeHash(forgedGpu.recipe);
+  forgedGpu.resultHash = computeDeterministicResultHash(forgedGpu);
+  const gpuChk = verifyExperimentReportIntegrity(forgedGpu);
+  ok(!gpuChk.ok, "Gate-A F01: forged webgl2-f32 PASS report rejected in Node without WebGL2");
+
+  // Findings 02-03: All 8 geometry/dynamics reports survive Python json.dumps(..., sort_keys=True) round-trip
+  const geoIds = ["EXP-01-001", "EXP-02-001", "EXP-03-001", "EXP-04-001", "EXP-05-001", "EXP-06-001", "EXP-08-001", "EXP-10-001"];
+  for (const gid of geoIds) {
+    const rep = await runExperiment(createDefaultRecipe(gid));
+    const pySorted = execFileSync(
+      "python3",
+      ["-c", "import sys, json; print(json.dumps(json.loads(sys.stdin.read()), sort_keys=True))"],
+      { input: JSON.stringify(rep), encoding: "utf8" }
+    );
+    const rt = JSON.parse(pySorted);
+    const rtChk = verifyExperimentReportIntegrity(rt);
+    ok(rtChk.ok, "Gate-A F02: " + gid + " passes verifyExperimentReportIntegrity after Python sort_keys=True round-trip: " + JSON.stringify(rtChk.errors));
+  }
+
+  // Finding 02: Consistent JS rejection of row swaps (SAMPLE_ORDER_MISMATCH)
+  const swapped = JSON.parse(JSON.stringify(rep03));
+  const tmpRow = swapped.results[0];
+  swapped.results[0] = swapped.results[1];
+  swapped.results[1] = tmpRow;
+  swapped.resultHash = computeDeterministicResultHash(swapped);
+  const swapChk = verifyExperimentReportIntegrity(swapped);
+  ok(!swapChk.ok && swapChk.errors.some((e) => e.code === "SAMPLE_ORDER_MISMATCH"),
+    "Gate-A F02: row swap rejected with SAMPLE_ORDER_MISMATCH");
+
+  // Finding 03: Missing pointDeOvershoot returns structured error instead of throwing uncaught TypeError
+  const missingOv = JSON.parse(JSON.stringify(rep03));
+  delete missingOv.results[0].pointDeOvershoot;
+  missingOv.resultHash = computeDeterministicResultHash(missingOv);
+  let threwUncaught = false;
+  let missRes = null;
+  try {
+    missRes = verifyExperimentReportIntegrity(missingOv);
+  } catch (_) {
+    threwUncaught = true;
+  }
+  ok(!threwUncaught && missRes && !missRes.ok, "Gate-A F03: missing pointDeOvershoot returns structured error without throwing");
+  ok(missRes.errors.some((e) => e.path === "$.results[0].pointDeOvershoot" && e.code === "MISSING_SAMPLE_FIELD" && typeof e.message === "string"),
+    "Gate-A F03: structured error carries path, code, and explanation");
+}
+console.log("Gate A core checks (F01, F02-03, F05): ok");
 
 console.log("test_experiment_core: all " + checks + " checks passed");
 

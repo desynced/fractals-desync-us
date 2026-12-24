@@ -399,9 +399,11 @@ def main():
             hit_tol = item["resolvedParams"]["hitTol"]
 
             def eval_dis(ms, md):
+                if rs in ("NONFINITE", "UNRESOLVED"):
+                    return None
                 if ms in ("NONFINITE", "STEP_BUDGET_EXHAUSTED"):
-                    return True
-                if rs in ("NONFINITE", "UNRESOLVED") or rs != ms:
+                    return None
+                if rs != ms:
                     return True
                 if rs == "NO_HIT_DETECTED":
                     return False
@@ -437,35 +439,98 @@ def main():
             }
             strat_buckets.setdefault((preset, slice_z), []).append(py_row)
 
+        def py_method_block(rows, sfield, dfield):
+            ref_unres = sum(1 for r in rows if r["refRayStatus"] in ("UNRESOLVED", "NONFINITE"))
+            meth_fail = sum(1 for r in rows if r["refRayStatus"] not in ("UNRESOLVED", "NONFINITE") and r[sfield] in ("STEP_BUDGET_EXHAUSTED", "NONFINITE"))
+            elig = [r for r in rows if r["refRayStatus"] not in ("UNRESOLVED", "NONFINITE") and r[sfield] not in ("STEP_BUDGET_EXHAUSTED", "NONFINITE")]
+            ec = len(elig)
+            dis = sum(1 for r in elig if r[dfield] is True)
+            if ec == 0:
+                return {"total": len(rows), "referenceUnresolved": ref_unres, "methodFailed": meth_fail, "eligibleComparison": 0, "disagreementAmongEligible": 0, "count": 0, "rate": None, "wilson95": {"low": None, "high": None}, "estimateAvailable": False}
+            lo, hi = wilson95(dis, ec)
+            return {"total": len(rows), "referenceUnresolved": ref_unres, "methodFailed": meth_fail, "eligibleComparison": ec, "disagreementAmongEligible": dis, "count": dis, "rate": dis / ec, "wilson95": {"low": lo, "high": hi}, "estimateAvailable": True}
+
+        def py_paired_block(rows, ka, kb):
+            ex_ref = sum(1 for r in rows if r["refRayStatus"] in ("UNRESOLVED", "NONFINITE"))
+            elig = [r for r in rows if r["refRayStatus"] not in ("UNRESOLVED", "NONFINITE") and isinstance(r[ka], bool) and isinstance(r[kb], bool)]
+            ex_meth = len(rows) - ex_ref - len(elig)
+            n00, n01, n10, n11 = paired_counts(elig, ka, kb)
+            ec = len(elig)
+            return {
+                "total": len(rows), "eligibleCount": ec, "excludedCount": ex_ref + ex_meth,
+                "excludedRefUnresolved": ex_ref, "excludedMethodFailed": ex_meth,
+                "n00": n00, "n01": n01, "n10": n10, "n11": n11,
+                "discordantCount": n01 + n10,
+                "discordanceRate": (n01 + n10) / ec if ec > 0 else None,
+                "pairedRateDiff": (n10 - n01) / ec if ec > 0 else None,
+                "estimateAvailable": ec > 0,
+            }
+
         all_rows = [r for rows in strat_buckets.values() for r in rows]
         check(len(rep_obj["summary"]["stratified"]) == len(strat_buckets), "stratified cell count")
         for cell in rep_obj["summary"]["stratified"]:
             rows = strat_buckets[(cell["cPreset"], cell["sliceZ"])]
             check(cell["n"] == len(rows), "cell n")
-            for field in ("refHit", "refResolutionDisagrees", "jacMarchDisagrees", "scalarMarchDisagrees", "f32MarchDisagrees"):
+            for field in ("refHit", "refResolutionDisagrees"):
                 k = sum(1 for r in rows if r[field])
                 lo, hi = wilson95(k, len(rows))
                 check(cell[field]["count"] == k, f"{field} count")
                 cmp_val(k / len(rows), cell[field]["rate"], rtol=1e-12, atol=1e-15, label=f"{field}.rate")
                 cmp_val(lo, cell[field]["wilson95"]["low"], rtol=1e-12, atol=1e-15, label=f"{field}.low")
                 cmp_val(hi, cell[field]["wilson95"]["high"], rtol=1e-12, atol=1e-15, label=f"{field}.high")
+            for sfield, dfield in (("jacMarchRayStatus", "jacMarchDisagrees"), ("scalarMarchRayStatus", "scalarMarchDisagrees"), ("f32MarchRayStatus", "f32MarchDisagrees")):
+                mb = py_method_block(rows, sfield, dfield)
+                jmb = cell[dfield]
+                for ck in ("total", "referenceUnresolved", "methodFailed", "eligibleComparison", "disagreementAmongEligible", "count", "estimateAvailable"):
+                    check(jmb[ck] == mb[ck], f"{dfield}.{ck}")
+                cmp_val(mb["rate"], jmb["rate"], rtol=1e-12, atol=1e-15, label=f"{dfield}.rate")
+                cmp_val(mb["wilson95"]["low"], jmb["wilson95"]["low"], rtol=1e-12, atol=1e-15, label=f"{dfield}.low")
+                cmp_val(mb["wilson95"]["high"], jmb["wilson95"]["high"], rtol=1e-12, atol=1e-15, label=f"{dfield}.high")
             for pname, ka, kb in (("jacVsScalar", "jacMarchDisagrees", "scalarMarchDisagrees"), ("scalarF64VsF32", "scalarMarchDisagrees", "f32MarchDisagrees")):
                 pd = cell["pairedDiscordance"][pname]
-                n00, n01, n10, n11 = paired_counts(rows, ka, kb)
-                check((pd["n00"], pd["n01"], pd["n10"], pd["n11"]) == (n00, n01, n10, n11), f"paired {pname}")
-                cmp_val((n10 - n01) / len(rows), pd["pairedRateDiff"], rtol=1e-12, atol=1e-15, label=f"paired {pname} diff")
+                epd = py_paired_block(rows, ka, kb)
+                for ck in ("total", "eligibleCount", "excludedCount", "excludedRefUnresolved", "excludedMethodFailed", "n00", "n01", "n10", "n11", "discordantCount", "estimateAvailable"):
+                    check(pd[ck] == epd[ck], f"paired {pname}.{ck}")
+                cmp_val(epd["pairedRateDiff"], pd["pairedRateDiff"], rtol=1e-12, atol=1e-15, label=f"paired {pname} diff")
         pooled = rep_obj["summary"]["pooledDescriptive"]
         check(pooled["refHitCount"] == sum(1 for r in all_rows if r["refHit"]), "pooled refHitCount")
-        check(pooled["refUnresolvedCount"] == sum(1 for r in all_rows if r["refRayStatus"] == "UNRESOLVED"), "pooled refUnresolvedCount")
-        check(pooled["jacMarchDisagreeCount"] == sum(1 for r in all_rows if r["jacMarchDisagrees"]), "pooled jacMarchDisagreeCount")
-        check(pooled["scalarMarchDisagreeCount"] == sum(1 for r in all_rows if r["scalarMarchDisagrees"]), "pooled scalarMarchDisagreeCount")
-        check(pooled["f32MarchDisagreeCount"] == sum(1 for r in all_rows if r["f32MarchDisagrees"]), "pooled f32MarchDisagreeCount")
+        check(pooled["refUnresolvedCount"] == sum(1 for r in all_rows if r["refRayStatus"] in ("UNRESOLVED", "NONFINITE")), "pooled refUnresolvedCount")
+        check(pooled["jacMarchDisagreeCount"] == sum(1 for r in all_rows if r["jacMarchDisagrees"] is True), "pooled jacMarchDisagreeCount")
+        check(pooled["scalarMarchDisagreeCount"] == sum(1 for r in all_rows if r["scalarMarchDisagrees"] is True), "pooled scalarMarchDisagreeCount")
+        check(pooled["f32MarchDisagreeCount"] == sum(1 for r in all_rows if r["f32MarchDisagrees"] is True), "pooled f32MarchDisagreeCount")
         check(pooled["jacScalarFallbackTotal"] == sum(r["jacScalarFallbackCount"] for r in all_rows), "pooled jacScalarFallbackTotal")
         check(pooled["jacBudgetExhaustedCount"] == sum(1 for r in all_rows if r["jacMarchRayStatus"] == "STEP_BUDGET_EXHAUSTED"), "pooled jacBudgetExhaustedCount")
         check(pooled["scalarBudgetExhaustedCount"] == sum(1 for r in all_rows if r["scalarMarchRayStatus"] == "STEP_BUDGET_EXHAUSTED"), "pooled scalarBudgetExhaustedCount")
         check(pooled["f32BudgetExhaustedCount"] == sum(1 for r in all_rows if r["f32MarchRayStatus"] == "STEP_BUDGET_EXHAUSTED"), "pooled f32BudgetExhaustedCount")
 
     verify_scientific(rep)
+
+    # Gate-A F04: Hand-constructed ray fixtures covering all 5 RayStatus values + 0-eligible cell in Python vs JS
+    fixture_js4 = """
+import { summarizeExp04 } from './site/fractals/experiments/entries/exp04_quat_julia.js';
+const base = {
+  cPreset: 'classic', sliceZ: 0.0, f64ExecutionStatus: 'OK', f32ExecutionStatus: 'OK',
+  fdJacobianVerified: true, scalarBoundHolds: true, jacScalarFallbackCount: 0,
+  columnStretchRatio: 1.5, singularConditionNumber: 2.0, scalarOverestRatio: 1.1,
+  jacMarchError: null, scalarMarchError: null,
+};
+const rows = [
+  { ...base, refRayStatus: 'HIT', refResolutionDisagrees: false, refHit: true, refDist: 1.8, jacMarchRayStatus: 'HIT', scalarMarchRayStatus: 'HIT', f32MarchRayStatus: 'HIT', jacMarchDisagrees: false, scalarMarchDisagrees: true, f32MarchDisagrees: false },
+  { ...base, refRayStatus: 'NO_HIT_DETECTED', refResolutionDisagrees: false, refHit: false, refDist: null, jacMarchRayStatus: 'NO_HIT_DETECTED', scalarMarchRayStatus: 'STEP_BUDGET_EXHAUSTED', f32MarchRayStatus: 'NONFINITE', jacMarchDisagrees: false, scalarMarchDisagrees: null, f32MarchDisagrees: null },
+  { ...base, refRayStatus: 'UNRESOLVED', refResolutionDisagrees: true, refHit: false, refDist: null, jacMarchRayStatus: 'HIT', scalarMarchRayStatus: 'NO_HIT_DETECTED', f32MarchRayStatus: 'HIT', jacMarchDisagrees: null, scalarMarchDisagrees: null, f32MarchDisagrees: null },
+  { ...base, refRayStatus: 'NONFINITE', refResolutionDisagrees: false, refHit: false, refDist: null, jacMarchRayStatus: 'NONFINITE', scalarMarchRayStatus: 'HIT', f32MarchRayStatus: 'NO_HIT_DETECTED', jacMarchDisagrees: null, scalarMarchDisagrees: null, f32MarchDisagrees: null },
+  { ...base, refRayStatus: 'HIT', refResolutionDisagrees: false, refHit: true, refDist: 1.2, jacMarchRayStatus: 'STEP_BUDGET_EXHAUSTED', scalarMarchRayStatus: 'HIT', f32MarchRayStatus: 'HIT', jacMarchDisagrees: null, scalarMarchDisagrees: false, f32MarchDisagrees: true },
+];
+const zeroRows = [rows[2], rows[3]];
+console.log(JSON.stringify({ mixed: summarizeExp04(rows, {}), zero: summarizeExp04(zeroRows, {}) }));
+"""
+    fix_out4 = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", fixture_js4], cwd=ROOT, text=True))
+    mc4 = fix_out4["mixed"]["stratified"][0]
+    check(mc4["jacMarchDisagrees"]["referenceUnresolved"] == 2 and mc4["jacMarchDisagrees"]["methodFailed"] == 1 and mc4["jacMarchDisagrees"]["eligibleComparison"] == 2 and mc4["jacMarchDisagrees"]["disagreementAmongEligible"] == 0, "Gate-A F04 py fixture jac denominators")
+    check(mc4["scalarMarchDisagrees"]["referenceUnresolved"] == 2 and mc4["scalarMarchDisagrees"]["methodFailed"] == 1 and mc4["scalarMarchDisagrees"]["eligibleComparison"] == 2 and mc4["scalarMarchDisagrees"]["disagreementAmongEligible"] == 1, "Gate-A F04 py fixture scalar denominators")
+    check(mc4["pairedDiscordance"]["jacVsScalar"]["eligibleCount"] == 1 and mc4["pairedDiscordance"]["jacVsScalar"]["excludedCount"] == 4, "Gate-A F04 py fixture paired subset")
+    zc4 = fix_out4["zero"]["stratified"][0]
+    check(zc4["jacMarchDisagrees"]["eligibleComparison"] == 0 and zc4["jacMarchDisagrees"]["rate"] is None and zc4["jacMarchDisagrees"]["wilson95"]["low"] is None and zc4["jacMarchDisagrees"]["estimateAvailable"] is False, "Gate-A F04 py fixture 0-eligible unavailable estimate")
 
     # B46: Cross-check full-rank nearly singular matrix against NumPy np.linalg.svd
     ns_mat = np.array([[1.0, 1.0, 0.0, 0.0], [0.0, 1e-9, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]], dtype=np.float64)
@@ -482,15 +547,27 @@ def main():
 
     # B42 negative forged-outcome mutation test with full consistent summary rebuild
     forged = copy.deepcopy(rep)
-    forged["results"][0]["jacMarchDisagrees"] = not forged["results"][0]["jacMarchDisagrees"]
+    j_idx = next(i for i, r in enumerate(forged["results"]) if isinstance(r["jacMarchDisagrees"], bool))
+    forged["results"][j_idx]["jacMarchDisagrees"] = not forged["results"][j_idx]["jacMarchDisagrees"]
     for cell in forged["summary"]["stratified"]:
         crows = [r for r in forged["results"] if r["cPreset"] == cell["cPreset"] and r["sliceZ"] == cell["sliceZ"]]
-        k = sum(1 for r in crows if r["jacMarchDisagrees"])
-        lo, hi = wilson95(k, len(crows))
-        cell["jacMarchDisagrees"] = {"count": k, "rate": k / len(crows), "wilson95": {"low": lo, "high": hi}}
-        n00, n01, n10, n11 = paired_counts(crows, "jacMarchDisagrees", "scalarMarchDisagrees")
-        cell["pairedDiscordance"]["jacVsScalar"] = {"n00": n00, "n01": n01, "n10": n10, "n11": n11, "pairedRateDiff": (n10 - n01) / len(crows)}
-    forged["summary"]["pooledDescriptive"]["jacMarchDisagreeCount"] = sum(1 for r in forged["results"] if r["jacMarchDisagrees"])
+        ru = sum(1 for r in crows if r["refRayStatus"] in ("UNRESOLVED", "NONFINITE"))
+        mf = sum(1 for r in crows if r["refRayStatus"] not in ("UNRESOLVED", "NONFINITE") and r["jacMarchRayStatus"] in ("STEP_BUDGET_EXHAUSTED", "NONFINITE"))
+        el = [r for r in crows if r["refRayStatus"] not in ("UNRESOLVED", "NONFINITE") and r["jacMarchRayStatus"] not in ("STEP_BUDGET_EXHAUSTED", "NONFINITE")]
+        ec = len(el)
+        dis = sum(1 for r in el if r["jacMarchDisagrees"] is True)
+        if ec == 0:
+            cell["jacMarchDisagrees"] = {"total": len(crows), "referenceUnresolved": ru, "methodFailed": mf, "eligibleComparison": 0, "disagreementAmongEligible": 0, "count": 0, "rate": None, "wilson95": {"low": None, "high": None}, "estimateAvailable": False}
+        else:
+            lo, hi = wilson95(dis, ec)
+            cell["jacMarchDisagrees"] = {"total": len(crows), "referenceUnresolved": ru, "methodFailed": mf, "eligibleComparison": ec, "disagreementAmongEligible": dis, "count": dis, "rate": dis / ec, "wilson95": {"low": lo, "high": hi}, "estimateAvailable": True}
+        ex_ref = sum(1 for r in crows if r["refRayStatus"] in ("UNRESOLVED", "NONFINITE"))
+        pel = [r for r in crows if r["refRayStatus"] not in ("UNRESOLVED", "NONFINITE") and isinstance(r["jacMarchDisagrees"], bool) and isinstance(r["scalarMarchDisagrees"], bool)]
+        ex_meth = len(crows) - ex_ref - len(pel)
+        n00, n01, n10, n11 = paired_counts(pel, "jacMarchDisagrees", "scalarMarchDisagrees")
+        pec = len(pel)
+        cell["pairedDiscordance"]["jacVsScalar"] = {"total": len(crows), "eligibleCount": pec, "excludedCount": ex_ref + ex_meth, "excludedRefUnresolved": ex_ref, "excludedMethodFailed": ex_meth, "n00": n00, "n01": n01, "n10": n10, "n11": n11, "discordantCount": n01 + n10, "discordanceRate": (n01 + n10) / pec if pec > 0 else None, "pairedRateDiff": (n10 - n01) / pec if pec > 0 else None, "estimateAvailable": pec > 0}
+    forged["summary"]["pooledDescriptive"]["jacMarchDisagreeCount"] = sum(1 for r in forged["results"] if r["jacMarchDisagrees"] is True)
     forged_rejected = False
     try:
         verify_scientific(forged)

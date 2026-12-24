@@ -628,6 +628,116 @@ await check("H4/briefs/M3: curriculum, finding brief, and privacy wording correc
   }
 });
 
+// ---------------------------------------------------------------- H2 offline SW module graph
+await check("H2: SW PRECACHE covers the full ES module import graph from every HTML page (bare + versioned)", () => {
+  const SITE = path.join(ROOT, "site");
+  const sw = readText("site/sw.js");
+  const preBlock = sw.match(/const PRECACHE = \[([\s\S]*?)\];/);
+  assert.ok(preBlock, "sw.js PRECACHE array not found");
+  const pre = new Set([...preBlock[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+  const resolveFile = (u) => {
+    let p = u.split("?")[0].split("#")[0];
+    if (p === "/") p = "/index.html";
+    let f = path.join(SITE, p);
+    if (!fs.existsSync(f) && fs.existsSync(f + ".html")) f = f + ".html";
+    return f;
+  };
+  const seen = new Set();
+  const from = new Map();
+  const queue = [];
+  const add = (u, src) => { if (!seen.has(u)) { seen.add(u); from.set(u, src); queue.push(u); } };
+  for (const f of fs.readdirSync(SITE, { recursive: true })) {
+    if (String(f).endsWith(".html")) add("/" + String(f).split(path.sep).join("/"), "html");
+  }
+  const SPEC = /^(\.{1,2}\/|\/)[^\s"'<>]*$/;
+  while (queue.length) {
+    const u = queue.shift();
+    const f = resolveFile(u);
+    assert.ok(fs.existsSync(f) && !fs.statSync(f).isDirectory(), "referenced file missing: " + u + " from " + from.get(u));
+    const txt = fs.readFileSync(f, "utf8");
+    const specs = [];
+    if (f.endsWith(".html")) {
+      for (const m of txt.matchAll(/<(?:script|link|img|source)\b[^>]*?(?:src|href)="([^"]+)"/g)) specs.push(m[1]);
+      for (const m of txt.matchAll(/import\s*\(\s*["']([^"']+)["']\s*\)/g)) specs.push(m[1]);
+    } else if (f.endsWith(".js")) {
+      for (const m of txt.matchAll(/(?:^|\n)\s*(?:import|export)\b[^;'"]*?\bfrom\s*["']([^"']+)["']/g)) specs.push(m[1]);
+      for (const m of txt.matchAll(/(?:^|\n)\s*import\s*["']([^"']+)["']/g)) specs.push(m[1]);
+      for (const m of txt.matchAll(/\bimport\s*\(\s*["']([^"']+)["']\s*\)/g)) specs.push(m[1]);
+      for (const m of txt.matchAll(/new URL\(\s*["']([^"']+\.js[^"']*)["']/g)) specs.push(m[1]);
+    } else if (f.endsWith(".css")) {
+      for (const m of txt.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) specs.push(m[1]);
+    }
+    for (const s of specs) {
+      if (!SPEC.test(s)) continue;
+      const abs = new URL(s, "http://x" + u);
+      add(abs.pathname + abs.search, u);
+    }
+  }
+  const covered = (u) => {
+    if (pre.has(u)) return true;
+    const p = u.split("?")[0];
+    if (!path.extname(p)) return pre.has(p === "/" ? "/index.html" : p.replace(/\/+$/, "") + ".html");
+    return false;
+  };
+  const missing = [...seen].filter((u) => !covered(u)).sort();
+  assert.deepEqual(missing, [], "SW PRECACHE missing reachable URLs: " + missing.map((u) => u + " <- " + from.get(u)).join("; "));
+  for (const bare of [
+    "/fractals/registry.js", "/fractals/numerical.js", "/fractals/benchmarks.js", "/fractals/citation-export.js",
+    "/fractals/engine.js", "/doc-theme.js", "/fractals/fri-polynomial-folding/fri.js",
+    "/fractals/genus2-richelot-humbert/richelot.js", "/fractals/hqc-syndrome-decoding/code.js",
+    "/fractals/multivariate-quadric-trapdoor/math.js", "/fractals/supersingular-isogeny-expander/graph.js",
+  ]) {
+    assert.ok(seen.has(bare), "expected bare module URL in import graph: " + bare);
+    assert.ok(pre.has(bare), "SW PRECACHE missing bare module URL " + bare);
+  }
+  for (const u of pre) {
+    const p = u.split("?")[0];
+    const f = path.join(SITE, p === "/" ? "/index.html" : p);
+    assert.ok(fs.existsSync(f), "SW PRECACHE entry does not resolve to a file: " + u);
+  }
+  const moduleUrls = [...seen].filter((u) => u.split("?")[0].endsWith(".js"));
+  console.log("     reachable URLs " + seen.size + " (JS modules " + moduleUrls.length + "), PRECACHE entries " + pre.size + ", missing 0");
+});
+
+await check("H2: /build-meta.json is network-first with bounded fallback tied to this build's cache", () => {
+  const sw = readText("site/sw.js");
+  assert.ok(sw.includes('const BUILD_META_PATH = "/build-meta.json";'));
+  assert.ok(/const BUILD_META_TIMEOUT_MS = \d+;/.test(sw), "bounded timeout missing");
+  assert.ok(sw.includes("url.pathname === BUILD_META_PATH"));
+  assert.ok(sw.includes("buildMetaNetworkFirst(req, cache)"));
+  const fn = sw.slice(sw.indexOf("function buildMetaNetworkFirst"), sw.indexOf('self.addEventListener("fetch"'));
+  assert.ok(fn.indexOf("fetchWithTimeout(req, BUILD_META_TIMEOUT_MS)") < fn.indexOf("cache.match(BUILD_META_PATH)"), "network must be tried before cache");
+  assert.ok(sw.includes('const init = { cache: "no-store" };'), "network fetch must bypass HTTP cache");
+  assert.ok(sw.includes("caches.open(CACHE_NAME).then((cache) => buildMetaNetworkFirst(req, cache))"), "fallback must use this build's CACHE_NAME");
+});
+
+await check("B4: v1.5.0 release stamp consistent (asset v55, desync-v57, CITATION 2026-12-24); baseline v1.4.0 and DATA-ATLAS-001 v1.0.0 preserved", () => {
+  assert.ok(readText("site/fractals/engine.js").includes('export const ASSET_V = "55";'));
+  assert.ok(readText("site/sw.js").includes('const CACHE_NAME = "desync-v57";'));
+  assert.ok(readText("work/stamp_build_meta.mjs").includes('const RELEASE_VERSION = "1.5.0";'));
+  const meta = readJson("site/build-meta.json");
+  assert.equal(meta.version, "1.5.0");
+  assert.equal(meta.assetVersion, "v55");
+  const cff = readText("CITATION.cff");
+  assert.ok(cff.includes('version: "1.5.0"') && cff.includes('date-released: "2026-12-24"'));
+  assert.ok(cff.includes("0009-0007-3980-6895") && cff.includes("10.5281/zenodo.25496500"));
+  assert.ok(readText("site/fractals/citation-export.js").includes('version: "1.5.0"'));
+  assert.ok(readText("site/app.js").includes("version 1.5.0}"));
+  assert.ok(readText("site/fractals/a11y.js").includes('SW_URL = "/sw.js?v=55"'));
+  const stale = [];
+  const walkDir = (d) => {
+    for (const n of fs.readdirSync(d)) {
+      const f = path.join(d, n);
+      if (fs.statSync(f).isDirectory()) walkDir(f);
+      else if (/\.(html|js|css)$/.test(n) && /\?v=5[0-4]\b/.test(fs.readFileSync(f, "utf8"))) stale.push(path.relative(ROOT, f));
+    }
+  };
+  walkDir(path.join(ROOT, "site"));
+  assert.deepEqual(stale, [], "stale asset query strings: " + stale.join(", "));
+  assert.equal(ATLAS_DATASET_PACKAGE.version, "1.0.0");
+  for (const ds of BASELINE_DATASETS) assert.equal(ds.version, "1.4.0", ds.id + " baseline version changed");
+});
+
 // ---------------------------------------------------------------- hygiene
 await check("hygiene: plain ASCII, no client storage, no third-party runtime requests in changed files", () => {
   const files = [

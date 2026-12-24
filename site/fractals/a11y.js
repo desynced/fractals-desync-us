@@ -3,7 +3,7 @@
  */
 
 export const ASSET_V = "44";
-export const SW_URL = "/sw.js?v=54";
+export const SW_URL = "/sw.js?v=55";
 
 let cbPaletteOn = false;
 let paperModeOn = false;

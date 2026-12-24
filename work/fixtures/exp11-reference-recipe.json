@@ -1,0 +1,37 @@
+{
+  "experimentSchemaVersion": 1,
+  "experimentId": "EXP-11-001",
+  "backend": "cpu-exact",
+  "precision": "exact",
+  "seed": 12345,
+  "replicates": 4,
+  "sweep": [
+    {
+      "name": "n",
+      "values": [
+        13,
+        19
+      ]
+    },
+    {
+      "name": "errorWeight",
+      "values": [
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "parameters": {
+    "hWeight": 5,
+    "bpAlpha": 0.75,
+    "llrScale": 2,
+    "maxIter": 24
+  },
+  "budget": {
+    "maxSweepPoints": 10000,
+    "maxSamples": 20000,
+    "maxReplicates": 1000,
+    "maxWallMs": 120000
+  }
+}

@@ -7,6 +7,8 @@
  */
 
 export const BENCHMARK_SCHEMA_VERSION = 2;
+export const QUANTILE_METHOD = "linear-interpolation-r7";
+export const FRAME_CLOCK_SOURCE = "performance.now";
 
 const FULLSCREEN_VERT =
   "#version 300 es\n" +
@@ -347,22 +349,44 @@ export function computePercentile(sortedValues, p) {
 }
 
 export function computeTimingStats(samplesMs) {
-  const clean = (Array.isArray(samplesMs) ? samplesMs : [])
-    .filter((v) => typeof v === "number" && Number.isFinite(v) && v >= 0)
-    .sort((a, b) => a - b);
+  const list = Array.isArray(samplesMs) ? samplesMs : [];
+  const rawSamples = [];
+  let discardedSamples = 0;
+  for (let i = 0; i < list.length; i++) {
+    const v = list[i];
+    if (typeof v === "number" && Number.isFinite(v) && v >= 0) rawSamples.push(v);
+    else discardedSamples += 1;
+  }
+  const clean = rawSamples.slice().sort((a, b) => a - b);
   if (clean.length === 0) {
-    return { count: 0, minMs: null, medianMs: null, p95Ms: null, p99Ms: null, maxMs: null, meanMs: null };
+    return {
+      count: 0,
+      discardedSamples,
+      invalidObservations: discardedSamples,
+      minMs: null,
+      medianMs: null,
+      p95Ms: null,
+      p99Ms: null,
+      maxMs: null,
+      meanMs: null,
+      quantileMethod: QUANTILE_METHOD,
+      rawSamples: [],
+    };
   }
   let sum = 0;
   for (let i = 0; i < clean.length; i++) sum += clean[i];
   return {
     count: clean.length,
+    discardedSamples,
+    invalidObservations: discardedSamples,
     minMs: clean[0],
     medianMs: computePercentile(clean, 50),
     p95Ms: computePercentile(clean, 95),
     p99Ms: computePercentile(clean, 99),
     maxMs: clean[clean.length - 1],
     meanMs: sum / clean.length,
+    quantileMethod: QUANTILE_METHOD,
+    rawSamples,
   };
 }
 
@@ -666,21 +690,57 @@ function releaseBenchmarkGlEnv(env) {
   }
 }
 
-// P29: Probe effective performance.now() timer resolution (ms) and combine with
-// observed positive sample floor so sub-resolution interpolated quantiles
-// (e.g. 0.005 ms from a 0/1-tick mix on a 0.1 ms clock) are censored consistently.
-export function estimateFrameClockResolutionMs(samples) {
+export const CLOCK_RESOLUTION_SOURCES = Object.freeze([
+  "MEASURED",
+  "EXPLICIT_OVERRIDE",
+  "ASSUMED_FALLBACK",
+  "UNRESOLVED",
+]);
+
+export const DEFAULT_ASSUMED_CLOCK_RESOLUTION_MS = 0.005;
+
+// P29 / B11: Structured effective frame clock resolution estimation.
+// Returns { resolutionMs, source, observedTicks, discardedObservations } with
+// distinct source enum values: MEASURED, EXPLICIT_OVERRIDE, ASSUMED_FALLBACK,
+// UNRESOLVED.
+export function estimateFrameClockResolution(samples, opts = {}) {
+  const o = opts && typeof opts === "object" ? opts : {};
+  const explicitRaw = o.explicitResolutionMs !== undefined ? o.explicitResolutionMs : o.frameClockResMs;
+  if (typeof explicitRaw === "number" && Number.isFinite(explicitRaw) && explicitRaw > 0) {
+    return {
+      resolutionMs: explicitRaw,
+      source: "EXPLICIT_OVERRIDE",
+      observedTicks: 0,
+      discardedObservations: 0,
+    };
+  }
   let minPositive = Infinity;
-  if (typeof performance !== "undefined" && typeof performance.now === "function") {
-    const start = performance.now();
+  let observedTicks = 0;
+  let discardedObservations = 0;
+  const shouldProbe = o.probeClock !== false;
+  const clockNow = typeof o.clockNow === "function"
+    ? o.clockNow
+    : (typeof performance !== "undefined" && typeof performance.now === "function" ? () => performance.now() : null);
+  if (shouldProbe && clockNow) {
+    const start = clockNow();
     let prev = start;
     let ticks = 0;
     for (let i = 0; i < 4000 && ticks < 8; i++) {
-      const cur = performance.now();
+      const cur = clockNow();
+      if (typeof cur !== "number" || !Number.isFinite(cur)) {
+        discardedObservations += 1;
+        continue;
+      }
       const dt = cur - prev;
+      if (dt < 0) {
+        discardedObservations += 1;
+        prev = cur;
+        continue;
+      }
       if (dt > 0) {
         if (dt < minPositive) minPositive = dt;
         ticks += 1;
+        observedTicks += 1;
         prev = cur;
       }
       if (cur - start > 3.0) break;
@@ -689,13 +749,46 @@ export function estimateFrameClockResolutionMs(samples) {
   if (Array.isArray(samples)) {
     for (let i = 0; i < samples.length; i++) {
       const v = samples[i];
-      if (typeof v === "number" && Number.isFinite(v) && v > 0 && v < minPositive) {
-        minPositive = v;
+      if (typeof v !== "number" || !Number.isFinite(v) || v < 0) {
+        discardedObservations += 1;
+        continue;
+      }
+      if (v > 0) {
+        observedTicks += 1;
+        if (v < minPositive) minPositive = v;
       }
     }
   }
-  if (!Number.isFinite(minPositive) || minPositive <= 0) return 0.005;
-  return minPositive;
+  if (observedTicks > 0 && Number.isFinite(minPositive) && minPositive > 0) {
+    return {
+      resolutionMs: minPositive,
+      source: "MEASURED",
+      observedTicks,
+      discardedObservations,
+    };
+  }
+  if (o.allowFallback === false) {
+    return {
+      resolutionMs: null,
+      source: "UNRESOLVED",
+      observedTicks: 0,
+      discardedObservations,
+    };
+  }
+  const fallbackMs = typeof o.fallbackResolutionMs === "number" && Number.isFinite(o.fallbackResolutionMs) && o.fallbackResolutionMs > 0
+    ? o.fallbackResolutionMs
+    : DEFAULT_ASSUMED_CLOCK_RESOLUTION_MS;
+  return {
+    resolutionMs: fallbackMs,
+    source: "ASSUMED_FALLBACK",
+    observedTicks: 0,
+    discardedObservations,
+  };
+}
+
+// Backwards-compatible numeric helper returning resolved ms (positive number).
+export function estimateFrameClockResolutionMs(samples, opts) {
+  return estimateFrameClockResolution(samples, opts).resolutionMs;
 }
 
 // P29: Unified sub-resolution censoring rule used across UI, LaTeX, and PGFPlots.
@@ -710,13 +803,29 @@ export function isSubResolutionTiming(v, frameClockResMs, gpuMedianMs) {
   return false;
 }
 
+// P29: Resolve a frame-clock quantile to null when censored or unmeasured while
+// preserving the raw numeric quantile separately in exported JSON.
+export function resolveTimingValue(v, frameClockResMs, gpuMedianMs) {
+  if (typeof v !== "number" || !Number.isFinite(v)) {
+    return { resolvedMs: null, censored: false, status: "UNMEASURED" };
+  }
+  if (isSubResolutionTiming(v, frameClockResMs, gpuMedianMs)) {
+    return { resolvedMs: null, censored: true, status: "BELOW_TIMER_RESOLUTION" };
+  }
+  return { resolvedMs: v, censored: false, status: "OK" };
+}
+
 export function formatFrameMsUi(v, frameClockResMs, gpuMedianMs) {
   if (isSubResolutionTiming(v, frameClockResMs, gpuMedianMs)) return "< timer res";
-  return (typeof v === "number" && Number.isFinite(v)) ? v.toFixed(2) : "-";
+  if (typeof v !== "number" || !Number.isFinite(v)) return "-";
+  if (v > 0 && v < 0.005) return v >= 0.0001 ? v.toFixed(4) : "<0.0001";
+  return v.toFixed(2);
 }
 
 export function formatFrameMsLatex(v, frameClockResMs, gpuMedianMs) {
   if (isSubResolutionTiming(v, frameClockResMs, gpuMedianMs)) return "\\textless{} timer res";
+  if (typeof v !== "number" || !Number.isFinite(v)) return "--";
+  if (v > 0 && v < 0.005) return v >= 0.0001 ? v.toFixed(4) : "\\textless{}0.0001";
   return fmtNum(v, 2);
 }
 
@@ -1023,11 +1132,23 @@ export async function runBenchmarkSuite(opts = {}) {
       : detectWebgl2Env());
   const recipes = Array.isArray(opts.recipes) && opts.recipes.length ? opts.recipes : BENCHMARK_RECIPES;
   const results = [];
-  const frameClockResMs = (typeof opts.frameClockResMs === "number" && Number.isFinite(opts.frameClockResMs) && opts.frameClockResMs > 0)
-    ? opts.frameClockResMs
-    : estimateFrameClockResolutionMs();
+  const hasExplicitRes = typeof opts.frameClockResMs === "number" && Number.isFinite(opts.frameClockResMs) && opts.frameClockResMs > 0;
+  const suiteClockResolution = estimateFrameClockResolution(opts.observedFrameSamples, {
+    explicitResolutionMs: hasExplicitRes ? opts.frameClockResMs : undefined,
+    allowFallback: opts.allowFallback,
+    probeClock: opts.probeClock,
+  });
+  const frameClockResMs = suiteClockResolution.resolutionMs;
+  const clockResolutionMethod = hasExplicitRes
+    ? "explicit-override"
+    : "performance-now-probe-and-sample-floor";
   const hardware = collectHardwareInfo(env);
   hardware.frameClockResMs = frameClockResMs;
+  hardware.frameClockResolution = suiteClockResolution;
+  hardware.clockResolutionSource = suiteClockResolution.source;
+  hardware.clockSource = FRAME_CLOCK_SOURCE;
+  hardware.quantileMethod = QUANTILE_METHOD;
+  hardware.clockResolutionMethod = clockResolutionMethod;
   const signal = opts.signal || null;
   const onAbortOrHide = () => {
     if (env && !opts.envOverride) releaseBenchmarkGlEnv(env);
@@ -1080,6 +1201,54 @@ export async function runBenchmarkSuite(opts = {}) {
     const gpuVerificationStatus = classifyGpuVerificationStatus(gpu, gpuError, recipe.tolResidual);
     const totalNanInf = cpu.nanInfCount + gpu.nanInfCount;
     const ok = cpu.ok && totalNanInf === 0 && !gpuError && gpuVerificationStatus !== "FAIL";
+    const observedRowSamples = Array.isArray(gpu.frameStats.rawSamples) ? gpu.frameStats.rawSamples : [];
+    const rowClockResolution = hasExplicitRes
+      ? suiteClockResolution
+      : (observedRowSamples.length > 0
+        ? estimateFrameClockResolution(observedRowSamples, {
+          probeClock: false,
+          fallbackResolutionMs: frameClockResMs,
+        })
+        : suiteClockResolution);
+    const observedMinimumPositiveDurationMs =
+      rowClockResolution.source === "MEASURED" && typeof rowClockResolution.resolutionMs === "number" && rowClockResolution.resolutionMs > 0
+        ? rowClockResolution.resolutionMs
+        : null;
+    const suiteResolutionEstimateMs = frameClockResMs;
+    const suiteResolutionStatus = suiteClockResolution.source;
+    let effectiveRowResMs;
+    let effectiveThresholdSource;
+    if (hasExplicitRes) {
+      effectiveRowResMs = suiteClockResolution.resolutionMs;
+      effectiveThresholdSource = suiteClockResolution.source;
+    } else if (typeof rowClockResolution.resolutionMs === "number" && rowClockResolution.resolutionMs > 0
+      && typeof frameClockResMs === "number" && frameClockResMs > 0) {
+      // B11: Never label an assumed suite floor (e.g. 0.005 ms) as MEASURED when
+      // Math.min() selects the suite floor over a larger row duration (e.g. 0.10 ms).
+      if (frameClockResMs < rowClockResolution.resolutionMs) {
+        effectiveRowResMs = frameClockResMs;
+        effectiveThresholdSource = suiteClockResolution.source;
+      } else if (rowClockResolution.resolutionMs < frameClockResMs) {
+        effectiveRowResMs = rowClockResolution.resolutionMs;
+        effectiveThresholdSource = rowClockResolution.source;
+      } else {
+        effectiveRowResMs = rowClockResolution.resolutionMs;
+        effectiveThresholdSource = (rowClockResolution.source === "MEASURED" || suiteClockResolution.source === "MEASURED")
+          ? "MEASURED"
+          : rowClockResolution.source;
+      }
+    } else if (rowClockResolution.resolutionMs != null) {
+      effectiveRowResMs = rowClockResolution.resolutionMs;
+      effectiveThresholdSource = rowClockResolution.source;
+    } else {
+      effectiveRowResMs = frameClockResMs;
+      effectiveThresholdSource = suiteClockResolution.source;
+    }
+    const rowDiscardedTimingObservations =
+      (gpu.cpuSubmissionStats.discardedSamples || 0) +
+      (gpu.endToEndFrameStats.discardedSamples || 0) +
+      (gpu.gpuExecutionStats.discardedSamples || 0) +
+      (rowClockResolution.discardedObservations || 0);
 
     results.push({
       id: recipe.id,
@@ -1119,12 +1288,55 @@ export async function runBenchmarkSuite(opts = {}) {
       medianFrameMs: gpu.frameStats.medianMs,
       p95FrameMs: gpu.frameStats.p95Ms,
       p99FrameMs: gpu.frameStats.p99Ms,
-      frameClockResMs,
+      resolvedMedianFrameMs: resolveTimingValue(gpu.frameStats.medianMs, effectiveRowResMs, gpu.gpuExecutionStats.medianMs).resolvedMs,
+      resolvedP95FrameMs: resolveTimingValue(gpu.frameStats.p95Ms, effectiveRowResMs, gpu.gpuExecutionStats.medianMs).resolvedMs,
+      resolvedP99FrameMs: resolveTimingValue(gpu.frameStats.p99Ms, effectiveRowResMs, gpu.gpuExecutionStats.medianMs).resolvedMs,
+      quantileMethod: QUANTILE_METHOD,
+      clockSource: FRAME_CLOCK_SOURCE,
+      clockResolutionMethod,
+      clockResolutionSource: effectiveThresholdSource,
+      frameClockResMs: effectiveRowResMs,
+      suiteResolutionEstimateMs,
+      suiteResolutionStatus,
+      observedMinimumPositiveDurationMs,
+      effectiveCensoringThresholdMs: effectiveRowResMs,
+      effectiveThresholdSource,
+      frameClockResolution: {
+        resolutionMs: effectiveRowResMs,
+        source: effectiveThresholdSource,
+        suiteResolutionEstimateMs,
+        suiteResolutionStatus,
+        observedMinimumPositiveDurationMs,
+        effectiveCensoringThresholdMs: effectiveRowResMs,
+        effectiveThresholdSource,
+        observedTicks: rowClockResolution.observedTicks,
+        discardedObservations: rowClockResolution.discardedObservations,
+      },
+      discardedTimingObservations: rowDiscardedTimingObservations,
       frameClockTimingQuality: {
-        frameClockResMs,
-        medianCensored: isSubResolutionTiming(gpu.frameStats.medianMs, frameClockResMs, gpu.gpuExecutionStats.medianMs),
-        p95Censored: isSubResolutionTiming(gpu.frameStats.p95Ms, frameClockResMs, gpu.gpuExecutionStats.medianMs),
-        p99Censored: isSubResolutionTiming(gpu.frameStats.p99Ms, frameClockResMs, gpu.gpuExecutionStats.medianMs),
+        frameClockResMs: effectiveRowResMs,
+        resolutionSource: effectiveThresholdSource,
+        suiteResolutionEstimateMs,
+        suiteResolutionStatus,
+        observedMinimumPositiveDurationMs,
+        effectiveCensoringThresholdMs: effectiveRowResMs,
+        effectiveThresholdSource,
+        observedTicks: rowClockResolution.observedTicks,
+        discardedObservations: rowDiscardedTimingObservations,
+        quantileMethod: QUANTILE_METHOD,
+        clockSource: FRAME_CLOCK_SOURCE,
+        resolutionMethod: clockResolutionMethod,
+        medianCensored: isSubResolutionTiming(gpu.frameStats.medianMs, effectiveRowResMs, gpu.gpuExecutionStats.medianMs),
+        p95Censored: isSubResolutionTiming(gpu.frameStats.p95Ms, effectiveRowResMs, gpu.gpuExecutionStats.medianMs),
+        p99Censored: isSubResolutionTiming(gpu.frameStats.p99Ms, effectiveRowResMs, gpu.gpuExecutionStats.medianMs),
+        medianStatus: resolveTimingValue(gpu.frameStats.medianMs, effectiveRowResMs, gpu.gpuExecutionStats.medianMs).status,
+        p95Status: resolveTimingValue(gpu.frameStats.p95Ms, effectiveRowResMs, gpu.gpuExecutionStats.medianMs).status,
+        p99Status: resolveTimingValue(gpu.frameStats.p99Ms, effectiveRowResMs, gpu.gpuExecutionStats.medianMs).status,
+      },
+      rawSamples: {
+        cpuSubmissionMs: Array.isArray(gpu.cpuSubmissionStats.rawSamples) ? gpu.cpuSubmissionStats.rawSamples : [],
+        endToEndFrameMs: Array.isArray(gpu.endToEndFrameStats.rawSamples) ? gpu.endToEndFrameStats.rawSamples : [],
+        gpuQueryMs: Array.isArray(gpu.gpuExecutionStats.rawSamples) ? gpu.gpuExecutionStats.rawSamples : [],
       },
       gpuTimerMedianMs: gpu.gpuTimerStats.medianMs,
       gpuTimerP95Ms: gpu.gpuTimerStats.p95Ms,

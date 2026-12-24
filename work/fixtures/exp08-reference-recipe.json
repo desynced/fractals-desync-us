@@ -1,0 +1,34 @@
+{
+  "experimentSchemaVersion": 1,
+  "experimentId": "EXP-08-001",
+  "backend": "cpu-f64",
+  "precision": "float64",
+  "seed": 20260801,
+  "replicates": 4,
+  "sweep": [
+    {
+      "name": "tau",
+      "values": [
+        3,
+        7,
+        17
+      ]
+    },
+    {
+      "name": "dt",
+      "values": [
+        0.5,
+        0.25
+      ]
+    }
+  ],
+  "parameters": {
+    "oscTol": 0.02
+  },
+  "budget": {
+    "maxSweepPoints": 10000,
+    "maxSamples": 20000,
+    "maxReplicates": 1000,
+    "maxWallMs": 120000
+  }
+}

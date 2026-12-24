@@ -42,8 +42,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=53">
-<link rel="stylesheet" href="/doc-theme.css?v=53">
+<link rel="stylesheet" href="/styles.css?v=54">
+<link rel="stylesheet" href="/doc-theme.css?v=54">
 <style>
   body.labs-page { overflow: auto; }
   .labs-wrap { max-width: 980px; margin: 0 auto; padding: calc(var(--topbar-h) + 24px) 20px 40px; }
@@ -150,7 +150,7 @@
       <p>Estimated completion time: 15-25 minutes</p>
       <p>Prerequisites: Finite fields, elliptic curves over F_p^2, random walks, and total variation distance.</p>
       <p>Learning objective: After this lab you should be able to read TV(t) against the mixing threshold t_0.01 = min { t >= 0 : TV(t) <= 0.01 }, compare two supersingular graphs, and distinguish a computational observation from a general mathematical law.</p>
-      <p>Version: v1.1.1 (?v=37)</p>
+      <p>Version: v1.4.0 (?v=54)</p>
     </div>
     <p>Load preset: <a href="/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=0">/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=0</a></p>
     <p>Mixing threshold used in this lab: t_0.01 = min { t >= 0 : TV(t) <= 0.01 }. Record the first step t at which TV(t) falls to 0.01 or below. The telemetry bar shows step t and TV(t). Keep Auto-Impulse Loop off so the walk is not reset after mixing.</p>
@@ -179,7 +179,7 @@
       <p>Estimated completion time: 15-25 minutes</p>
       <p>Prerequisites: Linear codes over GF(2), parity-check matrices, Hamming weight, and iterative decoding.</p>
       <p>Learning objective: After this lab you should be able to hold code parameters and seed constant while sweeping error weight w across the decoding cliff, then repeat across multiple seeds and compute an empirical decoding success rate.</p>
-      <p>Version: v1.1.1 (?v=37)</p>
+      <p>Version: v1.4.0 (?v=54)</p>
     </div>
     <p>Controlled experimental design: hold the teaching code parameters and seed constant, and sweep error weight w (the viewer control t) across the cliff. Then repeat the same sweep for additional seeds.</p>
     <p>Fixed-seed sweep, seed sd=3: <a href="/hqc-syndrome-decoding#t=6&amp;sd=3&amp;dec=0">#t=6&amp;sd=3&amp;dec=0</a>, <a href="/hqc-syndrome-decoding#t=10&amp;sd=3&amp;dec=0">#t=10&amp;sd=3&amp;dec=0</a>, <a href="/hqc-syndrome-decoding#t=14&amp;sd=3&amp;dec=0">#t=14&amp;sd=3&amp;dec=0</a>, <a href="/hqc-syndrome-decoding#t=18&amp;sd=3&amp;dec=0">#t=18&amp;sd=3&amp;dec=0</a>.</p>
@@ -207,7 +207,7 @@
       <p>Estimated completion time: 15-25 minutes</p>
       <p>Prerequisites: Polynomials, even/odd decomposition, roots of unity, and a first look at interactive oracle proofs.</p>
       <p>Learning objective: After this lab you should be able to trace FRI discrepancy across folding rounds, explain degree halving on an honest fold, and state why detecting one fraudulent proof does not by itself establish protocol soundness.</p>
-      <p>Version: v1.1.1 (?v=37)</p>
+      <p>Version: v1.4.0 (?v=54)</p>
     </div>
     <p>Load preset: <a href="/fri-polynomial-folding#v=1&amp;fr=1&amp;hd=0">/fri-polynomial-folding#v=1&amp;fr=1&amp;hd=0</a></p>
     <p>Discrepancy need not decrease monotonically across folding rounds. Record the CSV values round by round rather than assuming a strictly decreasing sequence. Layer discrepancy is an oracle-reference teaching diagnostic: a real FRI verifier does not hold the honest polynomial to compute that residual.</p>
@@ -236,7 +236,7 @@
       <p>Estimated completion time: 15-25 minutes</p>
       <p>Prerequisites: Quadratic forms, symmetric matrices, linear changes of coordinates, and the Oil / Vinegar split.</p>
       <p>Learning objective: After this lab you should be able to distinguish the fixed coordinate block M_OO in standard coordinates from the transformed hidden isotropic subspace U under the secret linear map S, and explain why a public twist hides the Oil-Oil collapse.</p>
-      <p>Version: v1.1.1 (?v=37)</p>
+      <p>Version: v1.4.0 (?v=54)</p>
     </div>
     <p>Load preset: <a href="/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0">/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0</a></p>
     <p>Keep two objects distinct: the fixed coordinate block M_OO in standard coordinates, and the transformed hidden isotropic subspace U under the secret linear map S.</p>
@@ -260,7 +260,7 @@
 
   <p class="labs-license">These worksheets are licensed CC BY 4.0. Faculty may remix and distribute them with attribution to Joseph Ball. See LICENSE-CONTENT. Viewer code is MIT. See LICENSE.</p>
 </main>
-<script type="module" src="/doc-theme.js?v=53"></script>
-<script type="module" src="/labs.js?v=53"></script>
+<script type="module" src="/doc-theme.js?v=54"></script>
+<script type="module" src="/labs.js?v=54"></script>
 </body>
 </html>

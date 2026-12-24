@@ -1,0 +1,37 @@
+{
+  "experimentSchemaVersion": 1,
+  "experimentId": "EXP-09-001",
+  "backend": "cpu-exact",
+  "precision": "exact",
+  "seed": 12345,
+  "replicates": 4,
+  "sweep": [
+    {
+      "name": "prime",
+      "values": [
+        47,
+        83,
+        131
+      ]
+    },
+    {
+      "name": "walkSteps",
+      "values": [
+        2,
+        4,
+        8
+      ]
+    }
+  ],
+  "parameters": {
+    "startMode": "uniform",
+    "tvThreshold": 0.15,
+    "empiricalWalks": 64
+  },
+  "budget": {
+    "maxSweepPoints": 10000,
+    "maxSamples": 20000,
+    "maxReplicates": 1000,
+    "maxWallMs": 120000
+  }
+}

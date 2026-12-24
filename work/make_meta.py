@@ -67,7 +67,7 @@ ENTRIES = [
         "slug": "lwe-lattice-horizon",
         "title": "LWE Lattice Horizon",
         "seo_title": "LWE Lattice Horizon | Interactive WebGL2 Lattice Demo",
-        "desc": "Interactive WebGL2 3D LWE lattice of B*(z + e) with unimodular shear, hashed error sigma, modulus q fold, Babai overlay, and primal / dual Fourier crossfade.",
+        "desc": "Interactive WebGL2 3D LWE lattice y = B*z + e with unimodular shear, ambient error sigma, modulus q fold, rounding overlay, and primal/dual Fourier crossfade.",
         "alt": "LWE Lattice Horizon raymarched 3D fractal preview in a green terminal frame",
     },
     {

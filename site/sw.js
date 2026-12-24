@@ -1,53 +1,79 @@
 /* Zero-telemetry offline cache for fractals.desync.us.
  * Cache key is tied to the asset build. Old desync-* caches are purged on activate.
+ * Every PRECACHE path resolves to an actual static file in site/; clean routes
+ * (e.g. /teach -> /teach.html) fall back to their .html file on fetch.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-const CACHE_NAME = "desync-v54";
+const CACHE_NAME = "desync-v56";
 const PRECACHE = [
   "/",
   "/index.html",
-  "/verify",
   "/verify.html",
-  "/benchmarks",
   "/benchmarks.html",
-  "/labs",
+  "/research.html",
   "/labs.html",
-  "/teach",
   "/teach.html",
-  "/styles.css?v=53",
-  "/fractals/viewer-shared.css?v=53",
-  "/app.js?v=53",
-  "/verify.js?v=53",
-  "/benchmarks.js?v=53",
-  "/labs.js?v=53",
-  "/teach.js?v=53",
-  "/fractals/registry.js?v=53",
-  "/fractals/hash-state.js?v=53",
-  "/fractals/engine.js?v=53",
-  "/fractals/guided-tour.js?v=53",
-  "/fractals/tour-engine.js?v=53",
-  "/fractals/tours-data.js?v=53",
-  "/fractals/viewer-chrome.js?v=53",
-  "/fractals/viewer-tools.js?v=53",
-  "/fractals/compare-mode.js?v=53",
-  "/fractals/numerical.js?v=53",
-  "/fractals/recipe.js?v=53",
-  "/fractals/snapshots.js?v=53",
-  "/fractals/math-scope.js?v=53",
-  "/fractals/invariants.js?v=53",
-  "/fractals/glsl-kernels.js?v=53",
-  "/fractals/gpu-verify.js?v=53",
-  "/fractals/benchmarks.js?v=53",
-  "/fractals/citation-export.js?v=53",
+  "/styles.css?v=54",
+  "/fractals/viewer-shared.css?v=54",
+  "/app.js?v=54",
+  "/verify.js?v=54",
+  "/benchmarks.js?v=54",
+  "/labs.js?v=54",
+  "/teach.js?v=54",
+  "/fractals/registry.js?v=54",
+  "/fractals/hash-state.js?v=54",
+  "/fractals/engine.js?v=54",
+  "/fractals/guided-tour.js?v=54",
+  "/fractals/tour-engine.js?v=54",
+  "/fractals/tours-data.js?v=54",
+  "/fractals/viewer-chrome.js?v=54",
+  "/fractals/viewer-tools.js?v=54",
+  "/fractals/compare-mode.js?v=54",
+  "/fractals/numerical.js?v=54",
+  "/fractals/recipe.js?v=54",
+  "/fractals/snapshots.js?v=54",
+  "/fractals/math-scope.js?v=54",
+  "/fractals/invariants.js?v=54",
+  "/fractals/glsl-kernels.js?v=54",
+  "/fractals/gpu-verify.js?v=54",
+  "/fractals/benchmarks.js?v=54",
+  "/fractals/citation-export.js?v=54",
   "/fractals/nearly.js",
   "/fractals/property-sweeps.js",
-  "/fractals/a11y.js?v=53",
-  "/fractals/lineage.js?v=53",
+  "/fractals/a11y.js?v=54",
+  "/fractals/lineage.js?v=54",
   "/notebooks/verify_reference.ipynb",
   "/notebooks/verify_isogenies.sage",
   "/notebooks/verify_isogenies_output.txt",
-  "/doc-theme.js?v=53",
-  "/doc-theme.css?v=53",
+  "/doc-theme.js?v=54",
+  "/research.js?v=54",
+  "/research.css?v=54",
+  "/fractals/experiments/registry.js",
+  "/fractals/experiments/schema.js",
+  "/fractals/experiments/prng.js",
+  "/fractals/experiments/provenance.js",
+  "/fractals/experiments/stats.js",
+  "/fractals/experiments/canonical_grid.js",
+  "/fractals/experiments/format.js",
+  "/fractals/experiments/runner.js",
+  "/fractals/experiments/worker.js",
+  "/fractals/experiments/export.js",
+  "/fractals/experiments/drawer.js",
+  "/fractals/experiments/entries/exp01_kleinian.js",
+  "/fractals/experiments/entries/exp02_henon_atanh.js",
+  "/fractals/experiments/entries/exp03_mandelbox.js",
+  "/fractals/experiments/entries/exp04_quat_julia.js",
+  "/fractals/experiments/entries/exp05_apollonian.js",
+  "/fractals/experiments/entries/exp06_picard_h3.js",
+  "/fractals/experiments/entries/exp07_lwe.js",
+  "/fractals/experiments/entries/exp08_dde_silk.js",
+  "/fractals/experiments/entries/exp09_isogeny.js",
+  "/fractals/experiments/entries/exp10_fricke_vogt.js",
+  "/fractals/experiments/entries/exp11_hqc.js",
+  "/fractals/experiments/entries/exp12_fri.js",
+  "/fractals/experiments/entries/exp13_richelot.js",
+  "/fractals/experiments/entries/exp14_uov_mayo.js",
+  "/doc-theme.css?v=54",
   "/build-meta.json",
   "/favicon.svg",
   "/favicon.png",
@@ -73,6 +99,14 @@ function isLocalAsset(url) {
   return url.origin === self.location.origin;
 }
 
+function cleanHtmlFallbackPath(url) {
+  const path = url.pathname.replace(/\/+$/, "");
+  if (!path) return "/index.html";
+  const leaf = path.slice(path.lastIndexOf("/") + 1);
+  if (leaf.indexOf(".") >= 0) return null;
+  return path + ".html";
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
@@ -80,14 +114,22 @@ self.addEventListener("fetch", (event) => {
   try { url = new URL(req.url); } catch (_) { return; }
   if (!isLocalAsset(url)) return;
   event.respondWith(
-    caches.open(CACHE_NAME).then((cache) => cache.match(req).then((hit) => {
-      const fetched = fetch(req).then((res) => {
-        if (res && res.ok && res.type === "basic") {
-          cache.put(req, res.clone());
-        }
-        return res;
-      }).catch(() => hit);
-      return hit || fetched;
+    caches.open(CACHE_NAME).then((cache) => cache.match(req).then((directHit) => {
+      const lookup = directHit
+        ? Promise.resolve(directHit)
+        : (() => {
+            const alt = cleanHtmlFallbackPath(url);
+            return alt ? cache.match(alt) : Promise.resolve(undefined);
+          })();
+      return lookup.then((hit) => {
+        const fetched = fetch(req).then((res) => {
+          if (res && res.ok && res.type === "basic") {
+            cache.put(req, res.clone());
+          }
+          return res;
+        }).catch(() => hit);
+        return hit || fetched;
+      });
     }))
   );
 });

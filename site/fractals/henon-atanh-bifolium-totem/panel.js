@@ -50,8 +50,8 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
       <div class="row"><label for="cuts">Atanh Branch Cuts</label><label class="switch"><input type="checkbox" id="cuts" checked><span class="track"></span></label></div>
       <div class="lbl" style="margin-top:6px">Symmetry</div>
       <div class="seg" id="symSeg" role="group" aria-label="Symmetry">
-        <button type="button" data-sym="1">Mirror</button>
         <button type="button" data-sym="0">None</button>
+        <button type="button" data-sym="1">Mirror</button>
         <button type="button" data-sym="2">Quad</button>
       </div>
     </section>

@@ -6,7 +6,7 @@
 
 const THEMES = ["slate", "paper", "terminal"];
 const DEFAULT_THEME = "slate";
-const DOC_PATHS = { "/teach": 1, "/labs": 1, "/verify": 1, "/teach.html": 1, "/labs.html": 1, "/verify.html": 1 };
+const DOC_PATHS = { "/teach": 1, "/labs": 1, "/verify": 1, "/teach.html": 1, "/labs.html": 1, "/verify.html": 1, "/research": 1, "/research.html": 1 };
 
 let currentTheme = DEFAULT_THEME;
 

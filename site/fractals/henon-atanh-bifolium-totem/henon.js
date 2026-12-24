@@ -4,13 +4,13 @@
  * No hard-cut regions, no pixel stipple. Same viewer architecture as entry 01 (scoped DOM,
  * AbortController listeners, unmount frees the GL context). MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=53";
-import { createHashState } from "../hash-state.js?v=53";
+import { PANEL_HTML } from "./panel.js?v=54";
+import { createHashState } from "../hash-state.js?v=54";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=53";
+} from "../engine.js?v=54";
 
 export const VIEW_PRESETS = [
   { name: "Full Totem", center: [-0.45, 0.0], zoom: 1.0 },
@@ -21,7 +21,7 @@ export const VIEW_PRESETS = [
 export const DEFAULTS = Object.freeze({
   view: 0, zoom: 1.0, panX: 0, panY: 0,
   anim: true, speed: 1.0,
-  morph: 0.0, warp: 0.0, gain: 1.0, trap: 1.0, sym: 1,
+  morph: 0.0, warp: 0.0, gain: 1.0, trap: 1.0, sym: 0,
   pal: 0, palShift: 0.0, ss: 0, viz: 0, cuts: 1,
 });
 
@@ -327,7 +327,7 @@ void main(){
   function effZoom() { return BASE_ZOOM * VIEW_PRESETS[state.view].zoom * state.zoom; }
   function hudCenterOffsetPx() {
     // Desktop side HUD occludes part of the canvas. Shift the screen center onto
-    // the unoccluded width so symmetric features stay mirrored. Hidden HUD and
+    // the unoccluded width so centered features stay balanced. Hidden HUD and
     // mobile drawer layouts keep a true canvas center.
     if (!uiVisible || window.innerWidth < 860) return [0, 0];
     const panelEl = $("panel");

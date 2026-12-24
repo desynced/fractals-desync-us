@@ -5,13 +5,17 @@
  */
 
 import { spawnSync } from "child_process";
-import { readFileSync } from "fs";
+import { readFileSync, writeFileSync } from "fs";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
 import { INVARIANTS, runAllInvariants, runInvariant } from "../site/fractals/invariants.js";
 import { runPropertySweeps } from "../site/fractals/property-sweeps.js";
 import { catalogRows, resolveEntry, runKernel, flattenRow } from "./kernels.mjs";
 import { buildRecipeObject, parseRecipeJson, recipeToCliParams } from "../site/fractals/recipe.js";
+import { listAllExperiments, getExperimentById, createDefaultRecipe } from "../site/fractals/experiments/registry.js";
+import { validateExperimentReportStructure, verifyExperimentReportIntegrity } from "../site/fractals/experiments/schema.js";
+import { runExperiment } from "../site/fractals/experiments/runner.js";
+import { exportReportCsv, exportReportLatex, exportReportJson } from "../site/fractals/experiments/export.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -19,7 +23,7 @@ function readBuildMeta() {
   try {
     return JSON.parse(readFileSync(join(ROOT, "site/build-meta.json"), "utf8"));
   } catch (_) {
-    return { assetVersion: "v48", commit: null };
+    return { assetVersion: "v54", commit: null };
   }
 }
 
@@ -38,6 +42,11 @@ function printHelp() {
     "  node cli/fractals-cli.mjs sweep <entry> --param name --from a --to b --steps n [--seed n] [--format csv|json]",
     "  node cli/fractals-cli.mjs sweep <entry> --param name --values v1,v2,... [--format csv|json]",
     "  node cli/fractals-cli.mjs verify [entry] [--profile quick|extended] [--seed n] [--json]",
+    "  node cli/fractals-cli.mjs experiments list [--include-smoke]",
+    "  node cli/fractals-cli.mjs experiments describe <id>",
+    "  node cli/fractals-cli.mjs experiment run --recipe <file> [--out <file>]",
+    "  node cli/fractals-cli.mjs experiment validate <report.json>",
+    "  node cli/fractals-cli.mjs experiment export <report.json> --format json|csv|tex [--out <file>]",
     "",
     "Entries accept 01..14 or a slug. Output is plain ASCII.",
   ];
@@ -45,13 +54,15 @@ function printHelp() {
 }
 
 function parseArgs(argv) {
-  const out = { _: [], param: {}, recipe: null, values: null, json: false, format: null, seed: null, from: null, to: null, steps: null, sweepParam: null, profile: "quick" };
+  const out = { _: [], param: {}, recipe: null, out: null, includeSmoke: false, values: null, json: false, format: null, seed: null, from: null, to: null, steps: null, sweepParam: null, profile: "quick" };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--help" || a === "-h") out.help = true;
     else if (a === "--json") out.json = true;
     else if (a === "--format") out.format = argv[++i];
     else if (a === "--recipe") out.recipe = argv[++i];
+    else if (a === "--out") out.out = argv[++i];
+    else if (a === "--include-smoke") out.includeSmoke = true;
     else if (a === "--seed") out.seed = Number(argv[++i]);
     else if (a === "--profile") out.profile = String(argv[++i] || "quick");
     else if (a === "--from") out.from = Number(argv[++i]);
@@ -112,18 +123,32 @@ function cmdList(opts) {
 }
 
 function cmdRun(opts) {
-  let entryToken = opts._[1];
+  const explicitToken = opts._[1];
   let params = Object.assign({}, opts.param);
   let seed = opts.seed;
+  let explicitEntry = null;
+  if (explicitToken !== undefined && explicitToken !== null && String(explicitToken).trim() !== "") {
+    explicitEntry = resolveEntry(explicitToken);
+    if (!explicitEntry) throw new Error("unknown entry: " + String(explicitToken));
+  }
+  let recipeEntry = null;
   if (opts.recipe) {
     const raw = readFileSync(opts.recipe, "utf8");
     const parsed = parseRecipeJson(raw);
     if (!parsed.ok) throw new Error(parsed.error);
-    if (!entryToken) entryToken = parsed.recipe.slug;
+    const recipeToken = parsed.recipe.slug || parsed.recipe.entry;
+    recipeEntry = resolveEntry(recipeToken);
+    if (!recipeEntry) throw new Error("unknown recipe entry: " + String(recipeToken));
+    if (explicitEntry && explicitEntry.entry !== recipeEntry.entry) {
+      throw new Error(
+        "entry conflict: CLI entry '" + String(explicitToken) + "' (" + explicitEntry.entry + " " + explicitEntry.slug +
+        ") does not match --recipe entry '" + String(recipeToken) + "' (" + recipeEntry.entry + " " + recipeEntry.slug + ")"
+      );
+    }
     params = Object.assign({}, recipeToCliParams(parsed.recipe), params);
     if (seed == null && parsed.recipe.seed != null) seed = parsed.recipe.seed;
   }
-  const entry = resolveEntry(entryToken);
+  const entry = explicitEntry || recipeEntry;
   if (!entry) throw new Error("unknown entry");
   const row = flattenRow(runKernel(entry, params, seed));
   const format = opts.format || (opts.json ? "json" : "json");
@@ -147,7 +172,7 @@ function cmdRecipe(opts) {
     entry: entry.entry,
     params: params,
     seed: opts.seed == null ? 1 : opts.seed,
-    assetVersion: meta.assetVersion || "v48",
+    assetVersion: meta.assetVersion || "v54",
     commit: meta.commit && meta.commit !== "stamped-at-deploy" ? meta.commit : null,
   });
   writeOut(JSON.stringify(recipe, null, 2) + "\n");
@@ -193,6 +218,27 @@ function gitCommit() {
     if (out.status === 0) {
       const hash = String(out.stdout || "").trim();
       return hash || null;
+    }
+  } catch (_) {}
+  return null;
+}
+
+function gitCommitFull() {
+  try {
+    const out = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" });
+    if (out.status === 0) {
+      const hash = String(out.stdout || "").trim();
+      return hash || null;
+    }
+  } catch (_) {}
+  return null;
+}
+
+function gitDirty() {
+  try {
+    const out = spawnSync("git", ["status", "--porcelain"], { cwd: ROOT, encoding: "utf8" });
+    if (out.status === 0) {
+      return String(out.stdout || "").trim().length > 0;
     }
   } catch (_) {}
   return null;
@@ -288,6 +334,133 @@ function cmdVerify(opts) {
   return fail ? 1 : 0;
 }
 
+function emitText(text, outPath) {
+  if (outPath) writeFileSync(outPath, text);
+  else writeOut(text);
+}
+
+function experimentSummary(e) {
+  return {
+    id: e.id,
+    entryNumber: e.entryNumber,
+    entryId: e.entryId,
+    slug: e.slug,
+    title: e.title,
+    entryUrl: e.entryUrl,
+    scopeTag: e.scopeTag,
+    backends: e.backends.slice(),
+    defaultBudget: Object.assign({}, e.defaultBudget),
+    status: e.status,
+    isSmokeFixture: e.isSmokeFixture,
+    extensions: e.extensions ? Object.assign({}, e.extensions) : {},
+  };
+}
+
+function cmdExperiments(opts) {
+  const sub = opts._[1];
+  if (sub === "list") {
+    const rows = listAllExperiments({ includeSmoke: opts.includeSmoke }).map(experimentSummary);
+    writeOut(JSON.stringify(rows, null, 2) + "\n");
+    return 0;
+  }
+  if (sub === "describe") {
+    const id = opts._[2];
+    if (!id) throw new Error("experiments describe needs an experiment id");
+    const e = getExperimentById(id);
+    if (!e) {
+      process.stderr.write("unknown experiment " + id + "\n");
+      return 1;
+    }
+    const row = experimentSummary(e);
+    if (e.definition) row.definition = JSON.parse(JSON.stringify(e.definition));
+    row.defaultRecipe = createDefaultRecipe(e.id);
+    writeOut(JSON.stringify(row, null, 2) + "\n");
+    return 0;
+  }
+  throw new Error("experiments needs list or describe");
+}
+
+function readJsonFile(path, label) {
+  let raw;
+  try {
+    raw = readFileSync(path, "utf8");
+  } catch (err) {
+    throw new Error("cannot read " + label + " " + path + ": " + (err && err.code ? err.code : err));
+  }
+  return raw;
+}
+
+async function cmdExperiment(opts) {
+  const sub = opts._[1];
+  if (sub === "run") {
+    if (!opts.recipe) throw new Error("experiment run needs --recipe <file>");
+    const raw = readJsonFile(opts.recipe, "recipe");
+    const meta = readBuildMeta();
+    const res = await runExperiment(raw, {
+      throwOnInvalidRecipe: false,
+      executionMode: "cli",
+      runtimeProvenance: {
+        commit: gitCommitFull(),
+        dirty: gitDirty(),
+        assetVersion: meta && typeof meta.assetVersion === "string" ? meta.assetVersion : null,
+        releaseStatus: meta && typeof meta.releaseStatus === "string" ? meta.releaseStatus : null,
+        build: meta && typeof meta.version === "string" ? meta.version : null,
+      },
+    });
+    if (res && res.ok === false) {
+      process.stderr.write("invalid experiment recipe: " + JSON.stringify(res.errors) + "\n");
+      return 1;
+    }
+    emitText(exportReportJson(res), opts.out);
+    return 0;
+  }
+  if (sub === "validate") {
+    const file = opts._[2];
+    if (!file) throw new Error("experiment validate needs a report file");
+    const raw = readJsonFile(file, "report");
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (_) {
+      process.stderr.write("INVALID  report is not valid JSON\n");
+      return 1;
+    }
+    const v = verifyExperimentReportIntegrity(parsed);
+    if (!v.ok) {
+      const st = validateExperimentReportStructure(parsed);
+      process.stderr.write((st.ok ? "INVALID  integrity check failed " : "INVALID  ") + JSON.stringify(v.errors) + "\n");
+      return 1;
+    }
+    writeOut("VALID  " + parsed.experimentId + "  status " + parsed.status + "  recipeHash ok  resultHash ok  integrity ok\n");
+    return 0;
+  }
+  if (sub === "export") {
+    const file = opts._[2];
+    if (!file) throw new Error("experiment export needs a report file");
+    const fmt = opts.format;
+    if (fmt !== "json" && fmt !== "csv" && fmt !== "tex") throw new Error("experiment export --format must be json, csv, or tex");
+    const raw = readJsonFile(file, "report");
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (_) {
+      process.stderr.write("INVALID  report is not valid JSON\n");
+      return 1;
+    }
+    const v = verifyExperimentReportIntegrity(parsed);
+    if (!v.ok) {
+      process.stderr.write("INVALID  refusing to export: " + JSON.stringify(v.errors) + "\n");
+      return 1;
+    }
+    const text = fmt === "json"
+      ? exportReportJson(parsed)
+      : (fmt === "csv" ? exportReportCsv(parsed) : exportReportLatex(parsed));
+    emitText(text, opts.out);
+    return 0;
+  }
+  throw new Error("experiment needs run, validate, or export");
+}
+
 function main() {
   let opts;
   try {
@@ -302,6 +475,14 @@ function main() {
   }
   const cmd = opts._[0];
   try {
+    if (cmd === "experiments") return cmdExperiments(opts);
+    if (cmd === "experiment") {
+      return cmdExperiment(opts).catch((err) => {
+        process.stderr.write(String(err && err.message ? err.message : err) + "\n");
+        process.exitCode = 2;
+        return 2;
+      });
+    }
     if (cmd === "list") return cmdList(opts);
     if (cmd === "run") return cmdRun(opts);
     if (cmd === "recipe") return cmdRecipe(opts);
@@ -315,4 +496,9 @@ function main() {
   }
 }
 
-process.exitCode = main();
+const mainResult = main();
+if (mainResult && typeof mainResult.then === "function") {
+  mainResult.then((code) => { process.exitCode = code; });
+} else {
+  process.exitCode = mainResult;
+}

@@ -1,0 +1,35 @@
+{
+  "experimentSchemaVersion": 1,
+  "experimentId": "EXP-03-001",
+  "backend": "cpu-f64",
+  "precision": "float64",
+  "seed": 20260301,
+  "replicates": 4,
+  "sweep": [
+    {
+      "name": "scale",
+      "values": [
+        -2,
+        -1.5,
+        2
+      ]
+    },
+    {
+      "name": "fudge",
+      "values": [
+        0.5,
+        0.8
+      ]
+    }
+  ],
+  "parameters": {
+    "maxIter": 16,
+    "hitTol": 0.02
+  },
+  "budget": {
+    "maxSweepPoints": 10000,
+    "maxSamples": 20000,
+    "maxReplicates": 1000,
+    "maxWallMs": 120000
+  }
+}

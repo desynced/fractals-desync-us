@@ -1,5 +1,5 @@
 /* Educator portal for fractals.desync.us. Plain ASCII. */
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=53";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=54";
 
 registerServiceWorker();
 
@@ -86,8 +86,8 @@ export const TEACH_ENTRIES = [
     hash: "pr=1&sig=0&sk=0",
     notes: [
       "Start from the clean-rhythm preset with sigma=0 and read det(B)=1 with the dual overlay.",
-      "Raise Basis Skew toward the Bad Basis preset and compare Babai-style lattice-coordinate rounding with nearest-site.",
-      "Conclude that B^T B* = I is the exact dual identity, Babai-style rounding is not exact Euclidean CVP on a skewed basis, and hashed error is a numerical teaching model of LWE.",
+      "Raise Basis Skew toward the Bad Basis preset and compare basis-coordinate rounding with nearest-site.",
+      "Conclude that B^T B* = I is the exact dual identity, basis-coordinate rounding is not exact Euclidean CVP on a skewed basis, and hashed error is a numerical teaching model of LWE.",
     ],
   },
   {

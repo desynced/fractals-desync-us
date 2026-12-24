@@ -1,0 +1,39 @@
+{
+  "experimentSchemaVersion": 1,
+  "experimentId": "EXP-07-001",
+  "backend": "cpu-exact",
+  "precision": "exact",
+  "seed": 12345,
+  "replicates": 4,
+  "sweep": [
+    {
+      "name": "skew",
+      "values": [
+        0,
+        1,
+        2,
+        4
+      ]
+    },
+    {
+      "name": "sigma",
+      "values": [
+        0,
+        0.15,
+        0.35
+      ]
+    }
+  ],
+  "parameters": {
+    "dim": 2,
+    "noiseDistribution": "gaussian",
+    "plantedBound": 3,
+    "baseLattice": "cubic"
+  },
+  "budget": {
+    "maxSweepPoints": 10000,
+    "maxSamples": 20000,
+    "maxReplicates": 1000,
+    "maxWallMs": 120000
+  }
+}

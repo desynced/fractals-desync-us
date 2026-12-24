@@ -74,7 +74,8 @@ html[data-theme="terminal"] {
 html[data-theme] body.teach-page,
 html[data-theme] body.labs-page,
 html[data-theme] body.verify-page,
-html[data-theme] body.bench-page {
+html[data-theme] body.bench-page,
+html[data-theme] body.research-page {
   background: var(--bg);
   color: var(--fg);
 }
@@ -110,6 +111,7 @@ html[data-theme] .teach-card,
 html[data-theme] .labs-card,
 html[data-theme] .verify-card,
 html[data-theme] .bench-card,
+html[data-theme] .research-card,
 html[data-theme] .teach-subjects {
   background: var(--card);
   border: var(--frame);
@@ -119,11 +121,13 @@ html[data-theme] .teach-subjects {
 html[data-theme] .teach-card button,
 html[data-theme] .verify-actions button,
 html[data-theme] .bench-actions button,
+html[data-theme] .research-actions button,
 html[data-theme] .verify-table button {
   color: var(--btn-fg); background: var(--btn-bg); border: 1px solid var(--btn-border);
 }
 html[data-theme] .verify-actions button:hover,
 html[data-theme] .bench-actions button:hover,
+html[data-theme] .research-actions button:hover,
 html[data-theme] .verify-table button:hover {
   background: var(--btn-fg); color: var(--bg);
 }

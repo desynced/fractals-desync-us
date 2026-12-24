@@ -21,10 +21,15 @@ import {
   buildBenchmarkLatex,
   summarizeBenchmarkResults,
   formatBenchmarkSummary,
+  CLOCK_RESOLUTION_SOURCES,
+  estimateFrameClockResolution,
   estimateFrameClockResolutionMs,
   isSubResolutionTiming,
   formatFrameMsUi,
   formatFrameMsLatex,
+  resolveTimingValue,
+  QUANTILE_METHOD,
+  FRAME_CLOCK_SOURCE,
 } from "../site/fractals/benchmarks.js";
 
 // 1. Recipe schema & presets validation
@@ -417,4 +422,160 @@ console.log("PASS test_benchmarks.mjs: presets, P50/P95/P99, timer query telemet
   assert.ok(mixedTex.includes("Entry 03 P95 (< timer res)"), "PGFPlots omits censored P95");
   assert.ok(!mixedTex.includes("(1,0.005)"), "PGFPlots must not plot censored 0.005 ms point");
   assert.ok(mixedTex.includes("(2,0.500)"), "PGFPlots still plots resolvable Entry 04 median");
+}
+
+// 12. P0 timing provenance: quantileMethod, clockSource, rawSamples, and resolved-vs-raw censoring
+{
+  assert.equal(QUANTILE_METHOD, "linear-interpolation-r7");
+  assert.equal(FRAME_CLOCK_SOURCE, "performance.now");
+
+  const obs = [0.2, 0.0, 0.1, 0.0];
+  const st = computeTimingStats(obs);
+  assert.equal(st.quantileMethod, QUANTILE_METHOD);
+  assert.deepEqual(st.rawSamples, obs, "rawSamples preserves observed order without sorting");
+
+  const unm = resolveTimingValue(null, 0.1, 0.04);
+  assert.deepEqual(unm, { resolvedMs: null, censored: false, status: "UNMEASURED" });
+  const cens = resolveTimingValue(0.005, 0.1, 0.04);
+  assert.deepEqual(cens, { resolvedMs: null, censored: true, status: "BELOW_TIMER_RESOLUTION" });
+  const okVal = resolveTimingValue(0.25, 0.1, 0.04);
+  assert.deepEqual(okVal, { resolvedMs: 0.25, censored: false, status: "OK" });
+
+  const mixed = Array(19).fill(0).concat([0.1]);
+  const resMs = 0.1;
+  const rep = await runBenchmarkSuite({
+    preset: "quick",
+    cpuIters: 64,
+    frameClockResMs: resMs,
+    recipes: [BENCHMARK_RECIPES[0], BENCHMARK_RECIPES[1]],
+    envOverride: { gl: {}, canvas: null, extTimer: {}, floatFboSupported: true, renderer: "Mock-P0", vendor: "Test" },
+    gpuRunner: async (_env, recipe) => ({
+      executed: true,
+      timingSource: "EXT_disjoint_timer_query_webgl2",
+      gpuTimerSupported: true,
+      timerExtensionAvailable: true,
+      usedFrameClockFallback: false,
+      floatReadbackSupported: true,
+      gridSize: 128,
+      sampleCount: 20,
+      renderedPixels: 16384,
+      numericallySampledPixels: 256,
+      channelsVerified: 1,
+      cpuSubmissionStats: computeTimingStats(mixed),
+      gpuExecutionStats: computeTimingStats([0.04, 0.05, 0.04]),
+      endToEndFrameStats: recipe.entry === "03" ? computeTimingStats(mixed) : computeTimingStats([0.4, 0.5, 0.6]),
+      validTimerQueries: 20,
+      disjointQueries: 0,
+      unavailableQueries: 0,
+      maxResidual: recipe.tolResidual * 0.1,
+      nanInfCount: 0,
+    }),
+  });
+  assert.equal(rep.hardware.clockSource, FRAME_CLOCK_SOURCE);
+  assert.equal(rep.hardware.quantileMethod, QUANTILE_METHOD);
+  assert.equal(rep.hardware.clockResolutionMethod, "explicit-override");
+
+  const r0 = rep.results[0];
+  assert.equal(r0.resolvedMedianFrameMs, null, "censored median resolves to null");
+  assert.equal(r0.resolvedP95FrameMs, null, "censored interpolated P95 (0.005 ms) resolves to null");
+  assert.equal(r0.resolvedP99FrameMs, null, "censored interpolated P99 resolves to null");
+  assert.ok(r0.p95FrameMs > 0 && r0.p95FrameMs < resMs, "raw interpolated P95 preserved in JSON");
+  assert.equal(r0.frameClockTimingQuality.medianStatus, "BELOW_TIMER_RESOLUTION");
+  assert.equal(r0.frameClockTimingQuality.p95Status, "BELOW_TIMER_RESOLUTION");
+  assert.equal(r0.frameClockTimingQuality.quantileMethod, QUANTILE_METHOD);
+  assert.equal(r0.frameClockTimingQuality.clockSource, FRAME_CLOCK_SOURCE);
+  assert.equal(r0.rawSamples.endToEndFrameMs.length, 20);
+  assert.equal(r0.rawSamples.gpuQueryMs.length, 3);
+
+  const r1 = rep.results[1];
+  assert.equal(r1.resolvedMedianFrameMs, 0.5, "resolvable median stays numeric");
+  assert.equal(r1.frameClockTimingQuality.medianStatus, "OK");
+  console.log("PASS P0 timing provenance: quantileMethod, clockSource, rawSamples, resolved-vs-raw censoring verified");
+}
+
+// B11: Structured frame clock resolution (4 sources), discarded observations, and sub-0.005 ms formatting
+{
+  assert.deepEqual(
+    CLOCK_RESOLUTION_SOURCES,
+    ["MEASURED", "EXPLICIT_OVERRIDE", "ASSUMED_FALLBACK", "UNRESOLVED"]
+  );
+
+  // EXPLICIT_OVERRIDE
+  const expRes = estimateFrameClockResolution([0.1, 0.2], { explicitResolutionMs: 0.05 });
+  assert.equal(expRes.source, "EXPLICIT_OVERRIDE");
+  assert.equal(expRes.resolutionMs, 0.05);
+  assert.equal(expRes.observedTicks, 0);
+
+  // MEASURED from samples + discarded invalid observations
+  const measRes = estimateFrameClockResolution([NaN, -1, Infinity, "bad", 0, 0.02, 0.05], { probeClock: false });
+  assert.equal(measRes.source, "MEASURED");
+  assert.equal(measRes.resolutionMs, 0.02);
+  assert.equal(measRes.observedTicks, 2);
+  assert.equal(measRes.discardedObservations, 4);
+
+  // ASSUMED_FALLBACK when no positive ticks observed and fallback allowed
+  const fbRes = estimateFrameClockResolution([0, 0, NaN], { probeClock: false });
+  assert.equal(fbRes.source, "ASSUMED_FALLBACK");
+  assert.equal(fbRes.resolutionMs, 0.005);
+  assert.equal(fbRes.observedTicks, 0);
+  assert.equal(fbRes.discardedObservations, 1);
+
+  // UNRESOLVED when no positive ticks observed and allowFallback is false
+  const unres = estimateFrameClockResolution([0, -2], { probeClock: false, allowFallback: false });
+  assert.equal(unres.source, "UNRESOLVED");
+  assert.equal(unres.resolutionMs, null);
+  assert.equal(unres.observedTicks, 0);
+  assert.equal(unres.discardedObservations, 1);
+
+  // computeTimingStats tracks discardedSamples / invalidObservations
+  const statsWithBad = computeTimingStats([1.0, NaN, -0.5, Infinity, "x", 2.0]);
+  assert.equal(statsWithBad.count, 2);
+  assert.equal(statsWithBad.discardedSamples, 4);
+  assert.equal(statsWithBad.invalidObservations, 4);
+
+  // Valid resolved sub-0.005 ms value NEVER rounds to "0.00" in UI or LaTeX
+  assert.equal(formatFrameMsUi(0.0025, 0.001, 0.002), "0.0025");
+  assert.equal(formatFrameMsLatex(0.0025, 0.001, 0.002), "0.0025");
+  assert.notEqual(formatFrameMsUi(0.0025, 0.001, 0.002), "0.00");
+  assert.equal(formatFrameMsUi(0.00005, 0.00001, 0.00005), "<0.0001");
+  assert.equal(formatFrameMsLatex(0.00005, 0.00001, 0.00005), "\\textless{}0.0001");
+
+  // B11 H5: An assumed 0.005 ms suite floor combined via Math.min() with a 0.10 ms
+  // row duration must preserve separate suite/row fields and NEVER be labeled MEASURED.
+  const b11SuiteRep = await runBenchmarkSuite({
+    preset: "quick",
+    entryIds: ["03"],
+    observedFrameSamples: [0, 0],
+    probeClock: false,
+    gpuRunner: (recipe) => ({
+      gpuReady: true,
+      supported: true,
+      backend: "webgl2-test",
+      shaderCompileMs: 1.0,
+      timeToFirstFrameMs: 2.0,
+      sampleCount: 10,
+      renderedPixels: 16384,
+      numericallySampledPixels: 256,
+      channelsVerified: 1,
+      cpuSubmissionStats: computeTimingStats([0.10, 0.12, 0.15]),
+      gpuExecutionStats: computeTimingStats([0.05, 0.06]),
+      endToEndFrameStats: computeTimingStats([0.10, 0.12, 0.15]),
+      validTimerQueries: 10,
+      disjointQueries: 0,
+      unavailableQueries: 0,
+      maxResidual: recipe.tolResidual * 0.1,
+      nanInfCount: 0,
+    }),
+  });
+  const b11Row = b11SuiteRep.results[0];
+  assert.equal(b11Row.suiteResolutionEstimateMs, 0.005, "suiteResolutionEstimateMs preserves assumed 0.005 ms floor");
+  assert.equal(b11Row.suiteResolutionStatus, "ASSUMED_FALLBACK", "suiteResolutionStatus is ASSUMED_FALLBACK");
+  assert.equal(b11Row.observedMinimumPositiveDurationMs, 0.10, "observedMinimumPositiveDurationMs preserves 0.10 ms row min");
+  assert.equal(b11Row.effectiveCensoringThresholdMs, 0.005, "effectiveCensoringThresholdMs is 0.005 ms");
+  assert.equal(b11Row.effectiveThresholdSource, "ASSUMED_FALLBACK", "assumed 0.005 ms floor is NEVER labeled MEASURED");
+  assert.notEqual(b11Row.clockResolutionSource, "MEASURED", "clockResolutionSource must not claim MEASURED");
+  assert.notEqual(b11Row.frameClockResolution.source, "MEASURED", "frameClockResolution.source must not claim MEASURED");
+  assert.notEqual(b11Row.frameClockTimingQuality.resolutionSource, "MEASURED", "frameClockTimingQuality.resolutionSource must not claim MEASURED");
+
+  console.log("PASS B11 structured frame clock resolution, discarded observations & sub-0.005 ms formatting verified");
 }

@@ -8,19 +8,19 @@ import {
   buildBenchmarkLatex,
   formatBenchmarkSummary,
   formatFrameMsUi,
-} from "/fractals/benchmarks.js?v=53";
+} from "/fractals/benchmarks.js?v=54";
 import {
   buildBibtex,
   bibtexOptionsFromMeta,
   copyTextToClipboard,
   downloadTextFile,
   isPinnedCommit,
-} from "/fractals/citation-export.js?v=53";
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=53";
+} from "/fractals/citation-export.js?v=54";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=54";
 
 registerServiceWorker();
 
-const ASSET_VERSION = "v53";
+const ASSET_VERSION = "v54";
 let buildMeta = {
   verificationSchemaVersion: 1,
   assetVersion: ASSET_VERSION,

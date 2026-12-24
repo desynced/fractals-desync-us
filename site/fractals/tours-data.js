@@ -397,7 +397,7 @@ export const TOURS = {
             "It changes det(B) away from 1",
             "It replaces the lattice with an isogeny graph",
           ],
-          reveal: "Hashed error of scale sigma perturbs samples B (z + e). The unimodular identity det(B) = 1 is unchanged.",
+          reveal: "Isotropic ambient hashed error of scale sigma perturbs lattice sites y = B * z + e. The unimodular identity det(B) = 1 is unchanged.",
         },
       },
       {
@@ -416,15 +416,15 @@ export const TOURS = {
       {
         hash: "pr=2&sig=0.18&sk=1.65&bb=1",
         mode: 1,
-        caption: "Defense diagnostic: on a bad basis, where does Babai rounding disagree with the true nearest lattice site?",
+        caption: "Defense diagnostic: on a bad basis, where does basis-coordinate rounding disagree with the true nearest lattice site?",
         check: {
-          prompt: "Predict: Babai rounding on a skewed basis is guaranteed to match the true nearest site?",
+          prompt: "Predict: basis-coordinate rounding on a skewed basis is guaranteed to match the true nearest site?",
           choices: [
-            "No: a bad basis can make Babai disagree with nearest-site",
-            "Yes: Babai is always exact for any unimodular basis",
-            "Babai ignores the basis and rounds in Euclidean coordinates only",
+            "No: a bad basis can make basis-coordinate rounding disagree with nearest-site",
+            "Yes: basis-coordinate rounding is always exact for any unimodular basis",
+            "Basis-coordinate rounding ignores the basis and rounds in Euclidean coordinates only",
           ],
-          reveal: "Babai-style rounding uses B^{-1} and lattice-coordinate rounding. That fast approximation is not exact Euclidean closest-vector CVP on a skewed basis, so it can miss the true nearest lattice site. MATH mode overlays that disagreement. The live shear has real det(B) = 1; that is distinct from an integer unimodular basis change and from finite-field LWE over Z_q.",
+          reveal: "Basis-coordinate rounding uses B^{-1} and rounds lattice coordinates independently. That fast approximation is not exact Euclidean closest-vector CVP on a skewed basis, so it can miss the true nearest lattice site. MATH mode overlays that disagreement. The live shear has real det(B) = 1; that is distinct from an integer unimodular basis change and from finite-field LWE over Z_q.",
         },
       },
       {
@@ -436,7 +436,7 @@ export const TOURS = {
           choices: [
             "No: 3D geometric lattice intuition is NOT a security estimate for production high-dimensional LWE",
             "Yes: visible periods in 3D certify NIST parameter sizes",
-            "Yes: Babai disagreement in 3D is a complete cryptanalysis",
+            "Yes: basis-coordinate rounding disagreement in 3D is a complete cryptanalysis",
           ],
           reveal: "3D geometric lattice intuition is NOT a security estimate for production high-dimensional LWE. Dual orthogonality B^T B* = I is exact linear algebra on this teaching slice.",
         },

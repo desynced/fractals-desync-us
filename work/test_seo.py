@@ -131,8 +131,8 @@ def main():
             errors += fail("sitemap must not include /methods redirects")
 
     pages = html_pages()
-    if len(pages) != 19:
-        errors += fail("expected 19 HTML pages, found %d" % len(pages))
+    if len(pages) != 20:
+        errors += fail("expected 20 HTML pages, found %d" % len(pages))
 
     canonicals = []
     rel_hits = 0
@@ -232,7 +232,7 @@ def main():
             if extra:
                 print("  extra in sitemap: " + ", ".join(extra))
         else:
-            print("PASS sitemap loc set matches all 19 canonical URLs")
+            print("PASS sitemap loc set matches all 20 canonical URLs")
 
     ascii_bad = check_ascii()
     if ascii_bad:

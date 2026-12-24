@@ -102,7 +102,7 @@ def run_stress(base_url):
         )
 
         # 1. Repeated /verify GPU runs (2x GPU verify + 2x RUN ALL including gpu-webgl2-readback)
-        print("1/6 /verify repeated GPU differential + readback runs...")
+        print("1/8 /verify repeated GPU differential + readback runs...")
         page.goto(f"{base}/verify", wait_until="load")
         for run_idx in range(2):
             page.click("#runAllBtn")
@@ -120,7 +120,7 @@ def run_stress(base_url):
         print("    PASS 2x /verify RUN ALL + 2x GPU differential (5/5 PASS each)")
 
         # 2. /benchmarks Quick + Scientific
-        print("2/6 /benchmarks Quick + Scientific runs...")
+        print("2/8 /benchmarks Quick + Scientific runs...")
         page.goto(f"{base}/benchmarks", wait_until="load")
         for preset_id, expected_samples in [("quick", 30), ("scientific", 200)]:
             page.select_option("#benchPreset", preset_id)
@@ -136,7 +136,7 @@ def run_stress(base_url):
         print("    PASS /benchmarks Quick (30 passes) + Scientific (200 passes), 5/5 GPU PASS each")
 
         # 3. Navigate to Entry 07 (/lwe-lattice-horizon)
-        print("3/6 Navigate to Entry 07 (/lwe-lattice-horizon)...")
+        print("3/8 Navigate to Entry 07 (/lwe-lattice-horizon)...")
         entry07_url = f"{base}/lwe-lattice-horizon"
         page.goto(entry07_url, wait_until="load")
         page.wait_for_function("() => window.fractalsApp && window.fractalsApp.current && window.fractalsApp.current.entry.slug === 'lwe-lattice-horizon'", timeout=20000)
@@ -145,7 +145,7 @@ def run_stress(base_url):
         print(f"    PASS Entry 07 live ({info07['width']}x{info07['height']})")
 
         # 4. Switch across heavy 3D viewers (03, 04, 05, 07, 10)
-        print("4/6 Switch across heavy 3D viewers (03, 04, 05, 07, 10)...")
+        print("4/8 Switch across heavy 3D viewers (03, 04, 05, 07, 10)...")
         heavy_slugs = [
             "mandelbox-cathedral",
             "quaternion-julia-4d",
@@ -169,7 +169,7 @@ def run_stress(base_url):
         print("    PASS all 5 heavy 3D viewers mounted and rendered cleanly")
 
         # 5. Open and exit Snapshot A / Live B Compare Mode
-        print("5/6 Open and exit Snapshot A / Live B Compare Mode...")
+        print("5/8 Open and exit Snapshot A / Live B Compare Mode...")
         compare_btn = page.locator("#compareToggleBtn, [data-compare-toggle], button:has-text('Compare')").first
         assert compare_btn.count() > 0, "Compare Mode toggle button not found"
         compare_btn.click()
@@ -182,7 +182,7 @@ def run_stress(base_url):
         print("    PASS Compare Mode opened and exited cleanly")
 
         # 6. Synthetic WEBGL_lose_context -> restoreContext recovery
-        print("6/6 Synthetic WEBGL_lose_context loss + restore recovery...")
+        print("6/8 Synthetic WEBGL_lose_context loss + restore recovery...")
         lost_ok = page.evaluate("""() => {
             const cur = window.fractalsApp && window.fractalsApp.current;
             const canvas = cur && cur.instance && cur.instance.canvas;
@@ -217,6 +217,45 @@ def run_stress(base_url):
         page.wait_for_timeout(400)
         recovered = check_active_viewer_gl(page, "after synthetic restore")
         print(f"    PASS synthetic context loss + restore recovered cleanly ({recovered['slug']} {recovered['width']}x{recovered['height']})")
+
+        # 7. Mid-benchmark route navigation / abort cleanup -> viewer still renders cleanly
+        print("7/8 Mid-benchmark route navigation / abort cleanup...")
+        page.goto(f"{base}/benchmarks", wait_until="load")
+        page.wait_for_selector("#runBenchBtn")
+        page.select_option("#benchPreset", "scientific")
+        page.click("#runBenchBtn")
+        page.wait_for_timeout(300)
+        page.goto(f"{base}/mandelbox-cathedral", wait_until="load")
+        page.wait_for_function(
+            "() => window.fractalsApp && window.fractalsApp.current && window.fractalsApp.current.entry.slug === 'mandelbox-cathedral'",
+            timeout=20000,
+        )
+        page.wait_for_timeout(400)
+        info_mid = check_active_viewer_gl(page, "after mid-benchmark navigation")
+        print(f"    PASS mid-benchmark navigation torn down cleanly ({info_mid['slug']} {info_mid['width']}x{info_mid['height']})")
+
+        # 8. Repeated Compare Mode (2x) + rapid viewer switches
+        print("8/8 Repeated Compare Mode (2x) + rapid viewer switches...")
+        for cycle in range(2):
+            cbtn = page.locator("#compareToggleBtn, [data-compare-toggle], button:has-text('Compare')").first
+            assert cbtn.count() > 0, f"Compare toggle missing on cycle {cycle}"
+            cbtn.click()
+            page.wait_for_timeout(300)
+            cbtn.click()
+            page.wait_for_timeout(250)
+        for slug in ["quaternion-julia-4d", "lwe-lattice-horizon", "fricke-vogt-quasicrystal-cavity"]:
+            page.evaluate(
+                "(s) => window.dispatchEvent(new CustomEvent('fractals-jump', { detail: { slug: s } }))",
+                slug,
+            )
+            page.wait_for_function(
+                "(s) => window.fractalsApp && window.fractalsApp.current && window.fractalsApp.current.entry.slug === s",
+                arg=slug,
+                timeout=20000,
+            )
+            page.wait_for_timeout(150)
+        final_info = check_active_viewer_gl(page, "after repeated compare + rapid switch")
+        print(f"    PASS repeated Compare Mode + rapid switch clean ({final_info['slug']} {final_info['width']}x{final_info['height']})")
 
         browser.close()
 

@@ -60,7 +60,7 @@ export const ENTRY04_LESSON = Object.freeze({
       hash: "stage-03",
       key: "orbit",
       nav: "ORBIT",
-      label: "03 / PROVEN BOUND",
+      label: "03 / DERIVED BOUND",
       title: "One orbit, two alternating points",
       summary: "A constructed two-point orbit keeps both radii fixed. Varying the angle changes the true largest stretch while the scalar bound stays fixed.",
       predict: {

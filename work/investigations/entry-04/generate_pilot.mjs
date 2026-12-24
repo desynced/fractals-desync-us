@@ -65,7 +65,7 @@ for (let i = 0; i <= 720; i++) {
   assert.ok(r.scalarOverestRatio <= a ** 4 + 1e-8);
   if (i === 0 || i === 720) close(r.scalarOverestRatio, 1, 1e-8);
 }
-const out = rows.map((row) => row.join(",")).join("\r\n") + "\r\n";
+const out = rows.map((row) => row.join(",")).join("\n") + "\n";
 const target = path.join(HERE, "pilot.csv");
 if (process.argv.includes("--check")) {
   const have = readFileSync(target, "utf8");

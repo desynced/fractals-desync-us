@@ -1,5 +1,34 @@
 # Changelog
 
+## [1.5.1] - 2026-12-24
+
+- Concept DOI: `10.5281/zenodo.25496500`
+- Version DOI: pending Zenodo archival
+
+Entry 04 Guided Discovery pilot on top of v1.5.0 (Draft PR #39, branch `v1.5.1-entry04-discovery`).
+
+- Entry 04 Guided Discovery at `/learn/investigate/entry-04`: a 6-stage investigation (01 Probe, 02 Explain, 03 Orbit, 04 Inspect, 05 Bailout and Drift, 06 Explore) with predict -> manipulate -> check structure, 3-level progressive hints, keyboard navigation, URL-hash sharing, and an in-memory Research Notebook with JSON / CSV export.
+- Reusable lesson layer under `site/fractals/lessons/` (`lesson-engine.js` and `lessons-data.js`), kept separate from the viewer tour modules `tour-engine.js` and `tours-data.js`.
+- Investigation `INV-04-002` (`methodVersion: "1.0.0"`) with its own identity, never reusing `EXP-04-001` report hashes. Finding `FINDING-04-002` is tagged as a derived proposition awaiting review (paper proof plus SymPy / exact rational arithmetic checks; no Lean verification claimed).
+- Reproducible verification scripts and the tightened proof note under `work/investigations/entry-04/` and `docs/investigations/entry-04/`.
+- Documentation hygiene sync: `CHANGELOG.md`, `docs/ROADMAP.md`, `README.md`, `HANDOFF.md`, and `docs/VERIFICATION.md` updated for v1.5.0 and v1.5.1. Stage 03 relabeled "03 / DERIVED BOUND"; `pilot.csv` normalized to LF line endings.
+- Asset query strings bumped to `?v=56`. Service worker cache key `desync-v58`.
+
+## [1.5.0] - 2026-12-24
+
+- Concept DOI: `10.5281/zenodo.25496500`
+- Version DOI: `10.5281/zenodo.25606970` (https://doi.org/10.5281/zenodo.25606970)
+- Merged to `main` as `d2f3094` (PR #38).
+
+Research Platform, Mathematical Failure Atlas, and PQC Academy release on top of v1.4.0.
+
+- Research platform: versioned research artifact catalog and registries (`research-index.json`, `finding-registry.json`, `relationship-graph.json`), the `/findings` Research Library with 5 flagship finding briefs, local in-browser Verification Receipts, and InvenioRDM / DataCite metadata exports.
+- Mathematical Failure Atlas: 3-style SVG atlas graph on `/research` and the versioned 14-entry dataset package `DATA-ATLAS-001` v1.0.0 with JSON / CSV files, a SHA-256 checksum manifest, and a dataset metadata sidecar.
+- `/learn/pqc` Post-Quantum Cryptography Academy: a 6-stage teaching curriculum linking the verified crypto and ZK instruments (07, 09, 11, 12, 13, 14).
+- H2 offline fix: `site/sw.js` precaches the full ES module import graph so cold offline navigation works, and fetches `/build-meta.json` network-first with a fallback tied to the cached build.
+- Astra 6.3 pre-release audit fixes (atlas control labels and cell keys, Lean theorem inventory, graph exports, receipt validation, event separation, curriculum accuracy, finding briefs, registry join, worker races, privacy wording, theme links, atlas node layout).
+- Asset query strings bumped to `?v=55`. Service worker cache key `desync-v57`.
+
 ## [1.4.0] - 2026-12-23
 
 - Concept DOI: `10.5281/zenodo.25496500`

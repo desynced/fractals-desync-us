@@ -23,7 +23,7 @@ function readBuildMeta() {
   try {
     return JSON.parse(readFileSync(join(ROOT, "site/build-meta.json"), "utf8"));
   } catch (_) {
-    return { assetVersion: "v55", commit: null };
+    return { assetVersion: "v56", commit: null };
   }
 }
 
@@ -172,7 +172,7 @@ function cmdRecipe(opts) {
     entry: entry.entry,
     params: params,
     seed: opts.seed == null ? 1 : opts.seed,
-    assetVersion: meta.assetVersion || "v55",
+    assetVersion: meta.assetVersion || "v56",
     commit: meta.commit && meta.commit !== "stamped-at-deploy" ? meta.commit : null,
   });
   writeOut(JSON.stringify(recipe, null, 2) + "\n");

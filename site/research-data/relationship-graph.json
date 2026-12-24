@@ -1305,7 +1305,7 @@
       "group": "finding",
       "id": "FINDING-07-001",
       "outcome": "positive",
-      "title": "Unimodular basis skew induces 15/48 Babai/rounding CVP failures eliminated by Gauss reduction",
+      "title": "Unimodular basis skew accompanies 15/48 Babai/rounding CVP failures eliminated by Gauss reduction",
       "url": "/findings#FINDING-07-001"
     },
     {
@@ -1323,7 +1323,7 @@
       "group": "finding",
       "id": "FINDING-12-001",
       "outcome": "negative",
-      "title": "Single-query FRI rejects only 6/16 exact-degree-violating corruptions; multi-query raises rejection to 13/16",
+      "title": "In this fixture, a single FRI query rejects 6/16 exact-degree-violating corruptions; the 4-query check rejects 13/16",
       "url": "/findings#FINDING-12-001"
     },
     {
@@ -1332,7 +1332,7 @@
       "group": "finding",
       "id": "FINDING-08-001",
       "outcome": "positive",
-      "title": "RK4 reduces Mackey-Glass DDE amplitude error 49x over explicit Euler while preserving 24/24 Hopf classification",
+      "title": "RK4 mean Mackey-Glass DDE amplitude error is about 49.28x smaller than explicit Euler (ratio of means) while preserving 24/24 Hopf classification",
       "url": "/findings#FINDING-08-001"
     },
     {

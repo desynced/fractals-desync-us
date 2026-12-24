@@ -11,13 +11,16 @@ import { listResearchExperiments, createDefaultRecipe } from "./fractals/experim
 import { createExperimentWorkerClient, snapshotRecipeForDispatch } from "./fractals/experiments/worker.js";
 import { formatVerificationClaims } from "./fractals/experiments/format.js";
 import { FINDINGS, ASSUMPTIONS } from "./fractals/research/catalog-data.js";
-import { toInvenioRecord } from "./fractals/research/invenio-adapter.js";
+import { exportArtifactRecord, indexArtifactsById } from "./fractals/research/invenio-adapter.js";
+import { applyThemeToDynamicLink } from "./doc-theme.js";
 import { mountAtlasGraph, renderAtlasDatasetCard } from "./fractals/research/atlas-graph.js";
 import {
   getArchivedBaseline,
   compareWithArchived,
   buildVerificationReceipt,
   serializeVerificationReceipt,
+  createRunGenerationGuard,
+  fetchJsonWithTimeout,
 } from "./fractals/research/reproduce.js";
 
 const $ = (id) => document.getElementById(id);
@@ -63,16 +66,40 @@ let runningFindingId = null;
 let cachedBuildMeta = null;
 const receiptsByFinding = new Map();
 
+const runGuard = createRunGenerationGuard();
+let exportIndexPromise = null;
+let exportGraphPromise = null;
+
+function fetchJsonStrict(url) {
+  return fetchJsonWithTimeout(url, 8000).then((j) => {
+    if (!j) throw new Error("unable to load " + url);
+    return j;
+  });
+}
+
+function loadExportSources() {
+  if (!exportIndexPromise) {
+    exportIndexPromise = fetchJsonStrict("/research-data/research-index.json").then((j) => {
+      indexArtifactsById(j);
+      return j;
+    }).catch((err) => { exportIndexPromise = null; throw err; });
+  }
+  if (!exportGraphPromise) {
+    exportGraphPromise = fetchJsonStrict("/research-data/relationship-graph.json").then((j) => {
+      if (!Array.isArray(j.edges)) throw new Error("relationship-graph.json has no edges array");
+      return j;
+    }).catch((err) => { exportGraphPromise = null; throw err; });
+  }
+  return Promise.all([exportIndexPromise, exportGraphPromise]);
+}
+
 function fetchBuildMetaOnce() {
   if (cachedBuildMeta) return Promise.resolve(cachedBuildMeta);
-  if (typeof fetch !== "function") return Promise.resolve(null);
-  return fetch("/build-meta.json", { cache: "no-store" })
-    .then((r) => (r && r.ok ? r.json() : null))
-    .then((j) => {
-      if (j) cachedBuildMeta = j;
-      return j;
-    })
-    .catch(() => null);
+  // M2: bounded provenance fetch; on timeout or failure, build metadata stays unknown.
+  return fetchJsonWithTimeout("/build-meta.json").then((j) => {
+    if (j) cachedBuildMeta = j;
+    return j;
+  });
 }
 
 function ensureWorkerClient() {
@@ -103,9 +130,9 @@ function renderFindingCard(f) {
 
   const links = el("div", { className: "finding-ids" });
   if (exp) {
-    links.appendChild(el("a", { href: exp.entryUrl }, "Entry " + f.entryNumber + " (" + f.instrumentId + ")"));
+    links.appendChild(applyThemeToDynamicLink(el("a", { href: exp.entryUrl }, "Entry " + f.entryNumber + " (" + f.instrumentId + ")")));
   }
-  links.appendChild(el("a", { href: "/research#" + f.experimentId }, f.experimentId));
+  links.appendChild(applyThemeToDynamicLink(el("a", { href: "/research#" + f.experimentId }, f.experimentId)));
   links.appendChild(el("span", { className: "research-label" }, f.datasetId));
   head.appendChild(links);
   card.appendChild(head);
@@ -225,6 +252,19 @@ function renderFindingsList() {
   }
 }
 
+function setCardIdle(findingId, message) {
+  const box = document.querySelector('[data-repro-box="' + findingId + '"]');
+  if (!box) return;
+  const runBtn = box.querySelector('[data-repro-run]');
+  const statusEl = box.querySelector('[data-repro-status]');
+  if (runBtn) runBtn.disabled = false;
+  if (statusEl && box.getAttribute("data-verify-state") === "RUNNING") {
+    statusEl.className = "";
+    statusEl.textContent = message;
+  }
+  if (box.getAttribute("data-verify-state") === "RUNNING") box.setAttribute("data-verify-state", "SUPERSEDED");
+}
+
 async function runFindingReproduction(findingId) {
   const f = FINDINGS.find((x) => x.id === findingId);
   if (!f) return;
@@ -236,8 +276,12 @@ async function runFindingReproduction(findingId) {
   const statusEl = box.querySelector('[data-repro-status]');
   const liveHashEl = box.querySelector('[data-repro-live-hash]');
 
-  if (runningFindingId && workerClient) {
-    workerClient.cancel();
+  // M2: generation token. A newer click on any card supersedes this run.
+  const token = runGuard.next();
+  const previousFindingId = runningFindingId;
+  if (workerClient) workerClient.cancel();
+  if (previousFindingId && previousFindingId !== findingId) {
+    setCardIdle(previousFindingId, "SUPERSEDED by a newer reproduction on another card. Click Reproduce & Verify Locally to run again.");
   }
   runningFindingId = findingId;
   if (runBtn) runBtn.disabled = true;
@@ -252,16 +296,18 @@ async function runFindingReproduction(findingId) {
   const t0 = monoNow();
   try {
     const buildMeta = await fetchBuildMetaOnce();
+    if (!runGuard.isCurrent(token)) return;
     const recipe = snapshotRecipeForDispatch(createDefaultRecipe(f.experimentId));
     const client = ensureWorkerClient();
     const report = await client.run(recipe, {
       onProgress: (p) => {
+        if (!runGuard.isCurrent(token)) return;
         if (prog && p && typeof p.fraction === "number") prog.value = p.fraction;
       },
     });
+    if (!runGuard.isCurrent(token)) return;
     const elapsedMs = Math.max(0, monoNow() - t0);
     const baseline = getArchivedBaseline(f.experimentId);
-    const cmp = compareWithArchived(report, baseline);
     const receipt = buildVerificationReceipt({
       report,
       finding: f,
@@ -270,26 +316,33 @@ async function runFindingReproduction(findingId) {
       buildMeta,
       elapsedMs,
     });
+    const verified = receipt.verificationState === "match";
     receiptsByFinding.set(findingId, receipt);
     if (prog) prog.value = 1;
-    if (liveHashEl) liveHashEl.textContent = cmp.liveResultHash || "-";
+    if (liveHashEl) liveHashEl.textContent = receipt.liveResultHash || "-";
     if (statusEl) {
-      statusEl.className = cmp.exactMatch ? "finding-verify-ok" : "finding-verify-mismatch";
+      statusEl.className = verified ? "finding-verify-ok" : "finding-verify-mismatch";
       statusEl.textContent =
-        cmp.statusLabel +
-        " | completed " + receipt.completedSamples + " samples in " + receipt.elapsedMs + " ms (measured on this device)";
+        receipt.statusLabel +
+        " | report status " + String(receipt.reportStatus) +
+        " | completed " + receipt.completedSamples + " / " + String(receipt.expectedSamples) + " samples in " + receipt.elapsedMs + " ms (measured on this device)" +
+        " | executionMode " + receipt.environment.executionMode +
+        (receipt.verificationReasons && receipt.verificationReasons.length ? " | " + receipt.verificationReasons.join("; ") : "");
     }
-    box.setAttribute("data-verify-state", cmp.exactMatch ? "VERIFIED" : "MISMATCH");
+    box.setAttribute("data-verify-state", verified ? "VERIFIED" : String(receipt.verificationState).toUpperCase());
     if (receiptBtn) receiptBtn.disabled = false;
   } catch (err) {
+    if (!runGuard.isCurrent(token)) return;
     if (statusEl) {
       statusEl.className = "finding-verify-mismatch";
       statusEl.textContent = "ERROR: " + String(err && err.message ? err.message : err);
     }
     box.setAttribute("data-verify-state", "ERROR");
   } finally {
-    runningFindingId = null;
-    if (runBtn) runBtn.disabled = false;
+    if (runGuard.isCurrent(token)) {
+      runningFindingId = null;
+      if (runBtn) runBtn.disabled = false;
+    }
   }
 }
 
@@ -339,20 +392,19 @@ function mountFindingsPage() {
     if (invId) {
       const f = FINDINGS.find((x) => x.id === invId);
       if (f) {
-        const rec = toInvenioRecord(f, {
-          edges: [
-            { source: f.id, target: f.experimentId, relation: "isDerivedFrom", namespace: "datacite", rationale: "Derived from " + f.experimentId + "." },
-            { source: f.id, target: f.datasetId, relation: "isDerivedFrom", namespace: "datacite", rationale: "Cites frozen dataset " + f.datasetId + "." },
-            ...f.assumptionIds.map((asmId) => ({
-              source: f.id,
-              target: asmId,
-              relation: "dependsOnAssumption",
-              namespace: "fractals-sci",
-              rationale: "Depends on assumption " + asmId + ".",
-            })),
-          ],
-        });
-        downloadJson(JSON.stringify(rec, null, 2) + "\n", f.id + "-invenio-metadata.json");
+        const statusEl = document.querySelector('[data-repro-status="' + f.id + '"]');
+        // B3: same shared exporter as the atlas graph node export.
+        loadExportSources()
+          .then(([index, graph]) => {
+            const rec = exportArtifactRecord(f.id, index, graph);
+            downloadJson(JSON.stringify(rec, null, 2) + "\n", f.id + "-invenio-metadata.json");
+          })
+          .catch((err) => {
+            if (statusEl) {
+              statusEl.className = "finding-verify-mismatch";
+              statusEl.textContent = "EXPORT ERROR: " + String(err && err.message ? err.message : err);
+            }
+          });
       }
     }
   });

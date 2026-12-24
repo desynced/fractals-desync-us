@@ -295,10 +295,36 @@ export function validateVerificationReceipt(receipt) {
   if (!isSha256Hex(receipt.archivedResultHash)) {
     errors.push("receipt.archivedResultHash must be a 64-char lowercase hex SHA-256");
   }
+  if (receipt.verificationState !== undefined) {
+    if (["match", "mismatch", "incomplete", "invalid"].indexOf(receipt.verificationState) === -1) {
+      errors.push("receipt.verificationState must be match, mismatch, incomplete, or invalid");
+    } else if (receipt.exactMatch === true && receipt.verificationState !== "match") {
+      errors.push("receipt.exactMatch cannot be true unless verificationState is match");
+    }
+  }
+  if (receipt.runKey !== undefined && (typeof receipt.runKey !== "string" || !receipt.runKey.length)) {
+    errors.push("receipt.runKey must be a non-empty string when present");
+  }
+  if (receipt.environment && receipt.environment.executionMode !== undefined &&
+      ["worker", "main-thread", "cli", "unknown"].indexOf(receipt.environment.executionMode) === -1) {
+    errors.push("receipt.environment.executionMode must be worker, main-thread, cli, or unknown");
+  }
   if (typeof receipt.exactMatch !== "boolean") {
     errors.push("receipt.exactMatch must be a boolean");
-  } else if (receipt.exactMatch !== (receipt.liveResultHash === receipt.archivedResultHash && receipt.recipeHash === receipt.archivedRecipeHash)) {
-    errors.push("receipt.exactMatch does not match hash comparison");
+  } else {
+    const hashesEqual = receipt.liveResultHash === receipt.archivedResultHash && receipt.recipeHash === receipt.archivedRecipeHash;
+    if (receipt.exactMatch && !hashesEqual) {
+      errors.push("receipt.exactMatch is true but hashes differ");
+    }
+    if (receipt.verificationState === undefined && receipt.exactMatch !== hashesEqual) {
+      errors.push("receipt.exactMatch does not match hash comparison");
+    }
+    if (receipt.verificationState === "match" && !(receipt.exactMatch && hashesEqual)) {
+      errors.push("receipt.verificationState match requires exactMatch true and equal hashes");
+    }
+    if (receipt.verificationState !== undefined && receipt.verificationState !== "match" && receipt.exactMatch) {
+      errors.push("receipt.exactMatch cannot be true unless verificationState is match");
+    }
   }
   if (typeof receipt.timestampUtc !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(receipt.timestampUtc)) {
     errors.push("receipt.timestampUtc must be an ISO-8601 UTC timestamp");
@@ -311,6 +337,14 @@ export function validateVerificationReceipt(receipt) {
     errors.push("receipt.zenodoDoi must include concept and version DOI strings");
   }
   return { valid: errors.length === 0, errors };
+}
+
+function canonicalStringify(value) {
+  if (Array.isArray(value)) return "[" + value.map(canonicalStringify).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.keys(value).sort().map((k) => JSON.stringify(k) + ":" + canonicalStringify(value[k])).join(",") + "}";
+  }
+  return JSON.stringify(value);
 }
 
 export function validateRegistryBundle(bundle) {
@@ -354,22 +388,99 @@ export function validateRegistryBundle(bundle) {
     }
   }
 
+  // M1: guarded registry join between researchIndex.findings and findingRegistry.findings.
   if (!Array.isArray(findingRegistry.findings)) {
     errors.push("findingRegistry.findings must be an array");
+  } else if (!Array.isArray(researchIndex.findings)) {
+    errors.push("researchIndex.findings must be an array");
   } else {
-    const indexFindingIds = new Set((researchIndex.findings || []).map((f) => f.id));
+    const indexById = new Map();
+    for (let i = 0; i < researchIndex.findings.length; i++) {
+      const f = researchIndex.findings[i];
+      if (!f || typeof f.id !== "string") continue;
+      if (indexById.has(f.id)) errors.push("duplicate researchIndex finding key: " + f.id);
+      else indexById.set(f.id, f);
+    }
+    const registryById = new Map();
     for (let i = 0; i < findingRegistry.findings.length; i++) {
       const f = findingRegistry.findings[i];
       const check = validateArtifact(f);
       if (!check.valid) {
         for (const e of check.errors) errors.push("findingRegistry.findings[" + i + "]: " + e);
       }
-      if (f && !indexFindingIds.has(f.id)) {
-        errors.push("findingRegistry finding '" + f.id + "' missing from researchIndex.findings");
+      if (!f || typeof f.id !== "string") continue;
+      if (registryById.has(f.id)) {
+        errors.push("duplicate findingRegistry finding key: " + f.id);
+        continue;
+      }
+      registryById.set(f.id, f);
+    }
+    // Exact ID-set equality (both directions).
+    for (const id of registryById.keys()) {
+      if (!indexById.has(id)) errors.push("findingRegistry finding '" + id + "' missing from researchIndex.findings");
+    }
+    for (const id of indexById.keys()) {
+      if (!registryById.has(id)) errors.push("researchIndex finding '" + id + "' missing from findingRegistry.findings");
+    }
+    // Content consistency for joined keys.
+    for (const [id, f] of registryById.entries()) {
+      const other = indexById.get(id);
+      if (!other) continue;
+      // researchIndex.findings is a projection: compare every key it publishes.
+      for (const k of Object.keys(other)) {
+        if (canonicalStringify(f[k]) !== canonicalStringify(other[k])) {
+          errors.push("finding '" + id + "' field '" + k + "' differs between researchIndex and findingRegistry");
+        }
+      }
+      for (const k of ["claim", "outcome", "experimentId", "datasetId", "archivedHashes"]) {
+        if (other[k] === undefined) errors.push("researchIndex finding '" + id + "' is missing field '" + k + "'");
       }
     }
-    if (findingRegistry.findings.length !== indexFindingIds.size) {
-      errors.push("findingRegistry.findings count does not match researchIndex.findings count");
+    // Recomputed totals.
+    const oc = findingRegistry.outcomeCounts;
+    if (!oc || typeof oc !== "object") {
+      errors.push("findingRegistry.outcomeCounts is required");
+    } else {
+      const recomputed = { positive: 0, negative: 0, unresolved: 0, total: registryById.size };
+      for (const f of registryById.values()) {
+        if (Object.prototype.hasOwnProperty.call(recomputed, f.outcome) && f.outcome !== "total") recomputed[f.outcome] += 1;
+      }
+      for (const k of ["positive", "negative", "unresolved", "total"]) {
+        const v = oc[k];
+        if (typeof v !== "number" || !Number.isInteger(v) || v < 0) {
+          errors.push("findingRegistry.outcomeCounts." + k + " must be a non-negative integer");
+        } else if (v !== recomputed[k]) {
+          errors.push("findingRegistry.outcomeCounts." + k + " is " + v + " but recomputed value is " + recomputed[k]);
+        }
+      }
+    }
+  }
+
+  // M1: researchIndex.counts must be recomputed from buckets and non-negative.
+  if (researchIndex.counts && typeof researchIndex.counts === "object") {
+    for (const [bucketName, list] of artifactBuckets) {
+      if (!Array.isArray(list)) continue;
+      const v = researchIndex.counts[bucketName];
+      if (v === undefined) continue;
+      if (typeof v !== "number" || !Number.isInteger(v) || v < 0) {
+        errors.push("researchIndex.counts." + bucketName + " must be a non-negative integer");
+      } else if (v !== list.length) {
+        errors.push("researchIndex.counts." + bucketName + " is " + v + " but bucket length is " + list.length);
+      }
+    }
+  }
+
+  // M1: relationshipGraph node set must equal the researchIndex ID set exactly.
+  if (Array.isArray(relationshipGraph && relationshipGraph.nodes)) {
+    const graphIds = new Set(relationshipGraph.nodes.filter((n) => n && typeof n.id === "string").map((n) => n.id));
+    for (const id of knownIds) {
+      if (!graphIds.has(id)) errors.push("researchIndex artifact '" + id + "' missing from relationshipGraph.nodes");
+    }
+    if (relationshipGraph.nodeCount !== undefined && relationshipGraph.nodeCount !== relationshipGraph.nodes.length) {
+      errors.push("relationshipGraph.nodeCount does not match nodes length");
+    }
+    if (relationshipGraph.edgeCount !== undefined && Array.isArray(relationshipGraph.edges) && relationshipGraph.edgeCount !== relationshipGraph.edges.length) {
+      errors.push("relationshipGraph.edgeCount does not match edges length");
     }
   }
 

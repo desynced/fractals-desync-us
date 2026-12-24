@@ -302,23 +302,35 @@ export const ENTRY_CLASSIFIERS = Object.freeze({
     },
   },
   "EXP-12-001": {
-    rule: "positive if corrupted codeword escapes single-query rejection, lands on alternate codeword, or f64BoundDisagrees; negative otherwise",
+    rule: "positive if a corrupted instance violates the exact Reed-Solomon degree bound but escapes single-query rejection, lands on an alternate codeword, or f64BoundDisagrees; negative otherwise. Zero-corruption controls (corruptionCount = 0, planted Hamming distance 0) are negative controls, not rejections",
     classify(r) {
-      const fail = Boolean(
-        (r.exactDegreeReject && !r.singleQueryReject) ||
-        r.landedOnAlternateCodeword ||
-        r.f64BoundDisagrees
-      );
+      const isControl = r.corruptionCount === 0 && r.plantedHammingDistance === 0;
+      const missed = Boolean(r.exactDegreeReject && !r.singleQueryReject);
+      const fail = Boolean(missed || r.landedOnAlternateCodeword || r.f64BoundDisagrees);
+      let reason;
+      if (isControl) {
+        reason = fail ? "zero_corruption_control_unexpected_event" : "zero_corruption_control_accepted";
+      } else if (missed) {
+        reason = "corrupted_degree_violation_missed_by_single_query";
+      } else if (r.landedOnAlternateCodeword || r.f64BoundDisagrees) {
+        reason = "alternate_codeword_or_bound_disagreement";
+      } else if (r.exactDegreeReject && r.singleQueryReject) {
+        reason = "corrupted_degree_violation_rejected_by_single_query";
+      } else {
+        reason = "corrupted_without_exact_degree_violation";
+      }
       return {
-        coordinate: "mode=" + r.mode + "|corrupt=" + r.corruptionCount + "|q=" + r.queryCount,
+        // domainSize keeps all 6 stratified cells distinct; configuredQueryCount is the
+        // configured multi-query count Q, not a measured rejection event.
+        coordinate:
+          "domainSize=" + r.domainSize +
+          "|mode=" + r.mode +
+          "|corruptionCount=" + r.corruptionCount +
+          "|configuredQueryCount=" + r.queryCount,
         outcome: fail ? "positive" : "negative",
         metricName: "conditionalAcceptanceProbability",
         metricValue: formatNum(r.conditionalAcceptanceProbability),
-        classificationReason: (r.exactDegreeReject && !r.singleQueryReject)
-          ? "single_query_soundness_gap"
-          : fail
-            ? "alternate_codeword_or_bound_disagreement"
-            : (r.mode === "honest" ? "honest_low_degree_accepted" : "corrupted_rejected_on_single_query"),
+        classificationReason: reason,
       };
     },
   },
@@ -362,6 +374,178 @@ export const ENTRY_CLASSIFIERS = Object.freeze({
     },
   },
 });
+
+/* H3: event separation. Each entry's classification `outcome` (positive /
+ * negative / unresolved) is a per-entry label for ONE named event type. The
+ * pooled 164 / 214 / 6 totals therefore mix unrelated event types (numerical
+ * drift, decoder failures, observed split-locus hits, missed FRI query checks,
+ * ...) and MUST NOT be read as a pooled error rate. Each row publishes:
+ *   eventType, eventPresent            - the named event and whether it occurred
+ *   numericalFailure(+Reason)          - precision/numerical failure flags only
+ *   methodStatus                       - execution status of the measured method
+ *   unresolvedReference                - dual-resolution reference unresolved
+ *   metricNullReason                   - why metricValue is null (null otherwise)
+ *   sampleFlags                        - raw sample-level flags, kept visible
+ */
+function flagStr(obj, keys) {
+  return keys
+    .filter((k) => obj[k] !== undefined)
+    .map((k) => k + "=" + (obj[k] === null ? "null" : String(obj[k])))
+    .join(";");
+}
+function anyTrue(obj, keys) {
+  return keys.some((k) => obj[k] === true);
+}
+
+export const EVENT_PROFILES = Object.freeze({
+  "EXP-01-001": {
+    eventType: "precision_drift_beyond_tolerance",
+    eventCategory: "numerical-precision",
+    flags: ["f32Disagrees", "f64Disagrees"],
+    numericalFailure: (r) => anyTrue(r, ["f32Disagrees", "f64Disagrees"]),
+    methodStatus: () => "OK",
+  },
+  "EXP-02-001": {
+    eventType: "branch_cut_or_precision_disagreement",
+    eventCategory: "numerical-precision",
+    flags: ["initialBranchCutStraddle", "escapeClassificationDisagrees", "f32Disagrees", "f64Disagrees"],
+    numericalFailure: (r) => anyTrue(r, ["f32Disagrees", "f64Disagrees"]),
+    methodStatus: () => "OK",
+  },
+  "EXP-03-001": {
+    eventType: "ray_march_disagreement_with_resolved_reference",
+    eventCategory: "method-vs-reference",
+    flags: ["refRayStatus", "rawMarchDisagrees", "fudgeMarchDisagrees", "f32MarchDisagrees", "pointDeOvershoot"],
+    numericalFailure: () => null,
+    methodStatus: (r) => String(r.rawMarchRayStatus || "OK"),
+    unresolved: (r) => r.refRayStatus === "UNRESOLVED",
+  },
+  "EXP-04-001": {
+    eventType: "ray_march_disagreement_with_resolved_reference",
+    eventCategory: "method-vs-reference",
+    flags: ["refRayStatus", "jacMarchRayStatus", "scalarMarchRayStatus", "f32MarchRayStatus", "jacMarchDisagrees", "scalarMarchDisagrees", "f32MarchDisagrees"],
+    numericalFailure: () => null,
+    methodStatus: (r) =>
+      r.scalarMarchRayStatus === "STEP_BUDGET_EXHAUSTED" || r.f32MarchRayStatus === "STEP_BUDGET_EXHAUSTED"
+        ? "STEP_BUDGET_EXHAUSTED"
+        : String(r.jacMarchRayStatus || "OK"),
+    unresolved: (r) => r.refRayStatus === "UNRESOLVED",
+  },
+  "EXP-05-001": {
+    eventType: "soddy_invariant_divergence",
+    eventCategory: "numerical-precision",
+    flags: ["f32Diverged", "f64Diverged", "f32ExecutionStatus", "f64ExecutionStatus"],
+    numericalFailure: (r) => anyTrue(r, ["f32Diverged", "f64Diverged"]),
+    methodStatus: (r) => (r.f32ExecutionStatus !== "VALID" ? "f32:" + r.f32ExecutionStatus : "f64:" + r.f64ExecutionStatus),
+  },
+  "EXP-06-001": {
+    eventType: "fundamental_domain_or_trajectory_failure",
+    eventCategory: "numerical-precision",
+    flags: ["f32Diverged", "f64Diverged", "f32DomainMisclassified", "f64DomainMisclassified", "f32TrajectoryFailed", "f64TrajectoryFailed"],
+    numericalFailure: (r) => anyTrue(r, ["f32Diverged", "f64Diverged"]),
+    methodStatus: () => "OK",
+  },
+  "EXP-07-001": {
+    eventType: "decoder_cvp_or_planted_vector_failure",
+    eventCategory: "decoder-correctness",
+    flags: ["roundingCvpFail", "babaiCvpFail", "reducedBabaiCvpFail", "exactCvpPlantedFail", "plantedIsCvpOptimal", "anyF64Disagree"],
+    numericalFailure: (r) => Boolean(r.anyF64Disagree),
+    methodStatus: () => "OK",
+  },
+  "EXP-08-001": {
+    eventType: "integrator_hopf_regime_disagreement",
+    eventCategory: "method-vs-reference",
+    flags: ["eulerRegimeDisagrees", "rk4RegimeDisagrees", "rk4ExecutionStatus", "eulerExecutionStatus"],
+    numericalFailure: () => null,
+    methodStatus: (r) => "rk4:" + r.rk4ExecutionStatus + ";euler:" + r.eulerExecutionStatus,
+  },
+  "EXP-09-001": {
+    eventType: "tv_distance_above_mixing_threshold",
+    eventCategory: "threshold-observation",
+    flags: ["autWithinThreshold", "unifWithinThreshold", "empWithinThreshold", "f64WalkDisagrees"],
+    numericalFailure: (r) => Boolean(r.f64WalkDisagrees),
+    methodStatus: () => "OK",
+  },
+  "EXP-10-001": {
+    eventType: "periodic_reference_or_precision_disagreement",
+    eventCategory: "numerical-precision",
+    flags: ["exactFiniteVsPeriodic21Disagree", "f64PrecisionDisagree", "f32PrecisionDisagree", "f64Periodic21Disagree", "f32Periodic21Disagree", "f32ExecutionStatus"],
+    numericalFailure: (r) => anyTrue(r, ["f64PrecisionDisagree", "f32PrecisionDisagree"]),
+    methodStatus: (r) => "f32:" + r.f32ExecutionStatus,
+  },
+  "EXP-11-001": {
+    eventType: "iterative_decoder_failure_vs_exact_ml",
+    eventCategory: "decoder-correctness",
+    flags: ["gallagerSyndromeFail", "bpSyndromeFail", "gallagerMlFail", "bpMlFail", "gallagerOutputDisagreesWithMl", "bpOutputDisagreesWithMl", "mlPlantedFail", "mlTieCount", "plantedIsMlOptimal", "bpExecutionStatus"],
+    numericalFailure: () => null,
+    methodStatus: (r) => "bp:" + r.bpExecutionStatus + ";gallager:" + r.gallagerExecutionStatus,
+  },
+  "EXP-12-001": {
+    eventType: "corrupted_degree_violation_missed_by_single_query",
+    eventCategory: "verifier-check-observation",
+    flags: ["domainSize", "corruptionCount", "queryCount", "plantedHammingDistance", "exactDegreeReject", "singleQueryReject", "multiQueryReject", "queriesFailedCount", "landedOnAlternateCodeword", "f64BoundDisagrees"],
+    numericalFailure: (r) => Boolean(r.f64BoundDisagrees),
+    methodStatus: (r) => "f64Bound:" + r.f64BoundExecutionStatus,
+    control: (r) => r.corruptionCount === 0 && r.plantedHammingDistance === 0,
+  },
+  "EXP-13-001": {
+    eventType: "sampled_walk_hit_humbert_split_locus",
+    eventCategory: "sampled-walk-observation",
+    flags: ["uniformHitHumbert", "nonBacktrackingHitHumbert", "uniformStep1HitHumbert", "verifiedSmoothBranchCount", "naSplitBranchCount", "f64ProbDisagrees"],
+    numericalFailure: (r) => Boolean(r.f64ProbDisagrees),
+    methodStatus: (r) => "f64Prob:" + r.f64ProbExecutionStatus,
+  },
+  "EXP-14-001": {
+    eventType: "rank_deficiency_or_retry_observed",
+    eventCategory: "solver-rank-observation",
+    flags: ["unwhippedRank", "unwhippedFullRank", "firstTryRank", "firstTryFullRank", "firstTrySolved", "retrySolved", "attemptsUsed", "f64Disagrees"],
+    numericalFailure: (r) => Boolean(r.f64Disagrees),
+    methodStatus: (r) => "f64:" + r.f64ExecutionStatus,
+  },
+});
+
+function metricNullReason(expId, r, c) {
+  if (c.metricValue !== null) return null;
+  if ((expId === "EXP-03-001" || expId === "EXP-04-001") && r.refRayStatus === "UNRESOLVED") {
+    return "dual_resolution_reference_unresolved_so_march_error_not_scored";
+  }
+  if (expId === "EXP-04-001" && r.scalarMarchRayStatus === "STEP_BUDGET_EXHAUSTED") {
+    return "scalar_march_step_budget_exhausted_no_hit_distance";
+  }
+  if (expId === "EXP-05-001") {
+    return "f32_soddy_relative_error_undefined_status_" + String(r.f32ExecutionStatus);
+  }
+  if (expId === "EXP-07-001") {
+    return r.cvpDist === 0
+      ? "approximation_ratio_undefined_exact_cvp_distance_zero"
+      : "approximation_ratio_not_reported";
+  }
+  if (expId === "EXP-10-001") {
+    return "f32_invariant_drift_unavailable_status_" + String(r.f32ExecutionStatus);
+  }
+  return "metric_not_reported_by_sample";
+}
+
+export function describeRowEvents(expId, r, c) {
+  const prof = EVENT_PROFILES[expId];
+  if (!prof) throw new Error("Missing EVENT_PROFILES entry for " + expId);
+  const unresolved = prof.unresolved ? Boolean(prof.unresolved(r)) : false;
+  const nf = prof.numericalFailure(r);
+  return {
+    eventType: prof.eventType,
+    eventCategory: prof.eventCategory,
+    eventPresent: c.outcome === "positive",
+    isControl: prof.control ? Boolean(prof.control(r)) : false,
+    numericalFailure: nf === null ? null : Boolean(nf),
+    methodStatus: prof.methodStatus(r),
+    unresolvedReference: unresolved,
+    metricNullReason: metricNullReason(expId, r, c),
+    sampleFlags: flagStr(r, prof.flags),
+  };
+}
+
+export const OUTCOME_COUNT_INTERPRETATION =
+  "outcomeCounts tallies per-entry classification labels across 14 experiments whose eventType differs (numerical drift, decoder failures, threshold or sampled-walk observations, missed FRI single-query checks, rank observations). Positive does not always mean an error, and controls are labeled separately (isControl). Read eventTypeCounts per entry; do not interpret the pooled positive / negative / unresolved totals as a single error rate.";
 
 export async function buildAtlasPackage() {
   // 1. Verify smoke fixture first
@@ -410,6 +594,7 @@ export async function buildAtlasPackage() {
       const c = classifier.classify(r);
       entryCounts[c.outcome] += 1;
       totalCounts[c.outcome] += 1;
+      const ev = describeRowEvents(exp.id, r, c);
       allRows.push({
         datasetId: DATASET_ID,
         version: DATASET_VERSION,
@@ -421,6 +606,15 @@ export async function buildAtlasPackage() {
         metricName: c.metricName,
         metricValue: c.metricValue,
         classificationReason: c.classificationReason,
+        eventType: ev.eventType,
+        eventCategory: ev.eventCategory,
+        eventPresent: ev.eventPresent,
+        isControl: ev.isControl,
+        numericalFailure: ev.numericalFailure,
+        methodStatus: ev.methodStatus,
+        unresolvedReference: ev.unresolvedReference,
+        metricNullReason: ev.metricNullReason,
+        sampleFlags: ev.sampleFlags,
         recipeHash: rep.recipeHash,
         resultHash: rep.resultHash,
       });
@@ -435,6 +629,13 @@ export async function buildAtlasPackage() {
       sampleCount: rep.results.length,
       outcomeCounts: entryCounts,
       classificationRule: classifier.rule,
+      eventType: EVENT_PROFILES[exp.id].eventType,
+      eventCategory: EVENT_PROFILES[exp.id].eventCategory,
+      eventPresentCount: allRows.filter((row) => row.experimentId === exp.id && row.eventPresent).length,
+      controlCount: allRows.filter((row) => row.experimentId === exp.id && row.isControl).length,
+      numericalFailureCount: allRows.filter((row) => row.experimentId === exp.id && row.numericalFailure === true).length,
+      unresolvedReferenceCount: allRows.filter((row) => row.experimentId === exp.id && row.unresolvedReference).length,
+      metricNullCount: allRows.filter((row) => row.experimentId === exp.id && row.metricValue === null).length,
       recipeHash: rep.recipeHash,
       resultHash: rep.resultHash,
     });
@@ -447,7 +648,7 @@ export async function buildAtlasPackage() {
     schemaVersion: SCHEMA_VERSION,
     title: "Mathematical Failure Atlas 14-Entry Dataset Package (v1.0.0)",
     description:
-      "Deterministic 14-entry failure-coordinate dataset generated directly from the frozen v1.4.0 fractals.desync.us reference experiments (EXP-01-001 through EXP-14-001), publishing positive failure detections, negative non-failure verifications, and unresolved dual-resolution boundaries on equal footing.",
+      "Deterministic 14-entry failure-coordinate dataset generated directly from the frozen v1.4.0 fractals.desync.us reference experiments (EXP-01-001 through EXP-14-001), publishing positive, negative, and unresolved classification rows on equal footing. Each row names its own eventType; the pooled outcome totals (164 positive, 214 negative, 6 unresolved) mix different per-entry event types and are not a pooled error rate.",
     baselineVersion: PLATFORM_METADATA.baselineVersion,
     baselineCommit: PLATFORM_METADATA.baselineCommit,
     freezeCommit: PLATFORM_METADATA.freezeCommit,
@@ -456,6 +657,18 @@ export async function buildAtlasPackage() {
     entryCount: entrySummaries.length,
     totalRows: allRows.length,
     outcomeCounts: totalCounts,
+    outcomeCountInterpretation: OUTCOME_COUNT_INTERPRETATION,
+    eventTypeCounts: entrySummaries.map((e) => ({
+      experimentId: e.experimentId,
+      eventType: e.eventType,
+      eventCategory: e.eventCategory,
+      sampleCount: e.sampleCount,
+      eventPresentCount: e.eventPresentCount,
+      controlCount: e.controlCount,
+      numericalFailureCount: e.numericalFailureCount,
+      unresolvedReferenceCount: e.unresolvedReferenceCount,
+      metricNullCount: e.metricNullCount,
+    })),
     entries: entrySummaries,
     rows: allRows,
   };
@@ -473,6 +686,15 @@ export async function buildAtlasPackage() {
     "metricName",
     "metricValue",
     "classificationReason",
+    "eventType",
+    "eventCategory",
+    "eventPresent",
+    "isControl",
+    "numericalFailure",
+    "methodStatus",
+    "unresolvedReference",
+    "metricNullReason",
+    "sampleFlags",
     "recipeHash",
     "resultHash",
   ].join(",");
@@ -489,6 +711,15 @@ export async function buildAtlasPackage() {
       row.metricName,
       row.metricValue === null ? "" : row.metricValue,
       row.classificationReason,
+      row.eventType,
+      row.eventCategory,
+      row.eventPresent,
+      row.isControl,
+      row.numericalFailure === null ? "" : row.numericalFailure,
+      row.methodStatus,
+      row.unresolvedReference,
+      row.metricNullReason === null ? "" : row.metricNullReason,
+      row.sampleFlags,
       row.recipeHash,
       row.resultHash,
     ].map(csvEscape).join(","));
@@ -498,83 +729,111 @@ export async function buildAtlasPackage() {
   const jsonSha = sha256Hex(jsonText);
   const csvSha = sha256Hex(csvText);
 
-  const zenodoSidecarObj = {
-    schema: "https://zenodo.org/schemas/records/record-v1.0.0.json",
-    stagedForFutureDeposit: true,
-    metadata: {
-      title: DATASET_ID + " v" + DATASET_VERSION + ": Mathematical Failure Atlas 14-Entry Dataset Package",
-      publication_date: PLATFORM_METADATA.publicationDate,
-      resource_type: { id: "dataset", title: { en: "Dataset" } },
-      creators: [
-        {
-          person_or_org: {
-            type: "personal",
-            name: PLATFORM_METADATA.author.familyName + ", " + PLATFORM_METADATA.author.givenName,
-            given_name: PLATFORM_METADATA.author.givenName,
-            family_name: PLATFORM_METADATA.author.familyName,
-            identifiers: [
-              { scheme: "orcid", identifier: PLATFORM_METADATA.author.orcid },
-            ],
-          },
+  // H5: portable sidecar (local staging record) kept separate from the clean,
+  // target-specific deposit payloads. Deposit payloads carry only standard
+  // Zenodo / InvenioRDM metadata fields: no unregistered custom_fields and no
+  // local staging flags. Nothing here is uploaded or published.
+  const datasetMetadata = {
+    title: DATASET_ID + " v" + DATASET_VERSION + ": Mathematical Failure Atlas 14-Entry Dataset Package",
+    publication_date: PLATFORM_METADATA.publicationDate,
+    resource_type: { id: "dataset", title: { en: "Dataset" } },
+    creators: [
+      {
+        person_or_org: {
+          type: "personal",
+          name: PLATFORM_METADATA.author.familyName + ", " + PLATFORM_METADATA.author.givenName,
+          given_name: PLATFORM_METADATA.author.givenName,
+          family_name: PLATFORM_METADATA.author.familyName,
+          identifiers: [
+            { scheme: "orcid", identifier: PLATFORM_METADATA.author.orcid },
+          ],
         },
-      ],
-      description: atlasJsonObj.description,
-      rights: [
-        {
-          id: "cc-by-4.0",
-          title: { en: "Creative Commons Attribution 4.0 International" },
-          link: "https://creativecommons.org/licenses/by/4.0/",
-        },
-      ],
-      version: DATASET_VERSION,
-      languages: [{ id: "eng" }],
-      identifiers: [
-        { scheme: "other", identifier: DATASET_ID },
-      ],
-      related_identifiers: [
-        {
-          identifier: PLATFORM_METADATA.conceptDoi,
-          scheme: "doi",
-          relation_type: { id: "issupplementto" },
-          resource_type: { id: "software" },
-        },
-        {
-          identifier: PLATFORM_METADATA.baselineVersionDoi,
-          scheme: "doi",
-          relation_type: { id: "isderivedfrom" },
-          resource_type: { id: "software" },
-        },
-        {
-          identifier: PLATFORM_METADATA.siteUrl + "/findings#DATA-ATLAS-001",
-          scheme: "url",
-          relation_type: { id: "isidenticalto" },
-        },
-      ],
-      subjects: [
-        { subject: "computational-mathematics" },
-        { subject: "reproducible-research" },
-        { subject: "failure-atlas" },
-        { subject: "post-quantum-cryptography" },
-        { subject: "numerical-analysis" },
-      ],
-    },
-    custom_fields: {
-      "fractals:schema_version": SCHEMA_VERSION,
-      "fractals:artifact_id": DATASET_ID,
-      "fractals:artifact_class": "dataset",
-      "fractals:entry_count": entrySummaries.length,
-      "fractals:total_rows": allRows.length,
-      "fractals:outcome_counts": totalCounts,
-      "fractals:provenance": {
-        baselineVersion: PLATFORM_METADATA.baselineVersion,
-        baselineCommit: PLATFORM_METADATA.baselineCommit,
-        freezeCommit: PLATFORM_METADATA.freezeCommit,
-        zenodoConceptDoi: PLATFORM_METADATA.conceptDoi,
-        zenodoVersionDoi: PLATFORM_METADATA.baselineVersionDoi,
       },
-      "fractals:package_checksums": {
-        "atlas-v1.0.0.csv": csvSha,
-        "atlas-v1.0.0.json": jsonSha,
+    ],
+    description: atlasJsonObj.description,
+    rights: [
+      {
+        id: "cc-by-4.0",
+        title: { en: "Creative Commons Attribution 4.0 International" },
+        link: "https://creativecommons.org/licenses/by/4.0/",
+      },
+    ],
+    version: DATASET_VERSION,
+    languages: [{ id: "eng" }],
+    related_identifiers: [
+      {
+        identifier: PLATFORM_METADATA.conceptDoi,
+        scheme: "doi",
+        relation_type: { id: "issupplementto" },
+        resource_type: { id: "software" },
+      },
+      {
+        identifier: PLATFORM_METADATA.baselineVersionDoi,
+        scheme: "doi",
+        relation_type: { id: "isderivedfrom" },
+        resource_type: { id: "software" },
+      },
+      {
+        // The landing page documents the dataset; it is not an identical copy,
+        // so IsDocumentedBy is used instead of IsIdenticalTo.
+        identifier: PLATFORM_METADATA.siteUrl + "/findings#DATA-ATLAS-001",
+        scheme: "url",
+        relation_type: { id: "isdocumentedby" },
+      },
+      {
+        identifier: PLATFORM_METADATA.siteUrl + "/research-data/data-atlas-001/atlas-v1.0.0.json",
+        scheme: "url",
+        relation_type: { id: "isidenticalto" },
+        resource_type: { id: "dataset" },
+      },
+    ],
+    subjects: [
+      { subject: "computational-mathematics" },
+      { subject: "reproducible-research" },
+      { subject: "failure-atlas" },
+      { subject: "post-quantum-cryptography" },
+      { subject: "numerical-analysis" },
+    ],
+  };
+  const zenodoSidecarObj = {
+    sidecarKind: "portable-dataset-metadata-sidecar",
+    datasetId: DATASET_ID,
+    version: DATASET_VERSION,
+    schemaVersion: SCHEMA_VERSION,
+    staging: {
+      stagedForFutureDeposit: true,
+      published: false,
+      datasetDoi: null,
+      note: "Staged locally for a future Zenodo Dataset DOI. Not uploaded and not published.",
+    },
+    portableMetadata: {
+      identifiers: [{ scheme: "other", identifier: DATASET_ID }],
+      metadata: datasetMetadata,
+    },
+    localProvenance: {
+      baselineVersion: PLATFORM_METADATA.baselineVersion,
+      baselineCommit: PLATFORM_METADATA.baselineCommit,
+      freezeCommit: PLATFORM_METADATA.freezeCommit,
+      zenodoConceptDoi: PLATFORM_METADATA.conceptDoi,
+      zenodoVersionDoi: PLATFORM_METADATA.baselineVersionDoi,
+      entryCount: entrySummaries.length,
+      totalRows: allRows.length,
+      outcomeCounts: totalCounts,
+      outcomeCountInterpretation: OUTCOME_COUNT_INTERPRETATION,
+    },
+    packageChecksums: {
+      "atlas-v1.0.0.csv": csvSha,
+      "atlas-v1.0.0.json": jsonSha,
+    },
+    depositPayloads: {
+      note: "Clean target-specific payloads for a future manual deposit. Unregistered custom fields and local staging flags are omitted. Not uploaded.",
+      zenodo: {
+        metadata: Object.assign({}, datasetMetadata, {
+          upload_type: "dataset",
+        }),
+      },
+      invenioRdm: {
+        metadata: datasetMetadata,
       },
     },
   };

@@ -8,11 +8,15 @@
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
 
-import { toInvenioRecord } from "./invenio-adapter.js";
+import { exportArtifactRecord, indexArtifactsById } from "./invenio-adapter.js";
+import { applyThemeToDynamicLink } from "../../doc-theme.js";
 import { PLATFORM_METADATA } from "./artifact-schema.js";
 import { ATLAS_DATASET_PACKAGE } from "./catalog-data.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
+
+export const AGGREGATE_DATASET_ID = "DATA-ATLAS-001";
+export const RADIAL_AGGREGATE_POSITION = Object.freeze({ x: 60, y: 350 });
 
 export const ATLAS_STYLES = [
   { id: "radial", label: "Radial Atlas" },
@@ -117,6 +121,12 @@ export function computeRadialLayout(graph) {
       pos.set(n.id, { x: cx, y: cy, r: nodeRadius(n) });
       continue;
     }
+    if (n.id === AGGREGATE_DATASET_ID) {
+      // Low 2: dedicated reserved position on the left of the radial layout so
+      // the aggregate package never collides with INS-005 / DATA-05-001.
+      pos.set(n.id, { x: RADIAL_AGGREGATE_POSITION.x, y: RADIAL_AGGREGATE_POSITION.y, r: nodeRadius(n) });
+      continue;
+    }
     const num = entryNumberOf(n);
     const baseAngle = angleByEntry.has(num) ? angleByEntry.get(num) : 0;
     if (n.artifactClass === "finding") {
@@ -165,7 +175,9 @@ export function computeLayeredLayout(graph) {
   };
 
   const nodes = Array.isArray(graph.nodes) ? graph.nodes : [];
+  const aggregateNodes = nodes.filter((n) => n.id === AGGREGATE_DATASET_ID);
   for (const n of nodes) {
+    if (n.id === AGGREGATE_DATASET_ID) continue;
     if (n.artifactClass === "dataset" || n.artifactClass === "assumption") buckets.data_asm.push(n);
     else if (buckets[n.artifactClass]) buckets[n.artifactClass].push(n);
     else buckets.data_asm.push(n);
@@ -176,7 +188,7 @@ export function computeLayeredLayout(graph) {
   }
 
   const topY = 66;
-  const botY = height - 34;
+  const botY = height - 64;
   const guides = [];
 
   for (const col of cols) {
@@ -187,6 +199,12 @@ export function computeLayeredLayout(graph) {
       const y = count === 1 ? (topY + botY) / 2 : topY + (i / (count - 1)) * (botY - topY);
       pos.set(list[i].id, { x: col.x, y, r: nodeRadius(list[i]) });
     }
+  }
+
+  // Low 2: dedicated reserved slot for the aggregate dataset package, placed
+  // below the DATA / ASM column with a clear gap.
+  if (aggregateNodes.length > 0) {
+    pos.set(AGGREGATE_DATASET_ID, { x: 586, y: height - 16, r: nodeRadius(aggregateNodes[0]) });
   }
 
   return { width, height, pos, guides, boxes: [] };
@@ -207,6 +225,9 @@ export function computeClusterLayout(graph) {
   for (const n of nodes) {
     if (n.artifactClass === "study") {
       pos.set(n.id, { x: width / 2, y: 46, r: nodeRadius(n) });
+    } else if (n.id === AGGREGATE_DATASET_ID) {
+      // Low 2: dedicated reserved position for the aggregate dataset package.
+      pos.set(n.id, { x: width / 2 + 90, y: 46, r: nodeRadius(n) });
     } else {
       const d = domainOfNode(n);
       (byCluster[d] || byCluster.geometry).push(n);
@@ -239,6 +260,32 @@ export function computeClusterLayout(graph) {
   }
 
   return { width, height, pos, guides: [], boxes };
+}
+
+
+/* Low 2: minimum pairwise node separation for a layout. Returns the smallest
+ * gap between node boundaries (distance minus both radii) and the pair. A
+ * negative gap means two node circles overlap.
+ */
+export function minNodeSeparation(layout) {
+  const ids = Array.from(layout.pos.keys());
+  let minGap = Infinity;
+  let pair = null;
+  let minCenterDistance = Infinity;
+  for (let i = 0; i < ids.length; i++) {
+    for (let j = i + 1; j < ids.length; j++) {
+      const a = layout.pos.get(ids[i]);
+      const b = layout.pos.get(ids[j]);
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      const gap = d - a.r - b.r;
+      if (d < minCenterDistance) minCenterDistance = d;
+      if (gap < minGap) {
+        minGap = gap;
+        pair = [ids[i], ids[j]];
+      }
+    }
+  }
+  return { minGap, minCenterDistance, pair, nodeCount: ids.length };
 }
 
 function layoutForStyle(style, graph) {
@@ -277,6 +324,19 @@ function edgePath(a, b, style) {
   return "M " + a.x.toFixed(1) + " " + a.y.toFixed(1) +
     " Q " + qx.toFixed(1) + " " + qy.toFixed(1) +
     " " + b.x.toFixed(1) + " " + b.y.toFixed(1);
+}
+
+let cachedResearchIndex = null;
+async function loadResearchIndex() {
+  if (cachedResearchIndex) return cachedResearchIndex;
+  const res = await fetch("/research-data/research-index.json", { cache: "no-store" });
+  if (!res || !res.ok) {
+    throw new Error("unable to load /research-data/research-index.json" + (res ? " (HTTP " + res.status + ")" : ""));
+  }
+  const idx = await res.json();
+  indexArtifactsById(idx);
+  cachedResearchIndex = idx;
+  return idx;
 }
 
 export async function mountAtlasGraph(container, options = {}) {
@@ -449,35 +509,35 @@ export async function mountAtlasGraph(container, options = {}) {
     const actions = el("div", { className: "atlas-insp-actions" });
     const ins = findInstrumentForNode(node);
     if (ins && ins.url) {
-      actions.appendChild(el("a", { className: "atlas-insp-link", href: ins.url }, "Open Instrument"));
+      actions.appendChild(applyThemeToDynamicLink(el("a", { className: "atlas-insp-link", href: ins.url }, "Open Instrument")));
     }
     const finding = findFindingForNode(node);
     if (finding && finding.url) {
-      actions.appendChild(el("a", { className: "atlas-insp-link", href: finding.url }, "Jump to Finding"));
+      actions.appendChild(applyThemeToDynamicLink(el("a", { className: "atlas-insp-link", href: finding.url }, "Jump to Finding")));
     }
     const exp = findExperimentForNode(node);
     if (exp && exp.url) {
-      actions.appendChild(el("a", { className: "atlas-insp-link", href: exp.url }, "Reproduce Locally"));
+      actions.appendChild(applyThemeToDynamicLink(el("a", { className: "atlas-insp-link", href: exp.url }, "Reproduce Locally")));
     }
     const exportBtn = el("button", { type: "button", className: "atlas-insp-jump" }, "[ Export InvenioRDM JSON ]");
-    exportBtn.addEventListener("click", () => {
-      const incident = incidentByNode.get(node.id) || [];
-      const artifact = {
-        id: node.id,
-        artifactClass: node.artifactClass,
-        title: node.title || node.id,
-        url: node.url || "/findings",
-        entryNumber: node.entryNumber || undefined,
-        outcome: node.outcome || undefined,
-        relations: incident
-          .filter((r) => r.source === node.id)
-          .map((r) => ({ namespace: r.namespace, relation: r.relation, target: r.target })),
-      };
-      const record = toInvenioRecord(artifact, { buildVersion: "1.5.0-dev" });
-      downloadJson(JSON.stringify(record, null, 2) + "\n", node.id.toLowerCase() + "-invenio.json");
+    const exportStatus = el("p", { className: "atlas-insp-export-status", role: "status", "aria-live": "polite", "data-export-status": node.id });
+    exportBtn.addEventListener("click", async () => {
+      // B3: shared exporter; full artifact from research-index.json + all graph edges.
+      exportStatus.textContent = "";
+      exportStatus.className = "atlas-insp-export-status";
+      try {
+        const index = await loadResearchIndex();
+        const record = exportArtifactRecord(node.id, index, graph);
+        downloadJson(JSON.stringify(record, null, 2) + "\n", node.id.toLowerCase() + "-invenio.json");
+        exportStatus.textContent = "Exported " + node.id + " InvenioRDM metadata from research-index.json.";
+      } catch (err) {
+        exportStatus.className = "atlas-insp-export-status finding-verify-mismatch";
+        exportStatus.textContent = "EXPORT ERROR: " + String(err && err.message ? err.message : err);
+      }
     });
     actions.appendChild(exportBtn);
     inspector.appendChild(actions);
+    inspector.appendChild(exportStatus);
 
     // Incident relations
     const incident = incidentByNode.get(node.id) || [];
@@ -705,6 +765,9 @@ export function renderAtlasDatasetCard(mountEl) {
   counts.appendChild(el("span", { className: "atlas-dataset-pill atlas-pill-neg" }, "Negative: " + pkg.outcomeCounts.negative));
   counts.appendChild(el("span", { className: "atlas-dataset-pill atlas-pill-unres" }, "Unresolved: " + pkg.outcomeCounts.unresolved));
   wrap.appendChild(counts);
+  wrap.appendChild(el("p", { className: "research-note atlas-dataset-separation", "data-atlas-separation": pkg.id },
+    "These are classification-label totals across 14 entries. Each row in atlas-v1.0.0.json and atlas-v1.0.0.csv names its own eventType and records eventPresent separately from numericalFailure, methodStatus, unresolvedReference, and isControl. Positive does not always mean an error, so these totals are not a pooled error rate. metricNullReason explains every null metric, and sampleFlags keeps the raw sample-level flags visible."
+  ));
 
   const links = el("div", { className: "atlas-dataset-links" });
   for (let i = 0; i < pkg.packageFiles.length; i++) {

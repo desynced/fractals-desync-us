@@ -101,7 +101,7 @@ export const PQC_STAGES = Object.freeze([
     failureBoundary:
       "EXP-11-001 sweeps block lengths n in {13, 19} and error weights in {1, 2, 3} (24 decoding trials). Gallager bit-flipping misses the planted error in 3/24 trials, min-sum BP misses it in 3/24 and fails its syndrome check in 3/24 (all 3 BP runs hit the iteration limit), while exact ML misses the planted error in 1/24.",
     exercise:
-      "Run the frozen recipe and compare each decoder against exact ML. Look for the BP trials that stop at MAX_ITERATIONS and note that the exact ML decoder still misses the planted error once, where a lower-weight error explains the same syndrome.",
+      "Run the frozen recipe and compare each decoder against exact ML. Look for the BP trials that stop at MAX_ITERATIONS. Then open sample row 11 (sampleIndex 11, n = 13, planted error weight 3): the planted error has weight 3, the minimum weight found by exact ML is also 3, and there are three tied minimum-weight solutions (mlTieCount = 3). The planted error is itself ML-optimal (plantedIsMlOptimal = true), but the ML decoder selected a different one of the three tied minimum-weight optima, so it is counted as a planted-error miss even though no lower-weight error exists. Compare the displayed metric 'Exact ML planted-error failures' (baseline 1).",
     metrics: [
       { label: "Decoding trials", path: ["completedSamples"], format: "int" },
       { label: "Gallager bit-flipping planted-error failures", path: ["summary", "pooledDescriptive", "decoders", "gallager", "plantedFailCount"], format: "int", baseline: 3 },
@@ -124,11 +124,11 @@ export const PQC_STAGES = Object.freeze([
     intuition:
       "A prover claims that a long list of values comes from a low-degree polynomial. FRI repeatedly folds the list in half; an honest low-degree list folds down to a constant. A verifier then spot-checks a few random positions. If only a few positions were changed, a single spot-check often lands somewhere untouched and wrongly accepts.",
     formalLabels:
-      "Formal labels: Reed-Solomon codes, FRI (Fast Reed-Solomon Interactive Oracle Proof of Proximity), low-degree testing, proximity gap, query soundness.",
+      "Formal labels: Reed-Solomon codes, FRI (Fast Reed-Solomon Interactive Oracle Proof of Proximity), low-degree testing, proximity gap, query checks.",
     failureBoundary:
-      "EXP-12-001 sweeps domain sizes in {32, 64} and corruption counts in {0, 4, 12} over the prime field F_65537 (24 instances). 16/24 instances violate the exact Reed-Solomon degree bound. A single verifier query rejects only 6/16 of those violations, and the multi-query fixture (4 queries) rejects 13/16, while honest codewords are always accepted.",
+      "EXP-12-001 sweeps domain sizes in {32, 64} and corruption counts in {0, 4, 12} over the prime field F_65537 (24 instances). 16/24 instances violate the exact Reed-Solomon degree bound. A single verifier query rejects only 6/16 of those violations, and the multi-query fixture (4 queries) rejects 13/16, The 8 zero-corruption control instances are accepted. The missed rejections are missed violations in this fixture only: they are not a protocol soundness result and not a security estimate.",
     exercise:
-      "Run the frozen recipe and compare the exact-degree rejection count with the single-query and multi-query rejection counts. The gap between 16 exact violations and 6 or 13 query rejections is the false-accept region caused by too few queries.",
+      "Run the frozen recipe and compare the exact-degree rejection count with the single-query and multi-query rejection counts. The gaps 16 - 6 = 10 and 16 - 13 = 3 count missed violations in this fixture at those query counts; describe them as fixture observations, not as protocol soundness.",
     metrics: [
       { label: "FRI folding instances", path: ["completedSamples"], format: "int" },
       { label: "Exact Reed-Solomon degree-bound violations", path: ["summary", "pooledDescriptive", "exactDegreeRejectCount"], format: "int", baseline: 16 },
@@ -176,13 +176,13 @@ export const PQC_STAGES = Object.freeze([
     objective:
       "Explain how the secret Oil subspace turns a hard system of quadratic equations into an easy linear one, and when the linear system loses full rank and must be retried.",
     intuition:
-      "The public key is a set of tangled quadratic equations. The secret is a hidden subspace, called Oil, on which all the quadratic terms vanish. Knowing it, the signer fixes the other variables and solves a plain linear system. If that linear system happens to be rank deficient, it cannot be solved as is, and the signer picks new random values and tries again.",
+      "The public key is a set of tangled quadratic equations. The secret is a hidden subspace, called Oil, on which all the quadratic terms vanish. Knowing it, the signer fixes the other variables and solves a plain linear system. A linear system that is rank deficient is not necessarily inconsistent: it can be consistent and have more than one solution, or it can be inconsistent. This demo applies its own retry rule: if the first vinegar choice does not give a full-rank system that solves on the first try, it picks new random vinegar values and tries again, up to the configured retry limit.",
     formalLabels:
       "Formal labels: multivariate quadratic (MQ) problem, Unbalanced Oil and Vinegar (UOV), MAYO, Oil and Vinegar subspaces, linear-system rank, rank collapse, vinegar retries.",
     failureBoundary:
       "EXP-14-001 sweeps scheme mode in {uov, mayo} and field sizes q in {17, 31} (24 system instances). The first vinegar choice gives a full-rank linear system in 23/24 instances and solves on the first try in 23/24; with retries, 24/24 are solved and 24/24 pass public verification.",
     exercise:
-      "Run the frozen recipe and find the single instance where the first vinegar choice is rank deficient, then confirm that retries recover it and that every solved instance passes public verification.",
+      "Run the frozen recipe and find the single instance where the first vinegar choice is rank deficient (sample row 1, sampleIndex 1, uov mode, q = 17: firstTryFullRank = false, attemptsUsed = 2). Confirm that the retry rule recovers it (Solved after retries = 24) and that every solved instance passes public verification (Public verification passes = 24). Note that the unwhipped rank is also deficient in all 12 MAYO instances, which the demo handles separately from the first-try vinegar system.",
     metrics: [
       { label: "Quadratic system instances", path: ["completedSamples"], format: "int" },
       { label: "First-try full-rank linear systems", path: ["summary", "pooledDescriptive", "firstTryFullRankCount"], format: "int", baseline: 23 },
@@ -196,8 +196,8 @@ export const PQC_STAGES = Object.freeze([
 export const HONEST_FRAMING = Object.freeze({
   heading: "Scope and Honest Verification Framing",
   deterministic: Object.freeze([
-    "(a) Deterministically verified bit-for-bit: the frozen v1.4.0 recipes EXP-07-001, EXP-09-001, EXP-11-001, EXP-12-001, EXP-13-001, and EXP-14-001 are reduced-scale exact-arithmetic and IEEE-754 models. The Node CLI, Chromium, and WebKit produce identical SHA-256 recipe and result hashes for all 15 recipes, and each stage reproduction on this page recomputes those hashes locally and compares them with the archived v1.4.0 values.",
-    "Independent Python cross-checks exist for each of the 6 experiments, and the Lean 4 proofs cover only specific algebraic invariants (for example unimodular shear determinants, GF(2) syndrome linearity, and the UOV Oil vanishing identity), not the full experiments.",
+    "(a) Deterministically verified bit-for-bit: the frozen v1.4.0 recipes EXP-07-001, EXP-09-001, EXP-11-001, EXP-12-001, EXP-13-001, and EXP-14-001 are reduced-scale exact-arithmetic and IEEE-754 models. Historical archived statement: the Node CLI, Chromium, and WebKit produced identical SHA-256 recipe and result hashes for all 15 recipes (recorded in docs/EXPERIMENT-METHODS.md), and each stage reproduction on this page recomputes those hashes locally and compares them with the archived v1.4.0 values.",
+    "Independent Python cross-checks exist for each of the 6 experiments, and lean/FractalsProofs.lean declares theorems only for Entries 07, 10, 11, and 14 (unimodular shear determinants, Vieta/Fricke invariance, GF(2) syndrome linearity, and integer UOV Oil identities; the Entry 14 theorems are integer identities, not finite-field proofs). Entries 09, 12, and 13 have no corresponding Lean theorem; the Lean proofs do not cover the full experiments.",
   ]),
   illustrative: Object.freeze([
     "(b) Visual and illustrative: the WebGL2 instruments linked from each stage draw schematic or real-valued slices of the underlying objects. They are pictures for intuition; their pixels are not part of any hash comparison and are not evidence for the measured counts.",

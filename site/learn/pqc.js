@@ -15,7 +15,10 @@ import {
   compareWithArchived,
   buildVerificationReceipt,
   serializeVerificationReceipt,
+  createRunGenerationGuard,
+  fetchJsonWithTimeout,
 } from "../fractals/research/reproduce.js";
+import { applyThemeToDynamicLink } from "../doc-theme.js";
 import { PQC_STAGES, HONEST_FRAMING, readPath } from "./pqc-curriculum.js";
 
 const $ = (id) => document.getElementById(id);
@@ -67,16 +70,15 @@ let cachedBuildMeta = null;
 const receiptsByExp = new Map();
 const resultsByExp = new Map();
 
+const runGuard = createRunGenerationGuard();
+
 function fetchBuildMetaOnce() {
   if (cachedBuildMeta) return Promise.resolve(cachedBuildMeta);
-  if (typeof fetch !== "function") return Promise.resolve(null);
-  return fetch("/build-meta.json", { cache: "no-store" })
-    .then((r) => (r && r.ok ? r.json() : null))
-    .then((j) => {
-      if (j) cachedBuildMeta = j;
-      return j;
-    })
-    .catch(() => null);
+  // M2: bounded provenance fetch; on timeout or failure, build metadata stays unknown.
+  return fetchJsonWithTimeout("/build-meta.json").then((j) => {
+    if (j) cachedBuildMeta = j;
+    return j;
+  });
 }
 
 function ensureWorkerClient() {
@@ -107,10 +109,10 @@ function renderStage(s) {
   card.appendChild(el("p", { className: "pqc-text" }, s.failureBoundary));
 
   const links = el("p", { className: "pqc-links" });
-  links.appendChild(el("a", { href: s.entryUrl }, "[ instrument " + s.entryNumber + " ]"));
-  links.appendChild(el("a", { href: s.researchUrl }, "[ /research#" + s.experimentId + " ]"));
-  if (s.findingUrl) links.appendChild(el("a", { href: s.findingUrl }, "[ /findings#" + s.findingId + " ]"));
-  links.appendChild(el("a", { href: s.atlasUrl }, "[ DATA-ATLAS-001 ]"));
+  links.appendChild(applyThemeToDynamicLink(el("a", { href: s.entryUrl }, "[ instrument " + s.entryNumber + " ]")));
+  links.appendChild(applyThemeToDynamicLink(el("a", { href: s.researchUrl }, "[ /research#" + s.experimentId + " ]")));
+  if (s.findingUrl) links.appendChild(applyThemeToDynamicLink(el("a", { href: s.findingUrl }, "[ /findings#" + s.findingId + " ]")));
+  links.appendChild(applyThemeToDynamicLink(el("a", { href: s.atlasUrl }, "[ DATA-ATLAS-001 ]")));
   card.appendChild(links);
 
   const box = el("div", {
@@ -183,6 +185,21 @@ function renderFraming() {
   }
 }
 
+function setStageIdle(experimentId, message) {
+  const box = document.querySelector('[data-stage-box="' + experimentId + '"]');
+  if (!box) return;
+  const runBtn = box.querySelector("[data-stage-run]");
+  const statusEl = box.querySelector("[data-stage-status]");
+  if (runBtn) runBtn.disabled = false;
+  if (box.getAttribute("data-verify-state") === "RUNNING") {
+    if (statusEl) {
+      statusEl.className = "";
+      statusEl.textContent = message;
+    }
+    box.setAttribute("data-verify-state", "SUPERSEDED");
+  }
+}
+
 async function runStageReproduction(experimentId) {
   const s = STAGE_BY_EXP.get(experimentId);
   if (!s) return null;
@@ -196,7 +213,13 @@ async function runStageReproduction(experimentId) {
   const liveRecipeEl = box.querySelector("[data-stage-live-recipe]");
   const liveResultEl = box.querySelector("[data-stage-live-result]");
 
-  if (runningExpId && workerClient) workerClient.cancel();
+  // M2: generation token. A newer click on any stage supersedes this run.
+  const token = runGuard.next();
+  const previousExpId = runningExpId;
+  if (workerClient) workerClient.cancel();
+  if (previousExpId && previousExpId !== experimentId) {
+    setStageIdle(previousExpId, "SUPERSEDED by a newer reproduction on another stage. Click Run Stage Reproduction to run again.");
+  }
   runningExpId = experimentId;
   if (runBtn) runBtn.disabled = true;
   if (receiptBtn) receiptBtn.disabled = true;
@@ -210,16 +233,18 @@ async function runStageReproduction(experimentId) {
   const t0 = monoNow();
   try {
     const buildMeta = await fetchBuildMetaOnce();
+    if (!runGuard.isCurrent(token)) return null;
     const recipe = snapshotRecipeForDispatch(createDefaultRecipe(experimentId));
     const client = ensureWorkerClient();
     const report = await client.run(recipe, {
       onProgress: (p) => {
+        if (!runGuard.isCurrent(token)) return;
         if (prog && p && typeof p.fraction === "number") prog.value = p.fraction;
       },
     });
+    if (!runGuard.isCurrent(token)) return null;
     const elapsedMs = Math.max(0, monoNow() - t0);
     const baseline = getArchivedBaseline(experimentId);
-    const cmp = compareWithArchived(report, baseline);
     const receipt = buildVerificationReceipt({
       report,
       findingId: s.findingId,
@@ -228,32 +253,36 @@ async function runStageReproduction(experimentId) {
       buildMeta,
       elapsedMs,
     });
+    const verified = receipt.verificationState === "match";
     receiptsByExp.set(experimentId, receipt);
     const mode = receipt.environment.executionMode;
     resultsByExp.set(experimentId, {
       experimentId,
       status: report.status,
-      exactMatch: cmp.exactMatch,
-      liveRecipeHash: cmp.liveRecipeHash,
-      liveResultHash: cmp.liveResultHash,
+      exactMatch: receipt.exactMatch,
+      verificationState: receipt.verificationState,
+      liveRecipeHash: receipt.recipeHash,
+      liveResultHash: receipt.liveResultHash,
       executionMode: mode,
       completedSamples: receipt.completedSamples,
     });
     if (prog) prog.value = 1;
     if (modeEl) modeEl.textContent = mode;
-    if (liveRecipeEl) liveRecipeEl.textContent = cmp.liveRecipeHash || "-";
-    if (liveResultEl) liveResultEl.textContent = cmp.liveResultHash || "-";
+    if (liveRecipeEl) liveRecipeEl.textContent = receipt.recipeHash || "-";
+    if (liveResultEl) liveResultEl.textContent = receipt.liveResultHash || "-";
     renderMetrics(s, report);
     if (statusEl) {
-      statusEl.className = cmp.exactMatch ? "finding-verify-ok" : "finding-verify-mismatch";
+      statusEl.className = verified ? "finding-verify-ok" : "finding-verify-mismatch";
       statusEl.textContent =
-        cmp.statusLabel + " | report status " + report.status + " | completed " + receipt.completedSamples +
-        " samples in " + receipt.elapsedMs + " ms (measured on this device) | executionMode " + mode;
+        receipt.statusLabel + " | report status " + String(receipt.reportStatus) + " | completed " + receipt.completedSamples +
+        " / " + String(receipt.expectedSamples) + " samples in " + receipt.elapsedMs + " ms (measured on this device) | executionMode " + mode +
+        (receipt.verificationReasons && receipt.verificationReasons.length ? " | " + receipt.verificationReasons.join("; ") : "");
     }
-    box.setAttribute("data-verify-state", cmp.exactMatch ? "VERIFIED" : "MISMATCH");
+    box.setAttribute("data-verify-state", verified ? "VERIFIED" : String(receipt.verificationState).toUpperCase());
     if (receiptBtn) receiptBtn.disabled = false;
     return resultsByExp.get(experimentId);
   } catch (err) {
+    if (!runGuard.isCurrent(token)) return null;
     if (statusEl) {
       statusEl.className = "finding-verify-mismatch";
       statusEl.textContent = "ERROR: " + String(err && err.message ? err.message : err);
@@ -261,8 +290,10 @@ async function runStageReproduction(experimentId) {
     box.setAttribute("data-verify-state", "ERROR");
     return null;
   } finally {
-    runningExpId = null;
-    if (runBtn) runBtn.disabled = false;
+    if (runGuard.isCurrent(token)) {
+      runningExpId = null;
+      if (runBtn) runBtn.disabled = false;
+    }
   }
 }
 

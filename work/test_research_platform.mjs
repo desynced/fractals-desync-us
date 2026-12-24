@@ -266,7 +266,7 @@ await check("all 5 flagship finding briefs match live v1.4.0 solver execution bi
       finding: f,
       experimentMeta: expById.get(f.experimentId),
       archived,
-      executionMode: "node-cli",
+      executionMode: "cli",
     });
     const rv = validateVerificationReceipt(receipt);
     assert.equal(rv.valid, true, f.id + " receipt invalid: " + rv.errors.join("; "));
@@ -361,15 +361,26 @@ await check("DATA-ATLAS-001 v1.0.0 JSON/CSV parity, SHA256SUMS, Zenodo sidecar, 
     assert.equal(cols[3], row.experimentId);
     assert.equal(Number(cols[4]), row.sampleIndex);
     assert.equal(cols[6], row.outcome);
-    assert.equal(cols[10], row.recipeHash);
-    assert.equal(cols[11], row.resultHash);
+    assert.equal(cols[19], row.recipeHash);
+    assert.equal(cols[20], row.resultHash);
+    assert.equal(cols.length, 21, "CSV row must have 21 columns including H3 event-separation columns");
   }
 
   // Verify Zenodo dataset metadata sidecar schema
   const zenodoSidecar = JSON.parse(fs.readFileSync(path.join(pkgDir, "zenodo-dataset-metadata.json"), "utf8"));
-  const zv = validateInvenioRecord(zenodoSidecar);
-  assert.equal(zv.valid, true, "zenodo-dataset-metadata.json invalid: " + zv.errors.join("; "));
-  assert.equal(zenodoSidecar.metadata.resource_type.id, "dataset");
+  assert.equal(zenodoSidecar.sidecarKind, "portable-dataset-metadata-sidecar");
+  assert.equal(zenodoSidecar.staging.stagedForFutureDeposit, true);
+  assert.equal(zenodoSidecar.staging.published, false);
+  assert.equal(zenodoSidecar.portableMetadata.metadata.resource_type.id, "dataset");
+  for (const target of ["zenodo", "invenioRdm"]) {
+    const payload = zenodoSidecar.depositPayloads[target];
+    assert.ok(payload && payload.metadata, "missing deposit payload " + target);
+    assert.equal(payload.custom_fields, undefined, target + " deposit payload must omit unregistered custom_fields");
+    assert.equal(payload.stagedForFutureDeposit, undefined, target + " deposit payload must omit local staging flags");
+    assert.equal(payload.staging, undefined, target + " deposit payload must omit local staging flags");
+    assert.ok(!JSON.stringify(payload).includes("stagedForFutureDeposit"), target + " deposit payload leaks staging flag");
+    assert.equal(payload.metadata.resource_type.id, "dataset");
+  }
 
   // Verify registry & relationship-graph wiring for DATA-ATLAS-001
   const idx = JSON.parse(fs.readFileSync(path.join(ROOT, "site", "research-data", "research-index.json"), "utf8"));

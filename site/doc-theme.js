@@ -60,19 +60,60 @@ function writeThemeQuery(theme) {
   } catch (_) {}
 }
 
+/* Low 1: shared ?theme= link builder. Preserves every existing query parameter
+ * and the URL fragment, and only rewrites same-origin links to themed doc pages.
+ * Returns the original href unchanged when the link is not a themed doc link.
+ */
+export function buildThemedHref(href, theme, baseOrigin) {
+  const raw = String(href || "");
+  if (!raw || raw.charAt(0) === "#" || /^[a-z][a-z0-9+.-]*:/i.test(raw) && !/^https?:/i.test(raw)) return raw;
+  try {
+    const origin = baseOrigin || (typeof location !== "undefined" ? location.origin : "https://fractals.desync.us");
+    const url = new URL(raw, origin);
+    if (url.origin !== origin) return raw;
+    const path = url.pathname.replace(/\/+$/, "") || "/";
+    if (!DOC_PATHS[path] && !DOC_PATHS[path + ".html"]) return raw;
+    url.searchParams.set("theme", normalizeTheme(theme));
+    // Keep relative hrefs relative; preserve path, query, and fragment.
+    const isAbsolute = raw.charAt(0) === "/" || /^https?:/i.test(raw);
+    const prefix = isAbsolute ? url.pathname : raw.split(/[?#]/)[0];
+    return prefix + url.search + url.hash;
+  } catch (_) {
+    return raw;
+  }
+}
+
+export function isThemeExplicitInUrl() {
+  try {
+    return new URLSearchParams(location.search).has("theme");
+  } catch (_) {
+    return false;
+  }
+}
+
+/* Applies the active theme to a dynamically created link only when the theme is
+ * explicit (?theme=... in the URL or chosen with the toggle), matching the
+ * static-link behavior of preserveThemeOnLinks.
+ */
+export function applyThemeToDynamicLink(a) {
+  if (!a || !themeLinkRewriteActive) return a;
+  const href = a.getAttribute("href") || "";
+  const next = buildThemedHref(href, currentTheme);
+  if (next !== href) a.setAttribute("href", next);
+  return a;
+}
+
+let themeLinkRewriteActive = false;
+
 function preserveThemeOnLinks(theme) {
+  themeLinkRewriteActive = true;
   const links = document.querySelectorAll("a[href]");
   for (let i = 0; i < links.length; i++) {
     const a = links[i];
     const href = a.getAttribute("href") || "";
-    if (!href || href.charAt(0) === "#" || href.indexOf("://") >= 0) continue;
-    try {
-      const url = new URL(href, location.origin);
-      const path = url.pathname.replace(/\/+$/, "") || "/";
-      if (!DOC_PATHS[path] && !DOC_PATHS[path + ".html"]) continue;
-      url.searchParams.set("theme", theme);
-      a.setAttribute("href", url.pathname + url.search + url.hash);
-    } catch (_) {}
+    if (!href) continue;
+    const next = buildThemedHref(href, theme);
+    if (next !== href) a.setAttribute("href", next);
   }
 }
 

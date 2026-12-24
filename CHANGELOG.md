@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.4.0] - 2026-12-23
+
+- Concept DOI: `10.5281/zenodo.25496500`
+- Version DOI: pending Zenodo archival (will be recorded in `work/release-dois.json` once minted)
+
+Reproducible Experiment Engine (14/14) release on top of v1.3.1.
+
+- 14-entry Reproducible Experiment Engine (`EXP-01-001`..`EXP-14-001` plus `EXP-00-SMOKE`): unified recipe schema, deterministic PRNG, Web Worker and headless CLI execution, structured validation, and JSON / CSV / LaTeX exports across `/research` and all 14 viewer drawers.
+- Bit-exact cross-runtime parity: zero transcendental `Math.*` calls in experiment math kernels, verified 15/15 `recipeHash` and `resultHash` parity across Node CLI, Chromium, and WebKit.
+- Independent verification: 14/14 independent Python provenance and algorithm cross-checks alongside Lean 4 formal proofs and SageMath CI verification, with 15/15 frozen reference hashes documented in `docs/EXPERIMENT-METHODS.md` (`dcfdbeb`).
+- Audit and provenance hardening (Gate A + Gate B): concrete executor dispatch with explicit unavailable-backend rejection, canonical sorted-key interchange, strict positional `sampleIndex` validation, separated unresolved-reference denominators in `EXP-03` and `EXP-04`, anchored sample variance in `site/fractals/experiments/stats.js`, CLI entry/recipe conflict checks, measured TeX plots and manifest-preserving CSV exports, and 14/14 registry-driven portal metadata.
+- Offline classroom bundle: `work/build_offline_bundle.py` packages a stdlib `serve.py` clean-route server (`/research`, `/labs`, `/teach`, `/verify`, and all 14 viewers) with verified `site/sw.js` precache coverage.
+- Entry 02 (`Henon-Atanh Bifolium Totem`) shader symmetry tightening: removed artificial quadrant mirroring so the default view renders the unmirrored full complex plane.
+- Asset query strings bumped to `?v=54`. Service worker cache key `desync-v56`.
+
 ## [1.3.1] - 2026-12-22
 
 - Concept DOI: `10.5281/zenodo.25496500`

@@ -5,12 +5,12 @@
  * Zero storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { fractals } from "./registry.js?v=53";
-import { getActiveHashState } from "./hash-state.js?v=53";
-import { snapshotsFor } from "./snapshots.js?v=53";
-import { assessParameterReliability, unitForParam } from "./numerical.js?v=53";
-import { buildRecipeObject, parseRecipeJson, applyRecipeToState } from "./recipe.js?v=53";
-import { mountCompareMode } from "./compare-mode.js?v=53";
+import { fractals } from "./registry.js?v=54";
+import { getActiveHashState } from "./hash-state.js?v=54";
+import { snapshotsFor } from "./snapshots.js?v=54";
+import { assessParameterReliability, unitForParam } from "./numerical.js?v=54";
+import { buildRecipeObject, parseRecipeJson, applyRecipeToState } from "./recipe.js?v=54";
+import { mountCompareMode } from "./compare-mode.js?v=54";
 import { mountExperimentDrawer } from "./experiments/drawer.js";
 
 function prefersReducedMotion() {
@@ -54,20 +54,20 @@ function fetchBuildMetaOnce() {
   if (cachedBuildMeta) return Promise.resolve(cachedBuildMeta);
   if (buildMetaPromise) return buildMetaPromise;
   if (typeof fetch !== "function") {
-    cachedBuildMeta = { assetVersion: "v53", commit: null };
+    cachedBuildMeta = { assetVersion: "v54", commit: null };
     return Promise.resolve(cachedBuildMeta);
   }
   buildMetaPromise = fetch("/build-meta.json", { cache: "no-store" })
     .then((r) => (r && r.ok ? r.json() : null))
     .then((j) => {
       cachedBuildMeta = {
-        assetVersion: (j && j.assetVersion) || "v53",
+        assetVersion: (j && j.assetVersion) || "v54",
         commit: (j && j.commit && j.commit !== "stamped-at-deploy") ? String(j.commit) : null,
       };
       return cachedBuildMeta;
     })
     .catch(() => {
-      cachedBuildMeta = { assetVersion: "v53", commit: null };
+      cachedBuildMeta = { assetVersion: "v54", commit: null };
       return cachedBuildMeta;
     });
   return buildMetaPromise;
@@ -702,12 +702,12 @@ export function mountViewerTools(host, opts) {
     const hs = getActiveHashState();
     if (hs && hs.flush) hs.flush();
     const state = readMath();
-    const meta = metaOverride || cachedBuildMeta || { assetVersion: "v53", commit: null };
+    const meta = metaOverride || cachedBuildMeta || { assetVersion: "v54", commit: null };
     return buildRecipeObject({
       slug: slug,
       state: state,
       params: state,
-      assetVersion: meta.assetVersion || "v53",
+      assetVersion: meta.assetVersion || "v54",
       commit: meta.commit || null,
       hash: location.hash === "#" ? "" : (location.hash || ""),
     });

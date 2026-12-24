@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify offline-bundle.zip serve.py clean routes (20/20 sitemap), viewer links, and SW precache.
+"""Verify offline-bundle.zip serve.py clean routes (23/23 sitemap), viewer links, and SW precache.
 
 Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
 """
@@ -62,7 +62,7 @@ def main() -> int:
     for loc in tree.findall(".//sm:loc", ns):
         parsed = urllib.parse.urlsplit((loc.text or "").strip())
         sitemap_routes.append(parsed.path or "/")
-    assert len(sitemap_routes) == 22, "expected 22 sitemap routes, got %d" % len(sitemap_routes)
+    assert len(sitemap_routes) == 23, "expected 23 sitemap routes, got %d" % len(sitemap_routes)
 
     with open(os.path.join(SITE, "sw.js"), "r", encoding="utf-8") as fh:
         sw_precache = build_offline_bundle.extract_sw_precache(fh.read())
@@ -72,7 +72,8 @@ def main() -> int:
         if rel == "":
             rel = "index.html"
         disk_path = os.path.join(SITE, rel)
-        assert os.path.isfile(disk_path), "SW precache entry does not exist in site/: %s" % item
+        # Directory routes (e.g. /learn/investigate/entry-04) resolve to <dir>/index.html.
+        assert os.path.isfile(disk_path) or os.path.isfile(os.path.join(disk_path, "index.html")), (            "SW precache entry does not exist in site/: %s" % item)
 
     with tempfile.TemporaryDirectory(prefix="fractals-offline-test-") as tmp:
         zip_path = os.path.join(tmp, "offline-bundle.zip")
@@ -113,6 +114,8 @@ def main() -> int:
                 "/research",
                 "/findings",
                 "/learn/pqc",
+                "/learn/investigate/entry-04",
+                "/learn/investigate/entry-04/index.html",
                 "/teach",
                 "/labs",
                 "/verify",
@@ -131,6 +134,20 @@ def main() -> int:
             for item in sw_precache:
                 status, _, body = fetch(base_url + item)
                 assert status == 200 and len(body) > 0, "SW precache URL %s returned %d" % (item, status)
+
+            # 3b. Directory route must be served with 200 OK and no redirect.
+            class _NoRedirect(urllib.request.HTTPRedirectHandler):
+                def redirect_request(self, *a, **k):
+                    return None
+            opener = urllib.request.build_opener(_NoRedirect)
+            try:
+                with opener.open(base_url + "/learn/investigate/entry-04", timeout=5) as resp:
+                    gd_status = resp.status
+                    gd_body = resp.read().decode("utf-8", errors="replace")
+            except urllib.error.HTTPError as exc:
+                gd_status, gd_body = exc.code, ""
+            assert gd_status == 200, "GET /learn/investigate/entry-04 returned %d (expected 200 without redirect)" % gd_status
+            assert "Entry 04 Guided Discovery" in gd_body, "GET /learn/investigate/entry-04 did not serve the pilot page"
 
             # 4. Verify non-existent route still returns 404
             status404, _, _ = fetch(base_url + "/definitely-does-not-exist-route")

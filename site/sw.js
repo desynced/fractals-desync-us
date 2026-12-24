@@ -71,6 +71,16 @@ const PRECACHE = [
   "/learn/pqc.js?v=55",
   "/learn/pqc-curriculum.js",
   "/learn/pqc.css?v=55",
+  // v1.5.x Entry 04 Guided Discovery pilot (INV-04-002): directory route plus
+  // its index.html, page modules, and the reusable lesson layer.
+  "/learn/investigate/entry-04",
+  "/learn/investigate/entry-04/index.html",
+  "/learn/investigate/entry-04/entry-04.js?v=55",
+  "/learn/investigate/entry-04/entry-04.css?v=55",
+  "/fractals/lessons/lesson-engine.js",
+  "/fractals/lessons/lessons-data.js",
+  "/fractals/lessons/entry04-calc.js",
+  "/fractals/research/investigations-data.js",
   "/fractals/experiments/registry.js",
   "/fractals/experiments/schema.js",
   "/fractals/experiments/prng.js",
@@ -225,12 +235,14 @@ function isLocalAsset(url) {
   return url.origin === self.location.origin;
 }
 
-function cleanHtmlFallbackPath(url) {
+function cleanHtmlFallbackPaths(url) {
   const path = url.pathname.replace(/\/+$/, "");
-  if (!path) return "/index.html";
+  if (!path) return ["/index.html"];
   const leaf = path.slice(path.lastIndexOf("/") + 1);
-  if (leaf.indexOf(".") >= 0) return null;
-  return path + ".html";
+  if (leaf.indexOf(".") >= 0) return [];
+  // Clean routes map to <route>.html; directory routes such as
+  // /learn/investigate/entry-04 map to <route>/index.html.
+  return [path + ".html", path + "/index.html"];
 }
 
 const BUILD_META_PATH = "/build-meta.json";
@@ -281,8 +293,11 @@ self.addEventListener("fetch", (event) => {
       const lookup = directHit
         ? Promise.resolve(directHit)
         : (() => {
-            const alt = cleanHtmlFallbackPath(url);
-            return alt ? cache.match(alt) : Promise.resolve(undefined);
+            const alts = cleanHtmlFallbackPaths(url);
+            return alts.reduce(
+              (chain, alt) => chain.then((hit) => hit || cache.match(alt)),
+              Promise.resolve(undefined)
+            );
           })();
       return lookup.then((hit) => {
         const fetched = fetch(req).then((res) => {

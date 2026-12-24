@@ -563,3 +563,46 @@ export const FINDINGS = Object.freeze([
     relatedEdges: [],
   },
 ]);
+
+export const ATLAS_DATASET_PACKAGE = Object.freeze({
+  id: "DATA-ATLAS-001",
+  artifactClass: "dataset",
+  datasetKind: "atlas-package",
+  version: "1.0.0",
+  title: "Mathematical Failure Atlas 14-Entry Dataset Package (v1.0.0)",
+  summary:
+    "Deterministic 14-entry failure-coordinate dataset generated from the frozen v1.4.0 reference experiments (EXP-01-001 through EXP-14-001), publishing 164 positive failure detections, 214 negative non-failure verifications, and 6 unresolved dual-resolution boundaries (384 total coordinate rows) with SHA-256 checksums and a staged Zenodo/InvenioRDM metadata sidecar.",
+  url: "/findings#DATA-ATLAS-001",
+  basePath: "/research-data/data-atlas-001",
+  entryCount: 14,
+  totalRows: 384,
+  outcomeCounts: Object.freeze({
+    positive: 164,
+    negative: 214,
+    unresolved: 6,
+  }),
+  experimentIds: Object.freeze([
+    "EXP-01-001",
+    "EXP-02-001",
+    "EXP-03-001",
+    "EXP-04-001",
+    "EXP-05-001",
+    "EXP-06-001",
+    "EXP-07-001",
+    "EXP-08-001",
+    "EXP-09-001",
+    "EXP-10-001",
+    "EXP-11-001",
+    "EXP-12-001",
+    "EXP-13-001",
+    "EXP-14-001",
+  ]),
+  packageFiles: Object.freeze([
+    { name: "atlas-v1.0.0.json", href: "/research-data/data-atlas-001/atlas-v1.0.0.json", sha256: "99d9a910a01055700448389f78659ffd5ce95b5d2e61661e4beadf799752d4d1" },
+    { name: "atlas-v1.0.0.csv", href: "/research-data/data-atlas-001/atlas-v1.0.0.csv", sha256: "9b3582d13dd135b9e196970708d69d918fa6e4b4ee2ee93de1aa220516baf884" },
+    { name: "SHA256SUMS.txt", href: "/research-data/data-atlas-001/SHA256SUMS.txt", sha256: "c4bf97e83cd0094f3c26e3fc6218246345996e48b2ed8c0bf8c246287029ce87" },
+    { name: "zenodo-dataset-metadata.json", href: "/research-data/data-atlas-001/zenodo-dataset-metadata.json", sha256: "72ad4907181b6b2785763e44fd9d7a247ee95c778a433d6ebb49c38e33a05b51" },
+  ]),
+  manifestSha256: "c4bf97e83cd0094f3c26e3fc6218246345996e48b2ed8c0bf8c246287029ce87",
+  stagedForFutureZenodoDoi: true,
+});

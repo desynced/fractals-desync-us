@@ -53,7 +53,7 @@
   ],
   "counts": {
     "assumptions": 5,
-    "datasets": 14,
+    "datasets": 15,
     "experiments": 14,
     "findings": 5,
     "instruments": 14,
@@ -242,6 +242,63 @@
       "sampleCount": 24,
       "title": "EXP-14-001 Multivariate Quadratic Trapdoor Frozen Baseline Fixture (v1.4.0)",
       "version": "1.4.0"
+    },
+    {
+      "artifactClass": "dataset",
+      "basePath": "/research-data/data-atlas-001",
+      "datasetKind": "atlas-package",
+      "entryCount": 14,
+      "experimentIds": [
+        "EXP-01-001",
+        "EXP-02-001",
+        "EXP-03-001",
+        "EXP-04-001",
+        "EXP-05-001",
+        "EXP-06-001",
+        "EXP-07-001",
+        "EXP-08-001",
+        "EXP-09-001",
+        "EXP-10-001",
+        "EXP-11-001",
+        "EXP-12-001",
+        "EXP-13-001",
+        "EXP-14-001"
+      ],
+      "id": "DATA-ATLAS-001",
+      "manifestSha256": "c4bf97e83cd0094f3c26e3fc6218246345996e48b2ed8c0bf8c246287029ce87",
+      "outcomeCounts": {
+        "negative": 214,
+        "positive": 164,
+        "unresolved": 6
+      },
+      "packageFiles": [
+        {
+          "href": "/research-data/data-atlas-001/atlas-v1.0.0.json",
+          "name": "atlas-v1.0.0.json",
+          "sha256": "99d9a910a01055700448389f78659ffd5ce95b5d2e61661e4beadf799752d4d1"
+        },
+        {
+          "href": "/research-data/data-atlas-001/atlas-v1.0.0.csv",
+          "name": "atlas-v1.0.0.csv",
+          "sha256": "9b3582d13dd135b9e196970708d69d918fa6e4b4ee2ee93de1aa220516baf884"
+        },
+        {
+          "href": "/research-data/data-atlas-001/SHA256SUMS.txt",
+          "name": "SHA256SUMS.txt",
+          "sha256": "c4bf97e83cd0094f3c26e3fc6218246345996e48b2ed8c0bf8c246287029ce87"
+        },
+        {
+          "href": "/research-data/data-atlas-001/zenodo-dataset-metadata.json",
+          "name": "zenodo-dataset-metadata.json",
+          "sha256": "72ad4907181b6b2785763e44fd9d7a247ee95c778a433d6ebb49c38e33a05b51"
+        }
+      ],
+      "stagedForFutureZenodoDoi": true,
+      "summary": "Deterministic 14-entry failure-coordinate dataset generated from the frozen v1.4.0 reference experiments (EXP-01-001 through EXP-14-001), publishing 164 positive failure detections, 214 negative non-failure verifications, and 6 unresolved dual-resolution boundaries (384 total coordinate rows) with SHA-256 checksums and a staged Zenodo/InvenioRDM metadata sidecar.",
+      "title": "Mathematical Failure Atlas 14-Entry Dataset Package (v1.0.0)",
+      "totalRows": 384,
+      "url": "/findings#DATA-ATLAS-001",
+      "version": "1.0.0"
     }
   ],
   "experiments": [
@@ -624,6 +681,7 @@
       "assumptionIds": [
         "ASM-07-001"
       ],
+      "claim": "Across 48 paired 2D LWE decoding instances (12 stratified skew x sigma cells), unimodular basis skew causes 15/48 (31.25%) CVP failures for both coordinate rounding and unreduced Babai nearest-plane, whereas Gauss-reduced Babai achieves 0/48 CVP failures and 0/48 disagreement with exact CVP. The remaining 8/48 (16.67%) planted-vector failures occur where Gaussian noise exits the Voronoi cell (40/48 planted vectors are CVP-optimal; 48/48 CVP solutions are unique).",
       "datasetId": "DATA-07-001",
       "entryNumber": "07",
       "evidenceTier": "verified-baseline",
@@ -655,6 +713,7 @@
       "assumptionIds": [
         "ASM-04-001"
       ],
+      "claim": "Across 24 rays (6 stratified cPreset x sliceZ cells) on the 4D quaternion Julia slice, 3/24 dual-resolution reference rays are UNRESOLVED and excluded from eligible denominators (21 resolved hits). Full 4x4 Frechet Jacobian marching avoids step-budget exhaustion (0 method failures on 21 eligible rays vs 1 budget-exhausted method failure each for scalar f64 and f32 on 20 eligible rays), yet still disagrees with the resolved reference on 5/21 eligible rays vs 4/20 for scalar and f32, leaving overall ray-marching superiority unresolved across grazing slices.",
       "datasetId": "DATA-04-001",
       "entryNumber": "04",
       "evidenceTier": "unresolved-boundary",
@@ -686,6 +745,7 @@
       "assumptionIds": [
         "ASM-12-001"
       ],
+      "claim": "Across 24 prime-field FRI folding instances (6 stratified domainSize x rateDenom x corruptionCount x queryCount cells), 16 instances violate the exact Reed-Solomon degree bound. A single FRI verifier query rejects only 6/16 degree-violating corruptions (10 false accepts), and even the multi-query fixture rejects 13/16 (3 false accepts), demonstrating concretely why low query counts fail proximity-gap soundness while honest codewords remain 100% accepted (0/24 f64 bound disagreements).",
       "datasetId": "DATA-12-001",
       "entryNumber": "12",
       "evidenceTier": "verified-baseline",
@@ -717,6 +777,7 @@
       "assumptionIds": [
         "ASM-08-001"
       ],
+      "claim": "Across 24 Mackey-Glass delay-differential trajectories (6 stratified tau x dt cells), both RK4 and explicit Euler agree with the fine-step reference on qualitative Hopf oscillation classification (24/24 match, 0 disagreements), but quantitative amplitude error diverges sharply: RK4 achieves mean relative amplitude error 0.009733 (max 0.051385), whereas explicit Euler suffers mean relative amplitude error 0.479675 (max 1.986960) -- roughly 49x larger mean amplitude distortion.",
       "datasetId": "DATA-08-001",
       "entryNumber": "08",
       "evidenceTier": "verified-baseline",
@@ -748,6 +809,7 @@
       "assumptionIds": [
         "ASM-13-001"
       ],
+      "claim": "Across 36 superspecial genus-2 Richelot (2,2)-isogeny walk trials (9 stratified prime x walkSteps cells over p in {11, 19, 23}), exact F_p^2 arithmetic verifies 595 smooth genus-2 branches and 122 split (E x E) Humbert branches with 100% invariant pass (all 15 symplectic partitions, linear-dependence oracle, and dual round-trips verified; 0/36 f64 probability disagreements). Non-backtracking walks hit the Humbert split locus in 15/36 trials compared to 11/36 for uniform walks and 9/36 at step 1.",
       "datasetId": "DATA-13-001",
       "entryNumber": "13",
       "evidenceTier": "bounded-regime",
@@ -980,7 +1042,7 @@
     "siteUrl": "https://fractals.desync.us",
     "title": "fractals.desync.us"
   },
-  "projectionHash": "3a0e820b45a5623144f3079ba79b66c7c7a07f3701ff0a34b54ee47191ba44f1",
+  "projectionHash": "240adb0cc700576878c423938322aacb9e3630eef9d58724f25da3c435e9cf73",
   "scenes": [
     {
       "artifactClass": "scene",

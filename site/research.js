@@ -13,7 +13,7 @@ import { createExperimentWorkerClient, buildSyntheticIncompleteReport, snapshotR
 import { exportReportJson, exportReportCsv, exportReportLatex } from "./fractals/experiments/export.js";
 import { formatExperimentResultSummary, formatVerificationClaims } from "./fractals/experiments/format.js";
 import { getArchivedBaseline, compareWithArchived, buildVerificationReceipt, serializeVerificationReceipt } from "./fractals/research/reproduce.js";
-import { mountAtlasGraph } from "./fractals/research/atlas-graph.js";
+import { mountAtlasGraph, renderAtlasDatasetCard } from "./fractals/research/atlas-graph.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -667,6 +667,8 @@ function mountPortal() {
 renderResearchGrid();
 mountPortal();
 stampBuild();
+const researchDatasetMount = $("atlasDatasetMount");
+if (researchDatasetMount) renderAtlasDatasetCard(researchDatasetMount);
 const researchAtlasMount = $("atlasGraphMount");
 if (researchAtlasMount) {
   mountAtlasGraph(researchAtlasMount, { initialStyle: "layered", initialNodeId: "STUDY-001" }).catch(() => {

@@ -12,7 +12,7 @@ import { createExperimentWorkerClient, snapshotRecipeForDispatch } from "./fract
 import { formatVerificationClaims } from "./fractals/experiments/format.js";
 import { FINDINGS, ASSUMPTIONS } from "./fractals/research/catalog-data.js";
 import { toInvenioRecord } from "./fractals/research/invenio-adapter.js";
-import { mountAtlasGraph } from "./fractals/research/atlas-graph.js";
+import { mountAtlasGraph, renderAtlasDatasetCard } from "./fractals/research/atlas-graph.js";
 import {
   getArchivedBaseline,
   compareWithArchived,
@@ -362,6 +362,9 @@ function mountFindingsPage() {
       try { workerClient.dispose(); } catch (_) { /* ignore */ }
     }
   });
+
+  const datasetMount = $("atlasDatasetMount");
+  if (datasetMount) renderAtlasDatasetCard(datasetMount);
 
   const atlasMount = $("atlasGraphMount");
   if (atlasMount) {

@@ -1,0 +1,121 @@
+{
+  "custom_fields": {
+    "fractals:artifact_class": "dataset",
+    "fractals:artifact_id": "DATA-ATLAS-001",
+    "fractals:entry_count": 14,
+    "fractals:outcome_counts": {
+      "negative": 214,
+      "positive": 164,
+      "unresolved": 6
+    },
+    "fractals:package_checksums": {
+      "atlas-v1.0.0.csv": "9b3582d13dd135b9e196970708d69d918fa6e4b4ee2ee93de1aa220516baf884",
+      "atlas-v1.0.0.json": "99d9a910a01055700448389f78659ffd5ce95b5d2e61661e4beadf799752d4d1"
+    },
+    "fractals:provenance": {
+      "baselineCommit": "03da0a9",
+      "baselineVersion": "1.4.0",
+      "freezeCommit": "dcfdbeb",
+      "zenodoConceptDoi": "10.5281/zenodo.25496500",
+      "zenodoVersionDoi": "10.5281/zenodo.25588503"
+    },
+    "fractals:schema_version": "1.5.0",
+    "fractals:total_rows": 384
+  },
+  "metadata": {
+    "creators": [
+      {
+        "person_or_org": {
+          "family_name": "Ball",
+          "given_name": "Joseph Daniel",
+          "identifiers": [
+            {
+              "identifier": "0009-0007-3980-6895",
+              "scheme": "orcid"
+            }
+          ],
+          "name": "Ball, Joseph Daniel",
+          "type": "personal"
+        }
+      }
+    ],
+    "description": "Deterministic 14-entry failure-coordinate dataset generated directly from the frozen v1.4.0 fractals.desync.us reference experiments (EXP-01-001 through EXP-14-001), publishing positive failure detections, negative non-failure verifications, and unresolved dual-resolution boundaries on equal footing.",
+    "identifiers": [
+      {
+        "identifier": "DATA-ATLAS-001",
+        "scheme": "other"
+      }
+    ],
+    "languages": [
+      {
+        "id": "eng"
+      }
+    ],
+    "publication_date": "2026-12-23",
+    "related_identifiers": [
+      {
+        "identifier": "10.5281/zenodo.25496500",
+        "relation_type": {
+          "id": "issupplementto"
+        },
+        "resource_type": {
+          "id": "software"
+        },
+        "scheme": "doi"
+      },
+      {
+        "identifier": "10.5281/zenodo.25588503",
+        "relation_type": {
+          "id": "isderivedfrom"
+        },
+        "resource_type": {
+          "id": "software"
+        },
+        "scheme": "doi"
+      },
+      {
+        "identifier": "https://fractals.desync.us/findings#DATA-ATLAS-001",
+        "relation_type": {
+          "id": "isidenticalto"
+        },
+        "scheme": "url"
+      }
+    ],
+    "resource_type": {
+      "id": "dataset",
+      "title": {
+        "en": "Dataset"
+      }
+    },
+    "rights": [
+      {
+        "id": "cc-by-4.0",
+        "link": "https://creativecommons.org/licenses/by/4.0/",
+        "title": {
+          "en": "Creative Commons Attribution 4.0 International"
+        }
+      }
+    ],
+    "subjects": [
+      {
+        "subject": "computational-mathematics"
+      },
+      {
+        "subject": "reproducible-research"
+      },
+      {
+        "subject": "failure-atlas"
+      },
+      {
+        "subject": "post-quantum-cryptography"
+      },
+      {
+        "subject": "numerical-analysis"
+      }
+    ],
+    "title": "DATA-ATLAS-001 v1.0.0: Mathematical Failure Atlas 14-Entry Dataset Package",
+    "version": "1.0.0"
+  },
+  "schema": "https://zenodo.org/schemas/records/record-v1.0.0.json",
+  "stagedForFutureDeposit": true
+}

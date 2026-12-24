@@ -154,7 +154,7 @@ await check("build_research_registries --check determinism and referential integ
 
   assert.equal(researchIndex.counts.instruments, 14);
   assert.equal(researchIndex.counts.experiments, 14);
-  assert.equal(researchIndex.counts.datasets, 14);
+  assert.equal(researchIndex.counts.datasets, 15);
   assert.equal(researchIndex.counts.studies, 1);
   assert.equal(researchIndex.counts.findings, 5);
   assert.equal(findingRegistry.outcomeCounts.total, 5);
@@ -310,4 +310,101 @@ await check("atlas-graph.js computes finite 3-style layouts for all relationship
   }
 });
 
-console.log("PASS test_research_platform: " + passed + " checks passed (including 5/5 live flagship finding verifications)");
+
+// 9. DATA-ATLAS-001 v1.0.0 14-entry Mathematical Failure Atlas dataset package checks
+await check("DATA-ATLAS-001 v1.0.0 JSON/CSV parity, SHA256SUMS, Zenodo sidecar, and registry wiring", async () => {
+  const pkgDir = path.join(ROOT, "site", "research-data", "data-atlas-001");
+  const expectedFiles = [
+    "atlas-v1.0.0.json",
+    "atlas-v1.0.0.csv",
+    "SHA256SUMS.txt",
+    "zenodo-dataset-metadata.json",
+  ];
+  for (const name of expectedFiles) {
+    assert.ok(fs.existsSync(path.join(pkgDir, name)), "missing package file: " + name);
+  }
+
+  // Verify SHA256SUMS.txt matches every file byte-for-byte
+  const sumsText = fs.readFileSync(path.join(pkgDir, "SHA256SUMS.txt"), "utf8");
+  const sumLines = sumsText.trim().split("\n");
+  assert.equal(sumLines.length, 3, "SHA256SUMS.txt should list 3 artifact files");
+  const { sha256Hex } = await import("../site/fractals/experiments/provenance.js");
+  for (const line of sumLines) {
+    const m = /^([0-9a-f]{64})  (.+)$/.exec(line);
+    assert.ok(m, "malformed SHA256SUMS line: " + line);
+    const body = fs.readFileSync(path.join(pkgDir, m[2]), "utf8");
+    assert.equal(sha256Hex(body), m[1], "SHA-256 mismatch for " + m[2]);
+  }
+
+  // Verify JSON schema, 14 entries, positive/negative/unresolved outcomes, and CSV row parity
+  const atlasJson = JSON.parse(fs.readFileSync(path.join(pkgDir, "atlas-v1.0.0.json"), "utf8"));
+  assert.equal(atlasJson.datasetId, "DATA-ATLAS-001");
+  assert.equal(atlasJson.version, "1.0.0");
+  assert.equal(atlasJson.entryCount, 14);
+  assert.equal(atlasJson.entries.length, 14);
+  assert.equal(atlasJson.rows.length, atlasJson.totalRows);
+  assert.ok(atlasJson.outcomeCounts.positive > 0, "expected >0 positive rows");
+  assert.ok(atlasJson.outcomeCounts.negative > 0, "expected >0 negative rows");
+  assert.ok(atlasJson.outcomeCounts.unresolved > 0, "expected >0 unresolved rows");
+  assert.equal(
+    atlasJson.outcomeCounts.positive + atlasJson.outcomeCounts.negative + atlasJson.outcomeCounts.unresolved,
+    atlasJson.totalRows
+  );
+
+  const csvLines = fs.readFileSync(path.join(pkgDir, "atlas-v1.0.0.csv"), "utf8").trim().split("\n");
+  assert.equal(csvLines.length, atlasJson.rows.length + 1, "CSV row count must equal JSON row count + header");
+  for (let i = 0; i < atlasJson.rows.length; i++) {
+    const row = atlasJson.rows[i];
+    const cols = csvLines[i + 1].split(",");
+    assert.equal(cols[0], "DATA-ATLAS-001");
+    assert.equal(cols[2], row.entryNumber);
+    assert.equal(cols[3], row.experimentId);
+    assert.equal(Number(cols[4]), row.sampleIndex);
+    assert.equal(cols[6], row.outcome);
+    assert.equal(cols[10], row.recipeHash);
+    assert.equal(cols[11], row.resultHash);
+  }
+
+  // Verify Zenodo dataset metadata sidecar schema
+  const zenodoSidecar = JSON.parse(fs.readFileSync(path.join(pkgDir, "zenodo-dataset-metadata.json"), "utf8"));
+  const zv = validateInvenioRecord(zenodoSidecar);
+  assert.equal(zv.valid, true, "zenodo-dataset-metadata.json invalid: " + zv.errors.join("; "));
+  assert.equal(zenodoSidecar.metadata.resource_type.id, "dataset");
+
+  // Verify registry & relationship-graph wiring for DATA-ATLAS-001
+  const idx = JSON.parse(fs.readFileSync(path.join(ROOT, "site", "research-data", "research-index.json"), "utf8"));
+  const rg = JSON.parse(fs.readFileSync(path.join(ROOT, "site", "research-data", "relationship-graph.json"), "utf8"));
+  assert.ok(idx.datasets.some((d) => d.id === "DATA-ATLAS-001"), "DATA-ATLAS-001 missing from research-index.json");
+  assert.ok(rg.nodes.some((n) => n.id === "DATA-ATLAS-001"), "DATA-ATLAS-001 missing from relationship-graph.json");
+  const atlasEdges = rg.edges.filter((e) => e.source === "DATA-ATLAS-001");
+  assert.equal(atlasEdges.filter((e) => e.relation === "isSupplementTo" && e.target === "STUDY-001").length, 1);
+  assert.equal(atlasEdges.filter((e) => e.relation === "isDerivedFrom").length, 14);
+  assert.equal(atlasEdges.filter((e) => e.relation === "isReferencedBy").length, 5);
+});
+
+// 10. Verification receipt executionMode normalization & Invenio description richness
+await check("Verification receipt normalizes inline->main-thread and Invenio description includes finding claim", () => {
+  const f = FINDINGS[0];
+  const archived = getArchivedBaseline(f.experimentId);
+  const fakeReport = {
+    experimentId: f.experimentId,
+    recipeHash: archived.recipeHash,
+    resultHash: archived.resultHash,
+    completedSamples: 48,
+    elapsedMs: 12.3,
+    manifest: { executionMode: "inline" },
+  };
+  const rMain = buildVerificationReceipt({ report: fakeReport, finding: f, archived });
+  assert.equal(rMain.environment.executionMode, "main-thread");
+  const rWorker = buildVerificationReceipt({
+    report: Object.assign({}, fakeReport, { manifest: { executionMode: "worker" } }),
+    finding: f,
+    archived,
+  });
+  assert.equal(rWorker.environment.executionMode, "worker");
+
+  const inv = toInvenioRecord(f);
+  assert.ok(inv.metadata.description.includes(f.claim.slice(0, 40)), "Invenio metadata.description should include finding claim");
+});
+
+console.log("PASS test_research_platform: " + passed + " checks passed (including 5/5 live flagship finding verifications and DATA-ATLAS-001 v1.0.0)");

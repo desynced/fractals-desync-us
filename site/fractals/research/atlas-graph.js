@@ -9,6 +9,8 @@
  */
 
 import { toInvenioRecord } from "./invenio-adapter.js";
+import { PLATFORM_METADATA } from "./artifact-schema.js";
+import { ATLAS_DATASET_PACKAGE } from "./catalog-data.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -687,4 +689,37 @@ export async function mountAtlasGraph(container, options = {}) {
       return { style: currentStyle, selectedNodeId, selectedEdgeIdx };
     },
   };
+}
+
+export function renderAtlasDatasetCard(mountEl) {
+  if (!mountEl) return;
+  const pkg = ATLAS_DATASET_PACKAGE;
+  mountEl.replaceChildren();
+  const wrap = el("div", { className: "atlas-dataset-inner", "data-dataset-id": pkg.id, "data-dataset-version": pkg.version });
+  wrap.appendChild(el("p", { className: "research-note" }, pkg.summary));
+
+  const counts = el("div", { className: "atlas-dataset-counts" });
+  counts.appendChild(el("span", { className: "atlas-dataset-pill" }, "Entries: " + pkg.entryCount + " / 14"));
+  counts.appendChild(el("span", { className: "atlas-dataset-pill" }, "Total rows: " + pkg.totalRows));
+  counts.appendChild(el("span", { className: "atlas-dataset-pill atlas-pill-pos" }, "Positive: " + pkg.outcomeCounts.positive));
+  counts.appendChild(el("span", { className: "atlas-dataset-pill atlas-pill-neg" }, "Negative: " + pkg.outcomeCounts.negative));
+  counts.appendChild(el("span", { className: "atlas-dataset-pill atlas-pill-unres" }, "Unresolved: " + pkg.outcomeCounts.unresolved));
+  wrap.appendChild(counts);
+
+  const links = el("div", { className: "atlas-dataset-links" });
+  for (let i = 0; i < pkg.packageFiles.length; i++) {
+    const f = pkg.packageFiles[i];
+    const a = el("a", { href: f.href, download: f.name, className: "atlas-dataset-link" }, "[ " + f.name + " ]");
+    links.appendChild(a);
+  }
+  wrap.appendChild(links);
+
+  const meta = el("p", { className: "research-note atlas-dataset-meta" },
+    "SHA256SUMS.txt digest: " + pkg.manifestSha256 +
+    " | Concept DOI: " + PLATFORM_METADATA.conceptDoi +
+    " | Baseline software DOI: " + PLATFORM_METADATA.baselineVersionDoi +
+    " | Zenodo dataset metadata sidecar staged locally for future Zenodo Dataset DOI."
+  );
+  wrap.appendChild(meta);
+  mountEl.appendChild(wrap);
 }

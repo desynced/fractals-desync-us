@@ -40,7 +40,7 @@ export const ARTIFACT_ID_PATTERNS = Object.freeze({
   instrument: /^INS-(?:00[1-9]|0[1-9]\d|[1-9]\d\d)$/,
   experiment: /^EXP-(?:00-SMOKE|\d{2}-\d{3})$/,
   finding: /^FINDING-\d{2}-\d{3}$/,
-  dataset: /^DATA-\d{2}-\d{3}$/,
+  dataset: /^DATA-(?:ATLAS|\d{2})-\d{3}$/,
   assumption: /^ASM-\d{2}-\d{3}$/,
   reproduction: /^REP-\d{2}-\d{3}$/,
   scene: /^SCN-\d{3}-\d{3}$/,
@@ -204,14 +204,32 @@ export function validateArtifact(artifact) {
   }
 
   if (artifact.artifactClass === "dataset") {
-    if (!isSha256Hex(artifact.recipeHash)) {
-      errors.push("dataset.recipeHash must be a 64-char lowercase hex SHA-256");
-    }
-    if (!isSha256Hex(artifact.resultHash)) {
-      errors.push("dataset.resultHash must be a 64-char lowercase hex SHA-256");
-    }
-    if (!isValidArtifactId(artifact.experimentId, "experiment")) {
-      errors.push("dataset.experimentId must be a valid EXP-* ID");
+    if (artifact.datasetKind === "atlas-package") {
+      if (!Array.isArray(artifact.experimentIds) || artifact.experimentIds.length === 0) {
+        errors.push("atlas-package dataset.experimentIds must be a non-empty array of EXP-* IDs");
+      } else {
+        for (let i = 0; i < artifact.experimentIds.length; i++) {
+          if (!isValidArtifactId(artifact.experimentIds[i], "experiment")) {
+            errors.push("atlas-package dataset.experimentIds[" + i + "] is not a valid EXP-* ID");
+          }
+        }
+      }
+      if (!isSha256Hex(artifact.manifestSha256)) {
+        errors.push("atlas-package dataset.manifestSha256 must be a 64-char lowercase hex SHA-256");
+      }
+      if (!artifact.outcomeCounts || typeof artifact.outcomeCounts !== "object") {
+        errors.push("atlas-package dataset.outcomeCounts is required");
+      }
+    } else {
+      if (!isSha256Hex(artifact.recipeHash)) {
+        errors.push("dataset.recipeHash must be a 64-char lowercase hex SHA-256");
+      }
+      if (!isSha256Hex(artifact.resultHash)) {
+        errors.push("dataset.resultHash must be a 64-char lowercase hex SHA-256");
+      }
+      if (!isValidArtifactId(artifact.experimentId, "experiment")) {
+        errors.push("dataset.experimentId must be a valid EXP-* ID");
+      }
     }
   }
 

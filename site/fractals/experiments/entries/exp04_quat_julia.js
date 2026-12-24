@@ -9,6 +9,7 @@
 
 import { createPrng } from "../prng.js";
 import { welfordSummary, quantileR7, wilsonInterval } from "../stats.js";
+import { isCanonicalNumber } from "../canonical_grid.js";
 
 export const EXP04_ID = "EXP-04-001";
 export const EXP04_IMPLEMENTATION_VERSION = "1.4.0-exp04-v1";
@@ -125,10 +126,7 @@ function isPlainObject(x) {
 }
 
 function isCanonicalNum(x, minV, maxV, scaleFactor) {
-  if (typeof x !== "number" || !Number.isFinite(x)) return false;
-  if (x < minV || x > maxV) return false;
-  const scaled = Math.round(x * scaleFactor);
-  return Math.abs(x - scaled / scaleFactor) <= 1e-12;
+  return isCanonicalNumber(x, minV, maxV, scaleFactor);
 }
 
 export function checkVec4Dim(v, label = "vec4") {

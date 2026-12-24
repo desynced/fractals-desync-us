@@ -3,6 +3,7 @@
 Uses exact Python arbitrary-precision integers + struct float32 + py_recipe_provenance.
 Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
 """
+import copy
 import json
 import math
 import os
@@ -12,7 +13,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from py_recipe_provenance import verify_report_provenance, run_provenance_negative_tests
+from py_recipe_provenance import verify_report_provenance, run_provenance_negative_tests, is_canonical_number
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLI = os.path.join(ROOT, "cli", "fractals-cli.mjs")
@@ -322,6 +323,34 @@ def main():
         n11 = sum(1 for r in rows if r["f64Disagrees"] and r["f32Disagrees"])
         pd = cell["pairedDiscordance"]["f64VsF32"]
         check((pd["n00"], pd["n01"], pd["n10"], pd["n11"]) == (n00, n01, n10, n11), "paired discordance exact")
+
+    # B36: Python vs CLI agreement on canonical-grid acceptance/rejection
+    b36_cases = [
+        (0.000001, True),
+        (0.0001, True),
+        (0.001, True),
+        (0.01, True),
+        (0.0010000000000001, False),
+        (0.0001 + 0.0002, False),
+        (0.0000005, False),
+        (0.0000015, False),
+        (0.0100001, False),
+    ]
+    for val, expected in b36_cases:
+        check(is_canonical_number(val, 0.000001, 0.01, 1000000) is expected, f"B36 py is_canonical_number({val!r})")
+        bad_rec = copy.deepcopy(recipe)
+        bad_rec["parameters"]["driftTol"] = val
+        bad_rec["sweep"] = [{"name": "wordLength", "values": [8]}, {"name": "relatorCount", "values": [1]}]
+        bad_rec["replicates"] = 1
+        with tempfile.TemporaryDirectory() as td2:
+            rp = os.path.join(td2, "rec.json")
+            op = os.path.join(td2, "out.json")
+            with open(rp, "w", encoding="utf-8") as f:
+                json.dump(bad_rec, f)
+            p = subprocess.run(["node", CLI, "experiment", "run", "--recipe", rp, "--out", op], capture_output=True, text=True)
+            check((p.returncode == 0) is expected, f"B36 CLI agrees with Python on driftTol={val!r}")
+    check(is_canonical_number(0.1 + 0.2, 0.0, 1.0, 1000000) is False, "B36 py rejects 0.1+0.2")
+    check(is_canonical_number(-0.0, -1.0, 1.0, 1000000) is False, "B36 py rejects -0.0")
 
     print(f"PASS test_exp01_cross_check.py ({checks} checks)")
 

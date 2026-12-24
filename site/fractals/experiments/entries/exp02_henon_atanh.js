@@ -9,6 +9,7 @@
 
 import { createPrng } from "../prng.js";
 import { welfordSummary, quantileR7, wilsonInterval } from "../stats.js";
+import { isCanonicalNumber } from "../canonical_grid.js";
 
 export const EXP02_ID = "EXP-02-001";
 export const EXP02_IMPLEMENTATION_VERSION = "1.4.0-exp02-v1";
@@ -22,7 +23,7 @@ export const EXP02_DEFAULT_MAX_ITER = 14;
 export const EXP02_DEFAULT_DRIFT_TOL = 0.001;
 export const EXP02_MIN_DRIFT_TOL = 0.000001;
 export const EXP02_MAX_DRIFT_TOL = 0.1;
-export const EXP02_EXEC_STATUS_CODES = Object.freeze(["OK", "NONFINITE_VALUE", "POLE_DEGENERATE"]);
+export const EXP02_EXEC_STATUS_CODES = Object.freeze(["OK", "ATANH_EVAL_FAILURE", "NONFINITE_VALUE"]);
 
 export const EXP02_DEFAULT_BUDGET = Object.freeze({
   maxSweepPoints: 10000,
@@ -43,8 +44,13 @@ export const EXP02_SWEEP_SCHEMA = Object.freeze({
 
 export const EXP02_METRIC_SCHEMA = Object.freeze({
   refBranchJumpConfirmed: Object.freeze({ type: "boolean" }),
-  intrinsicDiscontinuity: Object.freeze({ type: "boolean" }),
-  refPairGap: Object.freeze({ type: "number" }),
+  initialBranchCutStraddle: Object.freeze({ type: "boolean" }),
+  branchJumpMagnitude: Object.freeze({ type: "number", nullable: true }),
+  finiteOrbitSeparation: Object.freeze({ type: "number", nullable: true }),
+  escapeClassificationDisagrees: Object.freeze({ type: "boolean" }),
+  precisionDisagrees: Object.freeze({ type: "boolean" }),
+  refPlusStatus: Object.freeze({ type: "string" }),
+  refMinusStatus: Object.freeze({ type: "string" }),
   f64OrbitDrift: Object.freeze({ type: "number", nullable: true }),
   f64ExecutionStatus: Object.freeze({ type: "string" }),
   f64Disagrees: Object.freeze({ type: "boolean" }),
@@ -65,8 +71,13 @@ const SAMPLE_KEYS = Object.freeze([
   "maxIter",
   "driftTol",
   "refBranchJumpConfirmed",
-  "intrinsicDiscontinuity",
-  "refPairGap",
+  "initialBranchCutStraddle",
+  "branchJumpMagnitude",
+  "finiteOrbitSeparation",
+  "escapeClassificationDisagrees",
+  "precisionDisagrees",
+  "refPlusStatus",
+  "refMinusStatus",
   "refEscapedPlus",
   "refEscapedMinus",
   "f64OrbitDrift",
@@ -111,11 +122,8 @@ function isPlainObject(x) {
   return x !== null && typeof x === "object" && !Array.isArray(x);
 }
 
-function isCanonicalTol(x) {
-  if (typeof x !== "number" || !Number.isFinite(x)) return false;
-  if (x < EXP02_MIN_DRIFT_TOL || x > EXP02_MAX_DRIFT_TOL) return false;
-  const scaled = Math.round(x * 1e6);
-  return scaled >= 1 && scaled <= 100000 && Math.abs(x - scaled / 1e6) <= 1e-12;
+export function isCanonicalTol(x) {
+  return isCanonicalNumber(x, EXP02_MIN_DRIFT_TOL, EXP02_MAX_DRIFT_TOL, 1e6);
 }
 
 export function checkComplexPairDim(v, label = "complex") {
@@ -194,14 +202,14 @@ export function algAtanhComplexF64(zr, zi) {
   const di = -zi;
   const d2 = dr * dr + di * di;
   if (!Number.isFinite(d2)) return { status: "NONFINITE_VALUE", re: Number.NaN, im: Number.NaN };
-  if (d2 === 0) return { status: "POLE_DEGENERATE", re: Number.NaN, im: Number.NaN };
+  if (d2 === 0) return { status: "ATANH_EVAL_FAILURE", re: Number.NaN, im: Number.NaN };
   const wr = (nr * dr + ni * di) / d2;
   const wi = (ni * dr - nr * di) / d2;
   const w2 = wr * wr + wi * wi;
   if (!Number.isFinite(w2) || !Number.isFinite(wr) || !Number.isFinite(wi)) {
     return { status: "NONFINITE_VALUE", re: Number.NaN, im: Number.NaN };
   }
-  if (w2 === 0) return { status: "POLE_DEGENERATE", re: Number.NaN, im: Number.NaN };
+  if (w2 === 0) return { status: "ATANH_EVAL_FAILURE", re: Number.NaN, im: Number.NaN };
   const re = 0.25 * algLnF64(w2);
   const im = 0.5 * algAtan2F64(wi, wr);
   if (!Number.isFinite(re) || !Number.isFinite(im)) {
@@ -283,14 +291,14 @@ export function algAtanhComplexF32(zr, zi) {
   const di = -zif;
   const d2 = Math.fround(Math.fround(dr * dr) + Math.fround(di * di));
   if (!Number.isFinite(d2)) return { status: "NONFINITE_VALUE", re: Number.NaN, im: Number.NaN };
-  if (d2 === 0) return { status: "POLE_DEGENERATE", re: Number.NaN, im: Number.NaN };
+  if (d2 === 0) return { status: "ATANH_EVAL_FAILURE", re: Number.NaN, im: Number.NaN };
   const wr = Math.fround(Math.fround(Math.fround(nr * dr) + Math.fround(ni * di)) / d2);
   const wi = Math.fround(Math.fround(Math.fround(ni * dr) - Math.fround(nr * di)) / d2);
   const w2 = Math.fround(Math.fround(wr * wr) + Math.fround(wi * wi));
   if (!Number.isFinite(w2) || !Number.isFinite(wr) || !Number.isFinite(wi)) {
     return { status: "NONFINITE_VALUE", re: Number.NaN, im: Number.NaN };
   }
-  if (w2 === 0) return { status: "POLE_DEGENERATE", re: Number.NaN, im: Number.NaN };
+  if (w2 === 0) return { status: "ATANH_EVAL_FAILURE", re: Number.NaN, im: Number.NaN };
   const re = Math.fround(0.25 * algLnF32(w2));
   const im = Math.fround(0.5 * algAtan2F32(wi, wr));
   if (!Number.isFinite(re) || !Number.isFinite(im)) {
@@ -414,7 +422,7 @@ const MAP_C_F64 = 1.25;
 const ESCAPE_R2_F64 = 64.0;
 const ESCAPE_R2_FP = 64n * FP_ONE;
 
-function runOrbitBigInt(x0r, x0i, y0r, y0i, maxIter) {
+export function runOrbitBigInt(x0r, x0i, y0r, y0i, maxIter) {
   const aFp = fpFromRational(MAP_A_NUM, MAP_A_DEN);
   const bFp = fpFromRational(MAP_B_NUM, MAP_B_DEN);
   const cFp = fpFromRational(MAP_C_NUM, MAP_C_DEN);
@@ -424,7 +432,9 @@ function runOrbitBigInt(x0r, x0i, y0r, y0i, maxIter) {
   let escapeStep = maxIter;
   for (let k = 0; k < maxIter; k++) {
     const at = fpAtanhComplex(xr, xi);
-    if (!at.ok) { escaped = true; escapeStep = k; break; }
+    if (!at.ok) {
+      return { status: "ATANH_EVAL_FAILURE", escaped: false, escapeStep: k, maxIter, trace };
+    }
     const nxr = cFp - fpMul(aFp, at.re) + yr;
     const nxi = -fpMul(aFp, at.im) + yi;
     const nyr = fpMul(bFp, xr);
@@ -438,7 +448,7 @@ function runOrbitBigInt(x0r, x0i, y0r, y0i, maxIter) {
       break;
     }
   }
-  return { escaped, escapeStep, trace };
+  return { status: "OK", escaped, escapeStep, maxIter, trace };
 }
 
 export function runOrbitFloat(x0r, x0i, y0r, y0i, maxIter, useF32) {
@@ -451,7 +461,7 @@ export function runOrbitFloat(x0r, x0i, y0r, y0i, maxIter, useF32) {
   let yr = useF32 ? Math.fround(y0r) : y0r;
   let yi = useF32 ? Math.fround(y0i) : y0i;
   if (!Number.isFinite(xr) || !Number.isFinite(xi) || !Number.isFinite(yr) || !Number.isFinite(yi)) {
-    return { status: "NONFINITE_VALUE", escaped: false, escapeStep: 0, trace: [] };
+    return { status: "NONFINITE_VALUE", escaped: false, escapeStep: 0, maxIter, trace: [] };
   }
   const trace = [];
   let escaped = false;
@@ -459,7 +469,7 @@ export function runOrbitFloat(x0r, x0i, y0r, y0i, maxIter, useF32) {
   for (let k = 0; k < maxIter; k++) {
     const at = atanhFn(xr, xi);
     if (at.status !== "OK") {
-      return { status: at.status, escaped: false, escapeStep: k, trace };
+      return { status: at.status, escaped: false, escapeStep: k, maxIter, trace };
     }
     let nxr, nxi, nyr, nyi;
     if (useF32) {
@@ -474,26 +484,90 @@ export function runOrbitFloat(x0r, x0i, y0r, y0i, maxIter, useF32) {
       nyi = b * xi;
     }
     if (!Number.isFinite(nxr) || !Number.isFinite(nxi) || !Number.isFinite(nyr) || !Number.isFinite(nyi)) {
-      return { status: "NONFINITE_VALUE", escaped: false, escapeStep: k, trace };
+      return { status: "NONFINITE_VALUE", escaped: false, escapeStep: k, maxIter, trace };
+    }
+    const r2 = useF32 ? Math.fround(Math.fround(nxr * nxr) + Math.fround(nxi * nxi)) : (nxr * nxr + nxi * nxi);
+    if (!Number.isFinite(r2)) {
+      return { status: "NONFINITE_VALUE", escaped: false, escapeStep: k, maxIter, trace };
     }
     xr = nxr; xi = nxi; yr = nyr; yi = nyi;
     trace.push([xr, xi]);
-    const r2 = useF32 ? Math.fround(Math.fround(xr * xr) + Math.fround(xi * xi)) : (xr * xr + xi * xi);
-    if (!Number.isFinite(r2)) {
-      return { status: "NONFINITE_VALUE", escaped: false, escapeStep: k, trace };
-    }
     if (r2 > ESCAPE_R2_F64) {
       escaped = true;
       escapeStep = k + 1;
       break;
     }
   }
-  return { status: "OK", escaped, escapeStep, trace };
+  return { status: "OK", escaped, escapeStep, maxIter, trace };
+}
+
+export function validateOrbitTrace(orb, label = "orbit") {
+  if (!isPlainObject(orb)) {
+    throw new RangeError("TRACE_MALFORMED: " + label + " must be a plain object");
+  }
+  if (typeof orb.status !== "string" || !EXP02_EXEC_STATUS_CODES.includes(orb.status)) {
+    throw new RangeError("TRACE_MALFORMED: " + label + " has invalid status " + String(orb.status));
+  }
+  if (typeof orb.escaped !== "boolean") {
+    throw new RangeError("TRACE_MALFORMED: " + label + ".escaped must be boolean");
+  }
+  if (typeof orb.escapeStep !== "number" || !Number.isInteger(orb.escapeStep)) {
+    throw new RangeError("TRACE_MALFORMED: " + label + ".escapeStep must be an integer");
+  }
+  if (orb.maxIter !== undefined) {
+    if (typeof orb.maxIter !== "number" || !Number.isInteger(orb.maxIter) || orb.maxIter < 1) {
+      throw new RangeError("TRACE_MALFORMED: " + label + ".maxIter must be a positive integer");
+    }
+  }
+  if (!Array.isArray(orb.trace)) {
+    throw new RangeError("TRACE_MALFORMED: " + label + ".trace must be an array");
+  }
+  if (orb.status === "OK") {
+    if (orb.escaped) {
+      if (orb.escapeStep < 1 || (orb.maxIter !== undefined && orb.escapeStep > orb.maxIter)) {
+        throw new RangeError("TRACE_MALFORMED: " + label + " escaped with out-of-range escapeStep " + orb.escapeStep);
+      }
+      if (orb.trace.length !== orb.escapeStep) {
+        throw new RangeError("TRACE_MALFORMED: " + label + " trace length " + orb.trace.length + " != escapeStep " + orb.escapeStep);
+      }
+    } else {
+      if (orb.escapeStep < 1 || (orb.maxIter !== undefined && orb.escapeStep !== orb.maxIter)) {
+        throw new RangeError("TRACE_MALFORMED: " + label + " non-escaped escapeStep " + orb.escapeStep + " != maxIter " + orb.maxIter);
+      }
+      if (orb.trace.length !== orb.escapeStep) {
+        throw new RangeError("TRACE_MALFORMED: " + label + " non-escaped trace length " + orb.trace.length + " != " + orb.escapeStep);
+      }
+    }
+  } else {
+    if (orb.escaped) {
+      throw new RangeError("TRACE_MALFORMED: " + label + " non-OK status " + orb.status + " cannot have escaped=true");
+    }
+    if (orb.escapeStep < 0 || (orb.maxIter !== undefined && orb.escapeStep > orb.maxIter)) {
+      throw new RangeError("TRACE_MALFORMED: " + label + " non-OK escapeStep out of range");
+    }
+    if (orb.trace.length !== orb.escapeStep) {
+      throw new RangeError("TRACE_MALFORMED: " + label + " non-OK trace length " + orb.trace.length + " != escapeStep " + orb.escapeStep);
+    }
+  }
+  for (let i = 0; i < orb.trace.length; i++) {
+    const pair = orb.trace[i];
+    if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== "number" || typeof pair[1] !== "number") {
+      throw new RangeError("TRACE_MALFORMED: " + label + ".trace[" + i + "] must be a 2-component numeric pair");
+    }
+  }
 }
 
 export function compareOrbitAgainstRef(refOrb, fltOrb, driftTol) {
+  validateOrbitTrace(refOrb, "refOrb");
+  validateOrbitTrace(fltOrb, "fltOrb");
+  if (refOrb.maxIter !== undefined && fltOrb.maxIter !== undefined && refOrb.maxIter !== fltOrb.maxIter) {
+    throw new RangeError("TRACE_MALFORMED: refOrb.maxIter (" + refOrb.maxIter + ") != fltOrb.maxIter (" + fltOrb.maxIter + ")");
+  }
+  if (refOrb.status !== "OK") {
+    return { drift: null, executionStatus: refOrb.status, disagrees: true, escapeClassificationDisagrees: true };
+  }
   if (fltOrb.status !== "OK") {
-    return { drift: null, executionStatus: fltOrb.status, disagrees: true };
+    return { drift: null, executionStatus: fltOrb.status, disagrees: true, escapeClassificationDisagrees: true };
   }
   const n = refOrb.trace.length < fltOrb.trace.length ? refOrb.trace.length : fltOrb.trace.length;
   let maxDist = 0;
@@ -504,19 +578,20 @@ export function compareOrbitAgainstRef(refOrb, fltOrb, driftTol) {
     const dy = fltOrb.trace[i][1] - refOrb.trace[i][1];
     const sq = dx * dx + dy * dy;
     if (!Number.isFinite(sq)) {
-      return { drift: null, executionStatus: "NONFINITE_VALUE", disagrees: true };
+      return { drift: null, executionStatus: "NONFINITE_VALUE", disagrees: true, escapeClassificationDisagrees: true };
     }
     const d = Math.sqrt(sq);
     if (!Number.isFinite(d)) {
-      return { drift: null, executionStatus: "NONFINITE_VALUE", disagrees: true };
+      return { drift: null, executionStatus: "NONFINITE_VALUE", disagrees: true, escapeClassificationDisagrees: true };
     }
     if (d > maxDist) maxDist = d;
   }
-  const escMismatch = refOrb.escaped !== fltOrb.escaped || refOrb.escapeStep !== fltOrb.escapeStep;
+  const escapeClassificationDisagrees = refOrb.escaped !== fltOrb.escaped || refOrb.escapeStep !== fltOrb.escapeStep;
   return {
     drift: maxDist,
     executionStatus: "OK",
-    disagrees: escMismatch || maxDist > driftTol,
+    disagrees: escapeClassificationDisagrees || maxDist > driftTol,
+    escapeClassificationDisagrees,
   };
 }
 
@@ -644,19 +719,28 @@ export function executeExp02Sample(ctx) {
     ? (atPlus.ok && atMinus.ok && imJumpFp > (FP_PI * 8n) / 10n)
     : (atPlus.ok && atMinus.ok && imJumpFp < FP_ONE / 10n);
 
+  const initialBranchCutStraddle = regime === "branch-cut" && atPlus.ok && atMinus.ok && imJumpFp > (FP_PI * 8n) / 10n;
+  const rawJumpMag = (atPlus.ok && atMinus.ok) ? fpToFloat64(imJumpFp) : Number.NaN;
+  const branchJumpMagnitude = Number.isFinite(rawJumpMag) ? rawJumpMag : null;
+
   const refPlus = runOrbitBigInt(x0ReFp, x0ImPlusFp, y0ReFp, y0ImFp, maxIter);
   const refMinus = runOrbitBigInt(x0ReFp, x0ImMinusFp, y0ReFp, y0ImFp, maxIter);
+  validateOrbitTrace(refPlus, "refPlus");
+  validateOrbitTrace(refMinus, "refMinus");
 
-  // Measure paired orbit separation in the high-precision reference
+  // Measure paired orbit separation in the BigInt 2^80 fixed-point reference
   const pairLen = refPlus.trace.length < refMinus.trace.length ? refPlus.trace.length : refMinus.trace.length;
-  let refPairGap = 0;
+  let finiteOrbitSeparation = 0;
   for (let i = 0; i < pairLen; i++) {
     const dx = refPlus.trace[i][0] - refMinus.trace[i][0];
     const dy = refPlus.trace[i][1] - refMinus.trace[i][1];
-    const d = Math.sqrt(dx * dx + dy * dy);
-    if (d > refPairGap) refPairGap = d;
+    const sq = dx * dx + dy * dy;
+    if (!Number.isFinite(sq)) { finiteOrbitSeparation = null; break; }
+    const d = Math.sqrt(sq);
+    if (!Number.isFinite(d)) { finiteOrbitSeparation = null; break; }
+    if (d > finiteOrbitSeparation) finiteOrbitSeparation = d;
   }
-  const intrinsicDiscontinuity = (refPlus.escaped !== refMinus.escaped) || refPairGap > 0.5;
+  const escapeClassificationDisagrees = (refPlus.escaped !== refMinus.escaped) || (refPlus.status !== refMinus.status);
 
   const x0ReF64 = baseReNum / 100;
   const x0ImPlusF64 = baseImNum / 100 + epsF64;
@@ -681,6 +765,8 @@ export function executeExp02Sample(ctx) {
     : null;
   const f32Disagrees = f32P.disagrees || f32M.disagrees;
 
+  const precisionDisagrees = f64Disagrees || f32Disagrees;
+
   return {
     sampleIndex,
     sweepIndex: point.sweepIndex,
@@ -693,8 +779,13 @@ export function executeExp02Sample(ctx) {
     maxIter,
     driftTol,
     refBranchJumpConfirmed,
-    intrinsicDiscontinuity,
-    refPairGap,
+    initialBranchCutStraddle,
+    branchJumpMagnitude,
+    finiteOrbitSeparation,
+    escapeClassificationDisagrees,
+    precisionDisagrees,
+    refPlusStatus: refPlus.status,
+    refMinusStatus: refMinus.status,
     refEscapedPlus: refPlus.escaped,
     refEscapedMinus: refMinus.escaped,
     f64OrbitDrift,
@@ -758,7 +849,9 @@ export function summarizeExp02(samples, _recipe) {
   const epsSet = new Set();
 
   let allRefBranchJumpsConfirmed = true;
-  let intrinsicDiscontinuityCount = 0;
+  let initialBranchCutStraddleCount = 0;
+  let escapeClassificationDisagreesCount = 0;
+  let precisionDisagreesCount = 0;
   let f64DisagreeCount = 0;
   let f64ExecutionFailureCount = 0;
   let f32DisagreeCount = 0;
@@ -769,7 +862,9 @@ export function summarizeExp02(samples, _recipe) {
     regSet.add(s.regime);
     epsSet.add(s.epsExp);
     if (!s.refBranchJumpConfirmed) allRefBranchJumpsConfirmed = false;
-    if (s.intrinsicDiscontinuity) intrinsicDiscontinuityCount++;
+    if (s.initialBranchCutStraddle) initialBranchCutStraddleCount++;
+    if (s.escapeClassificationDisagrees) escapeClassificationDisagreesCount++;
+    if (s.precisionDisagrees) precisionDisagreesCount++;
     if (s.f64Disagrees) f64DisagreeCount++;
     if (s.f64ExecutionStatus !== "OK") f64ExecutionFailureCount++;
     if (s.f32Disagrees) f32DisagreeCount++;
@@ -793,15 +888,19 @@ export function summarizeExp02(samples, _recipe) {
     regime: g.regime,
     epsExp: g.epsExp,
     n: g.rows.length,
-    intrinsicDiscontinuity: rateWilsonBlock(g.rows, "intrinsicDiscontinuity"),
+    initialBranchCutStraddle: rateWilsonBlock(g.rows, "initialBranchCutStraddle"),
+    escapeClassificationDisagrees: rateWilsonBlock(g.rows, "escapeClassificationDisagrees"),
+    precisionDisagrees: rateWilsonBlock(g.rows, "precisionDisagrees"),
     f64Disagrees: rateWilsonBlock(g.rows, "f64Disagrees"),
     f32Disagrees: rateWilsonBlock(g.rows, "f32Disagrees"),
-    refPairGap: finiteDistBlock(g.rows.map((r) => r.refPairGap)),
+    branchJumpMagnitude: finiteDistBlock(g.rows.map((r) => r.branchJumpMagnitude)),
+    finiteOrbitSeparation: finiteDistBlock(g.rows.map((r) => r.finiteOrbitSeparation)),
     f64OrbitDrift: finiteDistBlock(g.rows.map((r) => r.f64OrbitDrift)),
     f32OrbitDrift: finiteDistBlock(g.rows.map((r) => r.f32OrbitDrift)),
     pairedDiscordance: {
       f64VsF32: pairedDiscordanceBlock(g.rows, "f64Disagrees", "f32Disagrees"),
-      intrinsicVsF32Artifact: pairedDiscordanceBlock(g.rows, "intrinsicDiscontinuity", "f32Disagrees"),
+      branchStraddleVsPrecision: pairedDiscordanceBlock(g.rows, "initialBranchCutStraddle", "precisionDisagrees"),
+      escapeDisagreeVsPrecision: pairedDiscordanceBlock(g.rows, "escapeClassificationDisagrees", "precisionDisagrees"),
     },
   }));
 
@@ -813,7 +912,9 @@ export function summarizeExp02(samples, _recipe) {
     stratified,
     pooledDescriptive: {
       note: "Descriptive pooled counts across heterogeneous (regime, epsExp) cells; use stratified[].* wilson95 for per-cell inference.",
-      intrinsicDiscontinuityCount,
+      initialBranchCutStraddleCount,
+      escapeClassificationDisagreesCount,
+      precisionDisagreesCount,
       f64DisagreeCount,
       f64ExecutionFailureCount,
       f32DisagreeCount,
@@ -848,6 +949,12 @@ export function verifyExp02Sample(s, ctx, reportError) {
   }
   for (const k of Object.keys(s)) {
     if (!SAMPLE_KEYS.includes(k)) reportError(sp + "." + k, "UNKNOWN_SAMPLE_FIELD", "unexpected sample field " + k);
+  }
+  if (!EXP02_EXEC_STATUS_CODES.includes(s.refPlusStatus)) {
+    reportError(sp + ".refPlusStatus", "INVALID_STATUS_CODE", "unknown refPlusStatus");
+  }
+  if (!EXP02_EXEC_STATUS_CODES.includes(s.refMinusStatus)) {
+    reportError(sp + ".refMinusStatus", "INVALID_STATUS_CODE", "unknown refMinusStatus");
   }
   if (!EXP02_EXEC_STATUS_CODES.includes(s.f64ExecutionStatus)) {
     reportError(sp + ".f64ExecutionStatus", "INVALID_STATUS_CODE", "unknown f64ExecutionStatus");

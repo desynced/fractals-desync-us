@@ -23,6 +23,7 @@ import {
   summarizeExp01,
   evaluateExp01Status,
 } from "../site/fractals/experiments/entries/exp01_kleinian.js";
+import { isCanonicalNumber } from "../site/fractals/experiments/canonical_grid.js";
 import { runExperiment } from "../site/fractals/experiments/runner.js";
 import { validateExperimentRecipe, verifyExperimentReportIntegrity } from "../site/fractals/experiments/schema.js";
 import { computeDeterministicResultHash } from "../site/fractals/experiments/provenance.js";
@@ -76,6 +77,31 @@ for (let i = 0; i < EXP01_RELATORS.length; i++) {
   const badTol = structuredClone(base);
   badTol.parameters.driftTol = 0.000123456;
   ok(!validateExperimentRecipe(badTol).ok, "B27: non-canonical driftTol rejected");
+
+  // B36: Shared strict canonical-grid validator acceptance tests
+  const b36Cases = [
+    [0.000001, true, "canonical min endpoint 1e-6"],
+    [0.0001, true, "canonical default 0.0001"],
+    [0.001, true, "canonical 0.001"],
+    [0.01, true, "canonical max endpoint 0.01"],
+    [0.0010000000000001, false, "adjacent noncanonical 0.0010000000000001 rejected"],
+    [0.0001 + 0.0002, false, "B24 sum 0.0001+0.0002 rejected"],
+    [0.0000005, false, "off-grid below min rejected"],
+    [0.0000015, false, "off-grid interior 7-decimal rejected"],
+    [0.0100001, false, "off-grid above max rejected"],
+    [-0, false, "negative zero rejected"],
+    [Number.NaN, false, "NaN rejected"],
+    [Number.POSITIVE_INFINITY, false, "Infinity rejected"],
+  ];
+  for (const [val, expected, label] of b36Cases) {
+    eq(isCanonicalNumber(val, 0.000001, 0.01, 1e6), expected, "B36 isCanonicalNumber: " + label);
+    const r = structuredClone(base);
+    r.parameters.driftTol = val;
+    eq(validateExperimentRecipe(r).ok, expected, "B36 EXP-01 recipe validation: " + label);
+  }
+  eq(isCanonicalNumber(0.1 + 0.2, 0, 1, 1e6), false, "B36 B24 counterexample 0.1+0.2 rejected");
+  eq(isCanonicalNumber(0.3, 0, 1, 1e6), true, "B36 canonical 0.3 accepted");
+  eq(isCanonicalNumber(0.0000015, 0.0000015, 0.01, 1e6), false, "B36 off-grid endpoint rejected");
 }
 
 // 3. Full run + repeatability + integrity

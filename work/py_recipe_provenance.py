@@ -395,3 +395,28 @@ def run_provenance_negative_tests(
             checks += 1
 
     return checks
+
+
+def is_canonical_number(x, min_v, max_v, scale):
+    """Strict IEEE-754 canonical decimal grid predicate matching JS isCanonicalNumber (B36)."""
+    import math
+    if isinstance(x, bool) or not isinstance(x, (int, float)):
+        return False
+    xf = float(x)
+    if not math.isfinite(xf):
+        return False
+    if xf == 0.0 and math.copysign(1.0, xf) < 0.0:
+        return False
+    if not isinstance(min_v, (int, float)) or not math.isfinite(float(min_v)):
+        return False
+    if not isinstance(max_v, (int, float)) or not math.isfinite(float(max_v)):
+        return False
+    if isinstance(scale, bool) or not isinstance(scale, int) or scale <= 0 or scale > (1 << 53) - 1:
+        return False
+    if xf < min_v or xf > max_v:
+        return False
+    # JS Math.round rounds half toward +infinity: floor(v + 0.5)
+    scaled = math.floor(xf * scale + 0.5)
+    if abs(scaled) > (1 << 53) - 1:
+        return False
+    return xf == (scaled / scale)

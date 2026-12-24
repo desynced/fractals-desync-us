@@ -9,6 +9,7 @@
 
 import { createPrng } from "../prng.js";
 import { welfordSummary, quantileR7, wilsonInterval } from "../stats.js";
+import { isCanonicalNumber } from "../canonical_grid.js";
 
 export const EXP01_ID = "EXP-01-001";
 export const EXP01_IMPLEMENTATION_VERSION = "1.4.0-exp01-v1";
@@ -114,11 +115,8 @@ function isPlainObject(x) {
   return x !== null && typeof x === "object" && !Array.isArray(x);
 }
 
-function isCanonicalTol(x) {
-  if (typeof x !== "number" || !Number.isFinite(x)) return false;
-  if (x < EXP01_MIN_DRIFT_TOL || x > EXP01_MAX_DRIFT_TOL) return false;
-  const scaled = Math.round(x * 1e6);
-  return scaled >= 1 && scaled <= 10000 && Math.abs(x - scaled / 1e6) <= 1e-12;
+export function isCanonicalTol(x) {
+  return isCanonicalNumber(x, EXP01_MIN_DRIFT_TOL, EXP01_MAX_DRIFT_TOL, 1e6);
 }
 
 /* ---------- Exact Gaussian integer Z[i] and SL(2, Z[i]) arithmetic ---------- */

@@ -5,6 +5,7 @@ plus py_recipe_provenance full-chain schedule & statistics verification.
 Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
 """
 import cmath
+import copy
 import json
 import math
 import os
@@ -13,7 +14,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from py_recipe_provenance import verify_report_provenance, run_provenance_negative_tests
+from py_recipe_provenance import verify_report_provenance, run_provenance_negative_tests, is_canonical_number
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLI = os.path.join(ROOT, "cli", "fractals-cli.mjs")
@@ -153,9 +154,13 @@ def main():
         esc_m, _, tr_m = run_orbit_cmath(z_minus, y0, max_iter)
         check(js_s["refEscapedPlus"] == esc_p, "refEscapedPlus matches cmath")
         check(js_s["refEscapedMinus"] == esc_m, "refEscapedMinus matches cmath")
+        check(js_s["refPlusStatus"] == "OK" and js_s["refMinusStatus"] == "OK", "ref statuses OK")
         pair_gap = max((abs(a - b) for a, b in zip(tr_p, tr_m)), default=0.0)
-        cmp_val(pair_gap, js_s["refPairGap"], rtol=1e-7, atol=1e-9, label="refPairGap")
-        check(js_s["intrinsicDiscontinuity"] == ((esc_p != esc_m) or pair_gap > 0.5), "intrinsicDiscontinuity matches cmath")
+        cmp_val(at_jump, js_s["branchJumpMagnitude"], rtol=1e-7, atol=1e-9, label="branchJumpMagnitude")
+        cmp_val(pair_gap, js_s["finiteOrbitSeparation"], rtol=1e-7, atol=1e-9, label="finiteOrbitSeparation")
+        check(js_s["initialBranchCutStraddle"] == (regime == "branch-cut" and at_jump > 0.8 * math.pi), "initialBranchCutStraddle matches cmath")
+        check(js_s["escapeClassificationDisagrees"] == (esc_p != esc_m), "escapeClassificationDisagrees matches cmath")
+        check(js_s["precisionDisagrees"] == (js_s["f64Disagrees"] or js_s["f32Disagrees"]), "precisionDisagrees consistent")
 
         strat_buckets.setdefault((regime, eps_exp), []).append(js_s)
 
@@ -163,12 +168,27 @@ def main():
     for cell in rep["summary"]["stratified"]:
         rows = strat_buckets[(cell["regime"], cell["epsExp"])]
         check(cell["n"] == len(rows), "cell n matches")
-        for field in ("intrinsicDiscontinuity", "f64Disagrees", "f32Disagrees"):
+        for field in ("initialBranchCutStraddle", "escapeClassificationDisagrees", "precisionDisagrees", "f64Disagrees", "f32Disagrees"):
             k = sum(1 for r in rows if r[field])
             lo, hi = wilson95(k, len(rows))
             check(cell[field]["count"] == k, f"{field} count")
             cmp_val(lo, cell[field]["wilson95"]["low"], rtol=1e-12, atol=1e-15, label=f"{field}.low")
             cmp_val(hi, cell[field]["wilson95"]["high"], rtol=1e-12, atol=1e-15, label=f"{field}.high")
+
+    # B36: Python vs CLI agreement on canonical-grid acceptance/rejection
+    for val, expected in [(0.000001, True), (0.001, True), (0.1, True), (0.0010000000000001, False), (0.0001 + 0.0002, False), (0.0000005, False)]:
+        check(is_canonical_number(val, 0.000001, 0.1, 1000000) is expected, f"B36 py is_canonical_number({val!r})")
+        rec_c = copy.deepcopy(recipe)
+        rec_c["parameters"]["driftTol"] = val
+        rec_c["sweep"] = [{"name": "regime", "values": ["branch-cut"]}, {"name": "epsExp", "values": [3]}]
+        rec_c["replicates"] = 1
+        with tempfile.TemporaryDirectory() as td2:
+            rp = os.path.join(td2, "rec.json")
+            op = os.path.join(td2, "out.json")
+            with open(rp, "w", encoding="utf-8") as f:
+                json.dump(rec_c, f)
+            p = subprocess.run(["node", CLI, "experiment", "run", "--recipe", rp, "--out", op], capture_output=True, text=True)
+            check((p.returncode == 0) is expected, f"B36 CLI agrees with Python on driftTol={val!r}")
 
     print(f"PASS test_exp02_cross_check.py ({checks} checks)")
 

@@ -62,7 +62,7 @@ def main() -> int:
     for loc in tree.findall(".//sm:loc", ns):
         parsed = urllib.parse.urlsplit((loc.text or "").strip())
         sitemap_routes.append(parsed.path or "/")
-    assert len(sitemap_routes) == 20, "expected 20 sitemap routes, got %d" % len(sitemap_routes)
+    assert len(sitemap_routes) == 21, "expected 21 sitemap routes, got %d" % len(sitemap_routes)
 
     with open(os.path.join(SITE, "sw.js"), "r", encoding="utf-8") as fh:
         sw_precache = build_offline_bundle.extract_sw_precache(fh.read())
@@ -111,6 +111,7 @@ def main() -> int:
                 "/mandelbox-cathedral",
                 "/quaternion-julia-4d",
                 "/research",
+                "/findings",
                 "/teach",
                 "/labs",
                 "/verify",

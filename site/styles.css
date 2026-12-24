@@ -408,3 +408,189 @@ body.ready .dir-item { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; transition-delay: 0ms !important; }
 }
+
+/* ------------------------------------ Dual-Surface Lab & Theme (v1.5) ---- */
+.topbar-right {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.index-theme-toggle {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.index-theme-toggle button {
+  font: inherit;
+  font-size: 12px;
+  padding: 2px 7px;
+  min-height: 26px;
+  cursor: pointer;
+  color: var(--fg);
+  background: var(--chrome);
+  border: 1px solid rgba(0, 255, 0, 0.65);
+}
+.index-theme-toggle button[aria-pressed="true"] {
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: bold;
+}
+
+.terminal {
+  width: min(1240px, 94vw);
+  background: #050806;
+}
+
+.lab-findings-strip {
+  margin: 0 0 24px;
+  padding: 14px 16px;
+  border: 1px solid rgba(0, 255, 0, 0.5);
+  background: #0a100c;
+}
+.lab-findings-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 12px;
+}
+.lab-findings-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: normal;
+  letter-spacing: .3px;
+}
+.lab-findings-title::before { content: "> "; opacity: .75; }
+.lab-findings-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 13px;
+}
+.lab-findings-links a:hover { text-decoration: underline; }
+.lab-findings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+.lab-finding-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid rgba(0, 255, 0, 0.35);
+  background: #050806;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.lab-finding-card:hover,
+.lab-finding-card:focus-visible {
+  border-color: #0f0;
+  box-shadow: var(--glow);
+}
+.lab-finding-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+}
+.lab-finding-badge {
+  padding: 1px 5px;
+  border: 1px solid currentColor;
+  font-size: 10.5px;
+  letter-spacing: .04em;
+}
+.lab-finding-badge-positive { color: #8f8; }
+.lab-finding-badge-negative { color: #f99; }
+.lab-finding-badge-unresolved { color: #fd7; }
+.lab-finding-title {
+  font-size: 13px;
+  line-height: 1.35;
+}
+.lab-finding-cta {
+  margin-top: auto;
+  font-size: 11.5px;
+  opacity: .8;
+}
+
+/* Accessible Light Mode (?theme=light / paper) for the Landing Page */
+html[data-theme="paper"] {
+  --bg: #f7f4ee;
+  --fg: #18221b;
+  --fg-dim: #2f4235;
+  --fg-soft: rgba(24, 34, 27, 0.72);
+  --chrome: #efeae1;
+  --frame: 2px solid #1d4d2c;
+  --glow: none;
+  --glow-strong: none;
+}
+html[data-theme="paper"] body:not(.in-viewer) {
+  background: var(--bg);
+  color: var(--fg);
+}
+html[data-theme="paper"] .vignette { display: none; }
+html[data-theme="paper"] .topbar {
+  background: var(--chrome);
+  border-bottom-color: #1d4d2c;
+  color: var(--fg);
+}
+html[data-theme="paper"] .topbar-home:hover,
+html[data-theme="paper"] .topbar-route a:hover { text-shadow: none; text-decoration: underline; }
+html[data-theme="paper"] .index-theme-toggle button {
+  color: #18221b;
+  background: #fffdf8;
+  border-color: #1d4d2c;
+}
+html[data-theme="paper"] .index-theme-toggle button[aria-pressed="true"] {
+  background: #1d4d2c;
+  color: #fffdf8;
+}
+html[data-theme="paper"] .terminal {
+  background: #fffdf8;
+  border: 2px solid #1d4d2c;
+  box-shadow: none;
+}
+html[data-theme="paper"] .terminal-header {
+  background: #efeae1;
+  border-bottom-color: #1d4d2c;
+}
+html[data-theme="paper"] .dir-path-card,
+html[data-theme="paper"] .lab-findings-strip,
+html[data-theme="paper"] .lab-finding-card,
+html[data-theme="paper"] .card {
+  background: #fffdf8;
+  border-color: #b8b0a0;
+  color: #18221b;
+}
+html[data-theme="paper"] .lab-findings-strip { background: #f2ede3; border-color: #1d4d2c; }
+html[data-theme="paper"] .card:hover,
+html[data-theme="paper"] .card:focus-visible,
+html[data-theme="paper"] .lab-finding-card:hover {
+  border-color: #1d4d2c;
+  background: #f7f4ee;
+  box-shadow: none;
+}
+html[data-theme="paper"] .card-media { border-color: #b8b0a0; }
+html[data-theme="paper"] .card-open { background: rgba(255, 253, 248, 0.92); color: #18221b; border-color: #1d4d2c; }
+html[data-theme="paper"] .card-index,
+html[data-theme="paper"] .keys { border-color: #1d4d2c; }
+html[data-theme="paper"] .card:hover .card-title { text-shadow: none; }
+html[data-theme="paper"] .dir-pill,
+html[data-theme="paper"] .dir-view,
+html[data-theme="paper"] .dir-tools button {
+  color: #18221b;
+  background: #fffdf8;
+  border-color: #1d4d2c;
+}
+html[data-theme="paper"] .dir-pill[aria-selected="true"],
+html[data-theme="paper"] .dir-view[aria-pressed="true"] {
+  background: #1d4d2c;
+  color: #fffdf8;
+}
+html[data-theme="paper"] .lab-finding-badge-positive { color: #14532d; }
+html[data-theme="paper"] .lab-finding-badge-negative { color: #991b1b; }
+html[data-theme="paper"] .lab-finding-badge-unresolved { color: #92400e; }
+html[data-theme="paper"] body.in-viewer,
+html[data-theme="paper"] .stage { background: #000; color: #0f0; }

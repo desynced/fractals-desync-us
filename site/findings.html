@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="slate">
+<html lang="en" data-theme="terminal" data-default-theme="terminal">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -57,14 +57,15 @@
   </nav>
   <div class="topbar-count">
     <div class="theme-toggle" role="group" aria-label="Document theme">
-      <button type="button" data-theme-set="slate" aria-pressed="true">Slate</button>
+      <button type="button" data-theme-set="terminal" aria-pressed="true">Terminal</button>
+      <button type="button" data-theme-set="slate" aria-pressed="false">Slate</button>
       <button type="button" data-theme-set="paper" aria-pressed="false">Paper</button>
-      <button type="button" data-theme-set="terminal" aria-pressed="false">Terminal</button>
     </div>
   </div>
 </header>
 <main class="research-wrap">
   <section class="research-card">
+    <p class="research-label">Interactive Computational Mathematics Laboratory | Flagship Collection: Mathematical Failure Atlas</p>
     <h1>Findings Library: Mathematical Failure Atlas (STUDY-001)</h1>
     <p>Curated reproducible finding briefs grounded strictly in verified v1.4.0 reference outputs (Zenodo Concept DOI <code>10.5281/zenodo.25496500</code>, v1.4.0 Version DOI <code>10.5281/zenodo.25588503</code>). Positive, negative, and unresolved outcomes are published on equal footing. Click <strong>Reproduce &amp; Verify Locally</strong> on any card to execute the frozen recipe in a local Web Worker, compare hashes bit-for-bit against the archived baseline, and download a structured Verification Receipt JSON.</p>
     <p class="research-nav"><a href="/">index</a> <a href="/research">/research</a> <a href="/verify">/verify</a> <a href="/labs">/labs</a> <a href="/teach">/teach</a></p>
@@ -88,6 +89,12 @@
     </div>
 
     <div class="findings-list" id="findingsList" aria-live="off"></div>
+
+    <section class="atlas-section" id="atlasGraphSection" aria-labelledby="atlasGraphHeading">
+      <h2 id="atlasGraphHeading">Mathematical Failure Atlas Graph (relationship-graph.json)</h2>
+      <p class="research-note">Switch between Radial Atlas, Layered Provenance, and Domain Clusters. Click any node or edge to inspect DataCite and namespaced provenance links, jump to instruments/findings, or export InvenioRDM metadata JSON.</p>
+      <div id="atlasGraphMount">Loading relationship-graph.json...</div>
+    </section>
   </section>
 </main>
 <script type="module" src="/doc-theme.js?v=54"></script>

@@ -1,25 +1,51 @@
-/* Zero-storage document theme for /teach, /labs, and /verify.
+/* Zero-storage document and laboratory theme for fractals.desync.us.
  * Theme lives in memory and the optional ?theme= query only.
- * Theme state stays in memory and the optional query string.
+ * Supports terminal (black-and-green dark), slate, and paper (light),
+ * with ?theme=dark -> terminal and ?theme=light -> paper aliases.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
 const THEMES = ["slate", "paper", "terminal"];
-const DEFAULT_THEME = "slate";
-const DOC_PATHS = { "/teach": 1, "/labs": 1, "/verify": 1, "/teach.html": 1, "/labs.html": 1, "/verify.html": 1, "/research": 1, "/research.html": 1 };
+const DOC_PATHS = {
+  "/": 1,
+  "/index.html": 1,
+  "/findings": 1,
+  "/findings.html": 1,
+  "/research": 1,
+  "/research.html": 1,
+  "/teach": 1,
+  "/teach.html": 1,
+  "/labs": 1,
+  "/labs.html": 1,
+  "/verify": 1,
+  "/verify.html": 1,
+  "/benchmarks": 1,
+  "/benchmarks.html": 1,
+};
 
-let currentTheme = DEFAULT_THEME;
+function pageDefaultTheme() {
+  try {
+    const raw = (document.documentElement.getAttribute("data-default-theme") || "").toLowerCase();
+    if (THEMES.indexOf(raw) >= 0) return raw;
+  } catch (_) {}
+  return "slate";
+}
+
+let currentTheme = pageDefaultTheme();
 
 function normalizeTheme(raw) {
   const t = String(raw || "").toLowerCase();
-  return THEMES.indexOf(t) >= 0 ? t : DEFAULT_THEME;
+  if (t === "dark") return "terminal";
+  if (t === "light") return "paper";
+  return THEMES.indexOf(t) >= 0 ? t : pageDefaultTheme();
 }
 
 export function readThemeFromUrl() {
   try {
-    return normalizeTheme(new URLSearchParams(location.search).get("theme"));
+    const q = new URLSearchParams(location.search).get("theme");
+    return q ? normalizeTheme(q) : pageDefaultTheme();
   } catch (_) {
-    return DEFAULT_THEME;
+    return pageDefaultTheme();
   }
 }
 
@@ -52,7 +78,8 @@ function paintToggle(theme) {
   const buttons = document.querySelectorAll("[data-theme-set]");
   for (let i = 0; i < buttons.length; i++) {
     const btn = buttons[i];
-    const on = btn.getAttribute("data-theme-set") === theme;
+    const target = normalizeTheme(btn.getAttribute("data-theme-set"));
+    const on = target === theme;
     btn.setAttribute("aria-pressed", on ? "true" : "false");
     btn.classList.toggle("active", on);
   }
@@ -68,7 +95,7 @@ export function applyTheme(theme, opts) {
   if (meta) meta.setAttribute("content", next === "paper" ? "light" : "dark");
   const themeColor = document.querySelector('meta[name="theme-color"]');
   if (themeColor) {
-    themeColor.setAttribute("content", next === "paper" ? "#f7f4ee" : (next === "terminal" ? "#000000" : "#1b2028"));
+    themeColor.setAttribute("content", next === "paper" ? "#f7f4ee" : (next === "terminal" ? "#050806" : "#1b2028"));
   }
   paintToggle(next);
   preserveThemeOnLinks(next);
@@ -80,7 +107,7 @@ export function mountDocTheme() {
   const initial = readThemeFromUrl();
   applyTheme(initial, { writeQuery: new URLSearchParams(location.search).has("theme") });
   document.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-theme-set]");
+    const btn = e.target && e.target.closest ? e.target.closest("[data-theme-set]") : null;
     if (!btn) return;
     applyTheme(btn.getAttribute("data-theme-set"));
   });
@@ -91,8 +118,10 @@ export function currentDocTheme() {
   return currentTheme;
 }
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", mountDocTheme);
-} else {
-  mountDocTheme();
+if (typeof document !== "undefined") {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", mountDocTheme);
+  } else {
+    mountDocTheme();
+  }
 }

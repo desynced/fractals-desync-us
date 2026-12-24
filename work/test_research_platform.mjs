@@ -35,6 +35,7 @@ import {
   validateRegistryBundle,
 } from "../site/fractals/research/artifact-schema.js";
 import { toInvenioRecord, validateInvenioRecord } from "../site/fractals/research/invenio-adapter.js";
+import { ATLAS_STYLES, computeRadialLayout, computeLayeredLayout, computeClusterLayout } from "../site/fractals/research/atlas-graph.js";
 import { FINDINGS } from "../site/fractals/research/catalog-data.js";
 import {
   getArchivedBaseline,
@@ -286,6 +287,26 @@ await check("site/findings.html SEO title/description lengths and plain ASCII", 
   assert.ok(descM[1].length >= 135 && descM[1].length <= 160, "desc length " + descM[1].length + " not in 135-160");
   for (let i = 0; i < html.length; i++) {
     assert.ok(html.charCodeAt(i) <= 127, "non-ASCII char in findings.html at " + i);
+  }
+});
+
+// 8. 3-style Mathematical Failure Atlas SVG layout tests
+await check("atlas-graph.js computes finite 3-style layouts for all relationship-graph nodes", () => {
+  assert.equal(ATLAS_STYLES.length, 3);
+  const relGraph = JSON.parse(fs.readFileSync(path.join(ROOT, "site", "research-data", "relationship-graph.json"), "utf8"));
+  const layouts = [
+    ["radial", computeRadialLayout(relGraph)],
+    ["layered", computeLayeredLayout(relGraph)],
+    ["clusters", computeClusterLayout(relGraph)],
+  ];
+  for (const [name, layout] of layouts) {
+    assert.equal(layout.pos.size, relGraph.nodes.length, name + " missing nodes");
+    for (const n of relGraph.nodes) {
+      const pt = layout.pos.get(n.id);
+      assert.ok(pt, name + " missing pos for " + n.id);
+      assert.ok(Number.isFinite(pt.x) && Number.isFinite(pt.y) && Number.isFinite(pt.r), name + " non-finite coords for " + n.id);
+      assert.ok(pt.x >= 0 && pt.x <= layout.width && pt.y >= 0 && pt.y <= layout.height, name + " out-of-bounds for " + n.id);
+    }
   }
 });
 

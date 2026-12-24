@@ -12,6 +12,7 @@ import { createExperimentWorkerClient, snapshotRecipeForDispatch } from "./fract
 import { formatVerificationClaims } from "./fractals/experiments/format.js";
 import { FINDINGS, ASSUMPTIONS } from "./fractals/research/catalog-data.js";
 import { toInvenioRecord } from "./fractals/research/invenio-adapter.js";
+import { mountAtlasGraph } from "./fractals/research/atlas-graph.js";
 import {
   getArchivedBaseline,
   compareWithArchived,
@@ -362,6 +363,13 @@ function mountFindingsPage() {
       try { workerClient.dispose(); } catch (_) { /* ignore */ }
     }
   });
+
+  const atlasMount = $("atlasGraphMount");
+  if (atlasMount) {
+    mountAtlasGraph(atlasMount, { initialStyle: "radial", initialNodeId: "STUDY-001" }).catch(() => {
+      atlasMount.textContent = "Unable to render Failure Atlas graph.";
+    });
+  }
 
   window.fractalsFindings = {
     getFindingCount: () => FINDINGS.length,

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="slate">
+<html lang="en" data-theme="terminal" data-default-theme="terminal">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -56,15 +56,16 @@
   </nav>
   <div class="topbar-count">
     <div class="theme-toggle" role="group" aria-label="Document theme">
-      <button type="button" data-theme-set="slate" aria-pressed="true">Slate</button>
+      <button type="button" data-theme-set="terminal" aria-pressed="true">Terminal</button>
+      <button type="button" data-theme-set="slate" aria-pressed="false">Slate</button>
       <button type="button" data-theme-set="paper" aria-pressed="false">Paper</button>
-      <button type="button" data-theme-set="terminal" aria-pressed="false">Terminal</button>
     </div>
   </div>
 </header>
 <main class="research-wrap">
   <section class="research-card">
-    <h1>Research Experiments (v1.4 Instrumentation)</h1>
+    <p class="research-label">Interactive Computational Mathematics Laboratory | Research &amp; Provenance Portal</p>
+    <h1>Research Experiments &amp; Provenance Portal (Mathematical Failure Atlas)</h1>
     <p>Directly routable research portal for the v1.4 experimental mathematics engine. Status counts and descriptions are populated directly from <code>site/fractals/experiments/registry.js</code>: <strong id="researchCounts">loading registry counts...</strong>. Each card runs its published reference fixture in a background Web Worker and exports JSON, CSV (with hash manifest), and LaTeX/PGFPlots reports.</p>
     <p class="research-nav"><a href="/">index</a> <a href="/findings">/findings</a> <a href="/verify">/verify</a> <a href="/benchmarks">/benchmarks</a> <a href="/labs">/labs</a> <a href="/teach">/teach</a></p>
     <p class="research-note">Build provenance: <span id="buildStamp">loading /build-meta.json ...</span></p>
@@ -96,6 +97,12 @@
     <h2>Registered Research Experiments</h2>
     <p class="research-note" id="researchGridIntro">Every research experiment below is populated from <code>registry.js</code> with its executable backends, planned backends, unit of analysis, limitations, published reference fixture, and separated verification claims.</p>
     <div class="research-grid" id="researchGrid" aria-live="off"></div>
+
+    <section class="atlas-section" id="atlasGraphSection" aria-labelledby="atlasGraphHeading">
+      <h2 id="atlasGraphHeading">Mathematical Failure Atlas Graph (relationship-graph.json)</h2>
+      <p class="research-note">Live rebuildable projection of <code>site/research-data/relationship-graph.json</code>. Switch between Radial Atlas, Layered Provenance, and Domain Clusters, and click any node or edge to inspect relations and export InvenioRDM metadata.</p>
+      <div id="atlasGraphMount">Loading relationship-graph.json...</div>
+    </section>
   </section>
 </main>
 <script type="module" src="/doc-theme.js?v=54"></script>

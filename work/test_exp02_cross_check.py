@@ -74,22 +74,45 @@ class Pcg32Py:
             if r >= thresh:
                 return r % bound
 
+def cmath_atanh_status(z):
+    """Independent atanh evaluation status: poles z = +-1 are ATANH_EVAL_FAILURE."""
+    if not (math.isfinite(z.real) and math.isfinite(z.imag)):
+        return "NONFINITE_VALUE", None
+    if z.imag == 0.0 and (z.real == 1.0 or z.real == -1.0):
+        return "ATANH_EVAL_FAILURE", None
+    try:
+        w = cmath.atanh(z)
+    except ValueError:
+        return "ATANH_EVAL_FAILURE", None
+    except (OverflowError, ZeroDivisionError):
+        return "NONFINITE_VALUE", None
+    if not (math.isfinite(w.real) and math.isfinite(w.imag)):
+        return "NONFINITE_VALUE", None
+    return "OK", w
+
 def run_orbit_cmath(x0, y0, max_iter):
     a, b, c = 0.65, 0.30, 1.25
     x, y = x0, y0
     trace = []
     escaped = False
     esc_step = max_iter
+    if not all(math.isfinite(v) for v in (x.real, x.imag, y.real, y.imag)):
+        return "NONFINITE_VALUE", escaped, esc_step, trace
     for k in range(max_iter):
-        nx = c - a * cmath.atanh(x) + y
+        st, at = cmath_atanh_status(x)
+        if st != "OK":
+            return st, False, k, trace
+        nx = c - a * at + y
         ny = b * x
+        if not all(math.isfinite(v) for v in (nx.real, nx.imag, ny.real, ny.imag)):
+            return "NONFINITE_VALUE", False, k, trace
         x, y = nx, ny
         trace.append(x)
         if x.real * x.real + x.imag * x.imag > 64.0:
             escaped = True
             esc_step = k + 1
             break
-    return escaped, esc_step, trace
+    return "OK", escaped, esc_step, trace
 
 
 import struct
@@ -115,8 +138,13 @@ def run_orbit_float(z0, y0, max_iter, use_f32):
     yi = f32(y0.imag) if use_f32 else float(y0.imag)
     trace = []
     escaped = False
-    for _ in range(max_iter):
-        at = cmath.atanh(complex(xr, xi))
+    esc_step = max_iter
+    if not all(math.isfinite(v) for v in (xr, xi, yr, yi)):
+        return "NONFINITE_VALUE", False, 0, trace
+    for k in range(max_iter):
+        st, at = cmath_atanh_status(complex(xr, xi))
+        if st != "OK":
+            return st, False, k, trace
         atr = f32(at.real) if use_f32 else at.real
         ati = f32(at.imag) if use_f32 else at.imag
         if use_f32:
@@ -131,14 +159,37 @@ def run_orbit_float(z0, y0, max_iter, use_f32):
             nyr = b * xr
             nyi = b * xi
             r2 = nxr * nxr + nxi * nxi
-        if not (math.isfinite(nxr) and math.isfinite(nxi) and math.isfinite(r2)):
-            return "NONFINITE_VALUE", False, trace
+        if not all(math.isfinite(v) for v in (nxr, nxi, nyr, nyi, r2)):
+            return "NONFINITE_VALUE", False, k, trace
         xr, xi, yr, yi = nxr, nxi, nyr, nyi
         trace.append(complex(xr, xi))
         if r2 > 64.0:
             escaped = True
+            esc_step = k + 1
             break
-    return "OK", escaped, trace
+    return "OK", escaped, esc_step, trace
+
+def compare_against_ref_py(ref, flt, drift_tol):
+    """Python mirror of compareOrbitAgainstRef() semantics for an independently executed pair.
+    ref/flt are (status, escaped, escape_step, trace). Returns (executionStatus, disagrees)."""
+    ref_st, ref_esc, ref_step, ref_tr = ref
+    flt_st, flt_esc, flt_step, flt_tr = flt
+    if ref_st != "OK":
+        return ref_st, True
+    if flt_st != "OK":
+        return flt_st, True
+    max_dist = 0.0
+    for a, b in zip(ref_tr, flt_tr):
+        d = abs(b - a)
+        if not math.isfinite(d):
+            return "NONFINITE_VALUE", True
+        if d > max_dist:
+            max_dist = d
+    esc_dis = (ref_esc != flt_esc) or (ref_step != flt_step)
+    return "OK", (esc_dis or max_dist > drift_tol)
+
+def pair_execution_status(st_plus, st_minus):
+    return st_plus if st_plus != "OK" else st_minus
 
 def wilson95(k, n):
     if n == 0:
@@ -200,39 +251,43 @@ def main():
                 check(at_jump < 0.1, f"cmath smooth jump {at_jump}")
             check(js_s["refBranchJumpConfirmed"] is True, "js refBranchJumpConfirmed")
 
-            esc_p, _, tr_p = run_orbit_cmath(z_plus, y0, max_iter)
-            esc_m, _, tr_m = run_orbit_cmath(z_minus, y0, max_iter)
+            ref_p = run_orbit_cmath(z_plus, y0, max_iter)
+            ref_m = run_orbit_cmath(z_minus, y0, max_iter)
+            rst_p, esc_p, _, tr_p = ref_p
+            rst_m, esc_m, _, tr_m = ref_m
             check(js_s["refEscapedPlus"] == esc_p, "refEscapedPlus matches cmath")
             check(js_s["refEscapedMinus"] == esc_m, "refEscapedMinus matches cmath")
-            check(js_s["refPlusStatus"] == "OK" and js_s["refMinusStatus"] == "OK", "ref statuses OK")
+            check(js_s["refPlusStatus"] == rst_p and js_s["refMinusStatus"] == rst_m, "ref statuses match independent cmath")
             pair_gap = max((abs(a - b) for a, b in zip(tr_p, tr_m)), default=0.0)
             cmp_val(at_jump, js_s["branchJumpMagnitude"], rtol=1e-7, atol=1e-9, label="branchJumpMagnitude")
             cmp_val(pair_gap, js_s["finiteOrbitSeparation"], rtol=1e-7, atol=1e-9, label="finiteOrbitSeparation")
 
             # Independent Float64 & Float32 execution (B42)
-            st64_p, esc64_p, tr64_p = run_orbit_float(z_plus, y0, max_iter, False)
-            st64_m, esc64_m, tr64_m = run_orbit_float(z_minus, y0, max_iter, False)
-            drift64 = max(
-                max((abs(a - b) for a, b in zip(tr64_p, tr_p)), default=0.0),
-                max((abs(a - b) for a, b in zip(tr64_m, tr_m)), default=0.0),
-            )
-            f64_dis = (st64_p != "OK" or st64_m != "OK" or esc64_p != esc_p or esc64_m != esc_m or drift64 > drift_tol)
+            f64_p = run_orbit_float(z_plus, y0, max_iter, False)
+            f64_m = run_orbit_float(z_minus, y0, max_iter, False)
+            c64_p = compare_against_ref_py(ref_p, f64_p, drift_tol)
+            c64_m = compare_against_ref_py(ref_m, f64_m, drift_tol)
+            f64_dis = c64_p[1] or c64_m[1]
+            # B42b: execution status derived from Python's independently executed orbit pair
+            f64_exec = pair_execution_status(c64_p[0], c64_m[0])
 
-            st32_p, esc32_p, tr32_p = run_orbit_float(z_plus, y0, max_iter, True)
-            st32_m, esc32_m, tr32_m = run_orbit_float(z_minus, y0, max_iter, True)
-            drift32 = max(
-                max((abs(a - b) for a, b in zip(tr32_p, tr_p)), default=0.0),
-                max((abs(a - b) for a, b in zip(tr32_m, tr_m)), default=0.0),
-            )
-            f32_dis = (st32_p != "OK" or st32_m != "OK" or esc32_p != esc_p or esc32_m != esc_m or drift32 > drift_tol)
+            f32_p = run_orbit_float(z_plus, y0, max_iter, True)
+            f32_m = run_orbit_float(z_minus, y0, max_iter, True)
+            c32_p = compare_against_ref_py(ref_p, f32_p, drift_tol)
+            c32_m = compare_against_ref_py(ref_m, f32_m, drift_tol)
+            f32_dis = c32_p[1] or c32_m[1]
+            f32_exec = pair_execution_status(c32_p[0], c32_m[0])
 
             # B38 finish: pure input-coordinate geometry for initialBranchCutStraddle
             init_straddle = (abs(base_re) >= 1.0 and ((z_plus.imag > 0.0 and z_minus.imag < 0.0) or (z_plus.imag < 0.0 and z_minus.imag > 0.0)))
-            esc_dis = (esc_p != esc_m)
+            # B38 finish: reference execution failure yields unresolved (None), never True.
+            esc_dis = None if (rst_p != "OK" or rst_m != "OK") else (esc_p != esc_m)
             prec_dis = (f64_dis or f32_dis)
 
             check(js_s["initialBranchCutStraddle"] == init_straddle, "initialBranchCutStraddle matches")
-            check(js_s["escapeClassificationDisagrees"] == esc_dis, "escapeClassificationDisagrees matches")
+            check(js_s["escapeClassificationDisagrees"] is esc_dis, "escapeClassificationDisagrees matches")
+            check(js_s["f64ExecutionStatus"] == f64_exec, "B42b f64ExecutionStatus matches independent derivation")
+            check(js_s["f32ExecutionStatus"] == f32_exec, "B42b f32ExecutionStatus matches independent derivation")
             check(js_s["f64Disagrees"] == f64_dis, "f64Disagrees matches independent Float64")
             check(js_s["f32Disagrees"] == f32_dis, "f32Disagrees matches independent Float32")
             check(js_s["precisionDisagrees"] == prec_dis, "precisionDisagrees matches")
@@ -243,6 +298,8 @@ def main():
                 "precisionDisagrees": prec_dis,
                 "f64Disagrees": f64_dis,
                 "f32Disagrees": f32_dis,
+                "f64ExecutionStatus": f64_exec,
+                "f32ExecutionStatus": f32_exec,
             }
             strat_buckets.setdefault((regime, eps_exp), []).append(py_row)
 
@@ -279,8 +336,9 @@ def main():
         check(pooled["precisionDisagreesCount"] == sum(1 for r in all_rows if r["precisionDisagrees"]), "pooled prec dis")
         check(pooled["f64DisagreeCount"] == sum(1 for r in all_rows if r["f64Disagrees"]), "pooled f64 dis")
         check(pooled["f32DisagreeCount"] == sum(1 for r in all_rows if r["f32Disagrees"]), "pooled f32 dis")
-        check(pooled["f64ExecutionFailureCount"] == sum(1 for s in rep_obj["results"] if s["f64ExecutionStatus"] != "OK"), "pooled f64 exec fail")
-        check(pooled["f32ExecutionFailureCount"] == sum(1 for s in rep_obj["results"] if s["f32ExecutionStatus"] != "OK"), "pooled f32 exec fail")
+        # B42b: pooled execution-failure counts from Python's independently derived records
+        check(pooled["f64ExecutionFailureCount"] == sum(1 for r in all_rows if r["f64ExecutionStatus"] != "OK"), "B42b pooled f64 exec fail (independent)")
+        check(pooled["f32ExecutionFailureCount"] == sum(1 for r in all_rows if r["f32ExecutionStatus"] != "OK"), "B42b pooled f32 exec fail (independent)")
 
     verify_scientific(rep)
 
@@ -314,6 +372,111 @@ def main():
     except AssertionError:
         forged_rejected = True
     check(forged_rejected, "B42 forged-outcome mutation rejected despite consistent summary")
+
+
+    def rejected(fn, *args):
+        try:
+            fn(*args)
+        except AssertionError:
+            return True
+        return False
+
+    # B42b forged execution-status mutations with regenerated pooled failure counts
+    for field, pooled_field, forged_status in (
+        ("f64ExecutionStatus", "f64ExecutionFailureCount", "ATANH_EVAL_FAILURE"),
+        ("f32ExecutionStatus", "f32ExecutionFailureCount", "NONFINITE_VALUE"),
+        ("f32ExecutionStatus", "f32ExecutionFailureCount", "ATANH_EVAL_FAILURE"),
+    ):
+        forged_st = copy.deepcopy(rep)
+        forged_st["results"][0][field] = forged_status
+        forged_st["summary"]["pooledDescriptive"][pooled_field] = sum(
+            1 for srow in forged_st["results"] if srow[field] != "OK"
+        )
+        check(
+            rejected(verify_scientific, forged_st),
+            "B42b forged " + field + "=" + forged_status + " rejected despite regenerated " + pooled_field,
+        )
+
+    # B42b failed/unresolved-orbit fixtures evaluated through the JS orbit and comparison
+    # functions and independently derived in Python.
+    # Each fixture: (label, ref z+, ref z-, float z+, float z-, y0, expect_ref_fail)
+    nan = float("nan")
+    fixtures = [
+        ("ref-plus-pole", (1.0, 0.0), (1.5, -0.001), (1.0, 0.0), (1.5, -0.001), (0.0, 0.0), True),
+        ("ref-minus-pole", (1.5, 0.001), (-1.0, 0.0), (1.5, 0.001), (-1.0, 0.0), (0.1, -0.1), True),
+        ("float-plus-pole-ref-ok", (1.5, 0.001), (1.5, -0.001), (1.0, 0.0), (1.5, -0.001), (0.0, 0.0), False),
+        ("float-nonfinite", (1.5, 0.001), (1.5, -0.001), (nan, 0.0), (1.5, -0.001), (0.0, 0.0), False),
+    ]
+    js_fixture_src = """
+const m = await import(process.argv[1]);
+const fx = JSON.parse(process.argv[2]);
+const O = 1n << 80n;
+const fp = (v) => BigInt(Math.round(v * 1048576)) * (O / 1048576n);
+const dec = (v) => (v === "NaN" ? NaN : v === "Infinity" ? Infinity : v === "-Infinity" ? -Infinity : v);
+const out = [];
+for (const f of fx) {
+  const [zp, zm, flp, flm, y0] = [f[1], f[2], f[3], f[4], f[5]].map((p) => [dec(p[0]), dec(p[1])]);
+  const rp = m.runOrbitBigInt(fp(zp[0]), fp(zp[1]), fp(y0[0]), fp(y0[1]), 14);
+  const rm = m.runOrbitBigInt(fp(zm[0]), fp(zm[1]), fp(y0[0]), fp(y0[1]), 14);
+  const rec = { refPlusStatus: rp.status, refMinusStatus: rm.status,
+    escapeClassificationDisagrees: (rp.status !== "OK" || rm.status !== "OK") ? null : (rp.escaped !== rm.escaped) };
+  for (const [tag, useF32] of [["f64", false], ["f32", true]]) {
+    const cp = m.compareOrbitAgainstRef(rp, m.runOrbitFloat(flp[0], flp[1], y0[0], y0[1], 14, useF32), 0.001);
+    const cm = m.compareOrbitAgainstRef(rm, m.runOrbitFloat(flm[0], flm[1], y0[0], y0[1], 14, useF32), 0.001);
+    rec[tag + "ExecutionStatus"] = cp.executionStatus !== "OK" ? cp.executionStatus : cm.executionStatus;
+    rec[tag + "Disagrees"] = cp.disagrees || cm.disagrees;
+  }
+  out.push(rec);
+}
+console.log(JSON.stringify(out));
+"""
+    def enc(v):
+        if isinstance(v, float) and not math.isfinite(v):
+            return "NaN" if math.isnan(v) else ("Infinity" if v > 0 else "-Infinity")
+        return v
+    fx_payload = json.dumps([[f[0]] + [[enc(a), enc(b)] for (a, b) in f[1:6]] + [f[6]] for f in fixtures])
+    js_fx = json.loads(subprocess.check_output(
+        ["node", "--input-type=module", "-e", js_fixture_src,
+         os.path.join(ROOT, "site", "fractals", "experiments", "entries", "exp02_henon_atanh.js"), fx_payload],
+        cwd=ROOT, text=True,
+    ))
+    fx_records = []
+    for f, jr in zip(fixtures, js_fx):
+        label, zp, zm, flp, flm, y0, expect_ref_fail = f
+        y0c = complex(*y0)
+        py_rp = run_orbit_cmath(complex(*zp), y0c, 14)
+        py_rm = run_orbit_cmath(complex(*zm), y0c, 14)
+        check(jr["refPlusStatus"] == py_rp[0] and jr["refMinusStatus"] == py_rm[0], "B42b fixture " + label + ": ref statuses")
+        py_esc = None if (py_rp[0] != "OK" or py_rm[0] != "OK") else (py_rp[1] != py_rm[1])
+        check(jr["escapeClassificationDisagrees"] is py_esc, "B42b fixture " + label + ": escapeClassificationDisagrees")
+        if expect_ref_fail:
+            check(py_esc is None, "B42b fixture " + label + ": reference failure yields unresolved escape comparison (None)")
+            check("ATANH_EVAL_FAILURE" in (py_rp[0], py_rm[0]), "B42b fixture " + label + ": reference hits ATANH_EVAL_FAILURE")
+        rec = {"escapeClassificationDisagrees": py_esc}
+        for tag, use32 in (("f64", False), ("f32", True)):
+            cp = compare_against_ref_py(py_rp, run_orbit_float(complex(*flp), y0c, 14, use32), 0.001)
+            cm = compare_against_ref_py(py_rm, run_orbit_float(complex(*flm), y0c, 14, use32), 0.001)
+            st = pair_execution_status(cp[0], cm[0])
+            check(jr[tag + "ExecutionStatus"] == st, "B42b fixture " + label + ": " + tag + "ExecutionStatus")
+            check(jr[tag + "Disagrees"] == (cp[1] or cm[1]), "B42b fixture " + label + ": " + tag + "Disagrees")
+            rec[tag + "ExecutionStatus"] = st
+        if expect_ref_fail:
+            check(rec["f64ExecutionStatus"] == "ATANH_EVAL_FAILURE" and rec["f32ExecutionStatus"] == "ATANH_EVAL_FAILURE",
+                  "B42b fixture " + label + ": reference failure propagates to execution status")
+        else:
+            check(rec["f64ExecutionStatus"] != "OK" or rec["f32ExecutionStatus"] != "OK",
+                  "B42b fixture " + label + ": float execution failure detected")
+            check(py_esc is not None, "B42b fixture " + label + ": float-only failure leaves escape comparison resolved")
+        fx_records.append(rec)
+    fx_unresolved = sum(1 for r in fx_records if r["escapeClassificationDisagrees"] is None)
+    fx_f64_fail = sum(1 for r in fx_records if r["f64ExecutionStatus"] != "OK")
+    fx_f32_fail = sum(1 for r in fx_records if r["f32ExecutionStatus"] != "OK")
+    check(fx_unresolved == 2, "B42b fixture unresolved escape count == 2")
+    check(fx_f64_fail == 4 and fx_f32_fail == 4, "B42b fixture execution failure counts")
+    check(
+        all(jr["escapeClassificationDisagrees"] is None for jr, f in zip(js_fx, fixtures) if f[6]),
+        "B42b JS reference execution failure reports escapeClassificationDisagrees null, not true",
+    )
 
     # B36: Python vs CLI agreement on canonical-grid acceptance/rejection
     for val, expected in [(0.000001, True), (0.001, True), (0.1, True), (0.0010000000000001, False), (0.0001 + 0.0002, False), (0.0000005, False)]:

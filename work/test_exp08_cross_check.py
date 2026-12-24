@@ -129,7 +129,31 @@ def wilson95(k, n):
     denom = 1.0 + z2 / n
     center = (p + z2 / (2.0 * n)) / denom
     half = (z * math.sqrt((p * (1.0 - p) + z2 / (4.0 * n)) / n)) / denom
-    return max(0.0, center - half), min(1.0, center + half)
+    low = 0.0 if k == 0 else max(0.0, center - half)
+    high = 1.0 if k == n else min(1.0, center + half)
+    return low, high
+
+# B42a: analytical local Hopf classification derived independently in Python.
+PY_MG_HOPF_TAU_C = math.acos(-0.25) / math.sqrt(0.15)
+HOPF_NEAR_BAND = 0.5  # documented near-Hopf exclusion half-width around tau_c
+
+def classify_linear_hopf(tau):
+    if tau < PY_MG_HOPF_TAU_C - HOPF_NEAR_BAND:
+        return "LOCALLY_STABLE"
+    if tau > PY_MG_HOPF_TAU_C + HOPF_NEAR_BAND:
+        return "LOCALLY_UNSTABLE"
+    return "NEAR_HOPF_THRESHOLD"
+
+def derive_ref_matches_hopf(stability, ref_status, ref_regime):
+    # Empirical observation: None inside the near-Hopf exclusion band.
+    if stability == "LOCALLY_STABLE":
+        return ref_status == "OK" and ref_regime == "FIXED_POINT"
+    if stability == "LOCALLY_UNSTABLE":
+        return ref_status == "OK" and ref_regime == "OSCILLATORY"
+    return None
+
+def abs_diff_or_none(a, b):
+    return abs(a - b) if (a is not None and b is not None) else None
 
 def paired_counts(rows, ka, kb):
     return (
@@ -158,9 +182,10 @@ def main():
     st_eq, _, amp_eq = integrate_dde("rk4", 1, 1.0, 80.0, 1.2, 0.02)
     check(st_eq == "OK" and math.isfinite(amp_eq), "B41 dt == tau RK4 OK in Python")
 
-    def verify_scientific(rep_obj):
+    def verify_scientific(rep_obj, schedule=None):
+        schedule = expected_schedule if schedule is None else schedule
         strat = {}
-        for item, row in zip(expected_schedule, rep_obj["results"]):
+        for item, row in zip(schedule, rep_obj["results"]):
             prng = Pcg32Py(item["sampleSeed"])
             tau = item["resolvedParams"]["tau"]
             dt = item["resolvedParams"]["dt"]
@@ -194,10 +219,31 @@ def main():
             cmp_val(row["eulerTailAmp"], eul_amp, label="eulerTailAmp")
             amp_fb = not (ref_amp is not None and ref_amp > 1e-6)
             check(row["ampErrFallbackToAbs"] == amp_fb, "B45 ampErrFallbackToAbs matches")
+
+            # B42a: independent analytical Hopf classification and empirical agreement
+            hopf_cls = classify_linear_hopf(tau)
+            hopf_match = derive_ref_matches_hopf(hopf_cls, ref_st, ref_reg)
+            check(row["linearHopfStability"] == hopf_cls, f"B42a linearHopfStability matches Python ({hopf_cls})")
+            check(row["refMatchesLinearHopf"] is hopf_match, f"B42a refMatchesLinearHopf matches Python derivation ({hopf_match!r})")
+
+            # B42a: amplitude-error values from Python's reconstructed amplitudes
+            check(row["ampErrFallbackToAbs"] == amp_fb, "B45 ampErrFallbackToAbs matches (recheck)")
+            amp_denom = 1.0 if amp_fb else ref_amp
+            rk4_err = abs(rk4_amp - ref_amp) / amp_denom if (ref_amp is not None and rk4_amp is not None) else None
+            eul_err = abs(eul_amp - ref_amp) / amp_denom if (ref_amp is not None and eul_amp is not None) else None
+            cmp_val(row["rk4AmpRelErr"], rk4_err, label="B42a rk4AmpRelErr" + (" (absolute-error fallback)" if amp_fb else ""))
+            cmp_val(row["eulerAmpRelErr"], eul_err, label="B42a eulerAmpRelErr" + (" (absolute-error fallback)" if amp_fb else ""))
+
+            # B42a: convergence-ladder differences from Python's reconstructed ladder amplitudes
+            cmp_val(row["rk4LadderDiffH1H2"], abs_diff_or_none(rk4_amp, rk4_h2), label="B42a rk4LadderDiffH1H2")
+            cmp_val(row["rk4LadderDiffH2H4"], abs_diff_or_none(rk4_h2, rk4_h4), label="B42a rk4LadderDiffH2H4")
+            cmp_val(row["rk4LadderDiffH4H8"], abs_diff_or_none(rk4_h4, rk4_h8), label="B42a rk4LadderDiffH4H8")
+
             strat.setdefault((tau, dt), []).append({
                 "rk4RegimeDisagrees": rk4_dis,
                 "eulerRegimeDisagrees": eul_dis,
-                "refMatchesLinearHopf": row["refMatchesLinearHopf"],
+                "linearHopfStability": hopf_cls,
+                "refMatchesLinearHopf": hopf_match,
             })
 
         all_rows = [r for rows in strat.values() for r in rows]
@@ -211,6 +257,17 @@ def main():
                 cmp_val(cell[field]["rate"], k / len(rows), rtol=1e-12, atol=1e-12, label=f"{field}.rate")
                 cmp_val(cell[field]["wilson95"]["low"], lo, rtol=1e-12, atol=1e-12, label=f"{field}.low")
                 cmp_val(cell[field]["wilson95"]["high"], hi, rtol=1e-12, atol=1e-12, label=f"{field}.high")
+            hopf_rows = [r for r in rows if r["refMatchesLinearHopf"] is not None]
+            hopf_matched = sum(1 for r in hopf_rows if r["refMatchesLinearHopf"] is True)
+            eha = cell["empiricalHopfAgreement"]
+            check(cell["linearHopfStability"] == rows[0]["linearHopfStability"], "B42a stratified linearHopfStability")
+            check(eha["observedCount"] == len(hopf_rows), "B42a stratified Hopf observedCount")
+            check(eha["matchedCount"] == hopf_matched, "B42a stratified Hopf matchedCount")
+            cmp_val(eha["rate"], (hopf_matched / len(hopf_rows)) if hopf_rows else None, rtol=1e-12, atol=1e-12, label="B42a stratified Hopf rate")
+            if "wilson95" in eha:
+                lo, hi = wilson95(hopf_matched, len(hopf_rows))
+                cmp_val(eha["wilson95"]["low"], lo, rtol=1e-12, atol=1e-12, label="B42a stratified Hopf wilson low")
+                cmp_val(eha["wilson95"]["high"], hi, rtol=1e-12, atol=1e-12, label="B42a stratified Hopf wilson high")
             pd = cell["pairedEulerVsRk4"]
             n00, n01, n10, n11 = paired_counts(rows, "eulerRegimeDisagrees", "rk4RegimeDisagrees")
             check((pd["n00"], pd["n01"], pd["n10"], pd["n11"]) == (n00, n01, n10, n11), "pairedEulerVsRk4")
@@ -259,6 +316,73 @@ def main():
     except AssertionError:
         forged_rejected = True
     check(forged_rejected, "B42 forged-outcome mutation rejected despite consistent summary")
+
+
+    # B42a extended fixture: tau = 1 (absolute-error fallback), tau = 4 (stable but oscillatory),
+    # tau = 5 (near-Hopf exclusion band, refMatchesLinearHopf = None), tau = 6 and 30 (unstable).
+    ext_recipe = copy.deepcopy(recipe)
+    ext_recipe["sweep"] = [{"name": "tau", "values": [1, 4, 5, 6, 30]}, {"name": "dt", "values": [1, 0.5, 0.25]}]
+    ext_recipe["replicates"] = 6
+    with tempfile.TemporaryDirectory(prefix="exp08-ext-") as td3:
+        rp = os.path.join(td3, "rec.json")
+        op = os.path.join(td3, "out.json")
+        with open(rp, "w", encoding="ascii") as f:
+            json.dump(ext_recipe, f)
+        subprocess.run(["node", CLI, "experiment", "run", "--recipe", rp, "--out", op], check=True, cwd=ROOT)
+        with open(op, "r", encoding="ascii") as fh:
+            ext_report = json.load(fh)
+    _, ext_schedule = verify_report_provenance(ext_recipe, ext_report)
+    verify_scientific(ext_report, ext_schedule)
+    ext_rows = ext_report["results"]
+    check(any(r["tau"] == 5 and r["refMatchesLinearHopf"] is None for r in ext_rows), "B42a near-Hopf fixture yields null agreement")
+    check(any(r["refMatchesLinearHopf"] is False for r in ext_rows), "B42a fixture yields a false agreement")
+    check(any(r["ampErrFallbackToAbs"] is True for r in ext_rows), "B42a fixture exercises absolute-error fallback")
+
+    def rebuild_hopf_summary(forged_rep):
+        for cell in forged_rep["summary"]["stratified"]:
+            crows = [r for r in forged_rep["results"] if r["tau"] == cell["tau"] and r["dt"] == cell["dt"]]
+            hrows = [r for r in crows if r["refMatchesLinearHopf"] is not None]
+            hm = sum(1 for r in hrows if r["refMatchesLinearHopf"] is True)
+            cell["empiricalHopfAgreement"] = {
+                "observedCount": len(hrows),
+                "matchedCount": hm,
+                "rate": (hm / len(hrows)) if hrows else None,
+            }
+        obs = sum(1 for r in forged_rep["results"] if r["refMatchesLinearHopf"] is not None)
+        mat = sum(1 for r in forged_rep["results"] if r["refMatchesLinearHopf"] is True)
+        pooled_f = forged_rep["summary"]["pooledDescriptive"]
+        pooled_f["hopfObservedCount"] = obs
+        pooled_f["hopfMatchCount"] = mat
+        pooled_f["hopfMatchRate"] = (mat / obs) if obs > 0 else None
+
+    def rejected(fn, *args):
+        try:
+            fn(*args)
+        except AssertionError:
+            return True
+        return False
+
+    # B42a forged-Hopf-outcome mutation: flip a true agreement to false, rebuild all Hopf summaries.
+    forged_hopf = copy.deepcopy(ext_report)
+    idx_true = next(i for i, r in enumerate(forged_hopf["results"]) if r["refMatchesLinearHopf"] is True)
+    forged_hopf["results"][idx_true]["refMatchesLinearHopf"] = False
+    rebuild_hopf_summary(forged_hopf)
+    check(rejected(verify_scientific, forged_hopf, ext_schedule), "B42a forged Hopf outcome (true->false) rejected despite consistent summary")
+
+    # B42a forged-Hopf-outcome mutation: claim agreement inside the near-Hopf exclusion band.
+    forged_near = copy.deepcopy(ext_report)
+    idx_null = next(i for i, r in enumerate(forged_near["results"]) if r["refMatchesLinearHopf"] is None)
+    forged_near["results"][idx_null]["refMatchesLinearHopf"] = True
+    rebuild_hopf_summary(forged_near)
+    check(rejected(verify_scientific, forged_near, ext_schedule), "B42a forged Hopf outcome (null->true) rejected despite consistent summary")
+
+    # B42a forged amplitude-error and ladder-difference mutations must be rejected.
+    forged_amp = copy.deepcopy(report)
+    forged_amp["results"][0]["rk4AmpRelErr"] = forged_amp["results"][0]["rk4AmpRelErr"] + 0.01
+    check(rejected(verify_scientific, forged_amp), "B42a forged rk4AmpRelErr rejected")
+    forged_lad = copy.deepcopy(report)
+    forged_lad["results"][0]["rk4LadderDiffH2H4"] = forged_lad["results"][0]["rk4LadderDiffH2H4"] + 0.01
+    check(rejected(verify_scientific, forged_lad), "B42a forged rk4LadderDiffH2H4 rejected")
 
     print(f"PASS test_exp08_cross_check.py ({checks} checks, neg={neg_checks})")
 

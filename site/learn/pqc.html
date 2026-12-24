@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="terminal" data-default-theme="terminal">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Post-Quantum Cryptography Academy | fractals.desync.us</title>
+<meta name="description" content="Six-stage Post-Quantum Cryptography Academy for fractals.desync.us: LWE, isogenies, HQC, FRI, Richelot, and UOV/MAYO with local frozen-recipe reproduction.">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#000000">
+<link rel="canonical" href="https://fractals.desync.us/learn/pqc">
+<meta property="og:site_name" content="fractals.desync.us">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Post-Quantum Cryptography Academy | fractals.desync.us">
+<meta property="og:description" content="Six-stage Post-Quantum Cryptography Academy for fractals.desync.us: LWE, isogenies, HQC, FRI, Richelot, and UOV/MAYO with local frozen-recipe reproduction.">
+<meta property="og:url" content="https://fractals.desync.us/learn/pqc">
+<meta property="og:image" content="https://fractals.desync.us/og/index.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Post-Quantum Cryptography Academy on fractals.desync.us">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Post-Quantum Cryptography Academy | fractals.desync.us">
+<meta name="twitter:description" content="Six-stage Post-Quantum Cryptography Academy for fractals.desync.us: LWE, isogenies, HQC, FRI, Richelot, and UOV/MAYO with local frozen-recipe reproduction.">
+<meta name="twitter:image" content="https://fractals.desync.us/og/index.png">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+<link rel="stylesheet" href="/styles.css?v=54">
+<link rel="stylesheet" href="/doc-theme.css?v=54">
+<link rel="stylesheet" href="/research.css?v=54">
+<link rel="stylesheet" href="/findings.css?v=54">
+<link rel="stylesheet" href="/learn/pqc.css?v=54">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Course",
+      "name": "Post-Quantum Cryptography Academy (6-Stage Curriculum)",
+      "description": "Six-stage Post-Quantum Cryptography Academy for fractals.desync.us: LWE, isogenies, HQC, FRI, Richelot, and UOV/MAYO with local frozen-recipe reproduction.",
+      "url": "https://fractals.desync.us/learn/pqc",
+      "provider": { "@type": "Person", "name": "Joseph Daniel Ball" },
+      "author": { "@type": "Person", "name": "Joseph Daniel Ball" },
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "isAccessibleForFree": true,
+      "inLanguage": "en",
+      "educationalLevel": "Undergraduate and self-directed learners",
+      "teaches": [
+        "Learning With Errors and lattice decoding boundaries",
+        "Supersingular isogeny graph walks and mixing",
+        "Quasi-cyclic code-based syndrome decoding failures",
+        "FRI low-degree testing and query soundness",
+        "Genus-2 Richelot isogenies and the Humbert split locus",
+        "Multivariate quadratic UOV and MAYO trapdoors"
+      ],
+      "hasPart": [
+        { "@type": "LearningResource", "name": "Stage 1 - Learning With Errors (LWE) & Lattice Short-Vector Noise Boundaries", "learningResourceType": "Interactive lesson", "url": "https://fractals.desync.us/learn/pqc#stage-1" },
+        { "@type": "LearningResource", "name": "Stage 2 - Supersingular Isogenies & Endomorphism Graph Walks", "learningResourceType": "Interactive lesson", "url": "https://fractals.desync.us/learn/pqc#stage-2" },
+        { "@type": "LearningResource", "name": "Stage 3 - Hamming Quasi-Cyclic (HQC) & Code-Based Decoding Failure Thresholds", "learningResourceType": "Interactive lesson", "url": "https://fractals.desync.us/learn/pqc#stage-3" },
+        { "@type": "LearningResource", "name": "Stage 4 - ZK-STARK / FRI Low-Degree Testing & Proximity Gaps", "learningResourceType": "Interactive lesson", "url": "https://fractals.desync.us/learn/pqc#stage-4" },
+        { "@type": "LearningResource", "name": "Stage 5 - Genus-2 Richelot Isogenies, Kummer Surfaces & Splitting Geometry", "learningResourceType": "Interactive lesson", "url": "https://fractals.desync.us/learn/pqc#stage-5" },
+        { "@type": "LearningResource", "name": "Stage 6 - Multivariate Quadratic (UOV / MAYO) Trapdoor & Rank-Collapse Geometry", "learningResourceType": "Interactive lesson", "url": "https://fractals.desync.us/learn/pqc#stage-6" }
+      ],
+      "isPartOf": {
+        "@type": "WebSite",
+        "name": "fractals.desync.us",
+        "url": "https://fractals.desync.us/"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "fractals.desync.us", "item": "https://fractals.desync.us/" },
+        { "@type": "ListItem", "position": 2, "name": "teach", "item": "https://fractals.desync.us/teach" },
+        { "@type": "ListItem", "position": 3, "name": "Post-Quantum Cryptography Academy", "item": "https://fractals.desync.us/learn/pqc" }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body class="research-page pqc-academy-page">
+<div class="vignette" aria-hidden="true"></div>
+<header class="topbar" id="topbar">
+  <a class="topbar-home" href="https://desync.us" title="Back to desync.us">desync.us</a>
+  <nav class="topbar-route" aria-label="Breadcrumb">
+    <a href="/">fractals.desync.us</a><span class="sep">/</span><a href="/teach">teach</a><span class="sep">/</span><span class="route-here">learn/pqc</span>
+  </nav>
+  <div class="topbar-count">
+    <div class="theme-toggle" role="group" aria-label="Document theme">
+      <button type="button" data-theme-set="terminal" aria-pressed="true">Terminal</button>
+      <button type="button" data-theme-set="slate" aria-pressed="false">Slate</button>
+      <button type="button" data-theme-set="paper" aria-pressed="false">Paper</button>
+    </div>
+  </div>
+</header>
+<main class="research-wrap">
+  <section class="research-card">
+    <p class="research-label">Interactive Computational Mathematics Laboratory | Post-Quantum Cryptography Academy</p>
+    <h1>Post-Quantum Cryptography Academy: 6-Stage Teaching Curriculum</h1>
+    <p>A structured path through the 6 verified post-quantum and zero-knowledge instruments of fractals.desync.us. Each stage starts with plain-language intuition, then names the formal terms, states the mathematical failure boundary studied by the frozen v1.4.0 recipe, and ends with a guided local reproduction exercise. Click <strong>Run Stage Reproduction</strong> to execute that stage's frozen recipe in your browser, compare the live SHA-256 recipe and result hashes bit-for-bit with the archived v1.4.0 values, and download a Verification Receipt JSON.</p>
+    <p class="research-nav"><a href="/">index</a> <a href="/teach">/teach</a> <a href="/findings">/findings</a> <a href="/research">/research</a> <a href="/labs">/labs</a> <a href="/verify">/verify</a> <a href="/benchmarks">/benchmarks</a></p>
+    <p class="research-note">Offline-first local execution: zero network calls during reproduction, zero cookies, zero <code>localStorage</code>, zero telemetry. Measured run durations depend on your device.</p>
+
+    <nav class="pqc-stage-index" aria-label="Curriculum stages">
+      <p class="research-label">Curriculum</p>
+      <ol>
+        <li><a href="#stage-1">Stage 1 - Entry 07: Learning With Errors (LWE) &amp; Lattice Short-Vector Noise Boundaries</a> (<code>EXP-07-001</code>)</li>
+        <li><a href="#stage-2">Stage 2 - Entry 09: Supersingular Isogenies &amp; Endomorphism Graph Walks</a> (<code>EXP-09-001</code>)</li>
+        <li><a href="#stage-3">Stage 3 - Entry 11: Hamming Quasi-Cyclic (HQC) &amp; Code-Based Decoding Failure Thresholds</a> (<code>EXP-11-001</code>)</li>
+        <li><a href="#stage-4">Stage 4 - Entry 12: ZK-STARK / FRI Low-Degree Testing &amp; Proximity Gaps</a> (<code>EXP-12-001</code>)</li>
+        <li><a href="#stage-5">Stage 5 - Entry 13: Genus-2 Richelot Isogenies, Kummer Surfaces &amp; Splitting Geometry</a> (<code>EXP-13-001</code>)</li>
+        <li><a href="#stage-6">Stage 6 - Entry 14: Multivariate Quadratic (UOV / MAYO) Trapdoor &amp; Rank-Collapse Geometry</a> (<code>EXP-14-001</code>)</li>
+      </ol>
+    </nav>
+
+    <div class="pqc-stages" id="pqcStages" aria-live="off">
+      <noscript><p class="research-note">The stage lessons and local reproduction exercises need JavaScript. The frozen recipes can also be reproduced with the Node CLI (<code>cli/fractals-cli.mjs</code>).</p></noscript>
+      <p class="research-note">Loading 6 curriculum stages...</p>
+    </div>
+
+    <section class="atlas-section pqc-framing" id="scope" aria-labelledby="pqcFramingHeading">
+      <h2 id="pqcFramingHeading">Scope and Honest Verification Framing</h2>
+      <div id="pqcFraming">
+        <p class="pqc-text">(a) Deterministically verified bit-for-bit: the frozen v1.4.0 recipes EXP-07-001, EXP-09-001, EXP-11-001, EXP-12-001, EXP-13-001, and EXP-14-001 are reduced-scale exact-arithmetic and IEEE-754 models whose SHA-256 recipe and result hashes agree across the Node CLI, Chromium, and WebKit.</p>
+        <p class="pqc-text">(b) Visual and illustrative: the WebGL2 instruments linked from each stage are pictures for intuition and are not part of any hash comparison.</p>
+        <p class="pqc-text">(c) Not claimed: these educational and structural probes are reduced-parameter instruments, not production NIST ML-KEM, HQC, MAYO, or STARK cryptographic implementations or security proofs.</p>
+      </div>
+      <p class="pqc-links"><a href="/findings#DATA-ATLAS-001">[ DATA-ATLAS-001 dataset package ]</a> <a href="/verify">[ /verify ]</a> <a href="/research">[ /research ]</a></p>
+    </section>
+  </section>
+</main>
+<script type="module" src="/learn/pqc.js?v=54"></script>
+<script type="module" src="/doc-theme.js?v=54"></script>
+</body>
+</html>

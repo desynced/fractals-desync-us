@@ -21,6 +21,8 @@ const DOC_PATHS = {
   "/verify.html": 1,
   "/benchmarks": 1,
   "/benchmarks.html": 1,
+  "/learn/pqc": 1,
+  "/learn/pqc.html": 1,
 };
 
 function pageDefaultTheme() {

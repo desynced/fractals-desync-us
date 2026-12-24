@@ -34,9 +34,12 @@ def fail(msg):
     return 1
 
 
+NESTED_HTML_PAGES = ["learn/pqc.html"]
+
+
 def html_pages():
     names = sorted(n for n in os.listdir(SITE) if n.endswith(".html"))
-    return [os.path.join(SITE, n) for n in names]
+    return [os.path.join(SITE, n) for n in names] + [os.path.join(SITE, n) for n in NESTED_HTML_PAGES]
 
 
 def attr(html, pattern):
@@ -131,7 +134,7 @@ def main():
             errors += fail("sitemap must not include /methods redirects")
 
     pages = html_pages()
-    if len(pages) != 21:
+    if len(pages) != 22:
         errors += fail("expected 21 HTML pages, found %d" % len(pages))
 
     canonicals = []
@@ -221,6 +224,34 @@ def main():
     if rel_hits == 0:
         print("PASS 0 relative og:image, twitter:image, og:url, or canonical URLs")
     print("PASS parsed %d JSON-LD blocks" % jsonld_ok)
+
+    pqc_page = os.path.join(SITE, "learn", "pqc.html")
+    if not os.path.isfile(pqc_page):
+        errors += fail("site/learn/pqc.html (/learn/pqc) is missing")
+    else:
+        pqc_html = open(pqc_page, encoding="ascii").read()
+        if '<link rel="canonical" href="https://fractals.desync.us/learn/pqc">' not in pqc_html:
+            errors += fail("learn/pqc.html canonical must be https://fractals.desync.us/learn/pqc")
+        pqc_types = []
+        for block in re.findall(r'<script type="application/ld\+json">\s*(.*?)\s*</script>', pqc_html, flags=re.S):
+            try:
+                payload = json.loads(block)
+            except json.JSONDecodeError:
+                continue
+            nodes = payload.get("@graph", [payload]) if isinstance(payload, dict) else payload
+            for node in nodes:
+                if isinstance(node, dict) and "@type" in node:
+                    pqc_types.append(node["@type"])
+        for needed_type in ("Course", "BreadcrumbList"):
+            if needed_type not in pqc_types:
+                errors += fail("learn/pqc.html JSON-LD missing %s" % needed_type)
+        for asset in re.findall(r'(?:href|src)="([^"]+)"', pqc_html):
+            if not (asset.startswith("/") or asset.startswith("https://") or asset.startswith("#")):
+                errors += fail("learn/pqc.html uses non-root-absolute asset path %s" % asset)
+        if ORIGIN + "/learn/pqc" not in locs:
+            errors += fail("sitemap.xml missing https://fractals.desync.us/learn/pqc")
+        else:
+            print("PASS /learn/pqc page: canonical, Course + BreadcrumbList JSON-LD, root-absolute assets, sitemap coverage")
 
     if locs:
         if sorted(locs) != sorted(canonicals):

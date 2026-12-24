@@ -119,7 +119,7 @@ On an air-gapped lab machine:
 
 Why serve.py instead of python3 -m http.server:
   serve.py uses only the Python standard library and resolves clean routes
-  (/teach -> /teach.html, /labs -> /labs.html, /research -> /research.html,
+  (/teach -> /teach.html, /labs -> /labs.html, /research -> /research.html, /learn/pqc -> /learn/pqc.html,
   /verify -> /verify.html, /benchmarks -> /benchmarks.html, and all 14 viewer
   slugs such as /mandelbox-cathedral -> /mandelbox-cathedral.html).
 
@@ -178,6 +178,14 @@ def check_zip(dest):
             "benchmarks.html",
             "research.html",
             "findings.html",
+            "learn/pqc.html",
+            "learn/pqc.js",
+            "learn/pqc-curriculum.js",
+            "learn/pqc.css",
+            "research-data/data-atlas-001/atlas-v1.0.0.json",
+            "research-data/data-atlas-001/atlas-v1.0.0.csv",
+            "research-data/data-atlas-001/SHA256SUMS.txt",
+            "research-data/data-atlas-001/zenodo-dataset-metadata.json",
             "findings.js",
             "findings.css",
             "fractals/research/atlas-graph.js",

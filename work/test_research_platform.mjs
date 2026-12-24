@@ -407,4 +407,77 @@ await check("Verification receipt normalizes inline->main-thread and Invenio des
   assert.ok(inv.metadata.description.includes(f.claim.slice(0, 40)), "Invenio metadata.description should include finding claim");
 });
 
+// 11. /learn/pqc Post-Quantum Cryptography Academy (v1.5 Phase 2 Commit 3)
+await check("/learn/pqc academy: 6 stages map to EXP-07/09/11/12/13/14-001 with frozen v1.4.0 hashes", async () => {
+  const cur = await import("../site/learn/pqc-curriculum.js");
+  const stages = cur.PQC_STAGES;
+  assert.equal(stages.length, 6);
+  assert.deepEqual(stages.map((s) => s.experimentId), ["EXP-07-001", "EXP-09-001", "EXP-11-001", "EXP-12-001", "EXP-13-001", "EXP-14-001"]);
+  assert.deepEqual(stages.map((s) => s.stageNumber), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(stages.map((s) => s.entryNumber), ["07", "09", "11", "12", "13", "14"]);
+  const exps = new Map(listResearchExperiments().map((e) => [e.id, e]));
+  for (const s of stages) {
+    const base = getArchivedBaseline(s.experimentId);
+    assert.ok(base, "missing baseline for " + s.experimentId);
+    assert.equal(s.archivedRecipeHash, base.recipeHash);
+    assert.equal(s.archivedResultHash, base.resultHash);
+    assert.equal(s.entryUrl, exps.get(s.experimentId).entryUrl);
+    assert.equal(s.researchUrl, "/research#" + s.experimentId);
+    assert.equal(s.atlasUrl, "/findings#DATA-ATLAS-001");
+    for (const k of ["objective", "intuition", "formalLabels", "failureBoundary", "exercise", "title"]) {
+      assert.ok(typeof s[k] === "string" && s[k].length > 20, s.experimentId + " missing " + k);
+    }
+    const rep = await runExperiment(createDefaultRecipe(s.experimentId));
+    assert.equal(rep.recipeHash, base.recipeHash, s.experimentId + " live recipeHash differs from frozen v1.4.0");
+    assert.equal(rep.resultHash, base.resultHash, s.experimentId + " live resultHash differs from frozen v1.4.0");
+    for (const m of s.metrics) {
+      const v = cur.readPath(rep, m.path);
+      assert.notEqual(v, undefined, s.experimentId + " metric path missing: " + m.path.join("."));
+      if (m.baseline !== undefined) assert.equal(v, m.baseline, s.experimentId + " metric " + m.label + " differs from stated baseline");
+    }
+  }
+  assert.equal(stages[0].findingId, "FINDING-07-001");
+  assert.equal(stages[3].findingId, "FINDING-12-001");
+  assert.equal(stages[4].findingId, "FINDING-13-001");
+  assert.equal(stages[1].findingId, null);
+});
+
+await check("/learn/pqc academy: honest framing text, page wiring, and SW precache coverage", () => {
+  const html = fs.readFileSync(path.join(ROOT, "site", "learn", "pqc.html"), "utf8");
+  const curSrc = fs.readFileSync(path.join(ROOT, "site", "learn", "pqc-curriculum.js"), "utf8");
+  assert.ok(html.includes("Scope and Honest Verification Framing"));
+  assert.ok(curSrc.includes("Scope and Honest Verification Framing"));
+  for (const phrase of ["Deterministically verified bit-for-bit", "Visual and illustrative", "Not claimed", "not production NIST ML-KEM, HQC, MAYO, or STARK"]) {
+    assert.ok(curSrc.includes(phrase), "honest framing missing phrase: " + phrase);
+    assert.ok(html.includes(phrase), "pqc.html noscript/static framing missing phrase: " + phrase);
+  }
+  assert.ok(html.includes('src="/learn/pqc.js?v=54"'));
+  assert.ok(html.includes('id="pqcStages"'));
+  const js = fs.readFileSync(path.join(ROOT, "site", "learn", "pqc.js"), "utf8");
+  assert.ok(js.includes("[ Run Stage Reproduction ]"));
+  assert.ok(js.includes("buildVerificationReceipt"));
+  for (const f of ["site/learn/pqc.html", "site/learn/pqc.js", "site/learn/pqc-curriculum.js", "site/learn/pqc.css"]) {
+    const txt = fs.readFileSync(path.join(ROOT, f), "utf8");
+    assert.ok(!/(localStorage|sessionStorage)\s*[.\[]|document\.cookie\s*=/.test(txt), f + " must not use client-side storage");
+    for (let i = 0; i < txt.length; i++) assert.ok(txt.charCodeAt(i) < 128, f + " has non-ASCII at " + i);
+  }
+  const sw = fs.readFileSync(path.join(ROOT, "site", "sw.js"), "utf8");
+  for (const u of [
+    "/learn/pqc.html",
+    "/learn/pqc.js?v=54",
+    "/learn/pqc-curriculum.js",
+    "/learn/pqc.css?v=54",
+    "/research-data/data-atlas-001/atlas-v1.0.0.json",
+    "/research-data/data-atlas-001/atlas-v1.0.0.csv",
+    "/research-data/data-atlas-001/SHA256SUMS.txt",
+    "/research-data/data-atlas-001/zenodo-dataset-metadata.json",
+  ]) {
+    assert.ok(sw.includes('"' + u + '"'), "sw.js PRECACHE missing " + u);
+  }
+  for (const page of ["site/index.html", "site/teach.html", "site/findings.html", "site/research.html"]) {
+    assert.ok(fs.readFileSync(path.join(ROOT, page), "utf8").includes('href="/learn/pqc"'), page + " missing /learn/pqc nav link");
+  }
+  assert.ok(fs.readFileSync(path.join(ROOT, "site", "sitemap.xml"), "utf8").includes("<loc>https://fractals.desync.us/learn/pqc</loc>"));
+});
+
 console.log("PASS test_research_platform: " + passed + " checks passed (including 5/5 live flagship finding verifications and DATA-ATLAS-001 v1.0.0)");

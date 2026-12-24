@@ -491,7 +491,7 @@ function cli(args) {
   // Caller annotations cannot overwrite authoritative execution facts
   const rep = await runExperiment(getDefaultSmokeRecipe(), {
     executionMode: "inline",
-    runtimeProvenance: { commit: "deadbeef", dirty: false, assetVersion: "v56", releaseStatus: "preview" },
+    runtimeProvenance: { commit: "deadbeef", dirty: false, assetVersion: "v57", releaseStatus: "preview" },
     annotations: { engineVersion: "forged-999", executionMode: "forged", callerTag: "unit-test" },
   });
   eq(rep.manifest.engineVersion, "runner-1", "B10 authoritative engineVersion preserved");
@@ -499,7 +499,7 @@ function cli(args) {
   eq(rep.manifest.executionMode, "inline", "B10 authoritative executionMode preserved");
   eq(rep.manifest.commit, "deadbeef", "B10 runtimeProvenance commit attached");
   eq(rep.manifest.dirty, false, "B10 runtimeProvenance dirty attached");
-  eq(rep.manifest.assetVersion, "v56", "B10 runtimeProvenance assetVersion attached");
+  eq(rep.manifest.assetVersion, "v57", "B10 runtimeProvenance assetVersion attached");
   eq(rep.manifest.releaseStatus, "preview", "B10 runtimeProvenance releaseStatus attached");
   eq(rep.manifest.prngVersion, "splitmix64-pcg32-v1", "B10 prngVersion attached");
   eq(rep.manifest.hashSchemaVersion, 1, "B10 hashSchemaVersion attached");
@@ -510,7 +510,7 @@ function cli(args) {
     workerFactory: () => ({ onmessage: null, onerror: null, postMessage() {}, terminate() {} }),
   });
   const pCancel = fakeWorkerClient.run(getDefaultSmokeRecipe(), {
-    runtimeProvenance: { commit: "cafe0123", assetVersion: "v56", releaseStatus: "preview" },
+    runtimeProvenance: { commit: "cafe0123", assetVersion: "v57", releaseStatus: "preview" },
     annotations: { note: "cancel-test" },
   });
   fakeWorkerClient.cancel();
@@ -518,7 +518,7 @@ function cli(args) {
   eq(cRep.status, "INCOMPLETE", "B10 cancelled worker report is INCOMPLETE");
   eq(cRep.manifest.executionMode, "worker", "B10 cancelled worker report preserves executionMode worker");
   eq(cRep.manifest.commit, "cafe0123", "B10 cancelled worker report preserves commit");
-  eq(cRep.manifest.assetVersion, "v56", "B10 cancelled worker report preserves assetVersion");
+  eq(cRep.manifest.assetVersion, "v57", "B10 cancelled worker report preserves assetVersion");
   eq(cRep.manifest.annotations.note, "cancel-test", "B10 cancelled worker report preserves annotations");
   fakeWorkerClient.dispose();
 
@@ -1072,7 +1072,7 @@ console.log("H5 B16/B17 lifecycle, 5-phase injected clock & supervisory timeout:
   eq(rPlaceholderOnly.manifest.authoritative, false, "H6 sign-off: placeholder-only authoritative is false");
 
   const rPlaceholderWithMeta = await runExperiment(getDefaultSmokeRecipe(), {
-    runtimeProvenance: { commit: "stamped-at-deploy", assetVersion: "v56", releaseStatus: "preview" },
+    runtimeProvenance: { commit: "stamped-at-deploy", assetVersion: "v57", releaseStatus: "preview" },
   });
   eq(rPlaceholderWithMeta.manifest.commitSource, "none", "H6 sign-off: placeholder commit with valid metadata still has commitSource none");
   eq(rPlaceholderWithMeta.manifest.provenanceTrust, "authoritative", "H6 sign-off: valid runtime metadata keeps provenanceTrust authoritative");

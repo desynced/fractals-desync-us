@@ -3,11 +3,11 @@
  * and embed=1 presentation mode. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { getActiveHashState } from "./hash-state.js?v=56";
-import { scopeFor } from "./math-scope.js?v=56";
-import { mountGuidedTour } from "./guided-tour.js?v=56";
-import { tourPresentationKeys } from "./tour-engine.js?v=56";
-import { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION, buildRecipeObject } from "./recipe.js?v=56";
+import { getActiveHashState } from "./hash-state.js?v=57";
+import { scopeFor } from "./math-scope.js?v=57";
+import { mountGuidedTour } from "./guided-tour.js?v=57";
+import { tourPresentationKeys } from "./tour-engine.js?v=57";
+import { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION, buildRecipeObject } from "./recipe.js?v=57";
 
 export { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION };
 export const RECIPE_VERSION = "v45";

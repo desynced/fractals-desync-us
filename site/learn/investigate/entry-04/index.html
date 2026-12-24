@@ -24,10 +24,10 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=56">
-<link rel="stylesheet" href="/doc-theme.css?v=56">
-<link rel="stylesheet" href="/research.css?v=56">
-<link rel="stylesheet" href="/learn/investigate/entry-04/entry-04.css?v=56">
+<link rel="stylesheet" href="/styles.css?v=57">
+<link rel="stylesheet" href="/doc-theme.css?v=57">
+<link rel="stylesheet" href="/research.css?v=57">
+<link rel="stylesheet" href="/learn/investigate/entry-04/entry-04.css?v=57">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -129,6 +129,14 @@
   </div>
   <p class="gd-keys">Presenter keys: Right arrow, Down arrow, Page Down or Space = next stage; Left arrow, Up arrow or Page Up = previous stage; Home / End = first / last stage. Stage links such as #stage-03 can be shared.</p>
 
+  <section class="gd-svd" id="svdCompare" aria-labelledby="svdHeading">
+    <h2 id="svdHeading">Versioned SVD Comparison (v1.4.0 Frozen vs v1.6.0 SVD)</h2>
+    <p>Side-by-side check of the frozen v1.4.0 Entry 04 scalar surrogate (EXP-04-001, (1/n) log d_n) against the versioned SVD estimator (SVD-LYAP-04-v2, methodVersion 2.0.0), which computes the exact 4x4 derivative product J_n and its singular values with a deterministic one-sided Jacobi SVD and log-scale rescaling. It also checks the FINDING-04-002 sandwich bound (d_n^2 e_n)^(1/3) &lt;= ||J_n||_2 &lt;= d_n live in the browser. FINDING-04-002 remains a derived proposition awaiting review. The frozen EXP-04-001 instrument and its hashes are unchanged.</p>
+    <div class="gd-controls" id="svdControls"></div>
+    <div id="svdResults" aria-live="polite"></div>
+    <noscript><p>The SVD comparison needs JavaScript.</p></noscript>
+  </section>
+
   <section class="gd-notebook" id="gdNotebook" aria-labelledby="gdNotebookHeading">
     <h2 id="gdNotebookHeading">Research Notebook (in memory only)</h2>
     <p>Measurements are kept in memory for this page view only. Nothing is stored in the browser and nothing is uploaded. Export before reloading.</p>
@@ -144,7 +152,8 @@
 
   <noscript><p>The interactive stages need JavaScript. The proof and reproducible checks are in the repository under docs/investigations/entry-04 and work/investigations/entry-04.</p></noscript>
 </main>
-<script type="module" src="/learn/investigate/entry-04/entry-04.js?v=56"></script>
-<script type="module" src="/doc-theme.js?v=56"></script>
+<script type="module" src="/learn/investigate/entry-04/entry-04.js?v=57"></script>
+<script type="module" src="/learn/investigate/entry-04/svd-compare.js?v=57"></script>
+<script type="module" src="/doc-theme.js?v=57"></script>
 </body>
 </html>

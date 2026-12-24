@@ -153,3 +153,10 @@ html[data-theme="paper"] .gd-marker { fill: #b8860b; stroke: #f7f4ee; }
   .gd-evidence-list { grid-template-columns: 1fr; }
   .gd-evidence-list dd { margin-bottom: 4px; }
 }
+.gd-svd {
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.35));
+  padding: 12px 14px;
+  margin: 14px 0;
+}
+.gd-svd h3 { font-size: 15px; margin: 12px 0 4px; }
+.svd-status { font-weight: bold; }

@@ -112,7 +112,7 @@ def main():
                 assert key in meta, f"/build-meta.json missing {key}"
             release_status = meta.get("releaseStatus")
             assert release_status in ("preview", "release"), f"releaseStatus invalid: {release_status!r}"
-            assert meta.get("version") == "1.5.1", f"version mismatch: {meta.get('version')!r}"
+            assert meta.get("version") == "1.6.0", f"version mismatch: {meta.get('version')!r}"
             assert meta.get("conceptDoi") == "10.5281/zenodo.25496500", f"conceptDoi mismatch: {meta.get('conceptDoi')!r}"
             assert meta.get("versionDoi") is None or isinstance(meta.get("versionDoi"), str), "versionDoi must be null or a string"
             if args.expected_release_status:
@@ -281,11 +281,11 @@ def main():
                 }""", meta)
             assert "@software" in bib, f"/verify BibTeX not produced: {bib!r}"
             if release_status == "release":
-                assert "version      = {1.5.1}" in bib, f"release BibTeX must show version 1.3.0: {bib}"
+                assert "version      = {1.6.0}" in bib, f"release BibTeX must show version 1.3.0: {bib}"
                 assert "unreleased" not in bib, f"release BibTeX must not say unreleased: {bib}"
             else:
                 assert "unreleased-preview" in bib, f"preview BibTeX must say unreleased-preview: {bib}"
-                assert "version      = {1.5.1}" not in bib, f"preview BibTeX must not claim archived 1.3.0: {bib}"
+                assert "version      = {1.6.0}" not in bib, f"preview BibTeX must not claim archived 1.3.0: {bib}"
             print(f"  PASS /verify BibTeX reflects releaseStatus={release_status}")
 
             # 4. Viewer + Dropdown + Snapshot A / Live B Compare Mode (use compact viewport for fast SwiftShader)

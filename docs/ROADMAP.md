@@ -25,12 +25,20 @@ v1.5.0 is shipped: merged to `main` as `d2f3094` (PR #38), released 2026-12-24, 
 - Mathematical Failure Atlas: the 3-style SVG atlas graph on `/research` and the versioned 14-entry dataset package `DATA-ATLAS-001` v1.0.0, publishing positive, negative, and unresolved failure coordinates with JSON / CSV files and a SHA-256 checksum manifest.
 - `/learn/pqc` Post-Quantum Cryptography Academy: a 6-stage teaching curriculum linking the verified crypto and ZK instruments (07 LWE, 09 Isogenies, 11 HQC, 12 ZK-STARK/FRI, 13 Genus-2 Richelot, 14 UOV/MAYO) with local in-browser reproduction exercises and explicit verification-scope framing.
 
-## 2. Implemented on branch (not yet merged or deployed): v1.5.1 Entry 04 Guided Discovery
+## 1a. Shipped: v1.5.1 Entry 04 Guided Discovery
 
-v1.5.1 is implemented on the `v1.5.1-entry04-discovery` branch (Draft PR #39). It is not merged, released, or deployed. The frozen v1.4.0 baseline and `site/fractals/experiments/` are unchanged.
+v1.5.1 is shipped: merged to `main` as `728ff73` (PR #39) and deployed to https://fractals.desync.us on 2026-12-24. No git tag, GitHub Release, or Zenodo archive was created for v1.5.1. The frozen v1.4.0 baseline and `site/fractals/experiments/` are unchanged.
 
 - Entry 04 guided discovery pilot: a 6-stage investigation at `/learn/investigate/entry-04` built on a reusable lesson layer under `site/fractals/lessons/`.
 - Investigation `INV-04-002` with finding `FINDING-04-002`, tagged as a derived proposition awaiting review (no new theorem or Lean verification claimed).
+
+## 2. Implemented on branch (not yet merged or deployed): v1.6.0 Phase 1 Versioned SVD Lyapunov Hardening
+
+v1.6.0 Phase 1 is implemented on the `v1.6.0-svd-hardening` branch (Draft PR). It is not merged, released, or deployed. The frozen v1.4.0 baseline and `site/fractals/experiments/` are unchanged.
+
+- Additive pure-JS 4x4 SVD Lyapunov estimator `SVD-LYAP-04-v2` (`methodVersion: "2.0.0"`) in `site/fractals/research/svd-lyapunov.js`, using a one-sided Jacobi SVD and log-scale rescaling.
+- Side-by-side comparison of the frozen v1.4.0 `EXP-04-001` scalar surrogate and `SVD-LYAP-04-v2` on `/learn/investigate/entry-04`, with live checks of the `FINDING-04-002` sandwich bound and the `Q(sqrt(2))` two-cycle witness.
+- Asset query strings `?v=57`, service worker cache `desync-v59`, 40 Node test suites.
 
 ## 3. Planned: v1.5.x to v2.0
 

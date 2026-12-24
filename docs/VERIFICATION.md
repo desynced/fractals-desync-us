@@ -8,7 +8,7 @@ All text is plain ASCII.
 
 ## 1. Automated suites
 
-### 1.1 Node suites (`work/test_*.mjs`, 39 files)
+### 1.1 Node suites (`work/test_*.mjs`, 40 files)
 
 `.github/workflows/ci.yml` runs every `work/test_*.mjs` file with Node 20. Node >= 20 is the runtime floor.
 
@@ -37,6 +37,7 @@ All text is plain ASCII.
 | `work/test_uov_mayo_quadric.mjs` | Entry 14 UOV / MAYO quadric math |
 | `work/test_v13_scientific.mjs` | v1.3 scientific engine features (Kahan summation, safeguarded bisection, double-float emulation) |
 | `work/test_entry04_discovery.mjs` | Entry 04 Guided Discovery pilot (`/learn/investigate/entry-04`, `INV-04-002`): lesson engine, 6 stages, hints, notebook export, CSP and offline wiring |
+| `work/test_v16_svd_hardening.mjs` | v1.6.0 Phase 1 Versioned SVD Lyapunov Hardening (`SVD-LYAP-04-v2`): one-sided Jacobi 4x4 SVD accuracy, quaternion Jacobian spectrum, stepwise log-scaled products, FINDING-04-002 sandwich bound, Q(sqrt(2)) witness, frozen-hash drift, SW precache, stamps, ASCII |
 | `work/test_exp01_kleinian.mjs` | Entry 01 experiment math and fixtures |
 | `work/test_exp02_henon_atanh.mjs` | Entry 02 experiment math and fixtures |
 | `work/test_exp03_mandelbox.mjs` | Entry 03 experiment math and fixtures |

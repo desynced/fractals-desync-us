@@ -1,11 +1,24 @@
 # Changelog
 
+## [1.6.0] - 2026-12-24
+
+- Concept DOI: `10.5281/zenodo.25496500`
+- Version DOI: pending Zenodo archival
+
+Phase 1: Versioned SVD Lyapunov Hardening on top of v1.5.1 (branch `v1.6.0-svd-hardening`, Draft PR; not merged, deployed, or tagged).
+
+- New additive module `site/fractals/research/svd-lyapunov.js`: pure-JS, zero-dependency, deterministic 4x4 SVD Lyapunov estimator under the new versioned method ID `SVD-LYAP-04-v2` (`methodVersion: "2.0.0"`, `baselineMethodId: "EXP-04-001"`, `baselineMethodVersion: "1.0.0"`). Uses a one-sided Jacobi SVD (no Gram matrix) and log-scale rescaling of the cumulative derivative product so `log ||J_n||_2` never overflows or underflows.
+- Side-by-side comparison panel "Versioned SVD Comparison (v1.4.0 Frozen vs v1.6.0 SVD)" on `/learn/investigate/entry-04` (`svd-compare.js`): frozen v1.4.0 scalar surrogate `(1/n) log d_n` versus exact `(1/n) log ||J_n||_2`, singular values `sigma_1..sigma_4`, the finite-time SVD spectrum, live verification of the `FINDING-04-002` sandwich bound `(d_n^2 e_n)^(1/3) <= ||J_n||_2 <= d_n`, the ratio `R_n = d_n / ||J_n||_2`, and presets including the `Q(sqrt(2))` two-cycle witness (`R_3 > 1`).
+- New Node suite `work/test_v16_svd_hardening.mjs` (40 Node test suites total).
+- Frozen v1.4.0 baseline preserved: `site/fractals/experiments/` unchanged, 15/15 frozen hashes byte-identical. `FINDING-04-002` remains a derived proposition awaiting review.
+- Asset query strings bumped to `?v=57`. Service worker cache key `desync-v59`.
+
 ## [1.5.1] - 2026-12-24
 
 - Concept DOI: `10.5281/zenodo.25496500`
 - Version DOI: pending Zenodo archival
 
-Entry 04 Guided Discovery pilot on top of v1.5.0 (Draft PR #39, branch `v1.5.1-entry04-discovery`).
+Entry 04 Guided Discovery pilot on top of v1.5.0 (PR #39, branch `v1.5.1-entry04-discovery`). Merged to `main` as `728ff73` and deployed to https://fractals.desync.us on 2026-12-24. No git tag, GitHub Release, or Zenodo archive was created for v1.5.1.
 
 - Entry 04 Guided Discovery at `/learn/investigate/entry-04`: a 6-stage investigation (01 Probe, 02 Explain, 03 Orbit, 04 Inspect, 05 Bailout and Drift, 06 Explore) with predict -> manipulate -> check structure, 3-level progressive hints, keyboard navigation, URL-hash sharing, and an in-memory Research Notebook with JSON / CSV export.
 - Reusable lesson layer under `site/fractals/lessons/` (`lesson-engine.js` and `lessons-data.js`), kept separate from the viewer tour modules `tour-engine.js` and `tours-data.js`.

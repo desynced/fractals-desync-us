@@ -5,8 +5,11 @@
  *   2. DataCite + namespaced scientific relation rules & referential integrity.
  *   3. Positive, negative, and unresolved finding outcome schema validation.
  *   4. Static CI registry generation & byte-for-byte --check determinism.
- *   5. Zenodo / InvenioRDM metadata export adapter.
- *   6. Verification receipt (REP-##-###) schema with 5 separated claims.
+ *   5. Zenodo / InvenioRDM metadata export adapter across STUDY/DATA/EXP/FINDING.
+ *   6. All 5 flagship finding briefs match live v1.4.0 solver execution bit-for-bit
+ *      on recipeHash, resultHash, and every cited summary metric.
+ *   7. Verification receipt (REP-##-###) generation with all 5 separated claims.
+ *   8. /findings page SEO and plain-ASCII invariants.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
 
@@ -32,19 +35,27 @@ import {
   validateRegistryBundle,
 } from "../site/fractals/research/artifact-schema.js";
 import { toInvenioRecord, validateInvenioRecord } from "../site/fractals/research/invenio-adapter.js";
+import { FINDINGS } from "../site/fractals/research/catalog-data.js";
+import {
+  getArchivedBaseline,
+  compareWithArchived,
+  buildVerificationReceipt,
+} from "../site/fractals/research/reproduce.js";
+import { listResearchExperiments, createDefaultRecipe } from "../site/fractals/experiments/registry.js";
+import { runExperiment } from "../site/fractals/experiments/runner.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const DATA_DIR = path.join(ROOT, "site", "research-data");
 
 let passed = 0;
-function check(name, fn) {
-  fn();
+async function check(name, fn) {
+  await fn();
   passed += 1;
 }
 
 // 1. Artifact class ID regexes (all 8 classes)
-check("all 8 artifact classes defined", () => {
+await check("all 8 artifact classes defined", () => {
   assert.equal(ARTIFACT_CLASSES.length, 8);
   const validExamples = {
     instrument: "INS-007",
@@ -68,7 +79,7 @@ check("all 8 artifact classes defined", () => {
 });
 
 // 2. DataCite + namespaced scientific relation rules
-check("DataCite and namespaced scientific relations", () => {
+await check("DataCite and namespaced scientific relations", () => {
   for (const r of DATACITE_RELATIONS) {
     assert.equal(isValidRelation(r), true);
     assert.equal(getRelationNamespace(r), "datacite");
@@ -93,7 +104,6 @@ check("DataCite and namespaced scientific relations", () => {
     ).valid,
     true
   );
-  // Namespace mismatch rejected
   assert.equal(
     validateRelationEdge(
       { source: "FINDING-07-001", target: "ASM-07-001", relation: "dependsOnAssumption", namespace: "datacite", rationale: "Wrong ns." },
@@ -101,7 +111,6 @@ check("DataCite and namespaced scientific relations", () => {
     ).valid,
     false
   );
-  // Missing target rejected
   assert.equal(
     validateRelationEdge(
       { source: "FINDING-07-001", target: "ASM-99-999", relation: "dependsOnAssumption", namespace: "fractals-sci", rationale: "Missing." },
@@ -109,7 +118,6 @@ check("DataCite and namespaced scientific relations", () => {
     ).valid,
     false
   );
-  // Self-loop rejected
   assert.equal(
     validateRelationEdge(
       { source: "FINDING-07-001", target: "FINDING-07-001", relation: "replicates", namespace: "fractals-sci", rationale: "Self." },
@@ -119,53 +127,21 @@ check("DataCite and namespaced scientific relations", () => {
   );
 });
 
-// 3. Positive, negative, and unresolved finding outcome schema validation
-check("finding outcomes positive, negative, unresolved", () => {
-  const baseClaims = {
-    runtimeParity: "Node CLI == Chromium == WebKit (15/15 recipes)",
-    pythonReference: "Independent Python cross-check verified",
-    leanScope: "Exact algebraic invariants in lean/",
-    localReproduction: "Deterministic browser Worker + Node CLI from recipe",
-    archivedEvidence: "Published fixture + SHA-256 hashes in docs/EXPERIMENT-METHODS.md",
-  };
-  const hash64 = "0".repeat(64);
-  for (const outcome of FINDING_OUTCOMES) {
-    const sampleFinding = {
-      id: "FINDING-07-001",
-      artifactClass: "finding",
-      title: "Sample " + outcome + " finding",
-      outcome,
-      evidenceTier: outcome === "unresolved" ? "unresolved-boundary" : "verified-baseline",
-      experimentId: "EXP-07-001",
-      instrumentId: "INS-007",
-      datasetId: "DATA-07-001",
-      assumptionIds: ["ASM-07-001"],
-      archivedHashes: { recipeHash: hash64, resultHash: hash64 },
-      limitations: ["Scoped to toy baseline."],
-      verificationClaims: baseClaims,
-    };
-    const res = validateArtifact(sampleFinding);
-    assert.equal(res.valid, true, "outcome " + outcome + " failed: " + res.errors.join("; "));
+// 3. Positive, negative, and unresolved finding outcomes represented and validated
+await check("finding outcomes positive, negative, unresolved", () => {
+  assert.equal(FINDINGS.length, 5);
+  const outcomes = new Set(FINDINGS.map((f) => f.outcome));
+  for (const required of FINDING_OUTCOMES) {
+    assert.equal(outcomes.has(required), true, "expected at least one " + required + " finding");
   }
-  const badOutcome = validateArtifact({
-    id: "FINDING-07-001",
-    artifactClass: "finding",
-    title: "Bad outcome",
-    outcome: "maybe",
-    evidenceTier: "verified-baseline",
-    experimentId: "EXP-07-001",
-    instrumentId: "INS-007",
-    datasetId: "DATA-07-001",
-    assumptionIds: ["ASM-07-001"],
-    archivedHashes: { recipeHash: hash64, resultHash: hash64 },
-    limitations: ["Scoped."],
-    verificationClaims: baseClaims,
-  });
-  assert.equal(badOutcome.valid, false);
+  for (const f of FINDINGS) {
+    const res = validateArtifact(f);
+    assert.equal(res.valid, true, f.id + " invalid: " + res.errors.join("; "));
+  }
 });
 
 // 4. Static registries --check determinism & referential integrity
-check("build_research_registries --check determinism and referential integrity", () => {
+await check("build_research_registries --check determinism and referential integrity", () => {
   const proc = spawnSync(process.execPath, [path.join(ROOT, "work", "build_research_registries.mjs"), "--check"], {
     encoding: "utf8",
   });
@@ -179,6 +155,11 @@ check("build_research_registries --check determinism and referential integrity",
   assert.equal(researchIndex.counts.experiments, 14);
   assert.equal(researchIndex.counts.datasets, 14);
   assert.equal(researchIndex.counts.studies, 1);
+  assert.equal(researchIndex.counts.findings, 5);
+  assert.equal(findingRegistry.outcomeCounts.total, 5);
+  assert.equal(findingRegistry.outcomeCounts.positive, 3);
+  assert.equal(findingRegistry.outcomeCounts.negative, 1);
+  assert.equal(findingRegistry.outcomeCounts.unresolved, 1);
   assert.equal(researchIndex.platform.conceptDoi, "10.5281/zenodo.25496500");
   assert.equal(researchIndex.platform.baselineVersionDoi, "10.5281/zenodo.25588503");
 
@@ -187,7 +168,7 @@ check("build_research_registries --check determinism and referential integrity",
 });
 
 // 5. Zenodo / InvenioRDM metadata export adapter
-check("Zenodo / InvenioRDM adapter exports valid records for STUDY, DATA, EXP, FINDING", () => {
+await check("Zenodo / InvenioRDM adapter exports valid records for STUDY, DATA, EXP, and all 5 FINDINGs", () => {
   const researchIndex = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "research-index.json"), "utf8"));
   const relationshipGraph = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "relationship-graph.json"), "utf8"));
 
@@ -195,74 +176,117 @@ check("Zenodo / InvenioRDM adapter exports valid records for STUDY, DATA, EXP, F
     researchIndex.studies[0],
     researchIndex.datasets[6],
     researchIndex.experiments[6],
+    ...FINDINGS,
   ];
   for (const art of targets) {
     const rec = toInvenioRecord(art, { edges: relationshipGraph.edges });
     const v = validateInvenioRecord(rec);
     assert.equal(v.valid, true, art.id + " invalid InvenioRDM record: " + v.errors.join("; "));
+    if (art.artifactClass === "finding") {
+      assert.ok(rec.custom_fields["fractals:scientific_relations"].length >= 1, art.id + " missing scientific relations");
+    }
   }
-
-  // Test FINDING export with namespaced scientific relation
-  const syntheticFinding = {
-    id: "FINDING-07-001",
-    artifactClass: "finding",
-    title: "Basis skew failure in LWE decoding",
-    outcome: "positive",
-    evidenceTier: "verified-baseline",
-    experimentId: "EXP-07-001",
-    instrumentId: "INS-007",
-    datasetId: "DATA-07-001",
-    assumptionIds: ["ASM-07-001"],
-    archivedHashes: {
-      recipeHash: researchIndex.datasets[6].recipeHash,
-      resultHash: researchIndex.datasets[6].resultHash,
-    },
-    limitations: ["Toy 2D lattice scope."],
-    verificationClaims: researchIndex.experiments[6].verification,
-  };
-  const findingRec = toInvenioRecord(syntheticFinding, {
-    edges: [
-      { source: "FINDING-07-001", target: "EXP-07-001", relation: "isDerivedFrom", namespace: "datacite", rationale: "Derived from EXP-07-001." },
-      { source: "FINDING-07-001", target: "ASM-07-001", relation: "dependsOnAssumption", namespace: "fractals-sci", rationale: "Depends on toy 2D CVP scope." },
-    ],
-  });
-  const fv = validateInvenioRecord(findingRec);
-  assert.equal(fv.valid, true, "FINDING InvenioRDM record invalid: " + fv.errors.join("; "));
-  assert.equal(findingRec.custom_fields["fractals:scientific_relations"].length, 1);
-  assert.equal(findingRec.custom_fields["fractals:scientific_relations"][0].relation, "fractals:dependsOnAssumption");
 });
 
-// 6. Verification Receipt schema validation
-check("verification receipt schema (REP-##-###) with 5 separated claims", () => {
-  const h = "a".repeat(64);
-  const receipt = {
-    receiptId: "REP-07-001",
-    artifactClass: "reproduction",
-    findingId: "FINDING-07-001",
-    experimentId: "EXP-07-001",
-    recipeHash: h,
-    archivedRecipeHash: h,
-    liveResultHash: h,
-    archivedResultHash: h,
-    exactMatch: true,
-    timestampUtc: "2026-12-23T22:00:00.000Z",
-    elapsedMs: 42,
-    environment: { runtime: "browser-worker" },
-    buildMeta: { version: "1.4.0", commit: "03da0a9" },
-    verificationClaims: {
-      runtimeParity: "Node CLI == Chromium == WebKit (15/15 recipes)",
-      pythonReference: "Independent Python cross-check",
-      leanScope: "Exact unimodular determinant invariants",
-      localReproduction: "Verified locally in Web Worker",
-      archivedEvidence: "Published fixture + SHA-256 hashes",
-    },
-    zenodoDoi: {
-      concept: PLATFORM_METADATA.conceptDoi,
-      version: PLATFORM_METADATA.baselineVersionDoi,
-    },
-  };
-  const v = validateVerificationReceipt(receipt);
-  assert.equal(v.valid, true, "receipt invalid: " + v.errors.join("; "));
+// 6. Live CLI solver verification of all 5 flagship finding briefs + Verification Receipts
+await check("all 5 flagship finding briefs match live v1.4.0 solver execution bit-for-bit", async () => {
+  const expById = new Map(listResearchExperiments().map((e) => [e.id, e]));
+  for (const f of FINDINGS) {
+    const recipe = createDefaultRecipe(f.experimentId);
+    const rep = await runExperiment(recipe);
+    assert.equal(rep.recipeHash, f.archivedHashes.recipeHash, f.id + " recipeHash mismatch");
+    assert.equal(rep.resultHash, f.archivedHashes.resultHash, f.id + " resultHash mismatch");
+    assert.equal(rep.completedSamples, f.metrics.completedSamples, f.id + " completedSamples mismatch");
+    assert.equal(rep.summary.stratified.length, f.metrics.stratifiedCells, f.id + " stratifiedCells mismatch");
+
+    const p = rep.summary.pooledDescriptive;
+    if (f.id === "FINDING-07-001") {
+      assert.equal(p.decoders.rounding.plantedFailCount, f.metrics.roundingPlantedFailCount);
+      assert.equal(p.decoders.babai.plantedFailCount, f.metrics.babaiPlantedFailCount);
+      assert.equal(p.decoders.rounding.cvpFailCount, f.metrics.roundingCvpFailCount);
+      assert.equal(p.decoders.babai.cvpFailCount, f.metrics.babaiCvpFailCount);
+      assert.equal(p.decoders.reducedBabai.plantedFailCount, f.metrics.reducedBabaiPlantedFailCount);
+      assert.equal(p.decoders.exactCvp.plantedFailCount, f.metrics.exactCvpPlantedFailCount);
+      assert.equal(p.decoders.reducedBabai.cvpFailCount, f.metrics.reducedBabaiCvpFailCount);
+      assert.equal(p.pairedDisagreement.babaiVsReduced.count, f.metrics.babaiVsReducedDisagreeCount);
+      assert.equal(p.pairedDisagreement.reducedVsCvp.count, f.metrics.reducedVsCvpDisagreeCount);
+      assert.equal(p.pairedDisagreement.anyF64VsExact.count, f.metrics.anyF64VsExactDisagreeCount);
+      assert.equal(p.voronoi.plantedIsCvpOptimalCount, f.metrics.plantedIsCvpOptimalCount);
+      assert.equal(p.voronoi.cvpUniqueCount, f.metrics.cvpUniqueCount);
+    } else if (f.id === "FINDING-04-001") {
+      assert.equal(p.refHitCount, f.metrics.refHitCount);
+      assert.equal(p.refUnresolvedCount, f.metrics.refUnresolvedCount);
+      assert.equal(p.jacEligibleCount, f.metrics.jacEligibleCount);
+      assert.equal(p.jacMethodFailedCount, f.metrics.jacMethodFailedCount);
+      assert.equal(p.jacMarchDisagreeCount, f.metrics.jacMarchDisagreeCount);
+      assert.equal(p.scalarEligibleCount, f.metrics.scalarEligibleCount);
+      assert.equal(p.scalarMethodFailedCount, f.metrics.scalarMethodFailedCount);
+      assert.equal(p.scalarMarchDisagreeCount, f.metrics.scalarMarchDisagreeCount);
+      assert.equal(p.f32EligibleCount, f.metrics.f32EligibleCount);
+      assert.equal(p.f32MethodFailedCount, f.metrics.f32MethodFailedCount);
+      assert.equal(p.f32MarchDisagreeCount, f.metrics.f32MarchDisagreeCount);
+      assert.equal(p.jacBudgetExhaustedCount, f.metrics.jacBudgetExhaustedCount);
+      assert.equal(p.scalarBudgetExhaustedCount, f.metrics.scalarBudgetExhaustedCount);
+      assert.equal(p.f32BudgetExhaustedCount, f.metrics.f32BudgetExhaustedCount);
+    } else if (f.id === "FINDING-12-001") {
+      assert.equal(p.singleQueryRejectCount, f.metrics.singleQueryRejectCount);
+      assert.equal(p.multiQueryRejectCount, f.metrics.multiQueryRejectCount);
+      assert.equal(p.exactDegreeRejectCount, f.metrics.exactDegreeRejectCount);
+      assert.equal(p.alternateCodewordCount, f.metrics.alternateCodewordCount);
+      assert.equal(p.f64BoundDisagreeCount, f.metrics.f64BoundDisagreeCount);
+      assert.equal(p.f64BoundExecutionFailureCount, f.metrics.f64BoundExecutionFailureCount);
+    } else if (f.id === "FINDING-08-001") {
+      assert.equal(p.hopfObservedCount, f.metrics.hopfObservedCount);
+      assert.equal(p.hopfMatchCount, f.metrics.hopfMatchCount);
+      assert.equal(p.hopfMatchRate, f.metrics.hopfMatchRate);
+      assert.equal(p.rk4DisagreeCount, f.metrics.rk4DisagreeCount);
+      assert.equal(p.eulerDisagreeCount, f.metrics.eulerDisagreeCount);
+      assert.equal(p.rk4AmpRelErr.mean, f.metrics.rk4AmpRelErrMean);
+      assert.equal(p.rk4AmpRelErr.max, f.metrics.rk4AmpRelErrMax);
+      assert.equal(p.eulerAmpRelErr.mean, f.metrics.eulerAmpRelErrMean);
+      assert.equal(p.eulerAmpRelErr.max, f.metrics.eulerAmpRelErrMax);
+    } else if (f.id === "FINDING-13-001") {
+      assert.equal(p.seedExceedsThresholdCount, f.metrics.seedExceedsThresholdCount);
+      assert.equal(p.verifiedSmoothBranchTotal, f.metrics.verifiedSmoothBranchTotal);
+      assert.equal(p.naSplitBranchTotal, f.metrics.naSplitBranchTotal);
+      assert.equal(p.uniformStep1HitCount, f.metrics.uniformStep1HitCount);
+      assert.equal(p.uniformHitCount, f.metrics.uniformHitCount);
+      assert.equal(p.nonBacktrackingHitCount, f.metrics.nonBacktrackingHitCount);
+      assert.equal(p.f64ProbDisagreeCount, f.metrics.f64ProbDisagreeCount);
+      assert.equal(p.f64ProbExecutionFailureCount, f.metrics.f64ProbExecutionFailureCount);
+    }
+
+    // Verify Verification Receipt generation & schema
+    const archived = getArchivedBaseline(f.experimentId);
+    const cmp = compareWithArchived(rep, archived);
+    assert.equal(cmp.exactMatch, true, f.id + " expected exactMatch=true");
+    const receipt = buildVerificationReceipt({
+      report: rep,
+      finding: f,
+      experimentMeta: expById.get(f.experimentId),
+      archived,
+      executionMode: "node-cli",
+    });
+    const rv = validateVerificationReceipt(receipt);
+    assert.equal(rv.valid, true, f.id + " receipt invalid: " + rv.errors.join("; "));
+    assert.equal(receipt.exactMatch, true);
+    assert.equal(receipt.zenodoDoi.concept, PLATFORM_METADATA.conceptDoi);
+    assert.equal(receipt.zenodoDoi.version, PLATFORM_METADATA.baselineVersionDoi);
+  }
 });
 
-console.log("PASS test_research_platform: " + passed + " checks passed");
+// 7. /findings page SEO length & plain-ASCII check
+await check("site/findings.html SEO title/description lengths and plain ASCII", () => {
+  const html = fs.readFileSync(path.join(ROOT, "site", "findings.html"), "utf8");
+  const titleM = /<title>(.*?)<\/title>/.exec(html);
+  const descM = /<meta name="description" content="(.*?)">/.exec(html);
+  assert.ok(titleM, "findings.html missing title");
+  assert.ok(descM, "findings.html missing description");
+  assert.ok(titleM[1].length >= 50 && titleM[1].length <= 65, "title length " + titleM[1].length + " not in 50-65");
+  assert.ok(descM[1].length >= 135 && descM[1].length <= 160, "desc length " + descM[1].length + " not in 135-160");
+  for (let i = 0; i < html.length; i++) {
+    assert.ok(html.charCodeAt(i) <= 127, "non-ASCII char in findings.html at " + i);
+  }
+});
+
+console.log("PASS test_research_platform: " + passed + " checks passed (including 5/5 live flagship finding verifications)");

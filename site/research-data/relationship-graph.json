@@ -1,5 +1,5 @@
 {
-  "edgeCount": 74,
+  "edgeCount": 94,
   "edges": [
     {
       "namespace": "datacite",
@@ -518,9 +518,149 @@
       "relation": "isReferencedBy",
       "source": "INS-013",
       "target": "INS-014"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Finding FINDING-07-001 is derived from deterministic execution of EXP-07-001.",
+      "relation": "isDerivedFrom",
+      "source": "FINDING-07-001",
+      "target": "EXP-07-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Finding FINDING-07-001 cites frozen v1.4.0 baseline dataset DATA-07-001.",
+      "relation": "isDerivedFrom",
+      "source": "FINDING-07-001",
+      "target": "DATA-07-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Finding FINDING-07-001 is published in the Mathematical Failure Atlas (STUDY-001).",
+      "relation": "isSupplementTo",
+      "source": "FINDING-07-001",
+      "target": "STUDY-001"
+    },
+    {
+      "namespace": "fractals-sci",
+      "rationale": "Finding FINDING-07-001 relies on assumption ASM-07-001.",
+      "relation": "dependsOnAssumption",
+      "source": "FINDING-07-001",
+      "target": "ASM-07-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Finding FINDING-04-001 is derived from deterministic execution of EXP-04-001.",
+      "relation": "isDerivedFrom",
+      "source": "FINDING-04-001",
+      "target": "EXP-04-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Finding FINDING-04-001 cites frozen v1.4.0 baseline dataset DATA-04-001.",
+      "relation": "isDerivedFrom",
+      "source": "FINDING-04-001",
+      "target": "DATA-04-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Finding FINDING-04-001 is published in the Mathematical Failure Atlas (STUDY-001).",
+      "relation": "isSupplementTo",
+      "source": "FINDING-04-001",
+      "target": "STUDY-001"
+    },
+    {
+      "namespace": "fractals-sci",
+      "rationale": "Finding FINDING-04-001 relies on assumption ASM-04-001.",
+      "relation": "dependsOnAssumption",
+      "source": "FINDING-04-001",
+      "target": "ASM-04-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Finding FINDING-12-001 is derived from deterministic execution of EXP-12-001.",
+      "relation": "isDerivedFrom",
+      "source": "FINDING-12-001",
+      "target": "EXP-12-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Finding FINDING-12-001 cites frozen v1.4.0 baseline dataset DATA-12-001.",
+      "relation": "isDerivedFrom",
+      "source": "FINDING-12-001",
+      "target": "DATA-12-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Finding FINDING-12-001 is published in the Mathematical Failure Atlas (STUDY-001).",
+      "relation": "isSupplementTo",
+      "source": "FINDING-12-001",
+      "target": "STUDY-001"
+    },
+    {
+      "namespace": "fractals-sci",
+      "rationale": "Finding FINDING-12-001 relies on assumption ASM-12-001.",
+      "relation": "dependsOnAssumption",
+      "source": "FINDING-12-001",
+      "target": "ASM-12-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Finding FINDING-08-001 is derived from deterministic execution of EXP-08-001.",
+      "relation": "isDerivedFrom",
+      "source": "FINDING-08-001",
+      "target": "EXP-08-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Finding FINDING-08-001 cites frozen v1.4.0 baseline dataset DATA-08-001.",
+      "relation": "isDerivedFrom",
+      "source": "FINDING-08-001",
+      "target": "DATA-08-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Finding FINDING-08-001 is published in the Mathematical Failure Atlas (STUDY-001).",
+      "relation": "isSupplementTo",
+      "source": "FINDING-08-001",
+      "target": "STUDY-001"
+    },
+    {
+      "namespace": "fractals-sci",
+      "rationale": "Finding FINDING-08-001 relies on assumption ASM-08-001.",
+      "relation": "dependsOnAssumption",
+      "source": "FINDING-08-001",
+      "target": "ASM-08-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Finding FINDING-13-001 is derived from deterministic execution of EXP-13-001.",
+      "relation": "isDerivedFrom",
+      "source": "FINDING-13-001",
+      "target": "EXP-13-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Finding FINDING-13-001 cites frozen v1.4.0 baseline dataset DATA-13-001.",
+      "relation": "isDerivedFrom",
+      "source": "FINDING-13-001",
+      "target": "DATA-13-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Finding FINDING-13-001 is published in the Mathematical Failure Atlas (STUDY-001).",
+      "relation": "isSupplementTo",
+      "source": "FINDING-13-001",
+      "target": "STUDY-001"
+    },
+    {
+      "namespace": "fractals-sci",
+      "rationale": "Finding FINDING-13-001 relies on assumption ASM-13-001.",
+      "relation": "dependsOnAssumption",
+      "source": "FINDING-13-001",
+      "target": "ASM-13-001"
     }
   ],
-  "nodeCount": 62,
+  "nodeCount": 67,
   "nodes": [
     {
       "artifactClass": "study",
@@ -1011,6 +1151,51 @@
       "id": "SCN-014-001",
       "title": "Multivariate Quadratic Trapdoor (UOV / MAYO) Canonical Default View",
       "url": "/multivariate-quadric-trapdoor"
+    },
+    {
+      "artifactClass": "finding",
+      "entryNumber": "07",
+      "group": "finding",
+      "id": "FINDING-07-001",
+      "outcome": "positive",
+      "title": "Unimodular basis skew induces 15/48 Babai/rounding CVP failures eliminated by Gauss reduction",
+      "url": "/findings#FINDING-07-001"
+    },
+    {
+      "artifactClass": "finding",
+      "entryNumber": "04",
+      "group": "finding",
+      "id": "FINDING-04-001",
+      "outcome": "unresolved",
+      "title": "3/24 dual-resolution rays remain unresolved; Jacobian eliminates step-budget exhaustion while march superiority stays bounded",
+      "url": "/findings#FINDING-04-001"
+    },
+    {
+      "artifactClass": "finding",
+      "entryNumber": "12",
+      "group": "finding",
+      "id": "FINDING-12-001",
+      "outcome": "negative",
+      "title": "Single-query FRI rejects only 6/16 exact-degree-violating corruptions; multi-query raises rejection to 13/16",
+      "url": "/findings#FINDING-12-001"
+    },
+    {
+      "artifactClass": "finding",
+      "entryNumber": "08",
+      "group": "finding",
+      "id": "FINDING-08-001",
+      "outcome": "positive",
+      "title": "RK4 reduces Mackey-Glass DDE amplitude error 49x over explicit Euler while preserving 24/24 Hopf classification",
+      "url": "/findings#FINDING-08-001"
+    },
+    {
+      "artifactClass": "finding",
+      "entryNumber": "13",
+      "group": "finding",
+      "id": "FINDING-13-001",
+      "outcome": "positive",
+      "title": "Non-backtracking Richelot (2,2)-isogeny walks hit the Humbert split locus in 15/36 trials vs 11/36 uniform",
+      "url": "/findings#FINDING-13-001"
     }
   ],
   "schemaVersion": "1.5.0",

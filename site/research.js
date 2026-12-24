@@ -12,6 +12,7 @@ import { listResearchExperiments, SMOKE_EXPERIMENT, createDefaultRecipe } from "
 import { createExperimentWorkerClient, buildSyntheticIncompleteReport, snapshotRecipeForDispatch } from "./fractals/experiments/worker.js";
 import { exportReportJson, exportReportCsv, exportReportLatex } from "./fractals/experiments/export.js";
 import { formatExperimentResultSummary, formatVerificationClaims } from "./fractals/experiments/format.js";
+import { getArchivedBaseline, compareWithArchived, buildVerificationReceipt, serializeVerificationReceipt } from "./fractals/research/reproduce.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -427,11 +428,13 @@ function renderResearchGrid() {
       const jsB = el("button", { type: "button", "data-exp-json": e.id, disabled: "" }, "[ download json ]");
       const csB = el("button", { type: "button", "data-exp-csv": e.id, disabled: "" }, "[ download csv ]");
       const txB = el("button", { type: "button", "data-exp-tex": e.id, disabled: "" }, "[ download tex ]");
+      const rcB = el("button", { type: "button", "data-exp-receipt": e.id, disabled: "" }, "[ download receipt ]");
       row.appendChild(runB);
       row.appendChild(canB);
       row.appendChild(jsB);
       row.appendChild(csB);
       row.appendChild(txB);
+      row.appendChild(rcB);
       box.appendChild(row);
       const pr = el("progress", { className: "research-progress", "data-exp-progress": e.id, max: "1", value: "0" });
       box.appendChild(pr);
@@ -444,6 +447,10 @@ function renderResearchGrid() {
       const hashDd = el("dd");
       hashDd.appendChild(el("code", { "data-exp-hash": e.id }, "-"));
       meta.appendChild(hashDd);
+      meta.appendChild(el("dt", null, "Archived parity"));
+      const verDd = el("dd");
+      verDd.appendChild(el("span", { "data-exp-verify": e.id }, "-"));
+      meta.appendChild(verDd);
       box.appendChild(meta);
       box.appendChild(el("p", { className: "research-note", "data-exp-detail": e.id, role: "status", "aria-live": "polite" }, ""));
       card.appendChild(box);
@@ -512,17 +519,21 @@ function mountPortal() {
       const jsB = box.querySelector('[data-exp-json]');
       const csB = box.querySelector('[data-exp-csv]');
       const txB = box.querySelector('[data-exp-tex]');
+      const rcB = box.querySelector('[data-exp-receipt]');
       const pr = box.querySelector('[data-exp-progress]');
       const stB = box.querySelector('[data-exp-status]');
       const hashC = box.querySelector('[data-exp-hash]');
+      const verS = box.querySelector('[data-exp-verify]');
       const detP = box.querySelector('[data-exp-detail]');
       const isRunning = slot.status === "RUNNING";
       const rep = slot.lastReport;
+      const archived = getArchivedBaseline(expId);
       if (runB) runB.disabled = isRunning;
       if (canB) canB.disabled = !isRunning;
       if (jsB) jsB.disabled = !rep;
       if (csB) csB.disabled = !rep;
       if (txB) txB.disabled = !rep;
+      if (rcB) rcB.disabled = !(rep && archived);
       if (stB) {
         stB.textContent = slot.status;
         stB.className = "research-badge research-badge-" + slot.status.toLowerCase().replace(/_/g, "-");
@@ -530,6 +541,17 @@ function mountPortal() {
       box.setAttribute("data-run-status", slot.status);
       box.setAttribute("data-result-hash", rep && rep.resultHash ? rep.resultHash : "");
       if (hashC) hashC.textContent = rep && rep.resultHash ? rep.resultHash : "-";
+      if (verS) {
+        if (rep && archived) {
+          const cmp = compareWithArchived(rep, archived);
+          const ms = typeof rep.elapsedMs === "number" && Number.isFinite(rep.elapsedMs) ? Math.round(rep.elapsedMs * 10) / 10 : 0;
+          verS.textContent = cmp.statusLabel + " (" + ms + " ms)";
+          verS.className = cmp.exactMatch ? "research-badge research-badge-pass" : "research-badge research-badge-fail";
+        } else {
+          verS.textContent = "-";
+          verS.className = "";
+        }
+      }
       if (pr) pr.value = slot.progress;
       if (detP) {
         if (slot.lastError) {
@@ -593,6 +615,23 @@ function mountPortal() {
       if (txId) {
         const out = controller.exportReport(txId, "tex");
         if (out) downloadText(out, txId + "-report.tex", "application/x-tex");
+        return;
+      }
+      const rcId = btn.getAttribute("data-exp-receipt");
+      if (rcId) {
+        const rep = controller.getReport(rcId);
+        const archived = getArchivedBaseline(rcId);
+        if (rep && archived) {
+          const expMeta = listResearchExperiments().find((item) => item.id === rcId) || null;
+          const receipt = buildVerificationReceipt({
+            report: rep,
+            experimentMeta: expMeta,
+            archived,
+            buildMeta: cachedBuildMeta,
+            executionMode: "worker",
+          });
+          downloadText(serializeVerificationReceipt(receipt), receipt.receiptId + "-" + rcId + "-receipt.json", "application/json");
+        }
       }
     });
   }

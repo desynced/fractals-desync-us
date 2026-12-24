@@ -55,7 +55,7 @@
     "assumptions": 5,
     "datasets": 14,
     "experiments": 14,
-    "findings": 0,
+    "findings": 5,
     "instruments": 14,
     "scenes": 14,
     "studies": 1
@@ -614,7 +614,163 @@
       "version": "1.4.0"
     }
   ],
-  "findings": [],
+  "findings": [
+    {
+      "archivedHashes": {
+        "recipeHash": "fcdfd6af9c756b79145a749eb22280ce2cc52bc31574a033ee254c9a34c2f109",
+        "resultHash": "34a2e782dc022437036c96e4e2cd6aa3452f22f47a57d6be7743ee0778b1746a"
+      },
+      "artifactClass": "finding",
+      "assumptionIds": [
+        "ASM-07-001"
+      ],
+      "datasetId": "DATA-07-001",
+      "entryNumber": "07",
+      "evidenceTier": "verified-baseline",
+      "experimentId": "EXP-07-001",
+      "id": "FINDING-07-001",
+      "instrumentId": "INS-007",
+      "limitations": [
+        "Toy 2D cubic lattices with unimodular shear (det U = 1) are used so exact CVP enumeration is feasible; results isolate geometric basis-skew failure modes rather than cryptographic dimension-scaling hardness.",
+        "Pooled counts span 12 heterogeneous (skew, sigma) cells; use stratified cell Wilson 95% intervals in the full report for per-cell inference."
+      ],
+      "outcome": "positive",
+      "title": "Unimodular basis skew induces 15/48 Babai/rounding CVP failures eliminated by Gauss reduction",
+      "url": "/findings#FINDING-07-001",
+      "verificationClaims": {
+        "archivedEvidence": "Published fixture work/fixtures/exp07-reference-recipe.json + SHA-256 hashes in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "Exact unimodular determinant and lattice algebraic invariants in lean/ (verified by verify-lean CI)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp07_cross_check.py)",
+        "runtimeParity": "Node CLI == Chromium == WebKit (15/15 recipes)"
+      },
+      "version": "1.4.0"
+    },
+    {
+      "archivedHashes": {
+        "recipeHash": "8026931e58baa2291f2ab73e8ab306557d5b54e6b4874b2f1c0b74f64f3e4db0",
+        "resultHash": "43ccb009f7810e8f0cd84c9c0e8831053c7263f531b22f34f5590a9ba32c1b82"
+      },
+      "artifactClass": "finding",
+      "assumptionIds": [
+        "ASM-04-001"
+      ],
+      "datasetId": "DATA-04-001",
+      "entryNumber": "04",
+      "evidenceTier": "unresolved-boundary",
+      "experimentId": "EXP-04-001",
+      "id": "FINDING-04-001",
+      "instrumentId": "INS-004",
+      "limitations": [
+        "3 of 24 rays have unresolved dual-resolution reference brackets and are explicitly excluded from eligible comparison denominators rather than coerced to disagreements.",
+        "Sample budget (4 rays per cell across 6 cells) yields wide per-cell Wilson 95% intervals; this finding records the bounded unresolved regime rather than claiming universal Jacobian dominance."
+      ],
+      "outcome": "unresolved",
+      "title": "3/24 dual-resolution rays remain unresolved; Jacobian eliminates step-budget exhaustion while march superiority stays bounded",
+      "url": "/findings#FINDING-04-001",
+      "verificationClaims": {
+        "archivedEvidence": "Published fixture work/fixtures/exp04-reference-recipe.json + SHA-256 hashes in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "Not claimed (numerical ray-marching and 4D quaternion Jacobian geometry)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp04_cross_check.py)",
+        "runtimeParity": "Node CLI == Chromium == WebKit (15/15 recipes)"
+      },
+      "version": "1.4.0"
+    },
+    {
+      "archivedHashes": {
+        "recipeHash": "776890ae63d2491ce54d6bdd05d527c2efd66f3eb12886a627d9ef40c427da3e",
+        "resultHash": "54ac12410d5044c3f98ac35637dcee3e75144b47d6ab6fd477b904ee670cb105"
+      },
+      "artifactClass": "finding",
+      "assumptionIds": [
+        "ASM-12-001"
+      ],
+      "datasetId": "DATA-12-001",
+      "entryNumber": "12",
+      "evidenceTier": "verified-baseline",
+      "experimentId": "EXP-12-001",
+      "id": "FINDING-12-001",
+      "instrumentId": "INS-012",
+      "limitations": [
+        "Toy prime-field multiplicative subgroups isolate FRI folding and query soundness mechanics; concrete rejection counts reflect small domain sizes rather than production STARK security parameters.",
+        "Negative outcome confirms that single-query verification is insufficient to catch degree-violating corruptions."
+      ],
+      "outcome": "negative",
+      "title": "Single-query FRI rejects only 6/16 exact-degree-violating corruptions; multi-query raises rejection to 13/16",
+      "url": "/findings#FINDING-12-001",
+      "verificationClaims": {
+        "archivedEvidence": "Published fixture work/fixtures/exp12-reference-recipe.json + SHA-256 hashes in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "Exact finite-field folding and algebraic invariants in lean/ (verified by verify-lean CI)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp12_cross_check.py)",
+        "runtimeParity": "Node CLI == Chromium == WebKit (15/15 recipes)"
+      },
+      "version": "1.4.0"
+    },
+    {
+      "archivedHashes": {
+        "recipeHash": "33adc62b1e4f42004069689b2caf1a6a302513a99014580fa2d3d8fcb6e86788",
+        "resultHash": "3d74aaebd0df52cd877bcc4d01a5b958dc2e86989063b840cd19ca499eeb31c7"
+      },
+      "artifactClass": "finding",
+      "assumptionIds": [
+        "ASM-08-001"
+      ],
+      "datasetId": "DATA-08-001",
+      "entryNumber": "08",
+      "evidenceTier": "verified-baseline",
+      "experimentId": "EXP-08-001",
+      "id": "FINDING-08-001",
+      "instrumentId": "INS-008",
+      "limitations": [
+        "Empirical Hopf agreement is observational across the sampled (tau, dt) grid rather than a formal bifurcation proof.",
+        "Comparison is relative to a fine-step RK4 reference on fixed piecewise-constant histories, not an analytic closed-form DDE solution."
+      ],
+      "outcome": "positive",
+      "title": "RK4 reduces Mackey-Glass DDE amplitude error 49x over explicit Euler while preserving 24/24 Hopf classification",
+      "url": "/findings#FINDING-08-001",
+      "verificationClaims": {
+        "archivedEvidence": "Published fixture work/fixtures/exp08-reference-recipe.json + SHA-256 hashes in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "Not claimed (numerical delay-differential integration)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp08_cross_check.py)",
+        "runtimeParity": "Node CLI == Chromium == WebKit (15/15 recipes)"
+      },
+      "version": "1.4.0"
+    },
+    {
+      "archivedHashes": {
+        "recipeHash": "f16b4a9175ae91da094c447f6bd1e965229a0594c62ffad3e352692c063be564",
+        "resultHash": "13ae96237e645b9cf1b4cb20f707e29f7a310999538c2d6dbc9e60e3d4c248d5"
+      },
+      "artifactClass": "finding",
+      "assumptionIds": [
+        "ASM-13-001"
+      ],
+      "datasetId": "DATA-13-001",
+      "entryNumber": "13",
+      "evidenceTier": "bounded-regime",
+      "experimentId": "EXP-13-001",
+      "id": "FINDING-13-001",
+      "instrumentId": "INS-013",
+      "limitations": [
+        "Scoped to verified local Richelot (2,2)-isogeny neighborhoods over small primes (p in {11, 19, 23}); does not claim full superspecial graph enumeration at cryptographic prime sizes.",
+        "Split branches terminate smooth genus-2 Richelot formulas and are counted separately as naSplitBranchTotal."
+      ],
+      "outcome": "positive",
+      "title": "Non-backtracking Richelot (2,2)-isogeny walks hit the Humbert split locus in 15/36 trials vs 11/36 uniform",
+      "url": "/findings#FINDING-13-001",
+      "verificationClaims": {
+        "archivedEvidence": "Published fixture work/fixtures/exp13-reference-recipe.json + SHA-256 hashes in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "Exact Richelot partition and algebraic invariants in lean/ (verified by verify-lean + verify-sagemath CI)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp13_cross_check.py) + SageMath verification",
+        "runtimeParity": "Node CLI == Chromium == WebKit (15/15 recipes)"
+      },
+      "version": "1.4.0"
+    }
+  ],
   "instruments": [
     {
       "artifactClass": "instrument",
@@ -824,7 +980,7 @@
     "siteUrl": "https://fractals.desync.us",
     "title": "fractals.desync.us"
   },
-  "projectionHash": "0a6001a5076927f04622886f87b096384619b5e96709657dc038a34c60a275f5",
+  "projectionHash": "3a0e820b45a5623144f3079ba79b66c7c7a07f3701ff0a34b54ee47191ba44f1",
   "scenes": [
     {
       "artifactClass": "scene",

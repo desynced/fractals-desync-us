@@ -142,7 +142,7 @@ def main():
         wlen = row["wordLen"]
         prng = Pcg32Py(row["seed"])
         if region == "interior":
-            xn = prng.next_int(600001) - 300000
+            xn = 100000 + prng.next_int(250001)
             yn = prng.next_int(600001) - 300000
             tn = 1200000 + prng.next_int(800001)
         else:

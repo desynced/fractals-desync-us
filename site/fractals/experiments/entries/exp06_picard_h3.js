@@ -5,6 +5,11 @@
  * action / fundamental-domain membership against sequential IEEE-754 Float64 and Float32
  * (Math.fround) group actions.
  *
+ * Full PSL(2, Z[i]) fundamental domain F convention (B40):
+ *   t > 0, |x| <= 1/2, |y| <= 1/2, x^2 + y^2 + t^2 >= 1,
+ *   and half-space symmetry cut x > 0 || (x === 0 && y >= 0) removing the residual
+ *   order-2 symmetry U = diag(i, -i) which acts as (x, y, t) -> (-x, -y, t).
+ *
  * Zero transcendental Math.* calls: pure +, -, *, /, Math.sqrt, Math.abs, Math.fround,
  * and BigInt exact arithmetic for bit-exact CLI == Chromium == WebKit parity.
  *
@@ -13,9 +18,10 @@
 
 import { createPrng } from "../prng.js";
 import { welfordSummary, quantileR7, wilsonInterval } from "../stats.js";
+import { isCanonicalNumber } from "../canonical_grid.js";
 
 export const EXP06_ID = "EXP-06-001";
-export const EXP06_IMPLEMENTATION_VERSION = "1.0.0";
+export const EXP06_IMPLEMENTATION_VERSION = "1.1.0";
 
 export const EXP06_REGIONS = Object.freeze(["interior", "boundary"]);
 
@@ -64,6 +70,8 @@ export const EXP06_METRIC_SCHEMA = Object.freeze([
   "f32DetErr",
   "f64PointDrift",
   "f32PointDrift",
+  "f64TrajectoryFailed",
+  "f32TrajectoryFailed",
   "f64DomainMisclassified",
   "f32DomainMisclassified",
   "f64Diverged",
@@ -90,6 +98,8 @@ const SAMPLE_KEYS = Object.freeze([
   "f32DetErr",
   "f64PointDrift",
   "f32PointDrift",
+  "f64TrajectoryFailed",
+  "f32TrajectoryFailed",
   "f64DomainMisclassified",
   "f32DomainMisclassified",
   "f64Diverged",
@@ -138,7 +148,6 @@ export function checkH3PointDim(p, label) {
 function gAdd(u, v) { return [u[0] + v[0], u[1] + v[1]]; }
 function gSub(u, v) { return [u[0] - v[0], u[1] - v[1]]; }
 function gMul(u, v) { return [u[0] * v[0] - u[1] * v[1], u[0] * v[1] + u[1] * v[0]]; }
-function gNeg(u) { return [-u[0], -u[1]]; }
 function gEq(u, v) { return u[0] === v[0] && u[1] === v[1]; }
 
 export function exactMatMul(A, B) {
@@ -180,6 +189,7 @@ const GEN_EXACT = Object.freeze([
   [[0n, 1n], [0n, 0n], [0n, 0n], [0n, -1n]],
   [[0n, -1n], [0n, 0n], [0n, 0n], [0n, 1n]],
 ]);
+export const PICARD_GEN_U = GEN_EXACT[6];
 const GEN_INV = Object.freeze([1, 0, 3, 2, 5, 4, 7, 6]);
 // Relator R = (S * T1)^3 = -I in SL(2, Z[i])
 const RELATOR_SEQ = Object.freeze([4, 0, 4, 0, 4, 0]);
@@ -188,7 +198,7 @@ const GEN_F64 = Object.freeze(
   GEN_EXACT.map((m) => m.map((z) => [Number(z[0]), Number(z[1])]))
 );
 
-/* ---------- Exact BigInt rational H3 action & fundamental-domain test (B35) ---------- */
+/* ---------- Exact BigInt rational H3 action & fundamental-domain test (B35, B40) ---------- */
 
 function bigGcd(a, b) {
   let x = a < 0n ? -a : a;
@@ -202,8 +212,11 @@ function bigGcd(a, b) {
 }
 
 export function exactInPicardDomain(xn, yn, tn, d) {
-  // Exact BigInt inequalities for |x| <= 1/2, |y| <= 1/2, x^2 + y^2 + t^2 >= 1, t > 0
+  // Exact BigInt inequalities for the full PSL(2, Z[i]) fundamental domain F:
+  //   t > 0, |x| <= 1/2, |y| <= 1/2, x^2 + y^2 + t^2 >= 1,
+  //   and x > 0 || (x === 0 && y >= 0) removing the residual order-2 symmetry U = diag(i, -i).
   if (d <= 0n || tn <= 0n) return false;
+  if (!(xn > 0n || (xn === 0n && yn >= 0n))) return false;
   const ax = xn < 0n ? -xn : xn;
   const ay = yn < 0n ? -yn : yn;
   if (2n * ax > d) return false;
@@ -213,24 +226,18 @@ export function exactInPicardDomain(xn, yn, tn, d) {
 
 export function exactApplyMatH3(M, xn, yn, tn, d) {
   checkMat2Dim(M, "exactApplyMatH3");
-  // M = [[a, b], [c, dd]] in SL(2, Z[i]), p = (xn/d + i*yn/d, tn/d)
-  // az + b = (a * (xn + i*yn) + b * d) / d
-  // cz + dd = (c * (xn + i*yn) + dd * d) / d
   const zNum = [xn, yn];
   const azb = gAdd(gMul(M[0], zNum), [M[1][0] * d, M[1][1] * d]);
   const czd = gAdd(gMul(M[2], zNum), [M[3][0] * d, M[3][1] * d]);
-  // |cz + dd|^2 + |c|^2 * t^2 = (|czd|^2 + |c|^2 * tn^2) / d^2
   const cNorm2 = M[2][0] * M[2][0] + M[2][1] * M[2][1];
   const denom = czd[0] * czd[0] + czd[1] * czd[1] + cNorm2 * tn * tn;
   if (denom === 0n) return null;
-  // Numerator of z': (azb * conj(czd) + a * conj(c) * tn^2) / d^2
   const czdConj = [czd[0], -czd[1]];
   const cConj = [M[2][0], -M[2][1]];
   const acConj = gMul(M[0], cConj);
   const term1 = gMul(azb, czdConj);
   const nx = term1[0] + acConj[0] * tn * tn;
   const ny = term1[1] + acConj[1] * tn * tn;
-  // Numerator of t': tn * d (since t/d / (denom/d^2) = tn*d / denom)
   const nt = tn * d;
   const g1 = bigGcd(nx, ny);
   const g2 = bigGcd(nt, denom);
@@ -332,9 +339,25 @@ export function applyGenH3F32(M, p) {
   return { ok: true, status: "OK", p: [nx, ny, nt] };
 }
 
-function inDomainFloat(p) {
+export function inPicardDomainFloat64(p) {
+  checkH3PointDim(p, "inPicardDomainFloat64");
   const x = p[0], y = p[1], t = p[2];
-  return t > 0 && Math.abs(x) <= 0.5 && Math.abs(y) <= 0.5 && (x * x + y * y + t * t >= 1.0);
+  if (!isFiniteNumber(x) || !isFiniteNumber(y) || !isFiniteNumber(t)) return null;
+  const r2 = x * x + y * y + t * t;
+  if (!isFiniteNumber(r2)) return null;
+  return t > 0 && (x > 0 || (x === 0 && y >= 0)) && Math.abs(x) <= 0.5 && Math.abs(y) <= 0.5 && r2 >= 1.0;
+}
+
+export function classifyTrajectoryDomainF64(executionStatus, p, exactInDomain) {
+  // B40: Separate NONFINITE/ZERO_DENOM trajectory failures from domain-membership misclassifications.
+  if (executionStatus !== "OK") {
+    return { status: executionStatus, trajectoryFailed: true, domainMisclassified: false };
+  }
+  const cls = inPicardDomainFloat64(p);
+  if (cls === null) {
+    return { status: "NONFINITE_VALUE", trajectoryFailed: true, domainMisclassified: false };
+  }
+  return { status: "OK", trajectoryFailed: false, domainMisclassified: cls !== exactInDomain };
 }
 
 /* ---------- Recipe, validation, workload ---------- */
@@ -382,8 +405,8 @@ export function validateExp06Params(params, path, report) {
   if (!isPlainObject(params)) return 0;
   if (Object.hasOwn(params, "driftTol")) {
     const t = params.driftTol;
-    if (!isFiniteNumber(t) || t < 1e-12 || t > 1.0) {
-      report(path + ".driftTol", "INVALID_PARAM", "driftTol must be a finite number in [1e-12, 1.0]");
+    if (!isCanonicalNumber(t, 1e-12, 1.0, 1e12)) {
+      report(path + ".driftTol", "INVALID_PARAM", "driftTol must be a canonical finite number in [1e-12, 1.0] (scale 1e12)");
       n++;
     }
   }
@@ -442,18 +465,17 @@ export function executeExp06Sample({ recipe, point, replicateIndex, sampleIndex,
 
   const prng = createPrng(sampleSeed);
 
-  // Seeded exact rational basepoint inside the Picard fundamental domain F
+  // Seeded exact rational basepoint strictly inside the full PSL(2, Z[i]) fundamental domain F
   const den = 1000000n;
   let xn, yn, tn;
   if (region === "interior") {
-    xn = BigInt(prng.nextInt(600001) - 300000); // [-0.3, 0.3]
-    yn = BigInt(prng.nextInt(600001) - 300000);
+    xn = BigInt(100000 + prng.nextInt(250001)); // [0.1, 0.35], strictly > 0 and < 0.5
+    yn = BigInt(prng.nextInt(600001) - 300000); // [-0.3, 0.3]
     tn = BigInt(1200000 + prng.nextInt(800001)); // [1.2, 2.0]
   } else {
     // Near the vertical boundary x = 1/2 - 1e-6 and unit hemisphere x^2+y^2+t^2 = 1 + eps
     xn = 499999n;
     yn = BigInt(prng.nextInt(200001) - 100000);
-    // Pick smallest integer tn such that xn^2 + yn^2 + tn^2 >= den^2
     const rem = den * den - xn * xn - yn * yn;
     let tEst = BigInt(Math.floor(Math.sqrt(Number(rem))));
     while (tEst * tEst < rem) tEst += 1n;
@@ -505,7 +527,6 @@ export function executeExp06Sample({ recipe, point, replicateIndex, sampleIndex,
   }
   let f64DetErr = null;
   let f64PointDrift = null;
-  let f64DomainMisclassified = true;
   if (f64ExecutionStatus === "OK") {
     const det64 = [
       (m64[0][0] * m64[3][0] - m64[0][1] * m64[3][1]) - (m64[1][0] * m64[2][0] - m64[1][1] * m64[2][1]),
@@ -519,11 +540,14 @@ export function executeExp06Sample({ recipe, point, replicateIndex, sampleIndex,
     } else {
       f64DetErr = de;
       f64PointDrift = pd;
-      f64DomainMisclassified = inDomainFloat(p64) !== exactInDomain;
     }
   }
+  const f64Cls = classifyTrajectoryDomainF64(f64ExecutionStatus, p64, exactInDomain);
+  f64ExecutionStatus = f64Cls.status;
+  const f64TrajectoryFailed = f64Cls.trajectoryFailed;
+  const f64DomainMisclassified = f64Cls.domainMisclassified;
 
-  // Float32 sequential group action
+  // Float32 sequential group action (evaluated with Float64 domain classifier)
   let f32ExecutionStatus = "OK";
   let m32 = [[f32(1), f32(0)], [f32(0), f32(0)], [f32(0), f32(0)], [f32(1), f32(0)]];
   let p32 = [f32(p0F64[0]), f32(p0F64[1]), f32(p0F64[2])];
@@ -537,7 +561,6 @@ export function executeExp06Sample({ recipe, point, replicateIndex, sampleIndex,
   }
   let f32DetErr = null;
   let f32PointDrift = null;
-  let f32DomainMisclassified = true;
   if (f32ExecutionStatus === "OK") {
     const det32 = [
       (m32[0][0] * m32[3][0] - m32[0][1] * m32[3][1]) - (m32[1][0] * m32[2][0] - m32[1][1] * m32[2][1]),
@@ -551,12 +574,15 @@ export function executeExp06Sample({ recipe, point, replicateIndex, sampleIndex,
     } else {
       f32DetErr = de;
       f32PointDrift = pd;
-      f32DomainMisclassified = inDomainFloat(p32) !== exactInDomain;
     }
   }
+  const f32Cls = classifyTrajectoryDomainF64(f32ExecutionStatus, p32, exactInDomain);
+  f32ExecutionStatus = f32Cls.status;
+  const f32TrajectoryFailed = f32Cls.trajectoryFailed;
+  const f32DomainMisclassified = f32Cls.domainMisclassified;
 
-  const f64Diverged = f64ExecutionStatus !== "OK" || f64PointDrift > driftTol || f64DomainMisclassified;
-  const f32Diverged = f32ExecutionStatus !== "OK" || f32PointDrift > driftTol || f32DomainMisclassified;
+  const f64Diverged = f64TrajectoryFailed || f64PointDrift > driftTol || f64DomainMisclassified;
+  const f32Diverged = f32TrajectoryFailed || f32PointDrift > driftTol || f32DomainMisclassified;
 
   return {
     sampleIndex,
@@ -576,6 +602,8 @@ export function executeExp06Sample({ recipe, point, replicateIndex, sampleIndex,
     f32DetErr,
     f64PointDrift,
     f32PointDrift,
+    f64TrajectoryFailed,
+    f32TrajectoryFailed,
     f64DomainMisclassified,
     f32DomainMisclassified,
     f64Diverged,
@@ -639,6 +667,8 @@ export function summarizeExp06(samples, _recipe) {
   let allExactDetOne = true;
   let allExactRelatorIdentity = true;
   let allExactRoundTripMatch = true;
+  let f64TrajectoryFailedCount = 0;
+  let f32TrajectoryFailedCount = 0;
   let f64DomainMisclassifiedCount = 0;
   let f32DomainMisclassifiedCount = 0;
   let f64DivergedCount = 0;
@@ -651,6 +681,8 @@ export function summarizeExp06(samples, _recipe) {
     if (!s.exactDetOne) allExactDetOne = false;
     if (!s.exactRelatorIdentity) allExactRelatorIdentity = false;
     if (!s.exactRoundTripMatch) allExactRoundTripMatch = false;
+    if (s.f64TrajectoryFailed) f64TrajectoryFailedCount++;
+    if (s.f32TrajectoryFailed) f32TrajectoryFailedCount++;
     if (s.f64DomainMisclassified) f64DomainMisclassifiedCount++;
     if (s.f32DomainMisclassified) f32DomainMisclassifiedCount++;
     if (s.f64Diverged) f64DivergedCount++;
@@ -674,6 +706,8 @@ export function summarizeExp06(samples, _recipe) {
     region: g.region,
     wordLen: g.wordLen,
     n: g.rows.length,
+    f64TrajectoryFailed: rateWilsonBlock(g.rows, "f64TrajectoryFailed"),
+    f32TrajectoryFailed: rateWilsonBlock(g.rows, "f32TrajectoryFailed"),
     f64DomainMisclassified: rateWilsonBlock(g.rows, "f64DomainMisclassified"),
     f32DomainMisclassified: rateWilsonBlock(g.rows, "f32DomainMisclassified"),
     f64Diverged: rateWilsonBlock(g.rows, "f64Diverged"),
@@ -692,6 +726,10 @@ export function summarizeExp06(samples, _recipe) {
     pooledDescriptive: {
       note: "Descriptive pooled tallies across heterogeneous (region, wordLen) cells; no pooled Wilson CIs.",
       n: nTotal,
+      f64TrajectoryFailedCount,
+      f64TrajectoryFailedRate: nTotal > 0 ? f64TrajectoryFailedCount / nTotal : 0,
+      f32TrajectoryFailedCount,
+      f32TrajectoryFailedRate: nTotal > 0 ? f32TrajectoryFailedCount / nTotal : 0,
       f64DomainMisclassifiedCount,
       f64DomainMisclassifiedRate: nTotal > 0 ? f64DomainMisclassifiedCount / nTotal : 0,
       f32DomainMisclassifiedCount,

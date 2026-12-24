@@ -13,7 +13,9 @@ import {
   checkHistoryDim,
   mgRhs,
   integrateDde,
+  classifyLinearHopfStability,
   summarizeExp08,
+  evaluateExp08Status,
 } from "../site/fractals/experiments/entries/exp08_dde_silk.js";
 import { runExperiment } from "../site/fractals/experiments/runner.js";
 import { validateExperimentRecipe, verifyExperimentReportIntegrity } from "../site/fractals/experiments/schema.js";
@@ -28,7 +30,7 @@ let checks = 0;
 function ok(cond, msg) { checks++; if (!cond) throw new Error("FAIL: " + msg); }
 function eq(a, b, msg) { checks++; if (a !== b) throw new Error("FAIL: " + msg + " (got " + JSON.stringify(a) + ", expected " + JSON.stringify(b) + ")"); }
 
-// 1. B27 sweep & parameter validation
+// 1. B27 / B36 / B41 sweep & parameter validation
 {
   const base = buildDefaultExp08Recipe();
   ok(validateExperimentRecipe(base).ok, "default EXP-08-001 recipe valid");
@@ -41,6 +43,23 @@ function eq(a, b, msg) { checks++; if (a !== b) throw new Error("FAIL: " + msg +
   badDt.sweep[1].values = [5.0];
   ok(!validateExperimentRecipe(badDt).ok, "dt=5.0 rejected");
 
+  // B41: dt > tau joint Cartesian sweep rejection
+  const dtGtTau = structuredClone(base);
+  dtGtTau.sweep = [
+    { name: "tau", values: [1, 7] },
+    { name: "dt", values: [0.5, 2.0] },
+  ];
+  const dtGtTauVal = validateExperimentRecipe(dtGtTau);
+  ok(!dtGtTauVal.ok && dtGtTauVal.errors.some((e) => e.code === "INVALID_SWEEP_PAIR"),
+    "dt > tau recipe rejected with INVALID_SWEEP_PAIR");
+
+  // B41: unaligned terminal horizon grid rejected
+  const unalignedDt = structuredClone(base);
+  unalignedDt.sweep[1].values = [0.3];
+  const unalignedVal = validateExperimentRecipe(unalignedDt);
+  ok(!unalignedVal.ok && unalignedVal.errors.some((e) => e.code === "UNALIGNED_HORIZON_GRID"),
+    "unaligned dt=0.3 rejected with UNALIGNED_HORIZON_GRID");
+
   const badOsc = structuredClone(base);
   badOsc.parameters.oscTol = 0;
   ok(!validateExperimentRecipe(badOsc).ok, "oscTol=0 rejected");
@@ -50,7 +69,7 @@ function eq(a, b, msg) { checks++; if (a !== b) throw new Error("FAIL: " + msg +
   ok(!validateExperimentRecipe(badAxis).ok, "unknown sweep axis rejected");
 }
 
-// 2. B33 / Refinement C: fail-closed dimension checks + NaN/Infinity injection
+// 2. B33 / Refinement C / B41: fail-closed dimension checks + NaN/Infinity + dt = tau regression + constant equilibrium
 {
   let threw = false;
   try { checkHistoryDim([1, 2], 5, "shortHist"); } catch (e) { threw = e.message.includes("EXP08_DIM_MISMATCH"); }
@@ -58,9 +77,46 @@ function eq(a, b, msg) { checks++; if (a !== b) throw new Error("FAIL: " + msg +
 
   eq(integrateDde("rk4", 7, 0.5, 20, Number.NaN, 0.02).status, "NONFINITE_VALUE", "NaN injection propagates NONFINITE_VALUE");
   eq(integrateDde("euler", 7, 0.5, 20, Number.POSITIVE_INFINITY, 0.02).status, "NONFINITE_VALUE", "Infinity injection propagates NONFINITE_VALUE");
+  eq(integrateDde("rk4", 1, 2.0, 80, 1.2, 0.02).status, "INVALID_STEP_DELAY", "direct integrateDde rejects dt > tau");
+
+  // B41 mandatory regression: dt === tau must NOT read uninitialized buf[i0 + 1]
+  const eqRk4 = integrateDde("rk4", 1, 1.0, 80.0, 1.2, 0.02);
+  eq(eqRk4.status, "OK", "dt === tau RK4 succeeds without reading uninitialized buf[i0+1]");
+  ok(Number.isFinite(eqRk4.tailAmp), "dt === tau RK4 tailAmp is finite");
+  const eqEuler = integrateDde("euler", 1, 1.0, 80.0, 1.2, 0.02);
+  eq(eqEuler.status, "OK", "dt === tau Euler succeeds");
+
+  const dtEqTauRecipe = buildDefaultExp08Recipe();
+  dtEqTauRecipe.sweep = [
+    { name: "tau", values: [1] },
+    { name: "dt", values: [1.0] },
+  ];
+  dtEqTauRecipe.replicates = 2;
+  ok(validateExperimentRecipe(dtEqTauRecipe).ok, "dt === tau recipe accepted");
+  const dtEqTauReport = await runExperiment(dtEqTauRecipe);
+  eq(dtEqTauReport.status, "PASS", "dt === tau full experiment PASS");
+  ok(dtEqTauReport.results.every((r) => r.rk4ExecutionStatus === "OK" && r.eulerExecutionStatus === "OK"),
+    "dt === tau all rk4/euler samples OK");
+
+  // B41 mandatory test: exact constant equilibrium initial history xInit = 1.0 on BOTH sides of tau_c
+  for (const tau of [3, 5, 17]) {
+    const rSub = integrateDde("rk4", tau, 0.25, 80.0, 1.0, 0.02);
+    const eSub = integrateDde("euler", tau, 0.25, 80.0, 1.0, 0.02);
+    eq(rSub.status, "OK", "constant equilibrium xInit=1.0 RK4 OK at tau=" + tau);
+    eq(rSub.tailAmp, 0.0, "constant equilibrium xInit=1.0 RK4 stays exactly at x*=1 at tau=" + tau);
+    eq(rSub.regime, "FIXED_POINT", "constant equilibrium xInit=1.0 RK4 stays FIXED_POINT at tau=" + tau);
+    eq(eSub.status, "OK", "constant equilibrium xInit=1.0 Euler OK at tau=" + tau);
+    eq(eSub.tailAmp, 0.0, "constant equilibrium xInit=1.0 Euler stays exactly at x*=1 at tau=" + tau);
+  }
+  eq(classifyLinearHopfStability(3), "LOCALLY_STABLE", "tau=3 < tau_c is LOCALLY_STABLE");
+  eq(classifyLinearHopfStability(5), "NEAR_HOPF_THRESHOLD", "tau=5 is NEAR_HOPF_THRESHOLD");
+  eq(classifyLinearHopfStability(17), "LOCALLY_UNSTABLE", "tau=17 > tau_c is LOCALLY_UNSTABLE");
+  // Verify empirical Hopf disagreement does NOT cause evaluateExp08Status to FAIL
+  const fakeSummary = { count: 1, invariants: { allEquilibriumVerified: true } };
+  eq(evaluateExp08Status(fakeSummary).status, "PASS", "PASS depends on exact equilibrium, not empirical Hopf match");
 }
 
-// 3. Exact algebraic equilibrium & linear Hopf check
+// 3. Exact algebraic equilibrium check
 {
   eq(mgRhs(1.0, 1.0), 0.0, "exact positive equilibrium x* = 1");
   ok(mgRhs(1.5, 1.5) !== 0.0, "non-equilibrium x = 1.5 has nonzero RHS");
@@ -72,7 +128,6 @@ const report = await runExperiment(fixture);
 eq(report.status, "PASS", "reference EXP-08-001 PASS");
 eq(report.completedSamples, 24, "24 samples computed");
 ok(report.summary.invariants.allEquilibriumVerified, "all exact equilibrium checks passed");
-ok(report.summary.invariants.allHopfConsistent, "all linear Hopf stability regimes consistent");
 ok(verifyExperimentReportIntegrity(report).ok, "reference report integrity valid");
 
 // Adversarial B26a: rehashed forged sample
@@ -105,7 +160,7 @@ try {
   execFileSync("node", [CLI, "experiment", "validate", outJson], { cwd: ROOT });
   execFileSync("node", [CLI, "experiment", "export", outJson, "--format", "csv", "--out", outCsv], { cwd: ROOT });
   execFileSync("node", [CLI, "experiment", "export", outJson, "--format", "tex", "--out", outTex], { cwd: ROOT });
-  ok(fs.readFileSync(outCsv, "utf8").includes("exactLinearHopfConsistent"), "CSV export valid");
+  ok(fs.readFileSync(outCsv, "utf8").includes("linearHopfStability"), "CSV export valid");
   ok(fs.readFileSync(outTex, "utf8").includes("\\begin{tikzpicture}"), "LaTeX export valid");
 
   const pyOut = execFileSync("python3", [path.join(ROOT, "work", "test_exp08_cross_check.py")], { encoding: "utf8" });

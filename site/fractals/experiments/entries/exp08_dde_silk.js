@@ -3,9 +3,9 @@
  * Tests which dynamical regimes (fixed point vs oscillatory/chaotic) of the algebraic-rational
  * Mackey-Glass DDE:
  *   dx/dt = beta * x(t - tau) / (1 + x(t - tau)^10) - gamma * x(t)
- *   (beta = 0.2, gamma = 0.1, exact positive equilibrium x* = 1, Hopf threshold tau_c ~ 4.708)
+ *   (beta = 0.2, gamma = 0.1, exact positive equilibrium x* = 1, Hopf threshold tau_c ~ 4.70766)
  * survive coarse step-size dt and Forward Euler vs RK4 discretization compared against a
- * refined RK4 reference integrator (dtRef = 0.05) and exact algebraic linear-stability baseline.
+ * refined RK4 reference integrator (dtRef = 0.05) and analytical local linear-stability baseline.
  *
  * Zero transcendental Math.* calls: uses only +, -, *, /, Math.sqrt, Math.abs for bit-exact
  * CLI == Chromium == WebKit parity.
@@ -15,14 +15,16 @@
 
 import { createPrng } from "../prng.js";
 import { welfordSummary, quantileR7, wilsonInterval } from "../stats.js";
+import { isCanonicalNumber } from "../canonical_grid.js";
 
 export const EXP08_ID = "EXP-08-001";
-export const EXP08_IMPLEMENTATION_VERSION = "1.0.0";
+export const EXP08_IMPLEMENTATION_VERSION = "1.1.0";
 
 export const EXP08_EXEC_STATUS_CODES = Object.freeze([
   "OK",
   "NONFINITE_VALUE",
   "BLOWUP",
+  "INVALID_STEP_DELAY",
 ]);
 
 export const EXP08_REGIMES = Object.freeze([
@@ -31,8 +33,18 @@ export const EXP08_REGIMES = Object.freeze([
   "BLOWUP",
 ]);
 
+export const EXP08_LINEAR_HOPF_REGIMES = Object.freeze([
+  "LOCALLY_STABLE",
+  "NEAR_HOPF_THRESHOLD",
+  "LOCALLY_UNSTABLE",
+]);
+
 const MG_BETA = 0.2;
 const MG_GAMMA = 0.1;
+// Analytical local Hopf bifurcation delay for beta=0.2, gamma=0.1, n=10 around x*=1:
+// linearization dx/dt = -gamma*x - (3/2)*gamma*x(t-tau) -> tau_c = arccos(-2/3) / (gamma*sqrt(5)/2) ~ 4.70766039
+export const MG_HOPF_TAU_C = 4.70766039;
+const HOPF_NEAR_BAND = 0.5;
 const DT_REF = 0.05;
 const T_HORIZON = 80.0;
 
@@ -57,19 +69,20 @@ export const EXP08_SWEEP_SCHEMA = Object.freeze({
     type: "integer",
     min: 1,
     max: 30,
-    description: "Delay time tau (tau < 4.71 subcritical, tau > 4.71 supercritical)",
+    description: "Delay time tau (analytical Hopf threshold tau_c ~ 4.70766)",
   }),
   dt: Object.freeze({
     type: "number",
     min: 0.05,
     max: 2.0,
-    description: "Coarse integration step size dt (must divide 1 evenly or be in [0.05, 2.0])",
+    description: "Coarse integration step size dt (canonical scale 10000, 0 < dt <= tau, exact divisor of T_HORIZON = 80)",
   }),
 });
 
 export const EXP08_METRIC_SCHEMA = Object.freeze([
   "exactEquilibriumVerified",
-  "exactLinearHopfConsistent",
+  "linearHopfStability",
+  "refMatchesLinearHopf",
   "refRegime",
   "rk4Regime",
   "eulerRegime",
@@ -95,7 +108,8 @@ const SAMPLE_KEYS = Object.freeze([
   "dt",
   "oscTol",
   "exactEquilibriumVerified",
-  "exactLinearHopfConsistent",
+  "linearHopfStability",
+  "refMatchesLinearHopf",
   "refRegime",
   "rk4Regime",
   "eulerRegime",
@@ -127,6 +141,18 @@ function isFiniteNumber(x) {
   return typeof x === "number" && Number.isFinite(x);
 }
 
+export function isAlignedHorizonStep(dt, tHorizon = T_HORIZON) {
+  if (!isFiniteNumber(dt) || dt <= 0 || !isFiniteNumber(tHorizon) || tHorizon <= 0) return false;
+  const steps = Math.round(tHorizon / dt);
+  return Number.isSafeInteger(steps) && steps >= 2 && steps * dt === tHorizon;
+}
+
+export function classifyLinearHopfStability(tau) {
+  if (tau < MG_HOPF_TAU_C - HOPF_NEAR_BAND) return "LOCALLY_STABLE";
+  if (tau > MG_HOPF_TAU_C + HOPF_NEAR_BAND) return "LOCALLY_UNSTABLE";
+  return "NEAR_HOPF_THRESHOLD";
+}
+
 /* ---------- Fail-closed dimension guard (B33, Refinement C) ---------- */
 
 export function checkHistoryDim(hist, minLen, label) {
@@ -150,24 +176,28 @@ export function mgRhs(x, xDelay) {
 }
 
 export function integrateDde(method, tau, dt, tHorizon, xInit, oscTol) {
-  if (!isFiniteNumber(tau) || !isFiniteNumber(dt) || !isFiniteNumber(xInit) || dt <= 0 || tau <= 0) {
+  if (!isFiniteNumber(tau) || !isFiniteNumber(dt) || !isFiniteNumber(tHorizon) || !isFiniteNumber(xInit) || dt <= 0 || tau <= 0 || tHorizon <= 0) {
     return { status: "NONFINITE_VALUE", regime: "BLOWUP", tailAmp: null };
+  }
+  if (dt > tau || !isAlignedHorizonStep(dt, tHorizon)) {
+    return { status: "INVALID_STEP_DELAY", regime: "BLOWUP", tailAmp: null };
   }
   const steps = Math.round(tHorizon / dt);
   const delayStepsExact = tau / dt;
   const delaySteps = Math.max(1, Math.floor(delayStepsExact));
-  const frac = delayStepsExact - delaySteps;
   const histLen = delaySteps + 2;
   const buf = new Array(histLen + steps + 2);
   for (let i = 0; i < histLen; i++) buf[i] = xInit;
   checkHistoryDim(buf, histLen, "integrateDde.buf");
 
   function sampleDelay(idx, subFrac) {
-    // Linear interpolation in history buffer at (idx - delayStepsExact + subFrac)
+    // Linear interpolation in history buffer at (idx - delayStepsExact + subFrac).
+    // B41: When alpha === 0 (e.g., RK4 stage 4 at dt === tau), never read uninitialized buf[i0 + 1].
     const pos = idx - delayStepsExact + subFrac;
     const i0 = Math.floor(pos);
     const alpha = pos - i0;
     const v0 = buf[i0 < 0 ? 0 : i0];
+    if (alpha === 0) return isFiniteNumber(v0) ? v0 : Number.NaN;
     const v1 = buf[(i0 + 1) < 0 ? 0 : (i0 + 1)];
     if (!isFiniteNumber(v0) || !isFiniteNumber(v1)) return Number.NaN;
     return v0 + alpha * (v1 - v0);
@@ -266,8 +296,8 @@ export function validateExp08Params(params, path, report) {
   if (!isPlainObject(params)) return 0;
   if (Object.hasOwn(params, "oscTol")) {
     const t = params.oscTol;
-    if (!isFiniteNumber(t) || t < 1e-6 || t > 0.5) {
-      report(path + ".oscTol", "INVALID_PARAM", "oscTol must be a finite number in [1e-6, 0.5]");
+    if (!isCanonicalNumber(t, 1e-6, 0.5, 1e6)) {
+      report(path + ".oscTol", "INVALID_PARAM", "oscTol must be a canonical finite number in [1e-6, 0.5] (scale 1e6)");
       n++;
     }
   }
@@ -281,6 +311,9 @@ export function validateExp08Sweep(sweep, path, report) {
     return 1;
   }
   const seen = new Set();
+  let tauValues = null;
+  let dtValues = null;
+
   for (let i = 0; i < sweep.length; i++) {
     const ax = sweep[i];
     const ap = path + "[" + i + "]";
@@ -297,6 +330,8 @@ export function validateExp08Sweep(sweep, path, report) {
     }
     seen.add(ax.name);
     if (!Array.isArray(ax.values) || ax.values.length === 0) continue;
+    if (ax.name === "tau") tauValues = [];
+    if (ax.name === "dt") dtValues = [];
     for (let j = 0; j < ax.values.length; j++) {
       const v = ax.values[j];
       const vp = ap + ".values[" + j + "]";
@@ -304,12 +339,35 @@ export function validateExp08Sweep(sweep, path, report) {
         if (!Number.isInteger(v) || v < 1 || v > 30) {
           report(vp, "INVALID_SWEEP_VALUE", "tau must be an integer in [1, 30]");
           n++;
+        } else {
+          tauValues.push(v);
         }
       } else if (ax.name === "dt") {
-        if (!isFiniteNumber(v) || v < 0.05 || v > 2.0) {
-          report(vp, "INVALID_SWEEP_VALUE", "dt must be a finite number in [0.05, 2.0]");
+        if (!isCanonicalNumber(v, 0.05, 2.0, 10000)) {
+          report(vp, "INVALID_SWEEP_VALUE", "dt must be a canonical finite number in [0.05, 2.0] (scale 10000)");
           n++;
+        } else if (!isAlignedHorizonStep(v, T_HORIZON)) {
+          report(vp, "UNALIGNED_HORIZON_GRID", "dt must divide T_HORIZON (" + T_HORIZON + ") into an exact integer number of steps");
+          n++;
+        } else {
+          dtValues.push(v);
         }
+      }
+    }
+  }
+
+  // B41: Joint Cartesian sweep validation enforcing 0 < dt <= tau (zero silent clamping).
+  const effTaus = tauValues !== null ? tauValues : [7];
+  const effDts = dtValues !== null ? dtValues : [0.5];
+  for (let i = 0; i < effTaus.length; i++) {
+    for (let j = 0; j < effDts.length; j++) {
+      if (effDts[j] > effTaus[i]) {
+        report(
+          path,
+          "INVALID_SWEEP_PAIR",
+          "Cartesian sweep pair (tau=" + effTaus[i] + ", dt=" + effDts[j] + ") violates 0 < dt <= tau"
+        );
+        n++;
       }
     }
   }
@@ -331,17 +389,20 @@ export function executeExp08Sample({ recipe, point, replicateIndex, sampleIndex,
   const xInit = 1.0 + sign * offset;
 
   const exactEquilibriumVerified = mgRhs(1.0, 1.0) === 0.0;
+  const linearHopfStability = classifyLinearHopfStability(tau);
 
   const ref = integrateDde("rk4", tau, DT_REF, T_HORIZON, xInit, oscTol);
   const rk4 = integrateDde("rk4", tau, dt, T_HORIZON, xInit, oscTol);
   const euler = integrateDde("euler", tau, dt, T_HORIZON, xInit, oscTol);
 
-  // Exact Hopf threshold for beta=0.2, gamma=0.1, n=10 is tau_c ~ 4.70766
-  const exactLinearHopfConsistent =
-    ref.status === "OK" &&
-    ((tau <= 4 && ref.regime === "FIXED_POINT") ||
-     (tau >= 6 && ref.regime === "OSCILLATORY") ||
-     (tau === 5));
+  // B41: Empirical observation comparing finite-window reference tail regime against local linear Hopf stability.
+  // Reported strictly as an empirical observation, NOT a pass/fail invariant.
+  let refMatchesLinearHopf = null;
+  if (linearHopfStability === "LOCALLY_STABLE") {
+    refMatchesLinearHopf = ref.status === "OK" && ref.regime === "FIXED_POINT";
+  } else if (linearHopfStability === "LOCALLY_UNSTABLE") {
+    refMatchesLinearHopf = ref.status === "OK" && ref.regime === "OSCILLATORY";
+  }
 
   const ampDenom = (ref.tailAmp !== null && ref.tailAmp > 1e-6) ? ref.tailAmp : 1.0;
   const rk4AmpRelErr = (ref.tailAmp !== null && rk4.tailAmp !== null)
@@ -363,7 +424,8 @@ export function executeExp08Sample({ recipe, point, replicateIndex, sampleIndex,
     dt,
     oscTol,
     exactEquilibriumVerified,
-    exactLinearHopfConsistent,
+    linearHopfStability,
+    refMatchesLinearHopf,
     refRegime: ref.regime,
     rk4Regime: rk4.regime,
     eulerRegime: euler.regime,
@@ -431,7 +493,8 @@ export function summarizeExp08(samples, _recipe) {
   const dtSet = new Set();
 
   let allEquilibriumVerified = true;
-  let allHopfConsistent = true;
+  let hopfObservedCount = 0;
+  let hopfMatchCount = 0;
   let rk4DisagreeCount = 0;
   let eulerDisagreeCount = 0;
 
@@ -440,7 +503,10 @@ export function summarizeExp08(samples, _recipe) {
     tauSet.add(s.tau);
     dtSet.add(s.dt);
     if (!s.exactEquilibriumVerified) allEquilibriumVerified = false;
-    if (!s.exactLinearHopfConsistent) allHopfConsistent = false;
+    if (s.refMatchesLinearHopf !== null) {
+      hopfObservedCount++;
+      if (s.refMatchesLinearHopf) hopfMatchCount++;
+    }
     if (s.rk4RegimeDisagrees) rk4DisagreeCount++;
     if (s.eulerRegimeDisagrees) eulerDisagreeCount++;
 
@@ -457,17 +523,27 @@ export function summarizeExp08(samples, _recipe) {
     a.tau !== b.tau ? a.tau - b.tau : a.dt - b.dt
   );
 
-  const stratified = ordered.map((g) => ({
-    key: g.key,
-    tau: g.tau,
-    dt: g.dt,
-    n: g.rows.length,
-    rk4RegimeDisagrees: rateWilsonBlock(g.rows, "rk4RegimeDisagrees"),
-    eulerRegimeDisagrees: rateWilsonBlock(g.rows, "eulerRegimeDisagrees"),
-    pairedEulerVsRk4: pairedDiscordanceBlock(g.rows, "eulerRegimeDisagrees", "rk4RegimeDisagrees"),
-    rk4AmpRelErr: finiteDistBlock(g.rows.map((r) => r.rk4AmpRelErr)),
-    eulerAmpRelErr: finiteDistBlock(g.rows.map((r) => r.eulerAmpRelErr)),
-  }));
+  const stratified = ordered.map((g) => {
+    const hopfRows = g.rows.filter((r) => r.refMatchesLinearHopf !== null);
+    const hopfMatched = hopfRows.filter((r) => r.refMatchesLinearHopf === true).length;
+    return {
+      key: g.key,
+      tau: g.tau,
+      dt: g.dt,
+      linearHopfStability: classifyLinearHopfStability(g.tau),
+      n: g.rows.length,
+      empiricalHopfAgreement: {
+        observedCount: hopfRows.length,
+        matchedCount: hopfMatched,
+        rate: hopfRows.length > 0 ? hopfMatched / hopfRows.length : null,
+      },
+      rk4RegimeDisagrees: rateWilsonBlock(g.rows, "rk4RegimeDisagrees"),
+      eulerRegimeDisagrees: rateWilsonBlock(g.rows, "eulerRegimeDisagrees"),
+      pairedEulerVsRk4: pairedDiscordanceBlock(g.rows, "eulerRegimeDisagrees", "rk4RegimeDisagrees"),
+      rk4AmpRelErr: finiteDistBlock(g.rows.map((r) => r.rk4AmpRelErr)),
+      eulerAmpRelErr: finiteDistBlock(g.rows.map((r) => r.eulerAmpRelErr)),
+    };
+  });
 
   const nTotal = samples.length;
   return {
@@ -476,8 +552,11 @@ export function summarizeExp08(samples, _recipe) {
     dts: Array.from(dtSet).sort((a, b) => a - b),
     stratified,
     pooledDescriptive: {
-      note: "Descriptive pooled tallies across heterogeneous (tau, dt) cells; no pooled Wilson CIs.",
+      note: "Descriptive pooled tallies across heterogeneous (tau, dt) cells; no pooled Wilson CIs. Empirical Hopf agreement is observational, not a pass/fail invariant.",
       n: nTotal,
+      hopfObservedCount,
+      hopfMatchCount,
+      hopfMatchRate: hopfObservedCount > 0 ? hopfMatchCount / hopfObservedCount : null,
       rk4DisagreeCount,
       rk4DisagreeRate: nTotal > 0 ? rk4DisagreeCount / nTotal : 0,
       eulerDisagreeCount,
@@ -487,7 +566,6 @@ export function summarizeExp08(samples, _recipe) {
     },
     invariants: {
       allEquilibriumVerified,
-      allHopfConsistent,
     },
   };
 }
@@ -497,8 +575,8 @@ export function evaluateExp08Status(summary) {
     return { status: "INCOMPLETE", errors: ["EXP-08-001 computed zero samples"], warnings: [] };
   }
   const inv = summary.invariants;
-  if (!inv || !inv.allEquilibriumVerified || !inv.allHopfConsistent) {
-    return { status: "FAIL", errors: ["EXP-08-001 DDE equilibrium/Hopf stability invariants failed"], warnings: [] };
+  if (!inv || !inv.allEquilibriumVerified) {
+    return { status: "FAIL", errors: ["EXP-08-001 exact equilibrium invariant failed"], warnings: [] };
   }
   return { status: "PASS", errors: [], warnings: [] };
 }
@@ -516,6 +594,9 @@ export function verifyExp08Sample(s, ctx, reportError) {
   }
   for (const k of Object.keys(s)) {
     if (!SAMPLE_KEYS.includes(k)) reportError(sp + "." + k, "UNKNOWN_SAMPLE_FIELD", "unexpected sample field " + k);
+  }
+  if (!EXP08_LINEAR_HOPF_REGIMES.includes(s.linearHopfStability)) {
+    reportError(sp + ".linearHopfStability", "INVALID_STATUS_CODE", "unknown linearHopfStability");
   }
   if (!EXP08_EXEC_STATUS_CODES.includes(s.rk4ExecutionStatus)) {
     reportError(sp + ".rk4ExecutionStatus", "INVALID_STATUS_CODE", "unknown rk4ExecutionStatus");

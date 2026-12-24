@@ -8,6 +8,9 @@
  */
 
 import { listResearchExperiments, createDefaultRecipe } from "./fractals/experiments/registry.js";
+import { registerServiceWorker } from "/fractals/a11y.js?v=57";
+
+registerServiceWorker();
 import { createExperimentWorkerClient, snapshotRecipeForDispatch } from "./fractals/experiments/worker.js";
 import { formatVerificationClaims } from "./fractals/experiments/format.js";
 import { FINDINGS, ASSUMPTIONS } from "./fractals/research/catalog-data.js";

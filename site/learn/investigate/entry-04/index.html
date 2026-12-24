@@ -127,9 +127,9 @@
     <button type="button" id="gdReset">Reset lesson</button>
     <span class="gd-saved" id="gdSaved">0 saved</span>
   </div>
-  <p class="gd-keys">Presenter keys: Right arrow, Down arrow, Page Down or Space = next stage; Left arrow, Up arrow or Page Up = previous stage; Home / End = first / last stage. Stage links such as #stage-03 can be shared.</p>
+  <p class="gd-keys">Keyboard shortcuts: Right arrow = next stage; Left arrow = previous stage (paused inside buttons, inputs, tables, and the SVD comparison panel). Page Down, Space, and vertical arrows scroll the page. Stage links such as #stage-03 can be shared.</p>
 
-  <section class="gd-svd" id="svdCompare" aria-labelledby="svdHeading">
+  <section class="gd-svd" id="svdCompare" data-svd-compare="1" aria-labelledby="svdHeading">
     <h2 id="svdHeading">Versioned SVD Comparison (v1.4.0 Frozen vs v1.6.0 SVD)</h2>
     <p>Side-by-side check of the frozen v1.4.0 Entry 04 scalar surrogate (EXP-04-001, (1/n) log d_n) against the versioned SVD estimator (SVD-LYAP-04-v2, methodVersion 2.0.0). The SVD estimator forms the 4x4 derivative product J_n in Float64 arithmetic with log-scale rescaling and computes its singular values with a one-sided Jacobi SVD. Orbit execution, SVD convergence, max-stretch reliability, and per-exponent resolution are reported as separate statuses, and singular values below Float64 resolution are marked unresolved or, where a structural argument applies, reported from the invariant sigma_4 = e_n. It also evaluates the FINDING-04-002 sandwich bound (d_n^2 e_n)^(1/3) &lt;= ||J_n||_2 &lt;= d_n (derived analytically in the investigation note) numerically in the browser. Results are repeatable within one browser engine; cross-engine comparisons use tolerances. FINDING-04-002 remains a derived proposition awaiting review. The frozen EXP-04-001 instrument and its hashes are unchanged.</p>
     <div class="gd-controls" id="svdControls"></div>

@@ -121,38 +121,68 @@ function render() {
   out.appendChild(wp);
 }
 
-function renderControls() {
+let controlRefs = null;
+
+function initControls() {
   const box = document.getElementById("svdControls");
+  if (!box) return;
   clear(box);
+  const presetBtns = [];
+  const depthBtns = [];
+  const pathBtns = [];
+
   const row1 = el("div", { class: "gd-control-row" });
   row1.appendChild(el("span", { class: "gd-control-label" }, "Preset"));
   for (const p of PRESETS) {
-    const b = el("button", { type: "button", "data-preset": p.id, "aria-pressed": p.id === state.preset ? "true" : "false" }, p.label);
+    const b = el("button", { type: "button", "data-preset": p.id, "aria-pressed": "false" }, p.label);
     b.addEventListener("click", () => { state.preset = p.id; state.depth = p.depth; state.path = p.path; renderControls(); render(); });
     row1.appendChild(b);
+    presetBtns.push({ id: p.id, btn: b });
   }
   box.appendChild(row1);
+
   const row2 = el("div", { class: "gd-control-row" });
   row2.appendChild(el("span", { class: "gd-control-label" }, "Depth n"));
   for (const d of DEPTHS) {
-    const b = el("button", { type: "button", "data-depth": String(d), "aria-pressed": d === state.depth ? "true" : "false" }, String(d));
+    const b = el("button", { type: "button", "data-depth": String(d), "aria-pressed": "false" }, String(d));
     b.addEventListener("click", () => { state.depth = d; renderControls(); render(); });
     row2.appendChild(b);
+    depthBtns.push({ depth: d, btn: b });
   }
   box.appendChild(row2);
+
+  const row3 = el("div", { class: "gd-control-row", id: "svdPathRow" });
+  row3.appendChild(el("span", { class: "gd-control-label" }, "Orbit path"));
+  for (const [id, label] of [["constrained", "Constrained exact-cycle"], ["free", "Free-running Float64"]]) {
+    const b = el("button", { type: "button", "data-path": id, "aria-pressed": "false" }, label);
+    b.addEventListener("click", () => { state.path = id; renderControls(); render(); });
+    row3.appendChild(b);
+    pathBtns.push({ id, btn: b });
+  }
+  box.appendChild(row3);
+
+  const inputsEl = el("p", { class: "gd-note", id: "svdInputs" }, "");
+  box.appendChild(inputsEl);
+  controlRefs = { presetBtns, depthBtns, pathBtns, row3, inputsEl };
+}
+
+function renderControls() {
+  if (!controlRefs) initControls();
+  if (!controlRefs) return;
+  for (const item of controlRefs.presetBtns) {
+    item.btn.setAttribute("aria-pressed", item.id === state.preset ? "true" : "false");
+  }
+  for (const item of controlRefs.depthBtns) {
+    item.btn.setAttribute("aria-pressed", item.depth === state.depth ? "true" : "false");
+  }
   const input = currentInput();
-  if (input.cycle) {
-    const row3 = el("div", { class: "gd-control-row" });
-    row3.appendChild(el("span", { class: "gd-control-label" }, "Orbit path"));
-    for (const [id, label] of [["constrained", "Constrained exact-cycle"], ["free", "Free-running Float64"]]) {
-      const b = el("button", { type: "button", "data-path": id, "aria-pressed": id === state.path ? "true" : "false" }, label);
-      b.addEventListener("click", () => { state.path = id; renderControls(); render(); });
-      row3.appendChild(b);
-    }
-    box.appendChild(row3);
+  controlRefs.row3.hidden = !input.cycle;
+  for (const item of controlRefs.pathBtns) {
+    item.btn.disabled = !input.cycle;
+    item.btn.setAttribute("aria-pressed", item.id === state.path ? "true" : "false");
   }
   const q = input.q0, c = input.c;
-  box.appendChild(el("p", { class: "gd-note", id: "svdInputs" }, "q_0 = (" + q.map((x) => num(x, 8)).join(", ") + "), c = (" + c.map((x) => num(x, 8)).join(", ") + ")"));
+  controlRefs.inputsEl.textContent = "q_0 = (" + q.map((x) => num(x, 8)).join(", ") + "), c = (" + c.map((x) => num(x, 8)).join(", ") + ")";
 }
 
 function mount() {

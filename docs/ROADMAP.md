@@ -44,8 +44,7 @@ v1.6.0 Phase 1 is implemented on the `v1.6.0-svd-hardening` branch (Draft PR). I
 
 | Release | Core capability | Planned outcome |
 |---|---|---|
-| v1.5.x | Numerical hardening and exact algebra | Scaled one-sided Jacobi SVD under a new versioned method ID, cubic Hermite DDE history, isolation of Math.expm1/log from hashed payloads, Weyl residual bound, expanded /labs and /teach, JOSS publication prep |
-| v1.6.0 | Coupled systems and adaptive exploration | Streaming accumulators, continuation/hysteresis protocols, Monte Carlo ensembles, additional Lean 4 theorems, offline client-side student receipt verifier |
+| v1.6.0 | Phase 1 SVD Lyapunov hardening (on branch) and Phase 2 numerical hardening | Scale-safe one-sided Jacobi SVD under versioned method ID `SVD-LYAP-04-v2` (implemented on `v1.6.0-svd-hardening`), plus planned cubic Hermite DDE history, Weyl residual bound, coupled systems, streaming accumulators, additional Lean 4 theorems, and JOSS publication prep |
 | v1.7 | Shared empirical-artifact schema | Zenodo-archived raw data plus deterministic classical analysis hashes supporting STUDY-001 and Q-07 |
 | v1.8 | Scalable reproducible research workflows | Resumable headless execution, artifact manifests, portable run bundles, research notebooks, resource controls |
 | v1.9 | Claims, certificates, and publication readiness | Claim registry, proof and certificate checks, counterexample suite, manuscript-grade datasets |

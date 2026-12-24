@@ -90,7 +90,7 @@ export const fractals = [
       "iterating z = gain*atanh(beta*z) - z^2 + c, folded by a smooth Henon domain warp and lit by a polar bifolium orbit trap. " +
       "Pan and zoom, morph the seed, bend the plane with the Henon warp, set the atanh gain and trap strength, " +
       "switch a finite-time Lyapunov stretch exterior from the atanh Jacobian, toggle vertical markers at the atanh(beta*z) branch-cut abscissae +/- 1/beta, " +
-      "switch Mirror / None / Quad symmetry, and recolor it live with 5 palettes.",
+      "switch None / Mirror / Quad symmetry (unmirrored full plane by default), and recolor it live with 5 palettes.",
     thumbnail: "/fractals/henon-atanh-bifolium-totem/thumb.webp",
     thumbnailFallback: "/fractals/henon-atanh-bifolium-totem/thumb.png",
     load: () => import("./henon-atanh-bifolium-totem/index.js?v=53"),

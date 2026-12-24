@@ -1,0 +1,173 @@
+{
+  "note": "24 seeded EXP-04-001 probe inputs (sample seeds, c presets, slice levels) and their recorded depth-5 scalarOverestRatio values. Seed inputs only: this file carries no report hash and is not an EXP-04-001 verification receipt.",
+  "probes": [
+    {
+      "sampleIndex": 0,
+      "seed": "0d1161ddcd6f402f",
+      "cPreset": "classic",
+      "sliceZ": 0,
+      "scalarOverestRatio": 1.0359366597722555
+    },
+    {
+      "sampleIndex": 1,
+      "seed": "d119c2f8020744f7",
+      "cPreset": "classic",
+      "sliceZ": 0,
+      "scalarOverestRatio": 1.0006338221933717
+    },
+    {
+      "sampleIndex": 2,
+      "seed": "bbe62f224d4e22d0",
+      "cPreset": "classic",
+      "sliceZ": 0,
+      "scalarOverestRatio": 1.0000000000000002
+    },
+    {
+      "sampleIndex": 3,
+      "seed": "c9bcf3307a7574d9",
+      "cPreset": "classic",
+      "sliceZ": 0,
+      "scalarOverestRatio": 1.0160011764888135
+    },
+    {
+      "sampleIndex": 4,
+      "seed": "7756ea915e769fc6",
+      "cPreset": "classic",
+      "sliceZ": 0.25,
+      "scalarOverestRatio": 1.0636465426921144
+    },
+    {
+      "sampleIndex": 5,
+      "seed": "b04b4e99f5315094",
+      "cPreset": "classic",
+      "sliceZ": 0.25,
+      "scalarOverestRatio": 1.1693394570288533
+    },
+    {
+      "sampleIndex": 6,
+      "seed": "67561c61f20a6bb4",
+      "cPreset": "classic",
+      "sliceZ": 0.25,
+      "scalarOverestRatio": 1.0139461599313266
+    },
+    {
+      "sampleIndex": 7,
+      "seed": "d075bb84d83be83f",
+      "cPreset": "classic",
+      "sliceZ": 0.25,
+      "scalarOverestRatio": 1.0101386619604527
+    },
+    {
+      "sampleIndex": 8,
+      "seed": "ed73a8e2613cbd90",
+      "cPreset": "spiral",
+      "sliceZ": 0,
+      "scalarOverestRatio": 1.0194161546542706
+    },
+    {
+      "sampleIndex": 9,
+      "seed": "0ff03c943389eeb0",
+      "cPreset": "spiral",
+      "sliceZ": 0,
+      "scalarOverestRatio": 1.2078045383788025
+    },
+    {
+      "sampleIndex": 10,
+      "seed": "39afbc00cc9e2dd9",
+      "cPreset": "spiral",
+      "sliceZ": 0,
+      "scalarOverestRatio": 1.0241196561889392
+    },
+    {
+      "sampleIndex": 11,
+      "seed": "6bbbe66c9f09a5c7",
+      "cPreset": "spiral",
+      "sliceZ": 0,
+      "scalarOverestRatio": 1
+    },
+    {
+      "sampleIndex": 12,
+      "seed": "0ea288e253e01986",
+      "cPreset": "spiral",
+      "sliceZ": 0.25,
+      "scalarOverestRatio": 1.396857226272884
+    },
+    {
+      "sampleIndex": 13,
+      "seed": "8e22388b70720435",
+      "cPreset": "spiral",
+      "sliceZ": 0.25,
+      "scalarOverestRatio": 1.0534818834935482
+    },
+    {
+      "sampleIndex": 14,
+      "seed": "e692622228248d0d",
+      "cPreset": "spiral",
+      "sliceZ": 0.25,
+      "scalarOverestRatio": 1.057768371423258
+    },
+    {
+      "sampleIndex": 15,
+      "seed": "7b6a3915c10a3cad",
+      "cPreset": "spiral",
+      "sliceZ": 0.25,
+      "scalarOverestRatio": 1.558498410053715
+    },
+    {
+      "sampleIndex": 16,
+      "seed": "02d12569380bbb41",
+      "cPreset": "dust",
+      "sliceZ": 0,
+      "scalarOverestRatio": 1.095618259779052
+    },
+    {
+      "sampleIndex": 17,
+      "seed": "7ec4f0310e8a256f",
+      "cPreset": "dust",
+      "sliceZ": 0,
+      "scalarOverestRatio": 1.0002489354450332
+    },
+    {
+      "sampleIndex": 18,
+      "seed": "c3fdae7c3368b119",
+      "cPreset": "dust",
+      "sliceZ": 0,
+      "scalarOverestRatio": 1.0851883470414603
+    },
+    {
+      "sampleIndex": 19,
+      "seed": "5e1b199444c3aaf2",
+      "cPreset": "dust",
+      "sliceZ": 0,
+      "scalarOverestRatio": 1.0105702760210897
+    },
+    {
+      "sampleIndex": 20,
+      "seed": "dc4dbe2f1cb77985",
+      "cPreset": "dust",
+      "sliceZ": 0.25,
+      "scalarOverestRatio": 1.0065142595304506
+    },
+    {
+      "sampleIndex": 21,
+      "seed": "80405497537c25ba",
+      "cPreset": "dust",
+      "sliceZ": 0.25,
+      "scalarOverestRatio": 1.000073491665342
+    },
+    {
+      "sampleIndex": 22,
+      "seed": "c090f5708d81da3c",
+      "cPreset": "dust",
+      "sliceZ": 0.25,
+      "scalarOverestRatio": 1.260164956418711
+    },
+    {
+      "sampleIndex": 23,
+      "seed": "242a383ede95bd67",
+      "cPreset": "dust",
+      "sliceZ": 0.25,
+      "scalarOverestRatio": 1.252069673795378
+    }
+  ]
+}

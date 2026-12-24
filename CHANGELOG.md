@@ -12,6 +12,7 @@ Phase 1: Versioned SVD Lyapunov Hardening on top of v1.5.1 (branch `v1.6.0-svd-h
 - New Node suite `work/test_v16_svd_hardening.mjs` (40 Node test suites total).
 - Frozen v1.4.0 baseline preserved: `site/fractals/experiments/` unchanged, 15/15 frozen hashes byte-identical. `FINDING-04-002` remains a derived proposition awaiting review.
 - Asset query strings bumped to `?v=57`. Service worker cache key `desync-v59`.
+- CSS fix in `site/research.css`: `/research` experiment cards now wrap the 64-character `resultHash` and long file paths / claim identifiers inside the card (grid tracks use `minmax(min(260px, 100%), 1fr)` and the card meta grid uses `minmax(0, 1fr)`, cards and `dl`/`dt`/`dd`/hash elements get `min-width: 0` with `overflow-wrap: anywhere` and `word-break: break-all` on mono hash values), so nothing overflows across card borders at desktop, tablet, or mobile widths.
 
 ## [1.5.1] - 2026-12-24
 

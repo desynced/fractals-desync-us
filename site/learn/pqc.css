@@ -1,0 +1,82 @@
+/* /learn/pqc Post-Quantum Cryptography Academy styles (v1.5 Phase 2).
+ * Extends research.css, findings.css, and doc-theme.css. Plain ASCII.
+ * MIT, Copyright (c) 2026 Joseph Daniel Ball.
+ */
+.pqc-stage-index {
+  margin: 12px 0 18px;
+  padding: 10px 12px;
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.35));
+}
+.pqc-stage-index ol {
+  margin: 6px 0 0;
+  padding-left: 22px;
+}
+.pqc-stage-index li {
+  margin: 3px 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.pqc-stages {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.pqc-stage {
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.4));
+  padding: 14px 16px;
+  background: var(--bg, #050505);
+  scroll-margin-top: 64px;
+}
+.pqc-stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 4px;
+  font-size: 12.5px;
+}
+.pqc-stage-title {
+  margin: 4px 0 10px;
+  font-size: 17px;
+  font-weight: normal;
+  line-height: 1.35;
+}
+.pqc-text {
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.pqc-formal {
+  font-size: 13px;
+  opacity: .85;
+}
+.pqc-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 6px 0 4px;
+  font-size: 12.5px;
+}
+.pqc-metrics {
+  margin-top: 10px;
+  overflow-x: auto;
+}
+.pqc-metric-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12.5px;
+}
+.pqc-metric-table th,
+.pqc-metric-table td {
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.25));
+  padding: 4px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+.pqc-metric-table th {
+  font-weight: normal;
+  opacity: .8;
+}
+.pqc-framing {
+  margin-top: 20px;
+}

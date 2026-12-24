@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="terminal" data-default-theme="terminal">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -27,22 +27,22 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=54">
-<link rel="stylesheet" href="/fractals/twin-spiral-kleinian-column/viewer.css?v=54">
-<link rel="stylesheet" href="/fractals/henon-atanh-bifolium-totem/viewer.css?v=54">
-<link rel="stylesheet" href="/fractals/mandelbox-cathedral/viewer.css?v=54">
-<link rel="stylesheet" href="/fractals/quaternion-julia-4d/viewer.css?v=54">
-<link rel="stylesheet" href="/fractals/apollonian-crystal-tunnel/viewer.css?v=54">
-<link rel="stylesheet" href="/fractals/hyperbolic-modular-honeycomb/viewer.css?v=54">
-<link rel="stylesheet" href="/fractals/lwe-lattice-horizon/viewer.css?v=54">
-<link rel="stylesheet" href="/fractals/delay-differential-silk-attractor/viewer.css?v=54">
-<link rel="stylesheet" href="/fractals/supersingular-isogeny-expander/viewer.css?v=54">
-<link rel="stylesheet" href="/fractals/fricke-vogt-quasicrystal-cavity/viewer.css?v=54">
-<link rel="stylesheet" href="/fractals/hqc-syndrome-decoding/viewer.css?v=54">
-<link rel="stylesheet" href="/fractals/fri-polynomial-folding/viewer.css?v=54">
-<link rel="stylesheet" href="/fractals/genus2-richelot-humbert/viewer.css?v=54">
-<link rel="stylesheet" href="/fractals/multivariate-quadric-trapdoor/viewer.css?v=54">
-<link rel="stylesheet" href="/fractals/viewer-shared.css?v=54">
+<link rel="stylesheet" href="/styles.css?v=55">
+<link rel="stylesheet" href="/fractals/twin-spiral-kleinian-column/viewer.css?v=55">
+<link rel="stylesheet" href="/fractals/henon-atanh-bifolium-totem/viewer.css?v=55">
+<link rel="stylesheet" href="/fractals/mandelbox-cathedral/viewer.css?v=55">
+<link rel="stylesheet" href="/fractals/quaternion-julia-4d/viewer.css?v=55">
+<link rel="stylesheet" href="/fractals/apollonian-crystal-tunnel/viewer.css?v=55">
+<link rel="stylesheet" href="/fractals/hyperbolic-modular-honeycomb/viewer.css?v=55">
+<link rel="stylesheet" href="/fractals/lwe-lattice-horizon/viewer.css?v=55">
+<link rel="stylesheet" href="/fractals/delay-differential-silk-attractor/viewer.css?v=55">
+<link rel="stylesheet" href="/fractals/supersingular-isogeny-expander/viewer.css?v=55">
+<link rel="stylesheet" href="/fractals/fricke-vogt-quasicrystal-cavity/viewer.css?v=55">
+<link rel="stylesheet" href="/fractals/hqc-syndrome-decoding/viewer.css?v=55">
+<link rel="stylesheet" href="/fractals/fri-polynomial-folding/viewer.css?v=55">
+<link rel="stylesheet" href="/fractals/genus2-richelot-humbert/viewer.css?v=55">
+<link rel="stylesheet" href="/fractals/multivariate-quadric-trapdoor/viewer.css?v=55">
+<link rel="stylesheet" href="/fractals/viewer-shared.css?v=55">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -73,27 +73,33 @@
   <nav class="topbar-route" aria-label="Breadcrumb">
     <a href="/" data-link id="routeHome">fractals.desync.us</a><span class="sep" id="routeSep" hidden>/</span><span class="route-here" id="routeHere"></span>
   </nav>
-  <span class="topbar-count" id="topbarCount"></span>
+  <div class="topbar-right">
+    <span class="topbar-count" id="topbarCount"></span>
+    <div class="index-theme-toggle" role="group" aria-label="Color theme">
+      <button type="button" data-index-theme="dark" aria-pressed="true">Dark</button>
+      <button type="button" data-index-theme="light" aria-pressed="false">Light</button>
+    </div>
+  </div>
 </header>
 
 <main class="index" id="index" aria-label="Fractal directory">
   <section class="terminal" aria-labelledby="dirTitle">
-    <div class="terminal-header"><h1 class="terminal-title" id="dirTitle">fractals.desync.us</h1></div>
+    <div class="terminal-header"><h1 class="terminal-title" id="dirTitle">fractals.desync.us - Interactive Computational Mathematics Laboratory</h1></div>
     <div class="terminal-content">
       <div class="dir-intro">
-        <p class="dir-line"><span class="prompt">&gt;</span> index of interactive fractals by Joseph Ball</p>
-        <nav class="dir-paths" aria-label="Quick start paths">
+        <p class="dir-line"><span class="prompt">&gt;</span> Interactive Computational Mathematics Laboratory by Joseph Ball | Flagship Collection: <a href="/findings">Mathematical Failure Atlas (STUDY-001)</a></p>
+        <nav class="dir-paths" aria-label="Dual-surface quick start paths">
           <div class="dir-path-card">
-            <span class="dir-path-k">[ 01 / EXPLORE ]</span>
-            <p class="dir-path-v"><a href="#dirGroups">14 interactive WebGL2 models</a> spanning geometry, dynamics, and post-quantum math.</p>
+            <span class="dir-path-k">[ 01 / FAILURE ATLAS &amp; FINDINGS ]</span>
+            <p class="dir-path-v">Reproducible positive, negative, and unresolved briefs + interactive 3-style provenance graph at <a href="/findings">/findings</a> and <a href="/research">/research</a>.</p>
           </div>
           <div class="dir-path-card">
-            <span class="dir-path-k">[ 02 / TEACH ]</span>
-            <p class="dir-path-v">Instructor guides at <a href="/teach">/teach</a> and ready-to-assign worksheets at <a href="/labs">/labs</a>.</p>
+            <span class="dir-path-k">[ 02 / INTERACTIVE INSTRUMENTS ]</span>
+            <p class="dir-path-v"><a href="#dirGroups">14 live WebGL2 instruments</a> spanning geometry, dynamics, and post-quantum math with ART / MATH / DEBUG modes.</p>
           </div>
           <div class="dir-path-card">
-            <span class="dir-path-k">[ 03 / VERIFY &amp; REPRODUCE ]</span>
-            <p class="dir-path-v">Browser &amp; GPU checks at <a href="/verify">/verify</a>, <a href="/benchmarks">/benchmarks</a>, and <a href="https://github.com/desynced/fractals-desync-us">GitHub</a>.</p>
+            <span class="dir-path-k">[ 03 / TEACH &amp; VERIFY ]</span>
+            <p class="dir-path-v">Instructor guides at <a href="/teach">/teach</a>, the 6-stage <a href="/learn/pqc">PQC Academy</a>, worksheets at <a href="/labs">/labs</a>, and local checks at <a href="/verify">/verify</a> &amp; <a href="/benchmarks">/benchmarks</a>.</p>
           </div>
         </nav>
         <details class="dir-progress-toggle">
@@ -126,14 +132,28 @@
             <span class="dir-view-bracket" aria-hidden="true">]</span>
           </div>
           <div class="dir-tools">
+            <a href="/findings">/findings</a>
+            <a href="/research">/research</a>
             <a href="/verify">/verify</a>
             <a href="/labs">/labs</a>
             <a href="/teach">/teach</a>
+            <a href="/learn/pqc">/learn/pqc</a>
             <a href="/benchmarks">/benchmarks</a>
             <button type="button" id="citeBtn">[ cite ]</button>
           </div>
         </div>
       </div>
+      <section class="lab-findings-strip" id="labFindingsStrip" aria-labelledby="labFindingsTitle">
+        <div class="lab-findings-head">
+          <h2 class="lab-findings-title" id="labFindingsTitle">Mathematical Failure Atlas (STUDY-001) - Flagship Reproducible Findings</h2>
+          <div class="lab-findings-links">
+            <a href="/findings">[ open /findings ]</a>
+            <a href="/findings#atlasGraphSection">[ 3-style SVG atlas ]</a>
+            <a href="/research">[ /research portal ]</a>
+          </div>
+        </div>
+        <div class="lab-findings-grid" id="labFindingsGrid"></div>
+      </section>
       <div class="dir-groups" id="dirGroups"></div>
       <div class="dir-lineage" id="dirLineage" hidden>
         <p class="lineage-swipe" id="lineageSwipe">Swipe sideways to pan map</p>
@@ -150,7 +170,7 @@
 <div class="flip" id="flip" aria-hidden="true" hidden><img alt="" draggable="false"></div>
 
 <noscript><p class="noscript">This directory needs JavaScript and WebGL2 to render the fractals.</p></noscript>
-<script type="module" src="/app.js?v=54"></script>
+<script type="module" src="/app.js?v=55"></script>
 </body>
 </html>
 

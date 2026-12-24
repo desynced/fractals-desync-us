@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="slate">
+<html lang="en" data-theme="terminal" data-default-theme="terminal">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -24,8 +24,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=54">
-<link rel="stylesheet" href="/doc-theme.css?v=54">
+<link rel="stylesheet" href="/styles.css?v=55">
+<link rel="stylesheet" href="/doc-theme.css?v=55">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -45,7 +45,7 @@
   }
 }
 </script>
-<link rel="stylesheet" href="/research.css?v=54">
+<link rel="stylesheet" href="/research.css?v=55">
 </head>
 <body class="research-page">
 <div class="vignette" aria-hidden="true"></div>
@@ -56,25 +56,26 @@
   </nav>
   <div class="topbar-count">
     <div class="theme-toggle" role="group" aria-label="Document theme">
-      <button type="button" data-theme-set="slate" aria-pressed="true">Slate</button>
+      <button type="button" data-theme-set="terminal" aria-pressed="true">Terminal</button>
+      <button type="button" data-theme-set="slate" aria-pressed="false">Slate</button>
       <button type="button" data-theme-set="paper" aria-pressed="false">Paper</button>
-      <button type="button" data-theme-set="terminal" aria-pressed="false">Terminal</button>
     </div>
   </div>
 </header>
 <main class="research-wrap">
   <section class="research-card">
-    <h1>Research Experiments (v1.4 Instrumentation)</h1>
+    <p class="research-label">Interactive Computational Mathematics Laboratory | Research &amp; Provenance Portal</p>
+    <h1>Research Experiments &amp; Provenance Portal (Mathematical Failure Atlas)</h1>
     <p>Directly routable research portal for the v1.4 experimental mathematics engine. Status counts and descriptions are populated directly from <code>site/fractals/experiments/registry.js</code>: <strong id="researchCounts">loading registry counts...</strong>. Each card runs its published reference fixture in a background Web Worker and exports JSON, CSV (with hash manifest), and LaTeX/PGFPlots reports.</p>
-    <p class="research-nav"><a href="/">index</a> <a href="/verify">/verify</a> <a href="/benchmarks">/benchmarks</a> <a href="/labs">/labs</a> <a href="/teach">/teach</a></p>
+    <p class="research-nav"><a href="/">index</a> <a href="/findings">/findings</a> <a href="/verify">/verify</a> <a href="/benchmarks">/benchmarks</a> <a href="/labs">/labs</a> <a href="/teach">/teach</a> <a href="/learn/pqc">/learn/pqc</a></p>
     <p class="research-note">Build provenance: <span id="buildStamp">loading /build-meta.json ...</span></p>
-    <p class="research-note">Zero client-side storage: no cookies, no <code>localStorage</code>, no telemetry. All runs and exports stay on your device.</p>
+    <p class="research-note">Privacy: all computation stays local in your browser. The site fetches only its own same-origin static files and build metadata (<code>/build-meta.json</code>). The service worker caches site assets for offline use. No cookies, no <code>localStorage</code>, no <code>sessionStorage</code>, and zero experiment telemetry is sent.</p>
 
     <h2>Verification Claims (Separated Explicitly)</h2>
     <ul class="research-note research-claims-legend" id="verificationLegend">
-      <li><strong>Runtime parity</strong>: Browser Web Worker (Chromium and WebKit) matches Node CLI bit-for-bit on <code>recipeHash</code> and <code>resultHash</code> across all 15 recipes (14 research + 1 smoke).</li>
+      <li><strong>Runtime parity</strong>: Historical archived statement: Node CLI == Chromium == WebKit bit-for-bit on <code>recipeHash</code> and <code>resultHash</code> across all 15 recipes (14 research + 1 smoke), recorded in <code>docs/EXPERIMENT-METHODS.md</code>. This page does not re-run the browser-parity comparison.</li>
       <li><strong>Independent Python reference</strong>: Separate Python cross-check suite (<code>work/test_exp01_cross_check.py</code> through <code>work/test_exp14_cross_check.py</code>) recomputes metrics, summaries, and invariants independently.</li>
-      <li><strong>Lean theorem scope</strong>: Formal Lean 4 proofs in <code>lean/</code> cover exact algebraic identities for selected cryptographic entries only (plus SageMath cross-checks for 09 and 13); numerical geometry/dynamics studies do not claim Lean theorems.</li>
+      <li><strong>Lean theorem scope</strong>: <code>lean/FractalsProofs.lean</code> declares theorems for Entries 07, 10, 11, and 14 only (Entry 14 theorems are integer identities, not finite-field proofs). Entries 09, 12, and 13 have no corresponding Lean theorem; 09 and 13 have independent SageMath cross-checks, kept separate from Lean proofs. Each experiment card lists its exact Lean declarations, and CI resolves every named declaration against the Lean source.</li>
       <li><strong>Local reproduction</strong>: Clicking any card runs the published reference fixture locally in a background Web Worker with zero network calls and exports verifiable reports.</li>
       <li><strong>Archived evidence</strong>: Reference fixtures in <code>work/fixtures/exp01..14-reference-recipe.json</code> and SHA-256 hashes recorded in <code>docs/EXPERIMENT-METHODS.md</code>.</li>
     </ul>
@@ -96,9 +97,45 @@
     <h2>Registered Research Experiments</h2>
     <p class="research-note" id="researchGridIntro">Every research experiment below is populated from <code>registry.js</code> with its executable backends, planned backends, unit of analysis, limitations, published reference fixture, and separated verification claims.</p>
     <div class="research-grid" id="researchGrid" aria-live="off"></div>
+
+    <section class="atlas-section atlas-dataset-card" id="DATA-ATLAS-001" aria-labelledby="atlasDatasetHeading">
+      <h2 id="atlasDatasetHeading">Dataset Package: DATA-ATLAS-001 v1.0.0 (14-Entry Mathematical Failure Atlas)</h2>
+      <div id="atlasDatasetMount">Loading DATA-ATLAS-001 v1.0.0 package metadata...</div>
+    </section>
+
+    <section class="atlas-section" id="artifactAnchorSection" aria-labelledby="artifactAnchorHeading">
+      <h2 id="artifactAnchorHeading">Frozen Baseline Datasets and Assumptions (anchor targets)</h2>
+      <p class="research-note">Stable fragment targets for the frozen v1.4.0 baseline datasets DATA-01-001 through DATA-14-001 and the cataloged assumptions, used by the canonical artifact URL map in exported InvenioRDM metadata. Dataset files and checksums for DATA-ATLAS-001 are listed above.</p>
+      <ul class="research-note artifact-anchor-list">
+        <li id="DATA-01-001"><code>DATA-01-001</code>: frozen v1.4.0 baseline fixture for <a href="#EXP-01-001">EXP-01-001</a> (<code>work/fixtures/exp01-reference-recipe.json</code>)</li>
+        <li id="DATA-02-001"><code>DATA-02-001</code>: frozen v1.4.0 baseline fixture for <a href="#EXP-02-001">EXP-02-001</a> (<code>work/fixtures/exp02-reference-recipe.json</code>)</li>
+        <li id="DATA-03-001"><code>DATA-03-001</code>: frozen v1.4.0 baseline fixture for <a href="#EXP-03-001">EXP-03-001</a> (<code>work/fixtures/exp03-reference-recipe.json</code>)</li>
+        <li id="DATA-04-001"><code>DATA-04-001</code>: frozen v1.4.0 baseline fixture for <a href="#EXP-04-001">EXP-04-001</a> (<code>work/fixtures/exp04-reference-recipe.json</code>)</li>
+        <li id="DATA-05-001"><code>DATA-05-001</code>: frozen v1.4.0 baseline fixture for <a href="#EXP-05-001">EXP-05-001</a> (<code>work/fixtures/exp05-reference-recipe.json</code>)</li>
+        <li id="DATA-06-001"><code>DATA-06-001</code>: frozen v1.4.0 baseline fixture for <a href="#EXP-06-001">EXP-06-001</a> (<code>work/fixtures/exp06-reference-recipe.json</code>)</li>
+        <li id="DATA-07-001"><code>DATA-07-001</code>: frozen v1.4.0 baseline fixture for <a href="#EXP-07-001">EXP-07-001</a> (<code>work/fixtures/exp07-reference-recipe.json</code>)</li>
+        <li id="DATA-08-001"><code>DATA-08-001</code>: frozen v1.4.0 baseline fixture for <a href="#EXP-08-001">EXP-08-001</a> (<code>work/fixtures/exp08-reference-recipe.json</code>)</li>
+        <li id="DATA-09-001"><code>DATA-09-001</code>: frozen v1.4.0 baseline fixture for <a href="#EXP-09-001">EXP-09-001</a> (<code>work/fixtures/exp09-reference-recipe.json</code>)</li>
+        <li id="DATA-10-001"><code>DATA-10-001</code>: frozen v1.4.0 baseline fixture for <a href="#EXP-10-001">EXP-10-001</a> (<code>work/fixtures/exp10-reference-recipe.json</code>)</li>
+        <li id="DATA-11-001"><code>DATA-11-001</code>: frozen v1.4.0 baseline fixture for <a href="#EXP-11-001">EXP-11-001</a> (<code>work/fixtures/exp11-reference-recipe.json</code>)</li>
+        <li id="DATA-12-001"><code>DATA-12-001</code>: frozen v1.4.0 baseline fixture for <a href="#EXP-12-001">EXP-12-001</a> (<code>work/fixtures/exp12-reference-recipe.json</code>)</li>
+        <li id="DATA-13-001"><code>DATA-13-001</code>: frozen v1.4.0 baseline fixture for <a href="#EXP-13-001">EXP-13-001</a> (<code>work/fixtures/exp13-reference-recipe.json</code>)</li>
+        <li id="DATA-14-001"><code>DATA-14-001</code>: frozen v1.4.0 baseline fixture for <a href="#EXP-14-001">EXP-14-001</a> (<code>work/fixtures/exp14-reference-recipe.json</code>)</li>
+        <li id="ASM-04-001"><code>ASM-04-001</code>: cataloged mathematical assumption (see the related finding on <a href="/findings">/findings</a>)</li>
+        <li id="ASM-07-001"><code>ASM-07-001</code>: cataloged mathematical assumption (see the related finding on <a href="/findings">/findings</a>)</li>
+        <li id="ASM-08-001"><code>ASM-08-001</code>: cataloged mathematical assumption (see the related finding on <a href="/findings">/findings</a>)</li>
+        <li id="ASM-12-001"><code>ASM-12-001</code>: cataloged mathematical assumption (see the related finding on <a href="/findings">/findings</a>)</li>
+        <li id="ASM-13-001"><code>ASM-13-001</code>: cataloged mathematical assumption (see the related finding on <a href="/findings">/findings</a>)</li>
+      </ul>
+    </section>
+    <section class="atlas-section" id="atlasGraphSection" aria-labelledby="atlasGraphHeading">
+      <h2 id="atlasGraphHeading">Mathematical Failure Atlas Graph (relationship-graph.json)</h2>
+      <p class="research-note">Live rebuildable projection of <code>site/research-data/relationship-graph.json</code>. Switch between Radial Atlas, Layered Provenance, and Domain Clusters, and click any node or edge to inspect relations and export InvenioRDM metadata.</p>
+      <div id="atlasGraphMount">Loading relationship-graph.json...</div>
+    </section>
   </section>
 </main>
-<script type="module" src="/doc-theme.js?v=54"></script>
-<script type="module" src="/research.js?v=54"></script>
+<script type="module" src="/doc-theme.js?v=55"></script>
+<script type="module" src="/research.js?v=55"></script>
 </body>
 </html>

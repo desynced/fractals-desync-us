@@ -1,25 +1,53 @@
-/* Zero-storage document theme for /teach, /labs, and /verify.
+/* Zero-storage document and laboratory theme for fractals.desync.us.
  * Theme lives in memory and the optional ?theme= query only.
- * Theme state stays in memory and the optional query string.
+ * Supports terminal (black-and-green dark), slate, and paper (light),
+ * with ?theme=dark -> terminal and ?theme=light -> paper aliases.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
 const THEMES = ["slate", "paper", "terminal"];
-const DEFAULT_THEME = "slate";
-const DOC_PATHS = { "/teach": 1, "/labs": 1, "/verify": 1, "/teach.html": 1, "/labs.html": 1, "/verify.html": 1, "/research": 1, "/research.html": 1 };
+const DOC_PATHS = {
+  "/": 1,
+  "/index.html": 1,
+  "/findings": 1,
+  "/findings.html": 1,
+  "/research": 1,
+  "/research.html": 1,
+  "/teach": 1,
+  "/teach.html": 1,
+  "/labs": 1,
+  "/labs.html": 1,
+  "/verify": 1,
+  "/verify.html": 1,
+  "/benchmarks": 1,
+  "/benchmarks.html": 1,
+  "/learn/pqc": 1,
+  "/learn/pqc.html": 1,
+};
 
-let currentTheme = DEFAULT_THEME;
+function pageDefaultTheme() {
+  try {
+    const raw = (document.documentElement.getAttribute("data-default-theme") || "").toLowerCase();
+    if (THEMES.indexOf(raw) >= 0) return raw;
+  } catch (_) {}
+  return "slate";
+}
+
+let currentTheme = pageDefaultTheme();
 
 function normalizeTheme(raw) {
   const t = String(raw || "").toLowerCase();
-  return THEMES.indexOf(t) >= 0 ? t : DEFAULT_THEME;
+  if (t === "dark") return "terminal";
+  if (t === "light") return "paper";
+  return THEMES.indexOf(t) >= 0 ? t : pageDefaultTheme();
 }
 
 export function readThemeFromUrl() {
   try {
-    return normalizeTheme(new URLSearchParams(location.search).get("theme"));
+    const q = new URLSearchParams(location.search).get("theme");
+    return q ? normalizeTheme(q) : pageDefaultTheme();
   } catch (_) {
-    return DEFAULT_THEME;
+    return pageDefaultTheme();
   }
 }
 
@@ -32,19 +60,60 @@ function writeThemeQuery(theme) {
   } catch (_) {}
 }
 
+/* Low 1: shared ?theme= link builder. Preserves every existing query parameter
+ * and the URL fragment, and only rewrites same-origin links to themed doc pages.
+ * Returns the original href unchanged when the link is not a themed doc link.
+ */
+export function buildThemedHref(href, theme, baseOrigin) {
+  const raw = String(href || "");
+  if (!raw || raw.charAt(0) === "#" || /^[a-z][a-z0-9+.-]*:/i.test(raw) && !/^https?:/i.test(raw)) return raw;
+  try {
+    const origin = baseOrigin || (typeof location !== "undefined" ? location.origin : "https://fractals.desync.us");
+    const url = new URL(raw, origin);
+    if (url.origin !== origin) return raw;
+    const path = url.pathname.replace(/\/+$/, "") || "/";
+    if (!DOC_PATHS[path] && !DOC_PATHS[path + ".html"]) return raw;
+    url.searchParams.set("theme", normalizeTheme(theme));
+    // Keep relative hrefs relative; preserve path, query, and fragment.
+    const isAbsolute = raw.charAt(0) === "/" || /^https?:/i.test(raw);
+    const prefix = isAbsolute ? url.pathname : raw.split(/[?#]/)[0];
+    return prefix + url.search + url.hash;
+  } catch (_) {
+    return raw;
+  }
+}
+
+export function isThemeExplicitInUrl() {
+  try {
+    return new URLSearchParams(location.search).has("theme");
+  } catch (_) {
+    return false;
+  }
+}
+
+/* Applies the active theme to a dynamically created link only when the theme is
+ * explicit (?theme=... in the URL or chosen with the toggle), matching the
+ * static-link behavior of preserveThemeOnLinks.
+ */
+export function applyThemeToDynamicLink(a) {
+  if (!a || !themeLinkRewriteActive) return a;
+  const href = a.getAttribute("href") || "";
+  const next = buildThemedHref(href, currentTheme);
+  if (next !== href) a.setAttribute("href", next);
+  return a;
+}
+
+let themeLinkRewriteActive = false;
+
 function preserveThemeOnLinks(theme) {
+  themeLinkRewriteActive = true;
   const links = document.querySelectorAll("a[href]");
   for (let i = 0; i < links.length; i++) {
     const a = links[i];
     const href = a.getAttribute("href") || "";
-    if (!href || href.charAt(0) === "#" || href.indexOf("://") >= 0) continue;
-    try {
-      const url = new URL(href, location.origin);
-      const path = url.pathname.replace(/\/+$/, "") || "/";
-      if (!DOC_PATHS[path] && !DOC_PATHS[path + ".html"]) continue;
-      url.searchParams.set("theme", theme);
-      a.setAttribute("href", url.pathname + url.search + url.hash);
-    } catch (_) {}
+    if (!href) continue;
+    const next = buildThemedHref(href, theme);
+    if (next !== href) a.setAttribute("href", next);
   }
 }
 
@@ -52,7 +121,8 @@ function paintToggle(theme) {
   const buttons = document.querySelectorAll("[data-theme-set]");
   for (let i = 0; i < buttons.length; i++) {
     const btn = buttons[i];
-    const on = btn.getAttribute("data-theme-set") === theme;
+    const target = normalizeTheme(btn.getAttribute("data-theme-set"));
+    const on = target === theme;
     btn.setAttribute("aria-pressed", on ? "true" : "false");
     btn.classList.toggle("active", on);
   }
@@ -68,7 +138,7 @@ export function applyTheme(theme, opts) {
   if (meta) meta.setAttribute("content", next === "paper" ? "light" : "dark");
   const themeColor = document.querySelector('meta[name="theme-color"]');
   if (themeColor) {
-    themeColor.setAttribute("content", next === "paper" ? "#f7f4ee" : (next === "terminal" ? "#000000" : "#1b2028"));
+    themeColor.setAttribute("content", next === "paper" ? "#f7f4ee" : (next === "terminal" ? "#050806" : "#1b2028"));
   }
   paintToggle(next);
   preserveThemeOnLinks(next);
@@ -80,7 +150,7 @@ export function mountDocTheme() {
   const initial = readThemeFromUrl();
   applyTheme(initial, { writeQuery: new URLSearchParams(location.search).has("theme") });
   document.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-theme-set]");
+    const btn = e.target && e.target.closest ? e.target.closest("[data-theme-set]") : null;
     if (!btn) return;
     applyTheme(btn.getAttribute("data-theme-set"));
   });
@@ -91,8 +161,10 @@ export function currentDocTheme() {
   return currentTheme;
 }
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", mountDocTheme);
-} else {
-  mountDocTheme();
+if (typeof document !== "undefined") {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", mountDocTheme);
+  } else {
+    mountDocTheme();
+  }
 }

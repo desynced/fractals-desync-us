@@ -1,9 +1,10 @@
 /* fractals.desync.us - directory index + SPA router with FLIP transitions. */
-import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=54";
-import { clearHash } from "./fractals/hash-state.js?v=54";
-import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=54";
-import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=54";
-import { registerServiceWorker } from "./fractals/a11y.js?v=54";
+import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=55";
+import { clearHash } from "./fractals/hash-state.js?v=55";
+import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=55";
+import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=55";
+import { registerServiceWorker } from "./fractals/a11y.js?v=55";
+import { FINDINGS } from "./fractals/research/catalog-data.js";
 
 const BIBTEX = [
   "@misc{ball2026fractals,",
@@ -11,7 +12,7 @@ const BIBTEX = [
   "  title = {fractals.desync.us},",
   "  year = {2026},",
   "  url = {https://fractals.desync.us},",
-  "  note = {Interactive WebGL2 mathematical directory, version 1.4.0}",
+  "  note = {Interactive WebGL2 mathematical directory, version 1.5.0}",
   "}",
   "",
 ].join("\n");
@@ -37,6 +38,7 @@ let navDraining = false;
 let lastOpenedSlug = null;
 let activeTrack = "all";
 let activeView = "grid";
+let activeIndexTheme = "dark";
 let lineageSvg = null;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -52,12 +54,121 @@ function viewFromURL() {
   return new URLSearchParams(location.search).get("view") === "lineage" ? "lineage" : "grid";
 }
 
+function indexThemeFromURL() {
+  const raw = (new URLSearchParams(location.search).get("theme") || "").toLowerCase();
+  return (raw === "light" || raw === "paper") ? "light" : "dark";
+}
+
+function applyIndexTheme(mode, { writeQuery = true } = {}) {
+  const next = (mode === "light" || mode === "paper") ? "light" : "dark";
+  activeIndexTheme = next;
+  const docTheme = next === "light" ? "paper" : "terminal";
+  document.documentElement.setAttribute("data-theme", docTheme);
+  document.documentElement.style.colorScheme = next === "light" ? "light" : "dark";
+  const cs = document.querySelector('meta[name="color-scheme"]');
+  if (cs) cs.setAttribute("content", next === "light" ? "light" : "dark");
+  const tc = document.querySelector('meta[name="theme-color"]');
+  if (tc) tc.setAttribute("content", next === "light" ? "#f7f4ee" : "#050806");
+  document.querySelectorAll("[data-index-theme]").forEach((btn) => {
+    const on = btn.getAttribute("data-index-theme") === next;
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  preserveIndexThemeOnLinks(next);
+  if (writeQuery) {
+    try {
+      const url = new URL(location.href);
+      if (next === "light") url.searchParams.set("theme", "light");
+      else url.searchParams.delete("theme");
+      history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+    } catch (_) {}
+  }
+  return next;
+}
+
+const INDEX_THEME_LINK_PATHS = {
+  "/": 1,
+  "/index.html": 1,
+  "/findings": 1,
+  "/findings.html": 1,
+  "/research": 1,
+  "/research.html": 1,
+  "/teach": 1,
+  "/teach.html": 1,
+  "/labs": 1,
+  "/labs.html": 1,
+  "/verify": 1,
+  "/verify.html": 1,
+  "/benchmarks": 1,
+  "/benchmarks.html": 1,
+  "/learn/pqc": 1,
+  "/learn/pqc.html": 1,
+};
+
+function preserveIndexThemeOnLinks(mode) {
+  const links = document.querySelectorAll("a[href]");
+  for (let i = 0; i < links.length; i++) {
+    const a = links[i];
+    const href = a.getAttribute("href") || "";
+    if (!href || href.charAt(0) === "#" || href.indexOf("://") >= 0) continue;
+    try {
+      const url = new URL(href, location.origin);
+      if (url.origin !== location.origin) continue;
+      const path = url.pathname.replace(/\/+$/, "") || "/";
+      if (!INDEX_THEME_LINK_PATHS[path] && !INDEX_THEME_LINK_PATHS[path + ".html"]) continue;
+      if (mode === "light") url.searchParams.set("theme", "light");
+      else url.searchParams.delete("theme");
+      a.setAttribute("href", url.pathname + url.search + url.hash);
+    } catch (_) {}
+  }
+}
+
+function bindIndexTheme() {
+  applyIndexTheme(indexThemeFromURL(), { writeQuery: false });
+  document.addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest("[data-index-theme]") : null;
+    if (!btn) return;
+    applyIndexTheme(btn.getAttribute("data-index-theme"), { writeQuery: true });
+  });
+}
+
+function renderFindingsStrip() {
+  const grid = $("labFindingsGrid");
+  if (!grid || !Array.isArray(FINDINGS)) return;
+  grid.replaceChildren();
+  for (let i = 0; i < FINDINGS.length; i++) {
+    const f = FINDINGS[i];
+    const card = document.createElement("a");
+    card.className = "lab-finding-card";
+    card.href = "/findings#" + f.id;
+    const top = document.createElement("span");
+    top.className = "lab-finding-top";
+    const idSpan = document.createElement("strong");
+    idSpan.textContent = f.id;
+    const badge = document.createElement("span");
+    badge.className = "lab-finding-badge lab-finding-badge-" + f.outcome;
+    badge.textContent = f.outcome.toUpperCase();
+    top.appendChild(idSpan);
+    top.appendChild(badge);
+    const title = document.createElement("span");
+    title.className = "lab-finding-title";
+    title.textContent = f.title;
+    const cta = document.createElement("span");
+    cta.className = "lab-finding-cta";
+    cta.textContent = "Entry " + f.entryNumber + " | Reproduce & verify ->";
+    card.appendChild(top);
+    card.appendChild(title);
+    card.appendChild(cta);
+    grid.appendChild(card);
+  }
+}
+
 function indexURL(track, view) {
   const params = new URLSearchParams();
   const t = track == null ? activeTrack : track;
   const v = view == null ? activeView : view;
   if (t && t !== "all") params.set("track", t);
   if (v === "lineage") params.set("view", "lineage");
+  if (activeIndexTheme === "light") params.set("theme", "light");
   const q = params.toString();
   return q ? "/?" + q : "/";
 }
@@ -771,6 +882,8 @@ applyEmbedMode();
 registerServiceWorker();
 activeTrack = trackFromURL();
 activeView = viewFromURL();
+renderFindingsStrip();
+bindIndexTheme();
 bindFilters();
 bindViews();
 bindCite();

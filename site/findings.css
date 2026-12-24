@@ -1,0 +1,115 @@
+/* /findings Research Library styles (v1.5 Phase 1).
+ * Extends research.css and doc-theme.css. Plain ASCII.
+ * MIT, Copyright (c) 2026 Joseph Daniel Ball.
+ */
+.findings-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+  align-items: center;
+  margin: 14px 0 18px;
+  padding: 10px 12px;
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.35));
+}
+.findings-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.findings-filter-btn {
+  font: inherit;
+  font-size: 12.5px;
+  padding: 4px 10px;
+  cursor: pointer;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.4));
+  min-height: 32px;
+}
+.findings-filter-btn[aria-pressed="true"] {
+  background: var(--accent, #0f0);
+  color: #000;
+  border-color: var(--accent, #0f0);
+}
+.findings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.finding-card {
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.4));
+  padding: 14px 16px;
+  background: var(--bg, #050505);
+}
+.finding-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.finding-ids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 12.5px;
+}
+.finding-title {
+  margin: 4px 0 8px;
+  font-size: 16px;
+  font-weight: normal;
+  line-height: 1.35;
+}
+.finding-claim {
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.finding-badge-positive { color: #8f8; }
+.finding-badge-negative { color: #f99; }
+.finding-badge-unresolved { color: #fd7; }
+.finding-highlights {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 6px 10px;
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 12px;
+}
+.finding-highlights li {
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.25));
+  padding: 6px 8px;
+  font-size: 12.5px;
+}
+.finding-details {
+  margin: 8px 0;
+  border-top: 1px dashed var(--line, rgba(0, 255, 0, 0.25));
+  padding-top: 8px;
+}
+.finding-details summary {
+  cursor: pointer;
+  font-size: 13px;
+  padding: 2px 0;
+}
+.finding-repro-box {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line, rgba(0, 255, 0, 0.3));
+}
+.finding-hash-grid {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 3px 10px;
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+.finding-hash-grid dt { opacity: .75; }
+.finding-hash-grid dd { margin: 0; overflow-wrap: anywhere; }
+.finding-verify-ok { color: #8f8; font-weight: bold; }
+.finding-verify-mismatch { color: #f88; font-weight: bold; }
+@media (pointer: coarse), (max-width: 720px) {
+  .findings-filter-btn { min-height: 44px; }
+}

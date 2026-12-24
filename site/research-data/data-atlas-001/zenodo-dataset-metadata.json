@@ -1,0 +1,341 @@
+{
+  "datasetId": "DATA-ATLAS-001",
+  "depositPayloads": {
+    "invenioRdm": {
+      "metadata": {
+        "creators": [
+          {
+            "person_or_org": {
+              "family_name": "Ball",
+              "given_name": "Joseph Daniel",
+              "identifiers": [
+                {
+                  "identifier": "0009-0007-3980-6895",
+                  "scheme": "orcid"
+                }
+              ],
+              "name": "Ball, Joseph Daniel",
+              "type": "personal"
+            }
+          }
+        ],
+        "description": "Deterministic 14-entry failure-coordinate dataset generated directly from the frozen v1.4.0 fractals.desync.us reference experiments (EXP-01-001 through EXP-14-001), publishing positive, negative, and unresolved classification rows on equal footing. Each row names its own eventType; the pooled outcome totals (164 positive, 214 negative, 6 unresolved) mix different per-entry event types and are not a pooled error rate.",
+        "languages": [
+          {
+            "id": "eng"
+          }
+        ],
+        "publication_date": "2026-12-23",
+        "related_identifiers": [
+          {
+            "identifier": "10.5281/zenodo.25496500",
+            "relation_type": {
+              "id": "issupplementto"
+            },
+            "resource_type": {
+              "id": "software"
+            },
+            "scheme": "doi"
+          },
+          {
+            "identifier": "10.5281/zenodo.25588503",
+            "relation_type": {
+              "id": "isderivedfrom"
+            },
+            "resource_type": {
+              "id": "software"
+            },
+            "scheme": "doi"
+          },
+          {
+            "identifier": "https://fractals.desync.us/findings#DATA-ATLAS-001",
+            "relation_type": {
+              "id": "isdocumentedby"
+            },
+            "scheme": "url"
+          },
+          {
+            "identifier": "https://fractals.desync.us/research-data/data-atlas-001/atlas-v1.0.0.json",
+            "relation_type": {
+              "id": "isidenticalto"
+            },
+            "resource_type": {
+              "id": "dataset"
+            },
+            "scheme": "url"
+          }
+        ],
+        "resource_type": {
+          "id": "dataset",
+          "title": {
+            "en": "Dataset"
+          }
+        },
+        "rights": [
+          {
+            "id": "cc-by-4.0",
+            "link": "https://creativecommons.org/licenses/by/4.0/",
+            "title": {
+              "en": "Creative Commons Attribution 4.0 International"
+            }
+          }
+        ],
+        "subjects": [
+          {
+            "subject": "computational-mathematics"
+          },
+          {
+            "subject": "reproducible-research"
+          },
+          {
+            "subject": "failure-atlas"
+          },
+          {
+            "subject": "post-quantum-cryptography"
+          },
+          {
+            "subject": "numerical-analysis"
+          }
+        ],
+        "title": "DATA-ATLAS-001 v1.0.0: Mathematical Failure Atlas 14-Entry Dataset Package",
+        "version": "1.0.0"
+      }
+    },
+    "note": "Clean target-specific payloads for a future manual deposit. Unregistered custom fields and local staging flags are omitted. Not uploaded.",
+    "zenodo": {
+      "metadata": {
+        "creators": [
+          {
+            "person_or_org": {
+              "family_name": "Ball",
+              "given_name": "Joseph Daniel",
+              "identifiers": [
+                {
+                  "identifier": "0009-0007-3980-6895",
+                  "scheme": "orcid"
+                }
+              ],
+              "name": "Ball, Joseph Daniel",
+              "type": "personal"
+            }
+          }
+        ],
+        "description": "Deterministic 14-entry failure-coordinate dataset generated directly from the frozen v1.4.0 fractals.desync.us reference experiments (EXP-01-001 through EXP-14-001), publishing positive, negative, and unresolved classification rows on equal footing. Each row names its own eventType; the pooled outcome totals (164 positive, 214 negative, 6 unresolved) mix different per-entry event types and are not a pooled error rate.",
+        "languages": [
+          {
+            "id": "eng"
+          }
+        ],
+        "publication_date": "2026-12-23",
+        "related_identifiers": [
+          {
+            "identifier": "10.5281/zenodo.25496500",
+            "relation_type": {
+              "id": "issupplementto"
+            },
+            "resource_type": {
+              "id": "software"
+            },
+            "scheme": "doi"
+          },
+          {
+            "identifier": "10.5281/zenodo.25588503",
+            "relation_type": {
+              "id": "isderivedfrom"
+            },
+            "resource_type": {
+              "id": "software"
+            },
+            "scheme": "doi"
+          },
+          {
+            "identifier": "https://fractals.desync.us/findings#DATA-ATLAS-001",
+            "relation_type": {
+              "id": "isdocumentedby"
+            },
+            "scheme": "url"
+          },
+          {
+            "identifier": "https://fractals.desync.us/research-data/data-atlas-001/atlas-v1.0.0.json",
+            "relation_type": {
+              "id": "isidenticalto"
+            },
+            "resource_type": {
+              "id": "dataset"
+            },
+            "scheme": "url"
+          }
+        ],
+        "resource_type": {
+          "id": "dataset",
+          "title": {
+            "en": "Dataset"
+          }
+        },
+        "rights": [
+          {
+            "id": "cc-by-4.0",
+            "link": "https://creativecommons.org/licenses/by/4.0/",
+            "title": {
+              "en": "Creative Commons Attribution 4.0 International"
+            }
+          }
+        ],
+        "subjects": [
+          {
+            "subject": "computational-mathematics"
+          },
+          {
+            "subject": "reproducible-research"
+          },
+          {
+            "subject": "failure-atlas"
+          },
+          {
+            "subject": "post-quantum-cryptography"
+          },
+          {
+            "subject": "numerical-analysis"
+          }
+        ],
+        "title": "DATA-ATLAS-001 v1.0.0: Mathematical Failure Atlas 14-Entry Dataset Package",
+        "upload_type": "dataset",
+        "version": "1.0.0"
+      }
+    }
+  },
+  "localProvenance": {
+    "baselineCommit": "03da0a9",
+    "baselineVersion": "1.4.0",
+    "entryCount": 14,
+    "freezeCommit": "dcfdbeb",
+    "outcomeCountInterpretation": "outcomeCounts tallies per-entry classification labels across 14 experiments whose eventType differs (numerical drift, decoder failures, threshold or sampled-walk observations, missed FRI single-query checks, rank observations). Positive does not always mean an error, and controls are labeled separately (isControl). Read eventTypeCounts per entry; do not interpret the pooled positive / negative / unresolved totals as a single error rate.",
+    "outcomeCounts": {
+      "negative": 214,
+      "positive": 164,
+      "unresolved": 6
+    },
+    "totalRows": 384,
+    "zenodoConceptDoi": "10.5281/zenodo.25496500",
+    "zenodoVersionDoi": "10.5281/zenodo.25588503"
+  },
+  "packageChecksums": {
+    "atlas-v1.0.0.csv": "43f243cb8dd231c82b59400673340e2e5069d59ffd4726396633e813e5a4cb92",
+    "atlas-v1.0.0.json": "d6ceba369e5d8505ab05713b29ff7a105fa3e261f8537fdfcda08385ac6f6e28"
+  },
+  "portableMetadata": {
+    "identifiers": [
+      {
+        "identifier": "DATA-ATLAS-001",
+        "scheme": "other"
+      }
+    ],
+    "metadata": {
+      "creators": [
+        {
+          "person_or_org": {
+            "family_name": "Ball",
+            "given_name": "Joseph Daniel",
+            "identifiers": [
+              {
+                "identifier": "0009-0007-3980-6895",
+                "scheme": "orcid"
+              }
+            ],
+            "name": "Ball, Joseph Daniel",
+            "type": "personal"
+          }
+        }
+      ],
+      "description": "Deterministic 14-entry failure-coordinate dataset generated directly from the frozen v1.4.0 fractals.desync.us reference experiments (EXP-01-001 through EXP-14-001), publishing positive, negative, and unresolved classification rows on equal footing. Each row names its own eventType; the pooled outcome totals (164 positive, 214 negative, 6 unresolved) mix different per-entry event types and are not a pooled error rate.",
+      "languages": [
+        {
+          "id": "eng"
+        }
+      ],
+      "publication_date": "2026-12-23",
+      "related_identifiers": [
+        {
+          "identifier": "10.5281/zenodo.25496500",
+          "relation_type": {
+            "id": "issupplementto"
+          },
+          "resource_type": {
+            "id": "software"
+          },
+          "scheme": "doi"
+        },
+        {
+          "identifier": "10.5281/zenodo.25588503",
+          "relation_type": {
+            "id": "isderivedfrom"
+          },
+          "resource_type": {
+            "id": "software"
+          },
+          "scheme": "doi"
+        },
+        {
+          "identifier": "https://fractals.desync.us/findings#DATA-ATLAS-001",
+          "relation_type": {
+            "id": "isdocumentedby"
+          },
+          "scheme": "url"
+        },
+        {
+          "identifier": "https://fractals.desync.us/research-data/data-atlas-001/atlas-v1.0.0.json",
+          "relation_type": {
+            "id": "isidenticalto"
+          },
+          "resource_type": {
+            "id": "dataset"
+          },
+          "scheme": "url"
+        }
+      ],
+      "resource_type": {
+        "id": "dataset",
+        "title": {
+          "en": "Dataset"
+        }
+      },
+      "rights": [
+        {
+          "id": "cc-by-4.0",
+          "link": "https://creativecommons.org/licenses/by/4.0/",
+          "title": {
+            "en": "Creative Commons Attribution 4.0 International"
+          }
+        }
+      ],
+      "subjects": [
+        {
+          "subject": "computational-mathematics"
+        },
+        {
+          "subject": "reproducible-research"
+        },
+        {
+          "subject": "failure-atlas"
+        },
+        {
+          "subject": "post-quantum-cryptography"
+        },
+        {
+          "subject": "numerical-analysis"
+        }
+      ],
+      "title": "DATA-ATLAS-001 v1.0.0: Mathematical Failure Atlas 14-Entry Dataset Package",
+      "version": "1.0.0"
+    }
+  },
+  "schemaVersion": "1.5.0",
+  "sidecarKind": "portable-dataset-metadata-sidecar",
+  "staging": {
+    "datasetDoi": null,
+    "note": "Staged locally for a future Zenodo Dataset DOI. Not uploaded and not published.",
+    "published": false,
+    "stagedForFutureDeposit": true
+  },
+  "version": "1.0.0"
+}

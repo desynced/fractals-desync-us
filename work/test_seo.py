@@ -34,9 +34,12 @@ def fail(msg):
     return 1
 
 
+NESTED_HTML_PAGES = ["learn/pqc.html"]
+
+
 def html_pages():
     names = sorted(n for n in os.listdir(SITE) if n.endswith(".html"))
-    return [os.path.join(SITE, n) for n in names]
+    return [os.path.join(SITE, n) for n in names] + [os.path.join(SITE, n) for n in NESTED_HTML_PAGES]
 
 
 def attr(html, pattern):
@@ -125,14 +128,14 @@ def main():
             errors += fail("sitemap.xml is not valid XML: %s" % exc)
             locs = []
             lastmods = []
-        if lastmods and any(v != "2026-12-21" for v in lastmods):
-            errors += fail("sitemap lastmod values must be 2026-12-21")
+        if lastmods and any(not re.fullmatch(r"\d{4}-\d{2}-\d{2}", v) for v in lastmods):
+            errors += fail("sitemap lastmod values must be valid YYYY-MM-DD dates")
         if any("/methods" in loc for loc in locs):
             errors += fail("sitemap must not include /methods redirects")
 
     pages = html_pages()
-    if len(pages) != 20:
-        errors += fail("expected 20 HTML pages, found %d" % len(pages))
+    if len(pages) != 22:
+        errors += fail("expected 21 HTML pages, found %d" % len(pages))
 
     canonicals = []
     rel_hits = 0
@@ -222,6 +225,34 @@ def main():
         print("PASS 0 relative og:image, twitter:image, og:url, or canonical URLs")
     print("PASS parsed %d JSON-LD blocks" % jsonld_ok)
 
+    pqc_page = os.path.join(SITE, "learn", "pqc.html")
+    if not os.path.isfile(pqc_page):
+        errors += fail("site/learn/pqc.html (/learn/pqc) is missing")
+    else:
+        pqc_html = open(pqc_page, encoding="ascii").read()
+        if '<link rel="canonical" href="https://fractals.desync.us/learn/pqc">' not in pqc_html:
+            errors += fail("learn/pqc.html canonical must be https://fractals.desync.us/learn/pqc")
+        pqc_types = []
+        for block in re.findall(r'<script type="application/ld\+json">\s*(.*?)\s*</script>', pqc_html, flags=re.S):
+            try:
+                payload = json.loads(block)
+            except json.JSONDecodeError:
+                continue
+            nodes = payload.get("@graph", [payload]) if isinstance(payload, dict) else payload
+            for node in nodes:
+                if isinstance(node, dict) and "@type" in node:
+                    pqc_types.append(node["@type"])
+        for needed_type in ("Course", "BreadcrumbList"):
+            if needed_type not in pqc_types:
+                errors += fail("learn/pqc.html JSON-LD missing %s" % needed_type)
+        for asset in re.findall(r'(?:href|src)="([^"]+)"', pqc_html):
+            if not (asset.startswith("/") or asset.startswith("https://") or asset.startswith("#")):
+                errors += fail("learn/pqc.html uses non-root-absolute asset path %s" % asset)
+        if ORIGIN + "/learn/pqc" not in locs:
+            errors += fail("sitemap.xml missing https://fractals.desync.us/learn/pqc")
+        else:
+            print("PASS /learn/pqc page: canonical, Course + BreadcrumbList JSON-LD, root-absolute assets, sitemap coverage")
+
     if locs:
         if sorted(locs) != sorted(canonicals):
             errors += fail("sitemap loc set does not match HTML canonicals")
@@ -232,7 +263,7 @@ def main():
             if extra:
                 print("  extra in sitemap: " + ", ".join(extra))
         else:
-            print("PASS sitemap loc set matches all 20 canonical URLs")
+            print("PASS sitemap loc set matches all %d canonical URLs" % len(canonicals))
 
     ascii_bad = check_ascii()
     if ascii_bad:

@@ -299,7 +299,7 @@ const RESEARCH_PLAN = [
     description: "Schottky/Kleinian reduced-word orbit sampling, Mobius invariant residual checks, and multiscale box-count slope estimation.",
     unitOfAnalysis: "Kleinian word-tree sweep sample",
     limitations: "Finite word-length and Float64 box-count slope; not an exact Hausdorff dimension proof.",
-    leanScope: "None (numerical Float64 limit-set sampling; no Lean theorem)",
+    leanScope: "None (numerical Float64 limit-set sampling; no corresponding Lean theorem in lean/FractalsProofs.lean)",
   },
   {
     n: "02",
@@ -310,7 +310,7 @@ const RESEARCH_PLAN = [
     description: "Branch-aware Henon-Atanh orbit stability, escape vs execution-status separation, and finite-time Lyapunov residual checks.",
     unitOfAnalysis: "Henon-Atanh parameter-orbit sample",
     limitations: "Finite-horizon Float64 orbits on principal atanh branch; excludes non-finite/overflow escapes from bounded rates.",
-    leanScope: "None (numerical Float64 orbit dynamics; no Lean theorem)",
+    leanScope: "None (numerical Float64 orbit dynamics; no corresponding Lean theorem in lean/FractalsProofs.lean)",
   },
   {
     n: "03",
@@ -321,7 +321,7 @@ const RESEARCH_PLAN = [
     description: "Mandelbox fold-boundary distance-estimator accuracy, Float32-vs-Float64 ray disagreement, and point-DE overshoot probes.",
     unitOfAnalysis: "Mandelbox 3D ray sample",
     limitations: "CPU mixed-precision f32 DE inside Float64 ray loop; UNRESOLVED dual-resolution rays excluded from eligible denominators.",
-    leanScope: "None (numerical ray-marching study; no Lean theorem)",
+    leanScope: "None (numerical ray-marching study; no corresponding Lean theorem in lean/FractalsProofs.lean)",
   },
   {
     n: "04",
@@ -332,7 +332,7 @@ const RESEARCH_PLAN = [
     description: "Quaternion Julia exact 4x4 real Frechet Jacobian vs scalar derivative bound, finite-difference verification, and 4D ray comparison.",
     unitOfAnalysis: "Quaternion Julia 4D-slice ray sample",
     limitations: "Directional Jacobian DE is heuristic (not guaranteed conservative); UNRESOLVED rays excluded from eligible denominators.",
-    leanScope: "None (numerical 4x4 Jacobian and ray study; no Lean theorem)",
+    leanScope: "None (numerical 4x4 Jacobian and ray study; no corresponding Lean theorem in lean/FractalsProofs.lean)",
   },
   {
     n: "05",
@@ -343,7 +343,7 @@ const RESEARCH_PLAN = [
     description: "Apollonian oriented-bend Descartes quadratic invariant checks and depth-stratified sphere-inversion configuration counts.",
     unitOfAnalysis: "Apollonian inversion configuration sample",
     limitations: "Finite inversion depth in Float64; mpmath arbitrary-precision backend is planned only.",
-    leanScope: "None (Descartes quadratic checked numerically + Python cross-check; no Lean theorem)",
+    leanScope: "None (Descartes quadratic checked numerically + Python cross-check; no corresponding Lean theorem in lean/FractalsProofs.lean)",
   },
   {
     n: "06",
@@ -354,7 +354,7 @@ const RESEARCH_PLAN = [
     description: "Picard group PSL(2, Z[i]) fundamental-domain reduction on H3, isometric residual checks, and word-orbit failure separation.",
     unitOfAnalysis: "PSL(2, Z[i]) H3 orbit reduction sample",
     limitations: "Float64 H3 reduction with explicit step-budget failure separation; exact Gaussian-integer backend planned.",
-    leanScope: "None (numerical H3 reduction + Python cross-check; no Lean theorem)",
+    leanScope: "None (numerical H3 reduction + Python cross-check; no corresponding Lean theorem in lean/FractalsProofs.lean)",
   },
   {
     n: "07",
@@ -365,7 +365,7 @@ const RESEARCH_PLAN = [
     description: "Paired coordinate rounding, Babai nearest-plane, LLL-reduced Babai, and exact CVP on 2D/low-dim LWE lattices across skewness.",
     unitOfAnalysis: "paired lattice decoding instance",
     limitations: "Toy low-dimensional lattices for exact CVP feasibility; illustrates geometric failure modes rather than cryptographic security bounds.",
-    leanScope: "Exact unimodular determinant and lattice algebraic invariants in lean/ (verified by verify-lean CI)",
+    leanScope: "Lean 4 (lean/FractalsProofs.lean): FractalsProofs.unimodular_shear2_det_one, FractalsProofs.unimodular_shear2_preserves_det, FractalsProofs.unimodular_shear3_preserves_det (integer unimodular shear determinant identities; verified by verify-lean CI)",
   },
   {
     n: "08",
@@ -376,7 +376,7 @@ const RESEARCH_PLAN = [
     description: "Mackey-Glass delay-differential equation step-refinement convergence, Hopf bifurcation separation, and amplitude statistics.",
     unitOfAnalysis: "DDE delay-buffer trajectory sample",
     limitations: "Finite RK4 delay-buffer horizon in Float64; compares discrete step sizes rather than proving global attractors.",
-    leanScope: "None (numerical DDE integration + Python cross-check; no Lean theorem)",
+    leanScope: "None (numerical DDE integration + Python cross-check; no corresponding Lean theorem in lean/FractalsProofs.lean)",
   },
   {
     n: "09",
@@ -387,7 +387,7 @@ const RESEARCH_PLAN = [
     description: "Supersingular 2-isogeny expander graph spectral gap, Ramanujan margin, and total-variation mixing across small primes.",
     unitOfAnalysis: "supersingular isogeny walk trial",
     limitations: "Small textbook primes where full exact adjacency and spectrum are computable in-browser.",
-    leanScope: "Exact finite-field/isogeny algebraic identities in lean/ + SageMath cross-check (verify-sagemath CI)",
+    leanScope: "No corresponding Lean theorem in lean/FractalsProofs.lean (independent Python and SageMath cross-checks only; verify-sagemath CI)",
   },
   {
     n: "10",
@@ -398,7 +398,7 @@ const RESEARCH_PLAN = [
     description: "Fricke-Vogt Markov trace-map invariant conservation, finite periodic spectral bands, and escape-time stability.",
     unitOfAnalysis: "trace-map parameter-orbit sample",
     limitations: "Float64 trace iteration with finite band depth; mpmath backend is planned only.",
-    leanScope: "None (Fricke-Vogt invariant checked numerically + Python cross-check; no Lean theorem)",
+    leanScope: "Lean 4 (lean/FractalsProofs.lean): FractalsProofs.vieta_involution, FractalsProofs.vieta_preserves_fricke, FractalsProofs.trace_map_preserves_fricke (integer Vieta involution and Fricke polynomial invariance; verified by verify-lean CI)",
   },
   {
     n: "11",
@@ -409,7 +409,7 @@ const RESEARCH_PLAN = [
     description: "Toy quasi-cyclic binary syndrome decoding comparing Gallager bit-flipping, min-sum BP, and exact ML across block lengths.",
     unitOfAnalysis: "binary syndrome decoding trial",
     limitations: "Toy small block lengths enabling exact ML comparison; not a production HQC parameter set.",
-    leanScope: "Exact GF(2) parity-check and syndrome algebraic invariants in lean/ (verify-lean CI)",
+    leanScope: "Lean 4 (lean/FractalsProofs.lean): FractalsProofs.gf2_xor_involution, FractalsProofs.gf2_xor_comm, FractalsProofs.gf2_xor_assoc, FractalsProofs.gf2_xor_self, FractalsProofs.gf2_and_xor_distrib, FractalsProofs.vecXor_involution, FractalsProofs.gf2_dot_xor_linear, FractalsProofs.gf2_syndrome_linear (GF(2) XOR and syndrome linearity over Bool / List Bool; verified by verify-lean CI)",
   },
   {
     n: "12",
@@ -420,7 +420,7 @@ const RESEARCH_PLAN = [
     description: "Exact finite-field FRI polynomial folding, Reed-Solomon proximity rejection rates, and single- vs multi-query soundness.",
     unitOfAnalysis: "FRI folding and query trial",
     limitations: "Small finite-field domains where exact degree and codebook proximity are enumerable.",
-    leanScope: "Exact finite-field folding algebraic identities in lean/ (verify-lean CI)",
+    leanScope: "No corresponding Lean theorem in lean/FractalsProofs.lean (independent Python cross-check only)",
   },
   {
     n: "13",
@@ -431,7 +431,7 @@ const RESEARCH_PLAN = [
     description: "Genus-2 Richelot (2,2)-isogeny local graph walks, 15-partition invariant verification, and Humbert split-surface hit rates.",
     unitOfAnalysis: "Richelot (2,2)-isogeny walk trial",
     limitations: "Small primes and verified local Richelot graph structure; does not claim full large-p completeness.",
-    leanScope: "Exact partition/Richelot algebraic invariants in lean/ + SageMath cross-check (verify-sagemath CI)",
+    leanScope: "No corresponding Lean theorem in lean/FractalsProofs.lean (independent Python and SageMath cross-checks only; verify-sagemath CI)",
   },
   {
     n: "14",
@@ -442,7 +442,7 @@ const RESEARCH_PLAN = [
     description: "Toy UOV and MAYO finite-field quadratic systems measuring Oil-subspace linear-system rank, solvability, and whip-up structure.",
     unitOfAnalysis: "finite-field quadratic system instance",
     limitations: "Toy small-field UOV/MAYO dimensions for exact rank enumeration; not full NIST security levels.",
-    leanScope: "Exact finite-field quadratic/Oil-subspace algebraic identities in lean/ (verify-lean CI)",
+    leanScope: "Lean 4 (lean/FractalsProofs.lean): FractalsProofs.uov_oil_vanishes, FractalsProofs.uov_oil_linear_in_oil (integer Oil-subspace quadratic identities, not finite-field proofs; verified by verify-lean CI)",
   },
 ];
 
@@ -1268,7 +1268,7 @@ function buildResearchExperiment(plan) {
     limitations: plan.limitations,
     publishedFixture: "work/fixtures/exp" + plan.n + "-reference-recipe.json",
     verification: Object.freeze({
-      runtimeParity: "Node CLI == Chromium == WebKit (15/15 recipes)",
+      runtimeParity: "Historical archived statement: Node CLI == Chromium == WebKit (15/15 recipes), recorded in docs/EXPERIMENT-METHODS.md; not re-executed by this page.",
       pythonReference: "Independent Python cross-check (work/test_exp" + plan.n + "_cross_check.py)",
       leanScope: plan.leanScope,
       localReproduction: "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",

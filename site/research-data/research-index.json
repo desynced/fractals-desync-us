@@ -1,0 +1,1202 @@
+{
+  "assumptions": [
+    {
+      "artifactClass": "assumption",
+      "experimentId": "EXP-04-001",
+      "failureMode": "On grazing 3D slices of the 4D Julia set, coarse and fine brackets can straddle thin filaments, reducing the eligible denominator below total cast rays.",
+      "id": "ASM-04-001",
+      "instrumentId": "INS-004",
+      "statement": "Dual-resolution reference ray casting classifies a ray as resolved only when coarse and fine bisection brackets agree on hit/miss status; grazing rays whose brackets disagree are marked UNRESOLVED and excluded from eligible comparison denominators rather than counted as disagreements.",
+      "title": "Dual-resolution ray-hit bracket resolves non-grazing quaternion Julia boundaries",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "assumption",
+      "experimentId": "EXP-07-001",
+      "failureMode": "When Gaussian noise norm crosses half the shortest lattice vector, even exact CVP fails to recover the planted vector.",
+      "id": "ASM-07-001",
+      "instrumentId": "INS-007",
+      "statement": "Exact CVP enumeration and Gauss/LLL reduction on 2D cubic lattices with unimodular shear (det U = 1) separate basis-skew decoding failure from Voronoi-boundary noise overflow; conclusions apply to geometric decoder behavior, not high-dimensional LWE hardness.",
+      "title": "Toy 2D unimodular lattice CVP isolates basis-geometry error from cryptographic dimension scaling",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "assumption",
+      "experimentId": "EXP-08-001",
+      "failureMode": "Coarse time steps inflate explicit Euler amplitude error up to nearly 200% relative error even when qualitative oscillation classification agrees.",
+      "id": "ASM-08-001",
+      "instrumentId": "INS-008",
+      "statement": "RK4 and explicit Euler schemes with fixed time step dt are compared against a fine-step RK4 reference on a standardized initial history; Hopf oscillation classification is observational relative to the linearized delay threshold.",
+      "title": "Piecewise-constant history and fixed-step discretization approximate Mackey-Glass DDE",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "assumption",
+      "experimentId": "EXP-12-001",
+      "failureMode": "With only 1 query, corrupted words that violate the exact RS degree bound frequently survive query checks before multi-query amplification.",
+      "id": "ASM-12-001",
+      "instrumentId": "INS-012",
+      "statement": "Exact prime-field NTT evaluation domains of size 32 and 64 with deterministic verifier challenges measure empirical rejection rates of corrupted low-degree polynomials against exact degree checks; toy field sizes do not represent cryptographic soundness bits.",
+      "title": "Small multiplicative subgroup FRI folds isolate proximity-gap soundness mechanics",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "assumption",
+      "experimentId": "EXP-13-001",
+      "failureMode": "Split (E x E) branches terminate smooth genus-2 Richelot formulas and must be tracked separately from verified smooth branches.",
+      "id": "ASM-13-001",
+      "instrumentId": "INS-013",
+      "statement": "Exact F_p^2 Richelot (2,2)-isogeny steps over small primes (p in {11, 19, 23}) verify all 15 symplectic partitions and dual round-trips locally; split-locus (Humbert) hit statistics are scoped to verified local neighborhoods rather than claiming full-graph enumeration for cryptographic primes.",
+      "title": "Small-prime local Richelot (2,2)-isogeny neighborhoods model Humbert split-locus hits",
+      "version": "1.4.0"
+    }
+  ],
+  "counts": {
+    "assumptions": 5,
+    "datasets": 15,
+    "experiments": 14,
+    "findings": 5,
+    "instruments": 14,
+    "scenes": 14,
+    "studies": 1
+  },
+  "datasets": [
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "01",
+      "experimentId": "EXP-01-001",
+      "fixturePath": "work/fixtures/exp01-reference-recipe.json",
+      "id": "DATA-01-001",
+      "instrumentId": "INS-001",
+      "recipeHash": "ca25a267fe76d6a3468d39825908e24e0760c724ba0c2b61fc607812fd4a535a",
+      "resultHash": "8a3a29a905d78ce308be590673799200c6412c7f33eec9cff3b2a865af01dad5",
+      "sampleCount": 24,
+      "title": "EXP-01-001 Twin-Spiral Kleinian Frozen Baseline Fixture (v1.4.0)",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "02",
+      "experimentId": "EXP-02-001",
+      "fixturePath": "work/fixtures/exp02-reference-recipe.json",
+      "id": "DATA-02-001",
+      "instrumentId": "INS-002",
+      "recipeHash": "1d1077b11fcba61751602120e7a8298b80663684378b222daf18533f81893bd0",
+      "resultHash": "9fb11cedd59466f718b786392bd0f9aa135708faee71794f6d53e73cc33ff074",
+      "sampleCount": 24,
+      "title": "EXP-02-001 Henon-Atanh Bifolium Frozen Baseline Fixture (v1.4.0)",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "03",
+      "experimentId": "EXP-03-001",
+      "fixturePath": "work/fixtures/exp03-reference-recipe.json",
+      "id": "DATA-03-001",
+      "instrumentId": "INS-003",
+      "recipeHash": "70004fa5e25d105ae6b490eaa1ebc54d33db118765b6bbd84475eb069fc916d5",
+      "resultHash": "5d57398262805257cda9c3776fe77793c408a2f4d8ba7004c7a39b87c4384c1b",
+      "sampleCount": 24,
+      "title": "EXP-03-001 3D Mandelbox Frozen Baseline Fixture (v1.4.0)",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "04",
+      "experimentId": "EXP-04-001",
+      "fixturePath": "work/fixtures/exp04-reference-recipe.json",
+      "id": "DATA-04-001",
+      "instrumentId": "INS-004",
+      "recipeHash": "8026931e58baa2291f2ab73e8ab306557d5b54e6b4874b2f1c0b74f64f3e4db0",
+      "resultHash": "43ccb009f7810e8f0cd84c9c0e8831053c7263f531b22f34f5590a9ba32c1b82",
+      "sampleCount": 24,
+      "title": "EXP-04-001 4D Quaternion Julia Frozen Baseline Fixture (v1.4.0)",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "05",
+      "experimentId": "EXP-05-001",
+      "fixturePath": "work/fixtures/exp05-reference-recipe.json",
+      "id": "DATA-05-001",
+      "instrumentId": "INS-005",
+      "recipeHash": "4d727fcd3a336fcee1d73463aeb64f4412222640b7fbf398b81b879cb0af4b93",
+      "resultHash": "de4b787bca267921a69b8b53f6dd946190941ce4710f91e11975af53fbbc36ba",
+      "sampleCount": 24,
+      "title": "EXP-05-001 Apollonian Crystal Tunnel Frozen Baseline Fixture (v1.4.0)",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "06",
+      "experimentId": "EXP-06-001",
+      "fixturePath": "work/fixtures/exp06-reference-recipe.json",
+      "id": "DATA-06-001",
+      "instrumentId": "INS-006",
+      "recipeHash": "01118847f42b72c3df5b2d9e117158db793b9b4caee5f1dcc9d821d14301b0df",
+      "resultHash": "aacbf25e7151294c2199137e51f87de942f84bc3cc1c78c526852113373c111a",
+      "sampleCount": 24,
+      "title": "EXP-06-001 Picard H3 Modular Honeycomb Frozen Baseline Fixture (v1.4.0)",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "07",
+      "experimentId": "EXP-07-001",
+      "fixturePath": "work/fixtures/exp07-reference-recipe.json",
+      "id": "DATA-07-001",
+      "instrumentId": "INS-007",
+      "recipeHash": "fcdfd6af9c756b79145a749eb22280ce2cc52bc31574a033ee254c9a34c2f109",
+      "resultHash": "34a2e782dc022437036c96e4e2cd6aa3452f22f47a57d6be7743ee0778b1746a",
+      "sampleCount": 48,
+      "title": "EXP-07-001 LWE Lattice Horizon Frozen Baseline Fixture (v1.4.0)",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "08",
+      "experimentId": "EXP-08-001",
+      "fixturePath": "work/fixtures/exp08-reference-recipe.json",
+      "id": "DATA-08-001",
+      "instrumentId": "INS-008",
+      "recipeHash": "33adc62b1e4f42004069689b2caf1a6a302513a99014580fa2d3d8fcb6e86788",
+      "resultHash": "3d74aaebd0df52cd877bcc4d01a5b958dc2e86989063b840cd19ca499eeb31c7",
+      "sampleCount": 24,
+      "title": "EXP-08-001 Delay-Differential Silk Attractor Frozen Baseline Fixture (v1.4.0)",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "09",
+      "experimentId": "EXP-09-001",
+      "fixturePath": "work/fixtures/exp09-reference-recipe.json",
+      "id": "DATA-09-001",
+      "instrumentId": "INS-009",
+      "recipeHash": "2695f8d006215c7a7cfb558afd39f07ef6e5f116ef663f1f1805d5f81c088ae2",
+      "resultHash": "97d254d069700dc66a275bed69fb77a6eb5885af363681a2e017a7451da7d042",
+      "sampleCount": 36,
+      "title": "EXP-09-001 Supersingular Isogeny Expander Frozen Baseline Fixture (v1.4.0)",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "10",
+      "experimentId": "EXP-10-001",
+      "fixturePath": "work/fixtures/exp10-reference-recipe.json",
+      "id": "DATA-10-001",
+      "instrumentId": "INS-010",
+      "recipeHash": "b948fd903f02c718cbaad8b6fc05818c86710060a93da428cf4780a2024dffbc",
+      "resultHash": "2e82e3a821d9ad7906730de48b3385cce31def4e2c374f87ef79c14318b341ea",
+      "sampleCount": 24,
+      "title": "EXP-10-001 Fricke-Vogt Quasicrystal Cavity Frozen Baseline Fixture (v1.4.0)",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "11",
+      "experimentId": "EXP-11-001",
+      "fixturePath": "work/fixtures/exp11-reference-recipe.json",
+      "id": "DATA-11-001",
+      "instrumentId": "INS-011",
+      "recipeHash": "a28949df17ad39a106eb23782b62741137cf35886abdbb76aa18d4fc8fbe1c5c",
+      "resultHash": "756119bcd00c6825324a0c136eab3916c2af14e7a7e001a10fc9e53b2edd499d",
+      "sampleCount": 24,
+      "title": "EXP-11-001 HQC Syndrome Decoding Frozen Baseline Fixture (v1.4.0)",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "12",
+      "experimentId": "EXP-12-001",
+      "fixturePath": "work/fixtures/exp12-reference-recipe.json",
+      "id": "DATA-12-001",
+      "instrumentId": "INS-012",
+      "recipeHash": "776890ae63d2491ce54d6bdd05d527c2efd66f3eb12886a627d9ef40c427da3e",
+      "resultHash": "54ac12410d5044c3f98ac35637dcee3e75144b47d6ab6fd477b904ee670cb105",
+      "sampleCount": 24,
+      "title": "EXP-12-001 ZK-STARK / FRI Polynomial Folding Frozen Baseline Fixture (v1.4.0)",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "13",
+      "experimentId": "EXP-13-001",
+      "fixturePath": "work/fixtures/exp13-reference-recipe.json",
+      "id": "DATA-13-001",
+      "instrumentId": "INS-013",
+      "recipeHash": "f16b4a9175ae91da094c447f6bd1e965229a0594c62ffad3e352692c063be564",
+      "resultHash": "13ae96237e645b9cf1b4cb20f707e29f7a310999538c2d6dbc9e60e3d4c248d5",
+      "sampleCount": 36,
+      "title": "EXP-13-001 Genus-2 Richelot Isogenies Frozen Baseline Fixture (v1.4.0)",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "14",
+      "experimentId": "EXP-14-001",
+      "fixturePath": "work/fixtures/exp14-reference-recipe.json",
+      "id": "DATA-14-001",
+      "instrumentId": "INS-014",
+      "recipeHash": "104ba2176f128f33cfeea7dbf39967b4373a636f775b71329510ba8c5410e469",
+      "resultHash": "e086cd06c38782edea3450bb6fc121b7c148a29fb391145025e49e65bed294c0",
+      "sampleCount": 24,
+      "title": "EXP-14-001 Multivariate Quadratic Trapdoor Frozen Baseline Fixture (v1.4.0)",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "dataset",
+      "basePath": "/research-data/data-atlas-001",
+      "datasetKind": "atlas-package",
+      "entryCount": 14,
+      "experimentIds": [
+        "EXP-01-001",
+        "EXP-02-001",
+        "EXP-03-001",
+        "EXP-04-001",
+        "EXP-05-001",
+        "EXP-06-001",
+        "EXP-07-001",
+        "EXP-08-001",
+        "EXP-09-001",
+        "EXP-10-001",
+        "EXP-11-001",
+        "EXP-12-001",
+        "EXP-13-001",
+        "EXP-14-001"
+      ],
+      "id": "DATA-ATLAS-001",
+      "manifestSha256": "8d47d133fb8f2255de4d6bcfca9cb9551a07c51446fb62cdbe8a13b90c0045a6",
+      "outcomeCounts": {
+        "negative": 214,
+        "positive": 164,
+        "unresolved": 6
+      },
+      "packageFiles": [
+        {
+          "href": "/research-data/data-atlas-001/atlas-v1.0.0.json",
+          "name": "atlas-v1.0.0.json",
+          "sha256": "d6ceba369e5d8505ab05713b29ff7a105fa3e261f8537fdfcda08385ac6f6e28"
+        },
+        {
+          "href": "/research-data/data-atlas-001/atlas-v1.0.0.csv",
+          "name": "atlas-v1.0.0.csv",
+          "sha256": "43f243cb8dd231c82b59400673340e2e5069d59ffd4726396633e813e5a4cb92"
+        },
+        {
+          "href": "/research-data/data-atlas-001/SHA256SUMS.txt",
+          "name": "SHA256SUMS.txt",
+          "sha256": "8d47d133fb8f2255de4d6bcfca9cb9551a07c51446fb62cdbe8a13b90c0045a6"
+        },
+        {
+          "href": "/research-data/data-atlas-001/zenodo-dataset-metadata.json",
+          "name": "zenodo-dataset-metadata.json",
+          "sha256": "33904353a62941c26b6f12b764bbc0d86b867b9a24992bd0a6aea51903028cfd"
+        }
+      ],
+      "stagedForFutureZenodoDoi": true,
+      "summary": "Deterministic 14-entry failure-coordinate dataset generated from the frozen v1.4.0 reference experiments (EXP-01-001 through EXP-14-001), publishing 384 coordinate rows labeled 164 positive, 214 negative, and 6 unresolved, where each row names its own eventType (these pooled label totals mix different event types and are not a pooled error rate) with SHA-256 checksums and a staged Zenodo/InvenioRDM metadata sidecar.",
+      "title": "Mathematical Failure Atlas 14-Entry Dataset Package (v1.0.0)",
+      "totalRows": 384,
+      "url": "/findings#DATA-ATLAS-001",
+      "version": "1.0.0"
+    }
+  ],
+  "experiments": [
+    {
+      "artifactClass": "experiment",
+      "backends": [
+        "cpu-f64"
+      ],
+      "description": "Schottky/Kleinian reduced-word orbit sampling, Mobius invariant residual checks, and multiscale box-count slope estimation.",
+      "entryNumber": "01",
+      "id": "EXP-01-001",
+      "instrumentId": "INS-001",
+      "limitations": "Finite word-length and Float64 box-count slope; not an exact Hausdorff dimension proof.",
+      "publishedFixture": "work/fixtures/exp01-reference-recipe.json",
+      "scopeTag": "limit-set-geometry",
+      "slug": "twin-spiral-kleinian-column",
+      "status": "IMPLEMENTED",
+      "title": "Twin-Spiral Kleinian Column",
+      "unitOfAnalysis": "Kleinian word-tree sweep sample",
+      "url": "/research#EXP-01-001",
+      "verification": {
+        "archivedEvidence": "Published fixture + SHA-256 recipeHash/resultHash in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "None (numerical Float64 limit-set sampling; no corresponding Lean theorem in lean/FractalsProofs.lean)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp01_cross_check.py)",
+        "runtimeParity": "Historical archived statement: Node CLI == Chromium == WebKit (15/15 recipes), recorded in docs/EXPERIMENT-METHODS.md; not re-executed by this page."
+      },
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "experiment",
+      "backends": [
+        "cpu-f64"
+      ],
+      "description": "Branch-aware Henon-Atanh orbit stability, escape vs execution-status separation, and finite-time Lyapunov residual checks.",
+      "entryNumber": "02",
+      "id": "EXP-02-001",
+      "instrumentId": "INS-002",
+      "limitations": "Finite-horizon Float64 orbits on principal atanh branch; excludes non-finite/overflow escapes from bounded rates.",
+      "publishedFixture": "work/fixtures/exp02-reference-recipe.json",
+      "scopeTag": "orbit-dynamics",
+      "slug": "henon-atanh-bifolium-totem",
+      "status": "IMPLEMENTED",
+      "title": "Henon-Atanh Bifolium Totem",
+      "unitOfAnalysis": "Henon-Atanh parameter-orbit sample",
+      "url": "/research#EXP-02-001",
+      "verification": {
+        "archivedEvidence": "Published fixture + SHA-256 recipeHash/resultHash in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "None (numerical Float64 orbit dynamics; no corresponding Lean theorem in lean/FractalsProofs.lean)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp02_cross_check.py)",
+        "runtimeParity": "Historical archived statement: Node CLI == Chromium == WebKit (15/15 recipes), recorded in docs/EXPERIMENT-METHODS.md; not re-executed by this page."
+      },
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "experiment",
+      "backends": [
+        "cpu-f64"
+      ],
+      "description": "Mandelbox fold-boundary distance-estimator accuracy, Float32-vs-Float64 ray disagreement, and point-DE overshoot probes.",
+      "entryNumber": "03",
+      "id": "EXP-03-001",
+      "instrumentId": "INS-003",
+      "limitations": "CPU mixed-precision f32 DE inside Float64 ray loop; UNRESOLVED dual-resolution rays excluded from eligible denominators.",
+      "publishedFixture": "work/fixtures/exp03-reference-recipe.json",
+      "scopeTag": "escape-time-distance",
+      "slug": "mandelbox-cathedral",
+      "status": "IMPLEMENTED",
+      "title": "3D Mandelbox Cathedral",
+      "unitOfAnalysis": "Mandelbox 3D ray sample",
+      "url": "/research#EXP-03-001",
+      "verification": {
+        "archivedEvidence": "Published fixture + SHA-256 recipeHash/resultHash in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "None (numerical ray-marching study; no corresponding Lean theorem in lean/FractalsProofs.lean)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp03_cross_check.py)",
+        "runtimeParity": "Historical archived statement: Node CLI == Chromium == WebKit (15/15 recipes), recorded in docs/EXPERIMENT-METHODS.md; not re-executed by this page."
+      },
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "experiment",
+      "backends": [
+        "cpu-f64"
+      ],
+      "description": "Quaternion Julia exact 4x4 real Frechet Jacobian vs scalar derivative bound, finite-difference verification, and 4D ray comparison.",
+      "entryNumber": "04",
+      "id": "EXP-04-001",
+      "instrumentId": "INS-004",
+      "limitations": "Directional Jacobian DE is heuristic (not guaranteed conservative); UNRESOLVED rays excluded from eligible denominators.",
+      "publishedFixture": "work/fixtures/exp04-reference-recipe.json",
+      "scopeTag": "escape-time-distance",
+      "slug": "quaternion-julia-4d",
+      "status": "IMPLEMENTED",
+      "title": "4D Quaternion Julia Sculpture",
+      "unitOfAnalysis": "Quaternion Julia 4D-slice ray sample",
+      "url": "/research#EXP-04-001",
+      "verification": {
+        "archivedEvidence": "Published fixture + SHA-256 recipeHash/resultHash in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "None (numerical 4x4 Jacobian and ray study; no corresponding Lean theorem in lean/FractalsProofs.lean)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp04_cross_check.py)",
+        "runtimeParity": "Historical archived statement: Node CLI == Chromium == WebKit (15/15 recipes), recorded in docs/EXPERIMENT-METHODS.md; not re-executed by this page."
+      },
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "experiment",
+      "backends": [
+        "cpu-f64"
+      ],
+      "description": "Apollonian oriented-bend Descartes quadratic invariant checks and depth-stratified sphere-inversion configuration counts.",
+      "entryNumber": "05",
+      "id": "EXP-05-001",
+      "instrumentId": "INS-005",
+      "limitations": "Finite inversion depth in Float64; mpmath arbitrary-precision backend is planned only.",
+      "publishedFixture": "work/fixtures/exp05-reference-recipe.json",
+      "scopeTag": "sphere-inversion-geometry",
+      "slug": "apollonian-crystal-tunnel",
+      "status": "IMPLEMENTED",
+      "title": "Apollonian Crystal Tunnel",
+      "unitOfAnalysis": "Apollonian inversion configuration sample",
+      "url": "/research#EXP-05-001",
+      "verification": {
+        "archivedEvidence": "Published fixture + SHA-256 recipeHash/resultHash in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "None (Descartes quadratic checked numerically + Python cross-check; no corresponding Lean theorem in lean/FractalsProofs.lean)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp05_cross_check.py)",
+        "runtimeParity": "Historical archived statement: Node CLI == Chromium == WebKit (15/15 recipes), recorded in docs/EXPERIMENT-METHODS.md; not re-executed by this page."
+      },
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "experiment",
+      "backends": [
+        "cpu-f64"
+      ],
+      "description": "Picard group PSL(2, Z[i]) fundamental-domain reduction on H3, isometric residual checks, and word-orbit failure separation.",
+      "entryNumber": "06",
+      "id": "EXP-06-001",
+      "instrumentId": "INS-006",
+      "limitations": "Float64 H3 reduction with explicit step-budget failure separation; exact Gaussian-integer backend planned.",
+      "publishedFixture": "work/fixtures/exp06-reference-recipe.json",
+      "scopeTag": "modular-group-geometry",
+      "slug": "hyperbolic-modular-honeycomb",
+      "status": "IMPLEMENTED",
+      "title": "Hyperbolic H3 Modular Honeycomb",
+      "unitOfAnalysis": "PSL(2, Z[i]) H3 orbit reduction sample",
+      "url": "/research#EXP-06-001",
+      "verification": {
+        "archivedEvidence": "Published fixture + SHA-256 recipeHash/resultHash in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "None (numerical H3 reduction + Python cross-check; no corresponding Lean theorem in lean/FractalsProofs.lean)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp06_cross_check.py)",
+        "runtimeParity": "Historical archived statement: Node CLI == Chromium == WebKit (15/15 recipes), recorded in docs/EXPERIMENT-METHODS.md; not re-executed by this page."
+      },
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "experiment",
+      "backends": [
+        "cpu-exact",
+        "cpu-f64"
+      ],
+      "description": "Paired coordinate rounding, Babai nearest-plane, LLL-reduced Babai, and exact CVP on 2D/low-dim LWE lattices across skewness.",
+      "entryNumber": "07",
+      "id": "EXP-07-001",
+      "instrumentId": "INS-007",
+      "limitations": "Toy low-dimensional lattices for exact CVP feasibility; illustrates geometric failure modes rather than cryptographic security bounds.",
+      "publishedFixture": "work/fixtures/exp07-reference-recipe.json",
+      "scopeTag": "lattice-decoding",
+      "slug": "lwe-lattice-horizon",
+      "status": "IMPLEMENTED",
+      "title": "LWE Lattice Horizon",
+      "unitOfAnalysis": "paired lattice decoding instance",
+      "url": "/research#EXP-07-001",
+      "verification": {
+        "archivedEvidence": "Published fixture + SHA-256 recipeHash/resultHash in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "Lean 4 (lean/FractalsProofs.lean): FractalsProofs.unimodular_shear2_det_one, FractalsProofs.unimodular_shear2_preserves_det, FractalsProofs.unimodular_shear3_preserves_det (integer unimodular shear determinant identities; verified by verify-lean CI)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp07_cross_check.py)",
+        "runtimeParity": "Historical archived statement: Node CLI == Chromium == WebKit (15/15 recipes), recorded in docs/EXPERIMENT-METHODS.md; not re-executed by this page."
+      },
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "experiment",
+      "backends": [
+        "cpu-f64"
+      ],
+      "description": "Mackey-Glass delay-differential equation step-refinement convergence, Hopf bifurcation separation, and amplitude statistics.",
+      "entryNumber": "08",
+      "id": "EXP-08-001",
+      "instrumentId": "INS-008",
+      "limitations": "Finite RK4 delay-buffer horizon in Float64; compares discrete step sizes rather than proving global attractors.",
+      "publishedFixture": "work/fixtures/exp08-reference-recipe.json",
+      "scopeTag": "delay-embedding-dynamics",
+      "slug": "delay-differential-silk-attractor",
+      "status": "IMPLEMENTED",
+      "title": "Delay-Differential Silk Attractor",
+      "unitOfAnalysis": "DDE delay-buffer trajectory sample",
+      "url": "/research#EXP-08-001",
+      "verification": {
+        "archivedEvidence": "Published fixture + SHA-256 recipeHash/resultHash in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "None (numerical DDE integration + Python cross-check; no corresponding Lean theorem in lean/FractalsProofs.lean)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp08_cross_check.py)",
+        "runtimeParity": "Historical archived statement: Node CLI == Chromium == WebKit (15/15 recipes), recorded in docs/EXPERIMENT-METHODS.md; not re-executed by this page."
+      },
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "experiment",
+      "backends": [
+        "cpu-exact",
+        "cpu-f64"
+      ],
+      "description": "Supersingular 2-isogeny expander graph spectral gap, Ramanujan margin, and total-variation mixing across small primes.",
+      "entryNumber": "09",
+      "id": "EXP-09-001",
+      "instrumentId": "INS-009",
+      "limitations": "Small textbook primes where full exact adjacency and spectrum are computable in-browser.",
+      "publishedFixture": "work/fixtures/exp09-reference-recipe.json",
+      "scopeTag": "isogeny-graph",
+      "slug": "supersingular-isogeny-expander",
+      "status": "IMPLEMENTED",
+      "title": "Supersingular Isogeny Expander",
+      "unitOfAnalysis": "supersingular isogeny walk trial",
+      "url": "/research#EXP-09-001",
+      "verification": {
+        "archivedEvidence": "Published fixture + SHA-256 recipeHash/resultHash in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "No corresponding Lean theorem in lean/FractalsProofs.lean (independent Python and SageMath cross-checks only; verify-sagemath CI)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp09_cross_check.py)",
+        "runtimeParity": "Historical archived statement: Node CLI == Chromium == WebKit (15/15 recipes), recorded in docs/EXPERIMENT-METHODS.md; not re-executed by this page."
+      },
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "experiment",
+      "backends": [
+        "cpu-f64"
+      ],
+      "description": "Fricke-Vogt Markov trace-map invariant conservation, finite periodic spectral bands, and escape-time stability.",
+      "entryNumber": "10",
+      "id": "EXP-10-001",
+      "instrumentId": "INS-010",
+      "limitations": "Float64 trace iteration with finite band depth; mpmath backend is planned only.",
+      "publishedFixture": "work/fixtures/exp10-reference-recipe.json",
+      "scopeTag": "trace-map-surface",
+      "slug": "fricke-vogt-quasicrystal-cavity",
+      "status": "IMPLEMENTED",
+      "title": "Fricke-Vogt / KKT Quasicrystal Cavity",
+      "unitOfAnalysis": "trace-map parameter-orbit sample",
+      "url": "/research#EXP-10-001",
+      "verification": {
+        "archivedEvidence": "Published fixture + SHA-256 recipeHash/resultHash in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "Lean 4 (lean/FractalsProofs.lean): FractalsProofs.vieta_involution, FractalsProofs.vieta_preserves_fricke, FractalsProofs.trace_map_preserves_fricke (integer Vieta involution and Fricke polynomial invariance; verified by verify-lean CI)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp10_cross_check.py)",
+        "runtimeParity": "Historical archived statement: Node CLI == Chromium == WebKit (15/15 recipes), recorded in docs/EXPERIMENT-METHODS.md; not re-executed by this page."
+      },
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "experiment",
+      "backends": [
+        "cpu-exact"
+      ],
+      "description": "Toy quasi-cyclic binary syndrome decoding comparing Gallager bit-flipping, min-sum BP, and exact ML across block lengths.",
+      "entryNumber": "11",
+      "id": "EXP-11-001",
+      "instrumentId": "INS-011",
+      "limitations": "Toy small block lengths enabling exact ML comparison; not a production HQC parameter set.",
+      "publishedFixture": "work/fixtures/exp11-reference-recipe.json",
+      "scopeTag": "syndrome-decoding",
+      "slug": "hqc-syndrome-decoding",
+      "status": "IMPLEMENTED",
+      "title": "HQC / Quasi-Cyclic Syndrome Decoding",
+      "unitOfAnalysis": "binary syndrome decoding trial",
+      "url": "/research#EXP-11-001",
+      "verification": {
+        "archivedEvidence": "Published fixture + SHA-256 recipeHash/resultHash in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "Lean 4 (lean/FractalsProofs.lean): FractalsProofs.gf2_xor_involution, FractalsProofs.gf2_xor_comm, FractalsProofs.gf2_xor_assoc, FractalsProofs.gf2_xor_self, FractalsProofs.gf2_and_xor_distrib, FractalsProofs.vecXor_involution, FractalsProofs.gf2_dot_xor_linear, FractalsProofs.gf2_syndrome_linear (GF(2) XOR and syndrome linearity over Bool / List Bool; verified by verify-lean CI)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp11_cross_check.py)",
+        "runtimeParity": "Historical archived statement: Node CLI == Chromium == WebKit (15/15 recipes), recorded in docs/EXPERIMENT-METHODS.md; not re-executed by this page."
+      },
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "experiment",
+      "backends": [
+        "cpu-exact"
+      ],
+      "description": "Exact finite-field FRI polynomial folding, Reed-Solomon proximity rejection rates, and single- vs multi-query soundness.",
+      "entryNumber": "12",
+      "id": "EXP-12-001",
+      "instrumentId": "INS-012",
+      "limitations": "Small finite-field domains where exact degree and codebook proximity are enumerable.",
+      "publishedFixture": "work/fixtures/exp12-reference-recipe.json",
+      "scopeTag": "polynomial-folding",
+      "slug": "fri-polynomial-folding",
+      "status": "IMPLEMENTED",
+      "title": "ZK-STARK / FRI Polynomial Folding",
+      "unitOfAnalysis": "FRI folding and query trial",
+      "url": "/research#EXP-12-001",
+      "verification": {
+        "archivedEvidence": "Published fixture + SHA-256 recipeHash/resultHash in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "No corresponding Lean theorem in lean/FractalsProofs.lean (independent Python cross-check only)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp12_cross_check.py)",
+        "runtimeParity": "Historical archived statement: Node CLI == Chromium == WebKit (15/15 recipes), recorded in docs/EXPERIMENT-METHODS.md; not re-executed by this page."
+      },
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "experiment",
+      "backends": [
+        "cpu-exact",
+        "cpu-f64"
+      ],
+      "description": "Genus-2 Richelot (2,2)-isogeny local graph walks, 15-partition invariant verification, and Humbert split-surface hit rates.",
+      "entryNumber": "13",
+      "id": "EXP-13-001",
+      "instrumentId": "INS-013",
+      "limitations": "Small primes and verified local Richelot graph structure; does not claim full large-p completeness.",
+      "publishedFixture": "work/fixtures/exp13-reference-recipe.json",
+      "scopeTag": "genus2-isogeny-graph",
+      "slug": "genus2-richelot-humbert",
+      "status": "IMPLEMENTED",
+      "title": "Genus-2 / Superspecial Richelot Isogenies & Humbert Slice",
+      "unitOfAnalysis": "Richelot (2,2)-isogeny walk trial",
+      "url": "/research#EXP-13-001",
+      "verification": {
+        "archivedEvidence": "Published fixture + SHA-256 recipeHash/resultHash in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "No corresponding Lean theorem in lean/FractalsProofs.lean (independent Python and SageMath cross-checks only; verify-sagemath CI)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp13_cross_check.py)",
+        "runtimeParity": "Historical archived statement: Node CLI == Chromium == WebKit (15/15 recipes), recorded in docs/EXPERIMENT-METHODS.md; not re-executed by this page."
+      },
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "experiment",
+      "backends": [
+        "cpu-exact",
+        "cpu-f64"
+      ],
+      "description": "Toy UOV and MAYO finite-field quadratic systems measuring Oil-subspace linear-system rank, solvability, and whip-up structure.",
+      "entryNumber": "14",
+      "id": "EXP-14-001",
+      "instrumentId": "INS-014",
+      "limitations": "Toy small-field UOV/MAYO dimensions for exact rank enumeration; not full NIST security levels.",
+      "publishedFixture": "work/fixtures/exp14-reference-recipe.json",
+      "scopeTag": "multivariate-quadric",
+      "slug": "multivariate-quadric-trapdoor",
+      "status": "IMPLEMENTED",
+      "title": "Multivariate Quadratic Trapdoor (UOV / MAYO)",
+      "unitOfAnalysis": "finite-field quadratic system instance",
+      "url": "/research#EXP-14-001",
+      "verification": {
+        "archivedEvidence": "Published fixture + SHA-256 recipeHash/resultHash in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "Lean 4 (lean/FractalsProofs.lean): FractalsProofs.uov_oil_vanishes, FractalsProofs.uov_oil_linear_in_oil (integer Oil-subspace quadratic identities, not finite-field proofs; verified by verify-lean CI)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp14_cross_check.py)",
+        "runtimeParity": "Historical archived statement: Node CLI == Chromium == WebKit (15/15 recipes), recorded in docs/EXPERIMENT-METHODS.md; not re-executed by this page."
+      },
+      "version": "1.4.0"
+    }
+  ],
+  "findings": [
+    {
+      "archivedHashes": {
+        "recipeHash": "fcdfd6af9c756b79145a749eb22280ce2cc52bc31574a033ee254c9a34c2f109",
+        "resultHash": "34a2e782dc022437036c96e4e2cd6aa3452f22f47a57d6be7743ee0778b1746a"
+      },
+      "artifactClass": "finding",
+      "assumptionIds": [
+        "ASM-07-001"
+      ],
+      "claim": "Across 48 paired 2D LWE decoding instances (12 stratified skew x sigma cells), unimodular basis skew is associated with 15/48 (31.25%) CVP failures for both coordinate rounding and unreduced Babai nearest-plane, whereas Gauss-reduced Babai achieves 0/48 CVP failures and 0/48 disagreement with exact CVP. Separately, 8/48 (16.67%) instances are planted-vector failures where the Gaussian noise left the Voronoi cell of the planted vector, so the planted vector is not the closest lattice point; 5 of those 8 instances are also among the 15 CVP failures, so the two counts overlap and must not be added. When the noise crosses the packing radius the planted vector is no longer guaranteed to be CVP-optimal, but crossing it does not guarantee a decoding failure (40/48 planted vectors are CVP-optimal; 48/48 CVP solutions are unique).",
+      "datasetId": "DATA-07-001",
+      "entryNumber": "07",
+      "evidenceTier": "verified-baseline",
+      "experimentId": "EXP-07-001",
+      "id": "FINDING-07-001",
+      "instrumentId": "INS-007",
+      "limitations": [
+        "Toy 2D cubic lattices with unimodular shear (det U = 1) are used so exact CVP enumeration is feasible; results isolate geometric basis-skew failure modes rather than cryptographic dimension-scaling hardness.",
+        "Pooled counts span 12 heterogeneous (skew, sigma) cells; use stratified cell Wilson 95% intervals in the full report for per-cell inference."
+      ],
+      "outcome": "positive",
+      "title": "Unimodular basis skew accompanies 15/48 Babai/rounding CVP failures eliminated by Gauss reduction",
+      "url": "/findings#FINDING-07-001",
+      "verificationClaims": {
+        "archivedEvidence": "Published fixture work/fixtures/exp07-reference-recipe.json + SHA-256 hashes in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "Lean 4 (lean/FractalsProofs.lean): FractalsProofs.unimodular_shear2_det_one, FractalsProofs.unimodular_shear2_preserves_det, FractalsProofs.unimodular_shear3_preserves_det (integer unimodular shear determinant identities; verified by verify-lean CI)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp07_cross_check.py)",
+        "runtimeParity": "Historical archived statement: Node CLI == Chromium == WebKit (15/15 recipes), recorded in docs/EXPERIMENT-METHODS.md; not re-executed by this page."
+      },
+      "version": "1.4.0"
+    },
+    {
+      "archivedHashes": {
+        "recipeHash": "8026931e58baa2291f2ab73e8ab306557d5b54e6b4874b2f1c0b74f64f3e4db0",
+        "resultHash": "43ccb009f7810e8f0cd84c9c0e8831053c7263f531b22f34f5590a9ba32c1b82"
+      },
+      "artifactClass": "finding",
+      "assumptionIds": [
+        "ASM-04-001"
+      ],
+      "claim": "Across 24 rays (6 stratified cPreset x sliceZ cells) on the 4D quaternion Julia slice, 3/24 dual-resolution reference rays are UNRESOLVED and excluded from eligible denominators (21 resolved rays). Full 4x4 Frechet Jacobian marching has 0 method failures on the 21 resolved rays. Scalar f64 and f32 marching each exhaust the step budget on 1 of the 21 resolved rays (sample 18), leaving 20 completed scalar rays; on those 20 completed rays scalar f64 and f32 each disagree with the resolved reference 4 times, while the Jacobian march disagrees on 5/21 resolved rays. Because the denominators differ (21 Jacobian-eligible vs 20 completed scalar rays), overall ray-marching superiority stays unresolved across grazing slices.",
+      "datasetId": "DATA-04-001",
+      "entryNumber": "04",
+      "evidenceTier": "unresolved-boundary",
+      "experimentId": "EXP-04-001",
+      "id": "FINDING-04-001",
+      "instrumentId": "INS-004",
+      "limitations": [
+        "3 of 24 rays have unresolved dual-resolution reference brackets and are explicitly excluded from eligible comparison denominators rather than coerced to disagreements.",
+        "Sample budget (4 rays per cell across 6 cells) yields wide per-cell Wilson 95% intervals; this finding records the bounded unresolved regime rather than claiming universal Jacobian dominance."
+      ],
+      "outcome": "unresolved",
+      "title": "3/24 dual-resolution rays remain unresolved; Jacobian eliminates step-budget exhaustion while march superiority stays bounded",
+      "url": "/findings#FINDING-04-001",
+      "verificationClaims": {
+        "archivedEvidence": "Published fixture work/fixtures/exp04-reference-recipe.json + SHA-256 hashes in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "No corresponding Lean theorem in lean/FractalsProofs.lean (numerical ray-marching and 4D quaternion Jacobian geometry)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp04_cross_check.py)",
+        "runtimeParity": "Historical archived statement: Node CLI == Chromium == WebKit (15/15 recipes), recorded in docs/EXPERIMENT-METHODS.md; not re-executed by this page."
+      },
+      "version": "1.4.0"
+    },
+    {
+      "archivedHashes": {
+        "recipeHash": "776890ae63d2491ce54d6bdd05d527c2efd66f3eb12886a627d9ef40c427da3e",
+        "resultHash": "54ac12410d5044c3f98ac35637dcee3e75144b47d6ab6fd477b904ee670cb105"
+      },
+      "artifactClass": "finding",
+      "assumptionIds": [
+        "ASM-12-001"
+      ],
+      "claim": "Across 24 prime-field FRI folding instances (6 stratified domainSize x rateDenom x corruptionCount x queryCount cells), 16 instances violate the exact Reed-Solomon degree bound. A single FRI verifier query rejects only 6/16 degree-violating corruptions (10 false accepts), and even the multi-query fixture rejects 13/16 (3 false accepts), so in this fixture 10/16 violations are missed by the single query and 3/16 by the 4-query check. These are missed violations in this fixture only, not a protocol soundness result or security estimate. The 8 zero-corruption control instances (corruptionCount 0) are accepted, and 0/24 instances show f64 bound disagreements.",
+      "datasetId": "DATA-12-001",
+      "entryNumber": "12",
+      "evidenceTier": "verified-baseline",
+      "experimentId": "EXP-12-001",
+      "id": "FINDING-12-001",
+      "instrumentId": "INS-012",
+      "limitations": [
+        "Toy prime-field multiplicative subgroups isolate FRI folding and query soundness mechanics; concrete rejection counts reflect small domain sizes rather than production STARK security parameters.",
+        "Negative outcome records missed violations in this fixture at the tested query counts; it is not a general soundness conclusion."
+      ],
+      "outcome": "negative",
+      "title": "In this fixture, a single FRI query rejects 6/16 exact-degree-violating corruptions; the 4-query check rejects 13/16",
+      "url": "/findings#FINDING-12-001",
+      "verificationClaims": {
+        "archivedEvidence": "Published fixture work/fixtures/exp12-reference-recipe.json + SHA-256 hashes in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "No corresponding Lean theorem in lean/FractalsProofs.lean (independent Python cross-check only)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp12_cross_check.py)",
+        "runtimeParity": "Historical archived statement: Node CLI == Chromium == WebKit (15/15 recipes), recorded in docs/EXPERIMENT-METHODS.md; not re-executed by this page."
+      },
+      "version": "1.4.0"
+    },
+    {
+      "archivedHashes": {
+        "recipeHash": "33adc62b1e4f42004069689b2caf1a6a302513a99014580fa2d3d8fcb6e86788",
+        "resultHash": "3d74aaebd0df52cd877bcc4d01a5b958dc2e86989063b840cd19ca499eeb31c7"
+      },
+      "artifactClass": "finding",
+      "assumptionIds": [
+        "ASM-08-001"
+      ],
+      "claim": "Across 24 Mackey-Glass delay-differential trajectories (6 stratified tau x dt cells), both RK4 and explicit Euler agree with the fine-step reference on qualitative Hopf oscillation classification (24/24 match, 0 disagreements), but quantitative amplitude error diverges sharply: RK4 achieves mean relative amplitude error 0.009733 (max 0.051385), whereas explicit Euler suffers mean relative amplitude error 0.479675 (max 1.986960). The ratio of the two means, Euler mean divided by RK4 mean, is about 49.28 on the sampled (tau, dt) grid, with both errors measured relative to the fine-step RK4 reference.",
+      "datasetId": "DATA-08-001",
+      "entryNumber": "08",
+      "evidenceTier": "verified-baseline",
+      "experimentId": "EXP-08-001",
+      "id": "FINDING-08-001",
+      "instrumentId": "INS-008",
+      "limitations": [
+        "Empirical Hopf agreement is observational across the sampled (tau, dt) grid rather than a formal bifurcation proof.",
+        "Comparison is relative to a fine-step RK4 reference on fixed piecewise-constant histories, not an analytic closed-form DDE solution."
+      ],
+      "outcome": "positive",
+      "title": "RK4 mean Mackey-Glass DDE amplitude error is about 49.28x smaller than explicit Euler (ratio of means) while preserving 24/24 Hopf classification",
+      "url": "/findings#FINDING-08-001",
+      "verificationClaims": {
+        "archivedEvidence": "Published fixture work/fixtures/exp08-reference-recipe.json + SHA-256 hashes in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "No corresponding Lean theorem in lean/FractalsProofs.lean (numerical delay-differential integration)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp08_cross_check.py)",
+        "runtimeParity": "Historical archived statement: Node CLI == Chromium == WebKit (15/15 recipes), recorded in docs/EXPERIMENT-METHODS.md; not re-executed by this page."
+      },
+      "version": "1.4.0"
+    },
+    {
+      "archivedHashes": {
+        "recipeHash": "f16b4a9175ae91da094c447f6bd1e965229a0594c62ffad3e352692c063be564",
+        "resultHash": "13ae96237e645b9cf1b4cb20f707e29f7a310999538c2d6dbc9e60e3d4c248d5"
+      },
+      "artifactClass": "finding",
+      "assumptionIds": [
+        "ASM-13-001"
+      ],
+      "claim": "Across 36 superspecial genus-2 Richelot (2,2)-isogeny walk trials (9 stratified prime x walkSteps cells over p in {11, 19, 23}), exact F_p^2 arithmetic records 595 smooth genus-2 branch observations and 122 split (E x E) Humbert branch observations over the sampled walks (branch visits counted per walk step, not unique graph-wide counts) with 100% invariant pass (all 15 symplectic partitions, linear-dependence oracle, and dual round-trips verified; 0/36 f64 probability disagreements). Non-backtracking walks hit the Humbert split locus in 15/36 trials compared to 11/36 for uniform walks and 9/36 at step 1; this is an observation on these 36 sampled trials and does not establish a general advantage.",
+      "datasetId": "DATA-13-001",
+      "entryNumber": "13",
+      "evidenceTier": "bounded-regime",
+      "experimentId": "EXP-13-001",
+      "id": "FINDING-13-001",
+      "instrumentId": "INS-013",
+      "limitations": [
+        "Scoped to verified local Richelot (2,2)-isogeny neighborhoods over small primes (p in {11, 19, 23}); does not claim full superspecial graph enumeration at cryptographic prime sizes.",
+        "Split branches terminate smooth genus-2 Richelot formulas and are counted separately as naSplitBranchTotal."
+      ],
+      "outcome": "positive",
+      "title": "Non-backtracking Richelot (2,2)-isogeny walks hit the Humbert split locus in 15/36 trials vs 11/36 uniform",
+      "url": "/findings#FINDING-13-001",
+      "verificationClaims": {
+        "archivedEvidence": "Published fixture work/fixtures/exp13-reference-recipe.json + SHA-256 hashes in docs/EXPERIMENT-METHODS.md",
+        "leanScope": "No corresponding Lean theorem in lean/FractalsProofs.lean (independent Python and SageMath cross-checks only; verify-sagemath CI)",
+        "localReproduction": "Deterministic browser Worker + Node CLI from recipe (zero telemetry)",
+        "pythonReference": "Independent Python cross-check (work/test_exp13_cross_check.py) + SageMath verification",
+        "runtimeParity": "Historical archived statement: Node CLI == Chromium == WebKit (15/15 recipes), recorded in docs/EXPERIMENT-METHODS.md; not re-executed by this page."
+      },
+      "version": "1.4.0"
+    }
+  ],
+  "instruments": [
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "01",
+      "family": "Julia / procedural column",
+      "id": "INS-001",
+      "slug": "twin-spiral-kleinian-column",
+      "subtitle": "Stacked-disc column wrapped by twin Julia seahorse spirals",
+      "thumbnail": "/fractals/twin-spiral-kleinian-column/thumb.webp",
+      "title": "Twin-Spiral Kleinian Column",
+      "track": "geometry",
+      "url": "/twin-spiral-kleinian-column",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "02",
+      "family": "Henon / Atanh / Orbit trap",
+      "id": "INS-002",
+      "slug": "henon-atanh-bifolium-totem",
+      "subtitle": "Continuous full-plane complex atanh + z^2 iteration under a Henon domain warp, with bifolium trap, Lyapunov stretch, and atanh branch cuts",
+      "thumbnail": "/fractals/henon-atanh-bifolium-totem/thumb.webp",
+      "title": "Henon-Atanh Bifolium Totem",
+      "track": "geometry",
+      "url": "/henon-atanh-bifolium-totem",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "03",
+      "family": "3D Raymarching / Mandelbox",
+      "id": "INS-003",
+      "slug": "mandelbox-cathedral",
+      "subtitle": "Real-time raymarched 3D AmazingBox architecture with volumetric light shafts, soft shadows, live fold twisting, and a matte-obsidian material preset",
+      "thumbnail": "/fractals/mandelbox-cathedral/thumb.webp",
+      "title": "3D Mandelbox Cathedral",
+      "track": "geometry",
+      "url": "/mandelbox-cathedral",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "04",
+      "family": "4D Raymarching / Quaternion Julia",
+      "id": "INS-004",
+      "slug": "quaternion-julia-4d",
+      "subtitle": "Real-time 3D hyperplane slice of a 4D quaternion Julia set with XW/YW/ZW rotations, liquid chrome, and optional Beer-Lambert absorption",
+      "thumbnail": "/fractals/quaternion-julia-4d/thumb.webp",
+      "title": "4D Quaternion Julia Sculpture",
+      "track": "geometry",
+      "url": "/quaternion-julia-4d",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "05",
+      "family": "3D Raymarching / Apollonian / Optics",
+      "id": "INS-005",
+      "slug": "apollonian-crystal-tunnel",
+      "subtitle": "Inside-the-world infinite 3D sphere-inversion fly-through with chromatic RGB glass dispersion, AgX tone mapping, HDR bloom, and progressive DoF refinement",
+      "thumbnail": "/fractals/apollonian-crystal-tunnel/thumb.webp",
+      "title": "Apollonian Crystal Tunnel",
+      "track": "geometry",
+      "url": "/apollonian-crystal-tunnel",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "06",
+      "family": "Hyperbolic H3 / Modular Group",
+      "id": "INS-006",
+      "slug": "hyperbolic-modular-honeycomb",
+      "subtitle": "Raymarched labyrinth in upper half-space H^3, folded by Picard-style PSL(2, Z[i]) and PSL(2, Z) lattice inversions",
+      "thumbnail": "/fractals/hyperbolic-modular-honeycomb/thumb.webp",
+      "title": "Hyperbolic H3 Modular Honeycomb",
+      "track": "geometry",
+      "url": "/hyperbolic-modular-honeycomb",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "07",
+      "family": "3D Post-Quantum / LWE Lattice",
+      "id": "INS-007",
+      "slug": "lwe-lattice-horizon",
+      "subtitle": "3D lattice projection of y = B*z + e with a modulus-q fold, basis-coordinate rounding vs nearest-site overlay, and a Primal / Dual Fourier crossfade",
+      "thumbnail": "/fractals/lwe-lattice-horizon/thumb.webp",
+      "title": "LWE Lattice Horizon",
+      "track": "pqzk",
+      "url": "/lwe-lattice-horizon",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "08",
+      "family": "Chaotic Flow / Delay Embedding",
+      "id": "INS-008",
+      "slug": "delay-differential-silk-attractor",
+      "subtitle": "CPU-integrated Mackey-Glass and sine-delay delay-coordinate plots, Ikeda ribbons, and Chua filaments, GPU point-splatted with HDR log-density tone mapping",
+      "thumbnail": "/fractals/delay-differential-silk-attractor/thumb.webp",
+      "title": "Delay-Differential Silk Attractor",
+      "track": "geometry",
+      "url": "/delay-differential-silk-attractor",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "09",
+      "family": "Post-Quantum / Isogeny Expander",
+      "id": "INS-009",
+      "slug": "supersingular-isogeny-expander",
+      "subtitle": "Real supersingular 2-isogeny graph G_2(F_p^2) as a 3D Ramanujan constellation with Dirac random-walk diffusion",
+      "thumbnail": "/fractals/supersingular-isogeny-expander/thumb.webp",
+      "title": "Supersingular Isogeny Expander",
+      "track": "pqzk",
+      "url": "/supersingular-isogeny-expander",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "10",
+      "family": "Algebraic Surface / KKT Trace Map",
+      "id": "INS-010",
+      "slug": "fricke-vogt-quasicrystal-cavity",
+      "subtitle": "Raymarched Fricke-Vogt cubic I = C with Fibonacci trace-map escape bands, local Lyapunov stretch, and Cayley pinch topology",
+      "thumbnail": "/fractals/fricke-vogt-quasicrystal-cavity/thumb.webp",
+      "title": "Fricke-Vogt / KKT Quasicrystal Cavity",
+      "track": "geometry",
+      "url": "/fricke-vogt-quasicrystal-cavity",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "11",
+      "family": "Post-Quantum / QC Syndrome Decoding",
+      "id": "INS-011",
+      "slug": "hqc-syndrome-decoding",
+      "subtitle": "Real GF(2) quasi-cyclic Tanner ring with min-sum BP and bit-flip syndrome decoding",
+      "thumbnail": "/fractals/hqc-syndrome-decoding/thumb.webp",
+      "title": "HQC / Quasi-Cyclic Syndrome Decoding",
+      "track": "pqzk",
+      "url": "/hqc-syndrome-decoding",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "12",
+      "family": "ZK-STARK / FRI Folding",
+      "id": "INS-012",
+      "slug": "fri-polynomial-folding",
+      "subtitle": "Exact FRI folding of a roots-of-unity Reed-Solomon codeword through a 3D spectral cascade to a constant-check apex",
+      "thumbnail": "/fractals/fri-polynomial-folding/thumb.webp",
+      "title": "ZK-STARK / FRI Polynomial Folding",
+      "track": "pqzk",
+      "url": "/fri-polynomial-folding",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "13",
+      "family": "Post-Quantum / Genus-2 Richelot",
+      "id": "INS-013",
+      "slug": "genus2-richelot-humbert",
+      "subtitle": "Exact superspecial Richelot (2,2)-isogeny lattice piercing a translucent Humbert H_1 membrane, with gold splitting bridges onto elliptic products",
+      "thumbnail": "/fractals/genus2-richelot-humbert/thumb.webp",
+      "title": "Genus-2 / Superspecial Richelot Isogenies & Humbert Slice",
+      "track": "pqzk",
+      "url": "/genus2-richelot-humbert",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "14",
+      "family": "Post-Quantum / UOV MAYO Trapdoor",
+      "id": "INS-014",
+      "slug": "multivariate-quadric-trapdoor",
+      "subtitle": "3D affine slice of a UOV / MAYO quadric system with a hidden isotropic Oil subspace and a secret twist T",
+      "thumbnail": "/fractals/multivariate-quadric-trapdoor/thumb.webp",
+      "title": "Multivariate Quadratic Trapdoor (UOV / MAYO)",
+      "track": "pqzk",
+      "url": "/multivariate-quadric-trapdoor",
+      "version": "1.4.0"
+    }
+  ],
+  "platform": {
+    "author": {
+      "familyName": "Ball",
+      "givenName": "Joseph Daniel",
+      "name": "Joseph Daniel Ball",
+      "orcid": "0009-0007-3980-6895",
+      "orcidUrl": "https://orcid.org/0009-0007-3980-6895"
+    },
+    "baselineCommit": "03da0a9",
+    "baselineVersion": "1.4.0",
+    "baselineVersionDoi": "10.5281/zenodo.25588503",
+    "conceptDoi": "10.5281/zenodo.25496500",
+    "flagshipStudyId": "STUDY-001",
+    "flagshipStudyTitle": "Mathematical Failure Atlas",
+    "freezeCommit": "dcfdbeb",
+    "laboratoryName": "Interactive Computational Mathematics Laboratory",
+    "licenses": {
+      "code": "MIT",
+      "content": "CC-BY-4.0"
+    },
+    "publicationDate": "2026-12-23",
+    "repoUrl": "https://github.com/desynced/fractals-desync-us",
+    "siteUrl": "https://fractals.desync.us",
+    "title": "fractals.desync.us"
+  },
+  "projectionHash": "5ce8477f447d1da32efe8fed74522aa20bc3634be742e8e18a0997aae22628d4",
+  "scenes": [
+    {
+      "artifactClass": "scene",
+      "entryNumber": "01",
+      "id": "SCN-001-001",
+      "instrumentId": "INS-001",
+      "title": "Twin-Spiral Kleinian Column Canonical Default View",
+      "url": "/twin-spiral-kleinian-column",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "02",
+      "id": "SCN-002-001",
+      "instrumentId": "INS-002",
+      "title": "Henon-Atanh Bifolium Totem Canonical Default View",
+      "url": "/henon-atanh-bifolium-totem",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "03",
+      "id": "SCN-003-001",
+      "instrumentId": "INS-003",
+      "title": "3D Mandelbox Cathedral Canonical Default View",
+      "url": "/mandelbox-cathedral",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "04",
+      "id": "SCN-004-001",
+      "instrumentId": "INS-004",
+      "title": "4D Quaternion Julia Sculpture Canonical Default View",
+      "url": "/quaternion-julia-4d",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "05",
+      "id": "SCN-005-001",
+      "instrumentId": "INS-005",
+      "title": "Apollonian Crystal Tunnel Canonical Default View",
+      "url": "/apollonian-crystal-tunnel",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "06",
+      "id": "SCN-006-001",
+      "instrumentId": "INS-006",
+      "title": "Hyperbolic H3 Modular Honeycomb Canonical Default View",
+      "url": "/hyperbolic-modular-honeycomb",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "07",
+      "id": "SCN-007-001",
+      "instrumentId": "INS-007",
+      "title": "LWE Lattice Horizon Canonical Default View",
+      "url": "/lwe-lattice-horizon",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "08",
+      "id": "SCN-008-001",
+      "instrumentId": "INS-008",
+      "title": "Delay-Differential Silk Attractor Canonical Default View",
+      "url": "/delay-differential-silk-attractor",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "09",
+      "id": "SCN-009-001",
+      "instrumentId": "INS-009",
+      "title": "Supersingular Isogeny Expander Canonical Default View",
+      "url": "/supersingular-isogeny-expander",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "10",
+      "id": "SCN-010-001",
+      "instrumentId": "INS-010",
+      "title": "Fricke-Vogt / KKT Quasicrystal Cavity Canonical Default View",
+      "url": "/fricke-vogt-quasicrystal-cavity",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "11",
+      "id": "SCN-011-001",
+      "instrumentId": "INS-011",
+      "title": "HQC / Quasi-Cyclic Syndrome Decoding Canonical Default View",
+      "url": "/hqc-syndrome-decoding",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "12",
+      "id": "SCN-012-001",
+      "instrumentId": "INS-012",
+      "title": "ZK-STARK / FRI Polynomial Folding Canonical Default View",
+      "url": "/fri-polynomial-folding",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "13",
+      "id": "SCN-013-001",
+      "instrumentId": "INS-013",
+      "title": "Genus-2 / Superspecial Richelot Isogenies & Humbert Slice Canonical Default View",
+      "url": "/genus2-richelot-humbert",
+      "version": "1.4.0"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "14",
+      "id": "SCN-014-001",
+      "instrumentId": "INS-014",
+      "title": "Multivariate Quadratic Trapdoor (UOV / MAYO) Canonical Default View",
+      "url": "/multivariate-quadric-trapdoor",
+      "version": "1.4.0"
+    }
+  ],
+  "schemaVersion": "1.5.0",
+  "studies": [
+    {
+      "artifactClass": "study",
+      "collectionScope": "14 WebGL2 and exact-arithmetic instruments spanning geometry, dynamics, post-quantum lattices, coding, isogenies, and multivariate trapdoors.",
+      "description": "Flagship collection under the Interactive Computational Mathematics Laboratory cataloging reproducible boundary regimes, solver failure modes, precision disagreements, and unresolved denominators across the 14 instruments of fractals.desync.us.",
+      "id": "STUDY-001",
+      "memberExperimentIds": [
+        "EXP-01-001",
+        "EXP-02-001",
+        "EXP-03-001",
+        "EXP-04-001",
+        "EXP-05-001",
+        "EXP-06-001",
+        "EXP-07-001",
+        "EXP-08-001",
+        "EXP-09-001",
+        "EXP-10-001",
+        "EXP-11-001",
+        "EXP-12-001",
+        "EXP-13-001",
+        "EXP-14-001"
+      ],
+      "title": "Mathematical Failure Atlas",
+      "url": "/findings",
+      "version": "1.5.0"
+    }
+  ]
+}

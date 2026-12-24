@@ -1,0 +1,42 @@
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "LearningResource",
+      "name": "Entry 04 Guided Discovery (INV-04-002)",
+      "description": "Six-stage guided discovery investigation of the 4D quaternion Julia scalar stretch ratio: PROBE, EXPLAIN, ORBIT, INSPECT, BAILOUT & DRIFT, and EXPLORE, with local in-browser computation.",
+      "url": "https://fractals.desync.us/learn/investigate/entry-04",
+      "learningResourceType": "Interactive guided investigation",
+      "educationalUse": "Self-directed inquiry",
+      "interactivityType": "active",
+      "isAccessibleForFree": true,
+      "inLanguage": "en",
+      "author": { "@type": "Person", "name": "Joseph Daniel Ball" },
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "identifier": "INV-04-002",
+      "version": "1.0.0",
+      "teaches": [
+        "Scalar stretch overestimation in quaternion quadratic iteration",
+        "Exact exception cases: commuting inputs and purely imaginary starts",
+        "A saturating two-cycle with ratio 17 + 12 sqrt(2)",
+        "Separating free-running Float64 orbits from constrained, high-precision, and exact paths"
+      ],
+      "hasPart": [
+        { "@type": "LearningResource", "name": "01 PROBE", "url": "https://fractals.desync.us/learn/investigate/entry-04#stage-01" },
+        { "@type": "LearningResource", "name": "02 EXPLAIN", "url": "https://fractals.desync.us/learn/investigate/entry-04#stage-02" },
+        { "@type": "LearningResource", "name": "03 ORBIT", "url": "https://fractals.desync.us/learn/investigate/entry-04#stage-03" },
+        { "@type": "LearningResource", "name": "04 INSPECT", "url": "https://fractals.desync.us/learn/investigate/entry-04#stage-04" },
+        { "@type": "LearningResource", "name": "05 BAILOUT & DRIFT", "url": "https://fractals.desync.us/learn/investigate/entry-04#stage-05" },
+        { "@type": "LearningResource", "name": "06 EXPLORE", "url": "https://fractals.desync.us/learn/investigate/entry-04#stage-06" }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "fractals.desync.us", "item": "https://fractals.desync.us/" },
+        { "@type": "ListItem", "position": 2, "name": "Research", "item": "https://fractals.desync.us/research" },
+        { "@type": "ListItem", "position": 3, "name": "Entry 04 Guided Discovery", "item": "https://fractals.desync.us/learn/investigate/entry-04" }
+      ]
+    }
+  ]
+}

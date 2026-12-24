@@ -1,8 +1,10 @@
 /* EXP-04-001: Quaternion Julia -- Noncommutative Jacobian comparison.
  * Propagates the exact 4x4 real Jacobian J_{n+1} = (L(q_n) + R(q_n)) J_n versus the
  * scalar derivative bound d_{n+1} = 2 |q_n| d_n for q_{n+1} = q_n^2 + c over H = R^4,
- * verified against an algorithmically independent central finite-difference 4x4 Jacobian
- * and a dense-ray + bisection reference surface distance.
+ * verified against an algorithmically independent central finite-difference 4x4 Jacobian,
+ * true 4x4 singular values via symmetric J^T J cyclic Jacobi eigenvalues, and a decoupled
+ * refined Float64 finite-iteration ray comparison at two resolutions (h and h/2).
+ * Note: directional Jacobian DE is labeled as a heuristic (not guaranteed conservative).
  * Zero transcendental Math.* calls (+, -, *, /, Math.sqrt, Math.abs, Math.fround only).
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
@@ -28,7 +30,24 @@ export const EXP04_DEFAULT_MAX_ITER = 14;
 export const EXP04_DEFAULT_HIT_TOL = 0.02;
 export const EXP04_MIN_HIT_TOL = 0.0001;
 export const EXP04_MAX_HIT_TOL = 0.1;
-export const EXP04_EXEC_STATUS_CODES = Object.freeze(["OK", "NONFINITE_VALUE"]);
+export const EXP04_RAY_STATUS_CODES = Object.freeze([
+  "HIT",
+  "NO_HIT_DETECTED",
+  "UNRESOLVED",
+  "STEP_BUDGET_EXHAUSTED",
+  "NONFINITE",
+]);
+export const EXP04_EXEC_STATUS_CODES = Object.freeze([
+  "OK",
+  "STEP_BUDGET_EXHAUSTED",
+  "SCALAR_FALLBACK_SINGULAR_JV",
+  "NONFINITE_VALUE",
+]);
+export const EXP04_DE_JAC_STATUS_CODES = Object.freeze([
+  "OK",
+  "SCALAR_FALLBACK_SINGULAR_JV",
+  "NONFINITE_VALUE",
+]);
 
 export const EXP04_DEFAULT_BUDGET = Object.freeze({
   maxSweepPoints: 10000,
@@ -50,9 +69,19 @@ export const EXP04_SWEEP_SCHEMA = Object.freeze({
 export const EXP04_METRIC_SCHEMA = Object.freeze({
   fdJacobianVerified: Object.freeze({ type: "boolean" }),
   scalarBoundHolds: Object.freeze({ type: "boolean" }),
-  anisotropyRatio: Object.freeze({ type: "number", nullable: true }),
+  columnStretchRatio: Object.freeze({ type: "number", nullable: true }),
+  sigmaMax: Object.freeze({ type: "number", nullable: true }),
+  sigmaMin: Object.freeze({ type: "number", nullable: true }),
+  singularConditionNumber: Object.freeze({ type: "number", nullable: true }),
   scalarOverestRatio: Object.freeze({ type: "number", nullable: true }),
+  refRayStatus: Object.freeze({ type: "string" }),
+  refResolutionDisagrees: Object.freeze({ type: "boolean" }),
   refHit: Object.freeze({ type: "boolean" }),
+  jacMarchRayStatus: Object.freeze({ type: "string" }),
+  scalarMarchRayStatus: Object.freeze({ type: "string" }),
+  f32MarchRayStatus: Object.freeze({ type: "string" }),
+  jacDeStatus: Object.freeze({ type: "string" }),
+  jacScalarFallbackCount: Object.freeze({ type: "integer" }),
   jacMarchDisagrees: Object.freeze({ type: "boolean" }),
   scalarMarchDisagrees: Object.freeze({ type: "boolean" }),
   f32MarchDisagrees: Object.freeze({ type: "boolean" }),
@@ -74,10 +103,20 @@ const SAMPLE_KEYS = Object.freeze([
   "fdJacobianMaxErr",
   "fdJacobianVerified",
   "scalarBoundHolds",
-  "anisotropyRatio",
+  "columnStretchRatio",
+  "sigmaMax",
+  "sigmaMin",
+  "singularConditionNumber",
   "scalarOverestRatio",
+  "refRayStatus",
+  "refResolutionDisagrees",
   "refHit",
   "refDist",
+  "jacMarchRayStatus",
+  "scalarMarchRayStatus",
+  "f32MarchRayStatus",
+  "jacDeStatus",
+  "jacScalarFallbackCount",
   "jacMarchDist",
   "scalarMarchDist",
   "f32MarchDist",
@@ -96,6 +135,8 @@ const SUMMARY_KEYS = Object.freeze([
   "cPresets",
   "sliceZs",
   "cellCount",
+  "referenceMethod",
+  "directionalDeNote",
   "stratified",
   "pooledDescriptive",
   "invariants",
@@ -111,7 +152,7 @@ export function buildDefaultExp04Recipe() {
     replicates: 4,
     sweep: [
       { name: "cPreset", values: ["classic", "spiral", "dust"] },
-      { name: "sliceZ", values: [0.0, 0.25] },
+      { name: "sliceZ", values: [-0.25, 0.25] },
     ],
     parameters: {
       maxIter: EXP04_DEFAULT_MAX_ITER,
@@ -220,11 +261,213 @@ function mat4VecF64(M, v) {
   ];
 }
 
-export function evalQuatJuliaFullF64(q0, c, maxIter, dir4) {
+/* ---------- True 4x4 Singular Values via Symmetric J^T J Cyclic Jacobi (ZERO Math.sin/cos/atan) ---------- */
+
+const JACOBI_PAIRS = Object.freeze([
+  Object.freeze([0, 1]),
+  Object.freeze([0, 2]),
+  Object.freeze([0, 3]),
+  Object.freeze([1, 2]),
+  Object.freeze([1, 3]),
+  Object.freeze([2, 3]),
+]);
+
+export function singularValues4x4(J) {
+  checkMat4Dim(J, "J");
+  for (let i = 0; i < 4; i++) {
+    for (let j = 0; j < 4; j++) {
+      if (typeof J[i][j] !== "number" || !Number.isFinite(J[i][j])) {
+        return {
+          status: "NONFINITE_VALUE",
+          singularValues: null,
+          sigmaMax: null,
+          sigmaMin: null,
+          conditionNumber: null,
+        };
+      }
+    }
+  }
+  // Form symmetric Gram matrix G = J^T J
+  const G = [
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+  ];
+  for (let i = 0; i < 4; i++) {
+    for (let j = i; j < 4; j++) {
+      const s = J[0][i] * J[0][j] + J[1][i] * J[1][j] + J[2][i] * J[2][j] + J[3][i] * J[3][j];
+      if (!Number.isFinite(s)) {
+        return {
+          status: "NONFINITE_VALUE",
+          singularValues: null,
+          sigmaMax: null,
+          sigmaMin: null,
+          conditionNumber: null,
+        };
+      }
+      G[i][j] = s;
+      G[j][i] = s;
+    }
+  }
+
+  // Fixed-order cyclic Jacobi sweeps using ONLY +, -, *, /, Math.sqrt
+  for (let sweep = 0; sweep < 16; sweep++) {
+    for (let idx = 0; idx < JACOBI_PAIRS.length; idx++) {
+      const p = JACOBI_PAIRS[idx][0];
+      const q = JACOBI_PAIRS[idx][1];
+      const gpq = G[p][q];
+      if (gpq === 0) continue;
+      const gpp = G[p][p];
+      const gqq = G[q][q];
+      const tau = (gqq - gpp) / (2.0 * gpq);
+      if (!Number.isFinite(tau)) continue;
+      const root = Math.sqrt(1.0 + tau * tau);
+      const t = tau >= 0 ? (1.0 / (tau + root)) : (-1.0 / (-tau + root));
+      const c = 1.0 / Math.sqrt(1.0 + t * t);
+      const s = t * c;
+      if (!Number.isFinite(c) || !Number.isFinite(s)) {
+        return {
+          status: "NONFINITE_VALUE",
+          singularValues: null,
+          sigmaMax: null,
+          sigmaMin: null,
+          conditionNumber: null,
+        };
+      }
+
+      // Similarity update G <- R^T G R
+      const newGpp = gpp - t * gpq;
+      const newGqq = gqq + t * gpq;
+      G[p][p] = newGpp;
+      G[q][q] = newGqq;
+      G[p][q] = 0.0;
+      G[q][p] = 0.0;
+      for (let r = 0; r < 4; r++) {
+        if (r === p || r === q) continue;
+        const grp = G[r][p];
+        const grq = G[r][q];
+        const nrp = c * grp - s * grq;
+        const nrq = s * grp + c * grq;
+        if (!Number.isFinite(nrp) || !Number.isFinite(nrq)) {
+          return {
+            status: "NONFINITE_VALUE",
+            singularValues: null,
+            sigmaMax: null,
+            sigmaMin: null,
+            conditionNumber: null,
+          };
+        }
+        G[r][p] = nrp;
+        G[p][r] = nrp;
+        G[r][q] = nrq;
+        G[q][r] = nrq;
+      }
+    }
+  }
+
+  const sv = [0, 0, 0, 0];
+  for (let i = 0; i < 4; i++) {
+    const lam = G[i][i];
+    if (!Number.isFinite(lam)) {
+      return {
+        status: "NONFINITE_VALUE",
+        singularValues: null,
+        sigmaMax: null,
+        sigmaMin: null,
+        conditionNumber: null,
+      };
+    }
+    sv[i] = lam > 0 ? Math.sqrt(lam) : 0.0;
+  }
+  sv.sort((a, b) => b - a);
+  const sigmaMax = sv[0];
+  const sigmaMin = sv[3];
+  const conditionNumber = sigmaMin > 0 ? sigmaMax / sigmaMin : null;
+  if (conditionNumber !== null && !Number.isFinite(conditionNumber)) {
+    return {
+      status: "NONFINITE_VALUE",
+      singularValues: null,
+      sigmaMax: null,
+      sigmaMin: null,
+      conditionNumber: null,
+    };
+  }
+  return {
+    status: "OK",
+    singularValues: sv,
+    sigmaMax,
+    sigmaMin,
+    conditionNumber,
+  };
+}
+
+/* ---------- Pure Decoupled Quaternion Membership Evaluator (B37) ---------- */
+
+export function evalQuatJuliaMembershipF64(q0, c, maxIter) {
   checkVec4Dim(q0, "q0");
   checkVec4Dim(c, "c");
   if (!q0.every(Number.isFinite) || !c.every(Number.isFinite)) {
-    return { status: "NONFINITE_VALUE", escaped: false, steps: 0, deJac: Number.NaN, deScalar: Number.NaN, J: null, dScalar: Number.NaN };
+    return { status: "NONFINITE_VALUE", escaped: false, steps: 0 };
+  }
+  let q = q0.slice();
+  let escaped = false;
+  let steps = 0;
+  for (let k = 0; k < maxIter; k++) {
+    const r2 = q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3];
+    if (!Number.isFinite(r2)) {
+      return { status: "NONFINITE_VALUE", escaped: false, steps: k };
+    }
+    if (r2 > BAIL_R2) {
+      escaped = true;
+      break;
+    }
+    q = quatStepF64(q, c);
+    steps = k + 1;
+    if (!q.every(Number.isFinite)) {
+      return { status: "NONFINITE_VALUE", escaped: false, steps };
+    }
+  }
+  const r2Final = q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3];
+  if (!Number.isFinite(r2Final)) {
+    return { status: "NONFINITE_VALUE", escaped: false, steps };
+  }
+  if (r2Final > BAIL_R2) escaped = true;
+  return { status: "OK", escaped, steps };
+}
+
+/* ---------- Full 4x4 Jacobian + Directional DE Heuristic Evaluator (B39) ---------- */
+
+export function evalQuatJuliaFullF64(q0, c, maxIter, dir4) {
+  checkVec4Dim(q0, "q0");
+  checkVec4Dim(c, "c");
+  checkVec4Dim(dir4, "dir4");
+  if (!q0.every(Number.isFinite) || !c.every(Number.isFinite) || !dir4.every(Number.isFinite)) {
+    return {
+      status: "NONFINITE_VALUE",
+      deJacStatus: "NONFINITE_VALUE",
+      escaped: false,
+      steps: 0,
+      deJac: Number.NaN,
+      deScalar: Number.NaN,
+      J: null,
+      dScalar: Number.NaN,
+      jvNorm: Number.NaN,
+    };
+  }
+  const dirNorm2 = dir4[0] * dir4[0] + dir4[1] * dir4[1] + dir4[2] * dir4[2] + dir4[3] * dir4[3];
+  if (!Number.isFinite(dirNorm2) || dirNorm2 <= 0) {
+    return {
+      status: "NONFINITE_VALUE",
+      deJacStatus: "NONFINITE_VALUE",
+      escaped: false,
+      steps: 0,
+      deJac: Number.NaN,
+      deScalar: Number.NaN,
+      J: null,
+      dScalar: Number.NaN,
+      jvNorm: Number.NaN,
+    };
   }
   let q = q0.slice();
   let J = [
@@ -238,7 +481,9 @@ export function evalQuatJuliaFullF64(q0, c, maxIter, dir4) {
   let steps = 0;
   for (let k = 0; k < maxIter; k++) {
     const r2 = q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3];
-    if (!Number.isFinite(r2)) return { status: "NONFINITE_VALUE", escaped: false, steps: k, deJac: Number.NaN, deScalar: Number.NaN, J: null, dScalar: Number.NaN };
+    if (!Number.isFinite(r2)) {
+      return { status: "NONFINITE_VALUE", deJacStatus: "NONFINITE_VALUE", escaped: false, steps: k, deJac: Number.NaN, deScalar: Number.NaN, J: null, dScalar: Number.NaN, jvNorm: Number.NaN };
+    }
     if (r2 > BAIL_R2) { escaped = true; break; }
     const D = quatDiffMatrix(q);
     J = mat4MulF64(D, J);
@@ -246,25 +491,52 @@ export function evalQuatJuliaFullF64(q0, c, maxIter, dir4) {
     q = quatStepF64(q, c);
     steps = k + 1;
     if (!q.every(Number.isFinite) || !Number.isFinite(dScalar) || !J.every((row) => row.every(Number.isFinite))) {
-      return { status: "NONFINITE_VALUE", escaped: false, steps, deJac: Number.NaN, deScalar: Number.NaN, J: null, dScalar: Number.NaN };
+      return { status: "NONFINITE_VALUE", deJacStatus: "NONFINITE_VALUE", escaped: false, steps, deJac: Number.NaN, deScalar: Number.NaN, J: null, dScalar: Number.NaN, jvNorm: Number.NaN };
     }
   }
   const r2Final = q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3];
-  if (!Number.isFinite(r2Final)) return { status: "NONFINITE_VALUE", escaped, steps, deJac: Number.NaN, deScalar: Number.NaN, J, dScalar };
+  if (!Number.isFinite(r2Final)) {
+    return { status: "NONFINITE_VALUE", deJacStatus: "NONFINITE_VALUE", escaped, steps, deJac: Number.NaN, deScalar: Number.NaN, J, dScalar, jvNorm: Number.NaN };
+  }
   if (r2Final > BAIL_R2) escaped = true;
   const r = Math.sqrt(r2Final);
   if (!escaped) {
-    return { status: "OK", escaped: false, steps, deJac: 0.0, deScalar: 0.0, J, dScalar, qFinal: q };
+    return { status: "OK", deJacStatus: "OK", escaped: false, steps, deJac: 0.0, deScalar: 0.0, J, dScalar, jvNorm: 0.0, qFinal: q };
   }
   const lnr = algLnF64(r);
   const deScalar = dScalar > 0 ? (0.5 * r * lnr) / dScalar : Number.NaN;
   const jv = mat4VecF64(J, dir4);
-  const jvNorm = Math.sqrt(jv[0] * jv[0] + jv[1] * jv[1] + jv[2] * jv[2] + jv[3] * jv[3]);
-  const deJac = jvNorm > 0 ? (0.5 * r * lnr) / jvNorm : deScalar;
-  if (!Number.isFinite(deScalar) || !Number.isFinite(deJac)) {
-    return { status: "NONFINITE_VALUE", escaped, steps, deJac: Number.NaN, deScalar: Number.NaN, J, dScalar, qFinal: q };
+  if (!jv.every(Number.isFinite)) {
+    return { status: "NONFINITE_VALUE", deJacStatus: "NONFINITE_VALUE", escaped, steps, deJac: Number.NaN, deScalar: Number.NaN, J, dScalar, jvNorm: Number.NaN, qFinal: q };
   }
-  return { status: "OK", escaped: true, steps, deJac, deScalar, J, dScalar, qFinal: q };
+  const jvNorm2 = jv[0] * jv[0] + jv[1] * jv[1] + jv[2] * jv[2] + jv[3] * jv[3];
+  if (!Number.isFinite(jvNorm2)) {
+    return { status: "NONFINITE_VALUE", deJacStatus: "NONFINITE_VALUE", escaped, steps, deJac: Number.NaN, deScalar: Number.NaN, J, dScalar, jvNorm: Number.NaN, qFinal: q };
+  }
+  const jvNorm = Math.sqrt(jvNorm2);
+  if (!Number.isFinite(jvNorm) || !Number.isFinite(deScalar)) {
+    return { status: "NONFINITE_VALUE", deJacStatus: "NONFINITE_VALUE", escaped, steps, deJac: Number.NaN, deScalar: Number.NaN, J, dScalar, jvNorm, qFinal: q };
+  }
+  // Directional Jacobian DE is a heuristic (not guaranteed conservative); expose scalar fallback explicitly
+  if (jvNorm <= 0) {
+    return {
+      status: "OK",
+      deJacStatus: "SCALAR_FALLBACK_SINGULAR_JV",
+      escaped: true,
+      steps,
+      deJac: deScalar,
+      deScalar,
+      J,
+      dScalar,
+      jvNorm: 0.0,
+      qFinal: q,
+    };
+  }
+  const deJac = (0.5 * r * lnr) / jvNorm;
+  if (!Number.isFinite(deJac)) {
+    return { status: "NONFINITE_VALUE", deJacStatus: "NONFINITE_VALUE", escaped, steps, deJac: Number.NaN, deScalar: Number.NaN, J, dScalar, jvNorm, qFinal: q };
+  }
+  return { status: "OK", deJacStatus: "OK", escaped: true, steps, deJac, deScalar, J, dScalar, jvNorm, qFinal: q };
 }
 
 export function evalQuatJuliaScalarF32(q0, c, maxIter) {
@@ -286,24 +558,39 @@ export function evalQuatJuliaScalarF32(q0, c, maxIter) {
     const nx = Math.fround(Math.fround(2.0 * Math.fround(w * x)) + cx);
     const ny = Math.fround(Math.fround(2.0 * Math.fround(w * y)) + cy);
     const nz = Math.fround(Math.fround(2.0 * Math.fround(w * z)) + cz);
-    w = nw; x = nx; y = ny; z = nz;
-    if (!Number.isFinite(w) || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z) || !Number.isFinite(d)) {
+    if (!Number.isFinite(nw) || !Number.isFinite(nx) || !Number.isFinite(ny) || !Number.isFinite(nz) || !Number.isFinite(d)) {
       return { status: "NONFINITE_VALUE", escaped: false, de: Number.NaN };
     }
+    w = nw; x = nx; y = ny; z = nz;
   }
   const r2 = Math.fround(Math.fround(Math.fround(w * w) + Math.fround(x * x)) + Math.fround(Math.fround(y * y) + Math.fround(z * z)));
+  if (!Number.isFinite(r2)) return { status: "NONFINITE_VALUE", escaped, de: Number.NaN };
   if (r2 > BAIL_R2) escaped = true;
   if (!escaped) return { status: "OK", escaped: false, de: 0.0 };
   const r = Math.fround(Math.sqrt(r2));
-  const de = Math.fround(Math.fround(0.5 * Math.fround(r * Math.fround(algLnF64(r)))) / d);
+  const de = d > 0 ? Math.fround(Math.fround(0.5 * Math.fround(r * Math.fround(algLnF64(r)))) / d) : Number.NaN;
   if (!Number.isFinite(de)) return { status: "NONFINITE_VALUE", escaped, de: Number.NaN };
   return { status: "OK", escaped: true, de };
 }
 
-/* Independent central finite-difference 4x4 Jacobian check at fixed iteration depth */
+/* ---------- Independent Finite-Difference 4x4 Jacobian Verification + SVD (B39) ---------- */
+
 export function finiteDiffJacobianCheck(q0, c, steps) {
   checkVec4Dim(q0, "q0");
   checkVec4Dim(c, "c");
+  const failResult = {
+    status: "NONFINITE_VALUE",
+    maxErr: Number.NaN,
+    verified: false,
+    columnStretchRatio: null,
+    singularValues: null,
+    sigmaMax: null,
+    sigmaMin: null,
+    singularConditionNumber: null,
+    scalarOverestRatio: null,
+    scalarBoundHolds: false,
+  };
+  if (!q0.every(Number.isFinite) || !c.every(Number.isFinite)) return failResult;
   const h = 1e-6;
   function iterN(p) {
     let cur = p.slice();
@@ -312,13 +599,17 @@ export function finiteDiffJacobianCheck(q0, c, steps) {
   }
   // Analytic J at exact depth steps
   let q = q0.slice();
-  let J = [[1,0,0,0],[0,1,0,0],[0,0,1,0],[0,0,0,1]];
+  let J = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]];
   let dScalar = 1.0;
   for (let k = 0; k < steps; k++) {
-    const r2 = q[0]*q[0] + q[1]*q[1] + q[2]*q[2] + q[3]*q[3];
+    const r2 = q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3];
+    if (!Number.isFinite(r2)) return failResult;
     J = mat4MulF64(quatDiffMatrix(q), J);
     dScalar = 2.0 * Math.sqrt(r2) * dScalar;
     q = quatStepF64(q, c);
+    if (!q.every(Number.isFinite) || !Number.isFinite(dScalar) || !J.every((row) => row.every(Number.isFinite))) {
+      return failResult;
+    }
   }
   let maxErr = 0;
   for (let col = 0; col < 4; col++) {
@@ -329,31 +620,46 @@ export function finiteDiffJacobianCheck(q0, c, steps) {
     for (let row = 0; row < 4; row++) {
       const fd = (fp[row] - fm[row]) / (2 * h);
       const err = Math.abs(fd - J[row][col]);
-      if (!Number.isFinite(err)) return { maxErr: Number.NaN, verified: false, anisotropyRatio: null, scalarOverestRatio: null, scalarBoundHolds: false };
+      if (!Number.isFinite(err)) return failResult;
       if (err > maxErr) maxErr = err;
     }
   }
-  // Compute directional stretches along the 4 canonical unit basis vectors
-  let minStretch = Number.POSITIVE_INFINITY;
-  let maxStretch = 0;
+  // Compute column stretch ratio (renamed from anisotropyRatio)
+  let minColNorm = Number.POSITIVE_INFINITY;
+  let maxColNorm = 0;
   for (let col = 0; col < 4; col++) {
-    const norm = Math.sqrt(J[0][col]*J[0][col] + J[1][col]*J[1][col] + J[2][col]*J[2][col] + J[3][col]*J[3][col]);
-    if (norm < minStretch) minStretch = norm;
-    if (norm > maxStretch) maxStretch = norm;
+    const norm2 = J[0][col] * J[0][col] + J[1][col] * J[1][col] + J[2][col] * J[2][col] + J[3][col] * J[3][col];
+    if (!Number.isFinite(norm2)) return failResult;
+    const norm = Math.sqrt(norm2);
+    if (!Number.isFinite(norm)) return failResult;
+    if (norm < minColNorm) minColNorm = norm;
+    if (norm > maxColNorm) maxColNorm = norm;
   }
-  const anisotropyRatio = minStretch > 0 ? maxStretch / minStretch : null;
-  const scalarOverestRatio = maxStretch > 0 ? dScalar / maxStretch : null;
-  const scalarBoundHolds = maxStretch <= dScalar * (1.0 + 1e-11);
+  const columnStretchRatio = minColNorm > 0 ? maxColNorm / minColNorm : null;
+
+  // Compute true 4x4 singular values via symmetric J^T J cyclic Jacobi
+  const svd = singularValues4x4(J);
+  if (svd.status !== "OK") return failResult;
+  const sigmaMax = svd.sigmaMax;
+  const sigmaMin = svd.sigmaMin;
+  const singularConditionNumber = svd.conditionNumber;
+  const scalarOverestRatio = sigmaMax > 0 ? dScalar / sigmaMax : null;
+  const scalarBoundHolds = sigmaMax <= dScalar * (1.0 + 1e-11);
   return {
+    status: "OK",
     maxErr,
-    verified: maxErr <= 1e-4 * (1.0 + maxStretch),
-    anisotropyRatio,
+    verified: maxErr <= 1e-4 * (1.0 + sigmaMax),
+    columnStretchRatio,
+    singularValues: svd.singularValues,
+    sigmaMax,
+    sigmaMin,
+    singularConditionNumber,
     scalarOverestRatio,
     scalarBoundHolds,
   };
 }
 
-/* ---------- Independent Ray-Subdivision Reference & Marches ---------- */
+/* ---------- Refined Float64 Finite-Iteration Ray Comparison (Decoupled, h and h/2) ---------- */
 
 const RAY_MAX_T = 6.0;
 const RAY_SCAN_STEPS = 400;
@@ -361,34 +667,98 @@ const RAY_BISECT_STEPS = 24;
 const MARCH_MAX_STEPS = 80;
 const MARCH_HIT_EPS = 0.001;
 
-function raySubdivisionRef4D(orig, dir, c, refMaxIter) {
-  const dt = RAY_MAX_T / RAY_SCAN_STEPS;
+function raySubdivisionSinglePass4D(orig, dir, c, refMaxIter, scanSteps) {
+  if (!orig.every(Number.isFinite) || !dir.every(Number.isFinite) || !c.every(Number.isFinite)) {
+    return { rayStatus: "NONFINITE", hit: false, dist: null, status: "NONFINITE_VALUE" };
+  }
+  // Explicitly classify ray origin t = 0 using decoupled pure quaternion membership
+  const ev0 = evalQuatJuliaMembershipF64(orig, c, refMaxIter);
+  if (ev0.status !== "OK") {
+    return { rayStatus: "NONFINITE", hit: false, dist: null, status: "NONFINITE_VALUE" };
+  }
+  if (!ev0.escaped) {
+    return { rayStatus: "HIT", hit: true, dist: 0.0, status: "OK" };
+  }
+  const dt = RAY_MAX_T / scanSteps;
   let prevT = 0.0;
-  for (let i = 1; i <= RAY_SCAN_STEPS; i++) {
+  for (let i = 1; i <= scanSteps; i++) {
     const t = i * dt;
-    const pt = [orig[0]+t*dir[0], orig[1]+t*dir[1], orig[2]+t*dir[2], orig[3]+t*dir[3]];
-    const ev = evalQuatJuliaFullF64(pt, c, refMaxIter, dir);
-    if (ev.status !== "OK") return { hit: false, dist: null, status: "NONFINITE_VALUE" };
+    const pt = [orig[0] + t * dir[0], orig[1] + t * dir[1], orig[2] + t * dir[2], orig[3] + t * dir[3]];
+    const ev = evalQuatJuliaMembershipF64(pt, c, refMaxIter);
+    if (ev.status !== "OK") {
+      return { rayStatus: "NONFINITE", hit: false, dist: null, status: "NONFINITE_VALUE" };
+    }
     if (!ev.escaped) {
       let lo = prevT, hi = t;
       for (let b = 0; b < RAY_BISECT_STEPS; b++) {
         const mid = 0.5 * (lo + hi);
-        const mp = [orig[0]+mid*dir[0], orig[1]+mid*dir[1], orig[2]+mid*dir[2], orig[3]+mid*dir[3]];
-        const mev = evalQuatJuliaFullF64(mp, c, refMaxIter, dir);
-        if (mev.status !== "OK") return { hit: false, dist: null, status: "NONFINITE_VALUE" };
+        const mp = [orig[0] + mid * dir[0], orig[1] + mid * dir[1], orig[2] + mid * dir[2], orig[3] + mid * dir[3]];
+        const mev = evalQuatJuliaMembershipF64(mp, c, refMaxIter);
+        if (mev.status !== "OK") {
+          return { rayStatus: "NONFINITE", hit: false, dist: null, status: "NONFINITE_VALUE" };
+        }
         if (mev.escaped) lo = mid; else hi = mid;
       }
-      return { hit: true, dist: 0.5 * (lo + hi), status: "OK" };
+      return { rayStatus: "HIT", hit: true, dist: 0.5 * (lo + hi), status: "OK" };
     }
     prevT = t;
   }
-  return { hit: false, dist: null, status: "OK" };
+  return { rayStatus: "NO_HIT_DETECTED", hit: false, dist: null, status: "OK" };
 }
 
-function marchQuatRay(orig, dir, c, maxIter, mode) {
+export function raySubdivisionRef4D(orig, dir, c, refMaxIter, scanSteps = RAY_SCAN_STEPS) {
+  checkVec4Dim(orig, "orig");
+  checkVec4Dim(dir, "dir");
+  checkVec4Dim(c, "c");
+  const coarse = raySubdivisionSinglePass4D(orig, dir, c, refMaxIter, scanSteps);
+  const fine = raySubdivisionSinglePass4D(orig, dir, c, refMaxIter, scanSteps * 2);
+  if (coarse.rayStatus === "NONFINITE" || fine.rayStatus === "NONFINITE") {
+    return {
+      rayStatus: "NONFINITE",
+      hit: false,
+      dist: null,
+      status: "NONFINITE_VALUE",
+      coarseRayStatus: coarse.rayStatus,
+      fineRayStatus: fine.rayStatus,
+      resolutionDisagrees: false,
+    };
+  }
+  const dtCoarse = RAY_MAX_T / scanSteps;
+  const distDisagrees = coarse.rayStatus === "HIT" && fine.rayStatus === "HIT" && Math.abs(coarse.dist - fine.dist) > dtCoarse;
+  if (coarse.rayStatus !== fine.rayStatus || distDisagrees) {
+    return {
+      rayStatus: "UNRESOLVED",
+      hit: false,
+      dist: null,
+      status: "OK",
+      coarseRayStatus: coarse.rayStatus,
+      fineRayStatus: fine.rayStatus,
+      resolutionDisagrees: true,
+    };
+  }
+  return {
+    rayStatus: fine.rayStatus,
+    hit: fine.hit,
+    dist: fine.dist,
+    status: "OK",
+    coarseRayStatus: coarse.rayStatus,
+    fineRayStatus: fine.rayStatus,
+    resolutionDisagrees: false,
+  };
+}
+
+export function marchQuatRay(orig, dir, c, maxIter, mode, maxSteps = MARCH_MAX_STEPS) {
+  checkVec4Dim(orig, "orig");
+  checkVec4Dim(dir, "dir");
+  checkVec4Dim(c, "c");
+  if (!orig.every(Number.isFinite) || !dir.every(Number.isFinite) || !c.every(Number.isFinite)) {
+    return { rayStatus: "NONFINITE", status: "NONFINITE_VALUE", deJacStatus: "NONFINITE_VALUE", scalarFallbackCount: 0, hit: false, dist: null, steps: 0 };
+  }
   let t = 0.0;
-  for (let step = 0; step < MARCH_MAX_STEPS; step++) {
-    const pt = [orig[0]+t*dir[0], orig[1]+t*dir[1], orig[2]+t*dir[2], orig[3]+t*dir[3]];
+  let scalarFallbackCount = 0;
+  let deJacStatus = "OK";
+  for (let step = 0; step < maxSteps; step++) {
+    const pt = [orig[0] + t * dir[0], orig[1] + t * dir[1], orig[2] + t * dir[2], orig[3] + t * dir[3]];
     let de, escaped, status;
     if (mode === "f32") {
       const ev = evalQuatJuliaScalarF32(pt, c, maxIter);
@@ -396,15 +766,27 @@ function marchQuatRay(orig, dir, c, maxIter, mode) {
     } else {
       const ev = evalQuatJuliaFullF64(pt, c, maxIter, dir);
       status = ev.status; escaped = ev.escaped;
+      if (mode === "jac" && ev.deJacStatus === "SCALAR_FALLBACK_SINGULAR_JV") {
+        scalarFallbackCount++;
+        deJacStatus = "SCALAR_FALLBACK_SINGULAR_JV";
+      }
       de = mode === "jac" ? ev.deJac : ev.deScalar;
     }
-    if (status !== "OK") return { status: "NONFINITE_VALUE", hit: false, dist: null };
-    if (!escaped || de <= MARCH_HIT_EPS) return { status: "OK", hit: true, dist: t };
+    if (status !== "OK") {
+      return { rayStatus: "NONFINITE", status: "NONFINITE_VALUE", deJacStatus: "NONFINITE_VALUE", scalarFallbackCount, hit: false, dist: null, steps: step };
+    }
+    if (!escaped || de <= MARCH_HIT_EPS) {
+      return { rayStatus: "HIT", status: "OK", deJacStatus, scalarFallbackCount, hit: true, dist: t, steps: step + 1 };
+    }
     t += de;
-    if (!Number.isFinite(t)) return { status: "NONFINITE_VALUE", hit: false, dist: null };
-    if (t > RAY_MAX_T) return { status: "OK", hit: false, dist: null };
+    if (!Number.isFinite(t)) {
+      return { rayStatus: "NONFINITE", status: "NONFINITE_VALUE", deJacStatus: "NONFINITE_VALUE", scalarFallbackCount, hit: false, dist: null, steps: step };
+    }
+    if (t > RAY_MAX_T) {
+      return { rayStatus: "NO_HIT_DETECTED", status: "OK", deJacStatus, scalarFallbackCount, hit: false, dist: null, steps: step + 1 };
+    }
   }
-  return { status: "OK", hit: false, dist: null };
+  return { rayStatus: "STEP_BUDGET_EXHAUSTED", status: "STEP_BUDGET_EXHAUSTED", deJacStatus, scalarFallbackCount, hit: false, dist: null, steps: maxSteps };
 }
 
 /* ---------- Validation & workload ---------- */
@@ -475,8 +857,8 @@ export function estimateExp04Workload(recipe) {
     sweepPoints,
     replicates,
     samples,
-    estimatedBytes: samples * 896,
-    estimatedWorkUnits: samples * maxIter * 550,
+    estimatedBytes: samples * 1024,
+    estimatedWorkUnits: samples * maxIter * 1400,
   };
 }
 
@@ -492,7 +874,7 @@ export function executeExp04Sample(ctx) {
   const maxIter = params.maxIter !== undefined ? params.maxIter : EXP04_DEFAULT_MAX_ITER;
   const hitTol = params.hitTol !== undefined ? params.hitTol : EXP04_DEFAULT_HIT_TOL;
 
-  // Seeded probe point near the Julia boundary for exact 4x4 Jacobian vs finite-difference check
+  // Seeded probe point near the Julia boundary for exact 4x4 Jacobian vs finite-difference + SVD check
   const probe = [
     (prng.nextInt(121) - 60) / 100,
     (prng.nextInt(121) - 60) / 100,
@@ -521,9 +903,18 @@ export function executeExp04Sample(ctx) {
   const f32M = marchQuatRay(orig, dir, c, maxIter, "f32");
 
   function evalM(m) {
-    if (m.status !== "OK") return { dist: null, err: null, disagrees: true };
-    if (ref.hit !== m.hit) return { dist: m.dist, err: null, disagrees: true };
-    if (!ref.hit) return { dist: null, err: 0.0, disagrees: false };
+    if (m.rayStatus === "NONFINITE" || m.rayStatus === "STEP_BUDGET_EXHAUSTED") {
+      return { dist: null, err: null, disagrees: true };
+    }
+    if (ref.rayStatus === "NONFINITE" || ref.rayStatus === "UNRESOLVED") {
+      return { dist: m.dist, err: null, disagrees: true };
+    }
+    if (ref.rayStatus !== m.rayStatus) {
+      return { dist: m.dist, err: null, disagrees: true };
+    }
+    if (ref.rayStatus === "NO_HIT_DETECTED") {
+      return { dist: null, err: 0.0, disagrees: false };
+    }
     const err = Math.abs(m.dist - ref.dist);
     return { dist: m.dist, err, disagrees: err > hitTol };
   }
@@ -532,8 +923,19 @@ export function executeExp04Sample(ctx) {
   const scaE = evalM(scaM);
   const f32E = evalM(f32M);
 
-  const f64ExecutionStatus = (ref.status !== "OK" || jacM.status !== "OK" || scaM.status !== "OK" || !Number.isFinite(fdCheck.maxErr))
-    ? "NONFINITE_VALUE" : "OK";
+  const f64ExecutionStatus = (
+    ref.status === "NONFINITE_VALUE" ||
+    jacM.status === "NONFINITE_VALUE" ||
+    scaM.status === "NONFINITE_VALUE" ||
+    fdCheck.status !== "OK" ||
+    !Number.isFinite(fdCheck.maxErr)
+  )
+    ? "NONFINITE_VALUE"
+    : (jacM.status === "STEP_BUDGET_EXHAUSTED" || scaM.status === "STEP_BUDGET_EXHAUSTED")
+      ? "STEP_BUDGET_EXHAUSTED"
+      : (jacM.deJacStatus === "SCALAR_FALLBACK_SINGULAR_JV")
+        ? "SCALAR_FALLBACK_SINGULAR_JV"
+        : "OK";
   const f32ExecutionStatus = f32M.status;
 
   return {
@@ -550,10 +952,20 @@ export function executeExp04Sample(ctx) {
     fdJacobianMaxErr: Number.isFinite(fdCheck.maxErr) ? fdCheck.maxErr : null,
     fdJacobianVerified: fdCheck.verified,
     scalarBoundHolds: fdCheck.scalarBoundHolds,
-    anisotropyRatio: fdCheck.anisotropyRatio,
+    columnStretchRatio: fdCheck.columnStretchRatio,
+    sigmaMax: fdCheck.sigmaMax,
+    sigmaMin: fdCheck.sigmaMin,
+    singularConditionNumber: fdCheck.singularConditionNumber,
     scalarOverestRatio: fdCheck.scalarOverestRatio,
-    refHit: ref.hit,
+    refRayStatus: ref.rayStatus,
+    refResolutionDisagrees: ref.resolutionDisagrees,
+    refHit: ref.rayStatus === "HIT",
     refDist: ref.dist,
+    jacMarchRayStatus: jacM.rayStatus,
+    scalarMarchRayStatus: scaM.rayStatus,
+    f32MarchRayStatus: f32M.rayStatus,
+    jacDeStatus: jacM.deJacStatus,
+    jacScalarFallbackCount: jacM.scalarFallbackCount,
     jacMarchDist: jacE.dist,
     scalarMarchDist: scaE.dist,
     f32MarchDist: f32E.dist,
@@ -623,9 +1035,14 @@ export function summarizeExp04(samples, _recipe) {
   let allScalarBoundsHold = true;
   let allF64Finite = true;
   let refHitCount = 0;
+  let refUnresolvedCount = 0;
   let jacMarchDisagreeCount = 0;
   let scalarMarchDisagreeCount = 0;
   let f32MarchDisagreeCount = 0;
+  let jacScalarFallbackTotal = 0;
+  let jacBudgetExhaustedCount = 0;
+  let scalarBudgetExhaustedCount = 0;
+  let f32BudgetExhaustedCount = 0;
 
   for (let i = 0; i < samples.length; i++) {
     const s = samples[i];
@@ -633,11 +1050,16 @@ export function summarizeExp04(samples, _recipe) {
     sliceSet.add(s.sliceZ);
     if (!s.fdJacobianVerified) allFdJacobianVerified = false;
     if (!s.scalarBoundHolds) allScalarBoundsHold = false;
-    if (s.f64ExecutionStatus !== "OK") allF64Finite = false;
+    if (s.f64ExecutionStatus === "NONFINITE_VALUE") allF64Finite = false;
     if (s.refHit) refHitCount++;
+    if (s.refRayStatus === "UNRESOLVED") refUnresolvedCount++;
     if (s.jacMarchDisagrees) jacMarchDisagreeCount++;
     if (s.scalarMarchDisagrees) scalarMarchDisagreeCount++;
     if (s.f32MarchDisagrees) f32MarchDisagreeCount++;
+    jacScalarFallbackTotal += (s.jacScalarFallbackCount || 0);
+    if (s.jacMarchRayStatus === "STEP_BUDGET_EXHAUSTED") jacBudgetExhaustedCount++;
+    if (s.scalarMarchRayStatus === "STEP_BUDGET_EXHAUSTED") scalarBudgetExhaustedCount++;
+    if (s.f32MarchRayStatus === "STEP_BUDGET_EXHAUSTED") f32BudgetExhaustedCount++;
 
     const key = "cPreset=" + s.cPreset + "|sliceZ=" + s.sliceZ;
     let bucket = groups.get(key);
@@ -658,14 +1080,18 @@ export function summarizeExp04(samples, _recipe) {
     sliceZ: g.sliceZ,
     n: g.rows.length,
     refHit: rateWilsonBlock(g.rows, "refHit"),
+    refResolutionDisagrees: rateWilsonBlock(g.rows, "refResolutionDisagrees"),
     jacMarchDisagrees: rateWilsonBlock(g.rows, "jacMarchDisagrees"),
     scalarMarchDisagrees: rateWilsonBlock(g.rows, "scalarMarchDisagrees"),
     f32MarchDisagrees: rateWilsonBlock(g.rows, "f32MarchDisagrees"),
-    anisotropyRatio: finiteDistBlock(g.rows.map((r) => r.anisotropyRatio)),
+    columnStretchRatio: finiteDistBlock(g.rows.map((r) => r.columnStretchRatio)),
+    singularConditionNumber: finiteDistBlock(g.rows.map((r) => r.singularConditionNumber)),
     scalarOverestRatio: finiteDistBlock(g.rows.map((r) => r.scalarOverestRatio)),
+    jacMarchError: finiteDistBlock(g.rows.map((r) => r.jacMarchError)),
+    scalarMarchError: finiteDistBlock(g.rows.map((r) => r.scalarMarchError)),
     pairedDiscordance: {
-      fullJacobianVsScalarBound: pairedDiscordanceBlock(g.rows, "jacMarchDisagrees", "scalarMarchDisagrees"),
-      f64VsF32: pairedDiscordanceBlock(g.rows, "scalarMarchDisagrees", "f32MarchDisagrees"),
+      jacVsScalar: pairedDiscordanceBlock(g.rows, "jacMarchDisagrees", "scalarMarchDisagrees"),
+      scalarF64VsF32: pairedDiscordanceBlock(g.rows, "scalarMarchDisagrees", "f32MarchDisagrees"),
     },
   }));
 
@@ -674,13 +1100,20 @@ export function summarizeExp04(samples, _recipe) {
     cPresets: Array.from(presetSet).sort(),
     sliceZs: Array.from(sliceSet).sort((a, b) => a - b),
     cellCount: stratified.length,
+    referenceMethod: "refined Float64 finite-iteration ray comparison (decoupled pure quaternion membership, dual-resolution h and h/2)",
+    directionalDeNote: "Directional Jacobian DE (0.5 * r * ln(r) / ||J v||) is a heuristic (not guaranteed conservative); scalar fallback on ||J v|| = 0 is surfaced explicitly via jacDeStatus.",
     stratified,
     pooledDescriptive: {
       note: "Descriptive pooled counts across heterogeneous (cPreset, sliceZ) cells; use stratified[].* wilson95 for per-cell inference.",
       refHitCount,
+      refUnresolvedCount,
       jacMarchDisagreeCount,
       scalarMarchDisagreeCount,
       f32MarchDisagreeCount,
+      jacScalarFallbackTotal,
+      jacBudgetExhaustedCount,
+      scalarBudgetExhaustedCount,
+      f32BudgetExhaustedCount,
     },
     invariants: {
       allFdJacobianVerified,
@@ -714,6 +1147,14 @@ export function verifyExp04Sample(s, ctx, reportError) {
   }
   for (const k of Object.keys(s)) {
     if (!SAMPLE_KEYS.includes(k)) reportError(sp + "." + k, "UNKNOWN_SAMPLE_FIELD", "unexpected sample field " + k);
+  }
+  for (const rk of ["refRayStatus", "jacMarchRayStatus", "scalarMarchRayStatus", "f32MarchRayStatus"]) {
+    if (!EXP04_RAY_STATUS_CODES.includes(s[rk])) {
+      reportError(sp + "." + rk, "INVALID_STATUS_CODE", "unknown " + rk);
+    }
+  }
+  if (!EXP04_DE_JAC_STATUS_CODES.includes(s.jacDeStatus)) {
+    reportError(sp + ".jacDeStatus", "INVALID_STATUS_CODE", "unknown jacDeStatus");
   }
   if (!EXP04_EXEC_STATUS_CODES.includes(s.f64ExecutionStatus)) {
     reportError(sp + ".f64ExecutionStatus", "INVALID_STATUS_CODE", "unknown f64ExecutionStatus");

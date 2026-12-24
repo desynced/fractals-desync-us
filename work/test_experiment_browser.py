@@ -285,7 +285,7 @@ def run_all_viewer_presets(browser, base, tmpdir, build_meta, page_errors, conso
                 d_csv = page.evaluate("() => window.fractalsExperimentDrawer.getLastExport('csv')")
                 d_tex = page.evaluate("() => window.fractalsExperimentDrawer.getLastExport('tex')")
                 assert json.loads(d_json)["resultHash"] == rep["resultHash"], (slug, "drawer json export hash mismatch")
-                expected_col = {"EXP-01-001": "exactPslEquiv", "EXP-02-001": "initialBranchCutStraddle", "EXP-03-001": "pointDeOvershoot", "EXP-04-001": "anisotropyRatio", "EXP-05-001": "exactSoddyResidualZero", "EXP-06-001": "exactRelatorIdentity", "EXP-07-001": "kappaF", "EXP-08-001": "exactLinearHopfConsistent", "EXP-09-001": "lambdaStar", "EXP-10-001": "exactTransferTraceMatch", "EXP-11-001": "gallagerMlFail", "EXP-12-001": "multiQueryReject", "EXP-13-001": "seedSplitCount", "EXP-14-001": "publicVerifyPass"}[exp_id]
+                expected_col = {"EXP-01-001": "exactPslEquiv", "EXP-02-001": "initialBranchCutStraddle", "EXP-03-001": "pointDeOvershoot", "EXP-04-001": "columnStretchRatio", "EXP-05-001": "exactSoddyResidualZero", "EXP-06-001": "exactRelatorIdentity", "EXP-07-001": "kappaF", "EXP-08-001": "exactLinearHopfConsistent", "EXP-09-001": "lambdaStar", "EXP-10-001": "exactTransferTraceMatch", "EXP-11-001": "gallagerMlFail", "EXP-12-001": "multiQueryReject", "EXP-13-001": "seedSplitCount", "EXP-14-001": "publicVerifyPass"}[exp_id]
                 assert expected_col in d_csv and "\r\n" in d_csv, (slug, "drawer csv export invalid")
                 assert "\\begin{tikzpicture}" in d_tex, (slug, "drawer tex export invalid")
             else:

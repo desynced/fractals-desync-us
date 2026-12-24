@@ -1,5 +1,9 @@
 #!/usr/bin/env node
 /* End-to-end test suite for EXP-04-001 (Quaternion Julia noncommutative Jacobian).
+ * Covers B26, B27, B33, B36 (shared canonical grid), B37 (explicit RayStatus taxonomy,
+ * decoupled pure quaternion membership, dual-resolution h & h/2 UNRESOLVED detection,
+ * STEP_BUDGET_EXHAUSTED), and B39 (columnStretchRatio, true 4x4 singular values via
+ * zero-transcendental Jacobi, explicit scalar DE fallback status, heuristic labeling).
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
 import fs from "node:fs";
@@ -9,13 +13,21 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import {
+  EXP04_RAY_STATUS_CODES,
+  EXP04_C_PRESETS,
   buildDefaultExp04Recipe,
   checkVec4Dim,
   checkMat4Dim,
+  singularValues4x4,
+  evalQuatJuliaMembershipF64,
   evalQuatJuliaFullF64,
   evalQuatJuliaScalarF32,
+  finiteDiffJacobianCheck,
+  raySubdivisionRef4D,
+  marchQuatRay,
   summarizeExp04,
 } from "../site/fractals/experiments/entries/exp04_quat_julia.js";
+import { isCanonicalNumber } from "../site/fractals/experiments/canonical_grid.js";
 import { runExperiment } from "../site/fractals/experiments/runner.js";
 import { validateExperimentRecipe, verifyExperimentReportIntegrity } from "../site/fractals/experiments/schema.js";
 import { computeDeterministicResultHash } from "../site/fractals/experiments/provenance.js";
@@ -29,7 +41,7 @@ let checks = 0;
 function ok(cond, msg) { checks++; if (!cond) throw new Error("FAIL: " + msg); }
 function eq(a, b, msg) { checks++; if (a !== b) throw new Error("FAIL: " + msg + " (got " + JSON.stringify(a) + ", expected " + JSON.stringify(b) + ")"); }
 
-// 1. B27 sweep & parameter validation
+// 1. B27 + B36 sweep & strict canonical-grid parameter validation
 {
   const base = buildDefaultExp04Recipe();
   ok(validateExperimentRecipe(base).ok, "default EXP-04-001 recipe valid");
@@ -42,16 +54,31 @@ function eq(a, b, msg) { checks++; if (a !== b) throw new Error("FAIL: " + msg +
   badSlice.sweep[1].values = [0.0, 2.5];
   ok(!validateExperimentRecipe(badSlice).ok, "B27: out-of-range sliceZ rejected");
 
-  const badTol = structuredClone(base);
-  badTol.parameters.hitTol = 0.000123456;
-  ok(!validateExperimentRecipe(badTol).ok, "B27: non-canonical hitTol rejected");
+  const badSliceNonCanon = structuredClone(base);
+  badSliceNonCanon.sweep[1].values = [0.1 + 0.2];
+  ok(!validateExperimentRecipe(badSliceNonCanon).ok, "B36: non-canonical sliceZ 0.1+0.2 rejected");
 
   const badAxis = structuredClone(base);
   badAxis.sweep.push({ name: "bogus", values: [1] });
   ok(!validateExperimentRecipe(badAxis).ok, "B27: unknown sweep axis rejected");
+
+  for (const [val, expected] of [
+    [0.0001, true],
+    [0.02, true],
+    [0.1, true],
+    [0.0010000000000001, false],
+    [0.0001 + 0.0002, false],
+    [0.000123456, false],
+    [-0, false],
+  ]) {
+    eq(isCanonicalNumber(val, 0.0001, 0.1, 1e6), expected, "B36 hitTol canonical=" + val);
+    const r = structuredClone(base);
+    r.parameters.hitTol = val;
+    eq(validateExperimentRecipe(r).ok, expected, "B36 recipe hitTol=" + val);
+  }
 }
 
-// 2. Full run + repeatability + integrity
+// 2. Full run + repeatability + integrity + B37/B39 fields
 const recipe = JSON.parse(fs.readFileSync(FIXTURE, "utf8"));
 const report = await runExperiment(recipe);
 eq(report.status, "PASS", "default EXP-04-001 report PASS");
@@ -59,7 +86,18 @@ eq(report.completedSamples, 24, "24 samples (3x2x4)");
 ok(report.summary.invariants.allFdJacobianVerified, "allFdJacobianVerified");
 ok(report.summary.invariants.allScalarBoundsHold, "allScalarBoundsHold");
 ok(report.summary.invariants.allF64Finite, "allF64Finite");
+ok(report.summary.referenceMethod.includes("refined Float64 finite-iteration ray comparison"), "B37: honest referenceMethod label");
+ok(report.summary.directionalDeNote.includes("heuristic"), "B39: directional DE labeled as heuristic");
 ok(!Object.hasOwn(report.summary.pooledDescriptive, "wilson95"), "no pooled wilson95");
+for (const s of report.results) {
+  ok(!Object.hasOwn(s, "anisotropyRatio"), "B39: anisotropyRatio renamed to columnStretchRatio");
+  ok(s.columnStretchRatio === null || (typeof s.columnStretchRatio === "number" && Number.isFinite(s.columnStretchRatio)), "B39: columnStretchRatio finite or null");
+  ok(typeof s.sigmaMax === "number" && typeof s.sigmaMin === "number" && s.sigmaMax >= s.sigmaMin, "B39: true singular values ordered");
+  ok(EXP04_RAY_STATUS_CODES.includes(s.refRayStatus), "B37: valid refRayStatus");
+  ok(EXP04_RAY_STATUS_CODES.includes(s.jacMarchRayStatus), "B37: valid jacMarchRayStatus");
+  ok(EXP04_RAY_STATUS_CODES.includes(s.scalarMarchRayStatus), "B37: valid scalarMarchRayStatus");
+  ok(EXP04_RAY_STATUS_CODES.includes(s.f32MarchRayStatus), "B37: valid f32MarchRayStatus");
+}
 
 const val = verifyExperimentReportIntegrity(report);
 ok(val.ok, "validateReport PASS: " + JSON.stringify(val.errors));
@@ -68,7 +106,67 @@ const report2 = await runExperiment(recipe);
 eq(report.recipeHash, report2.recipeHash, "deterministic recipeHash");
 eq(report.resultHash, report2.resultHash, "deterministic resultHash");
 
-// 3. B26 adversarial tests: tampered sample -> SAMPLE_INCONSISTENT; forged sampleSeed
+// 3. B37 & B39 fixtures: origin classification, exhausted step budget, thin intersection, SVD, singular jv fallback, nonfinite derivative
+{
+  const cClassic = EXP04_C_PRESETS.classic;
+  // Origin inside Julia set [0, 0, 0, 0]
+  const origInside = raySubdivisionRef4D([0, 0, 0, 0], [1, 0, 0, 0], cClassic, 22);
+  eq(origInside.rayStatus, "HIT", "B37: ray origin inside Julia set classified as HIT");
+  eq(origInside.dist, 0.0, "B37: ray origin inside has dist=0.0");
+
+  // Outward miss
+  const farMiss = raySubdivisionRef4D([3, 0, 0, 0], [1, 0, 0, 0], cClassic, 22);
+  eq(farMiss.rayStatus, "NO_HIT_DETECTED", "B37: outward miss classified as NO_HIT_DETECTED");
+
+  // Exhausted step budget with maxSteps=1
+  const exhausted = marchQuatRay([3, 0, 0, 0], [-1, 0, 0, 0], cClassic, 14, "scalar", 1);
+  eq(exhausted.rayStatus, "STEP_BUDGET_EXHAUSTED", "B37: step limit classified as STEP_BUDGET_EXHAUSTED");
+  eq(exhausted.status, "STEP_BUDGET_EXHAUSTED", "B37: exhausted step budget status != OK");
+
+  // Thin-intersection fixture: coarse scanSteps=3 (dt=2.0) hits t=2, 4, 6 (misses Julia set centered near t=3),
+  // fine scanSteps=6 (dt=1.0) lands at t=3.0 (origin [0,0,0,0] inside!) -> UNRESOLVED!
+  const thin = raySubdivisionRef4D([3, 0, 0, 0], [-1, 0, 0, 0], cClassic, 22, 3);
+  eq(thin.rayStatus, "UNRESOLVED", "B37: thin intersection missed at h and hit at h/2 marked UNRESOLVED");
+  eq(thin.resolutionDisagrees, true, "B37: resolutionDisagrees=true on thin intersection");
+  eq(thin.coarseRayStatus, "NO_HIT_DETECTED", "B37: coarse pass missed thin feature");
+  eq(thin.fineRayStatus, "HIT", "B37: fine pass detected thin feature");
+
+  // Decoupled pure quaternion membership evaluator
+  eq(evalQuatJuliaMembershipF64([0, 0, 0, 0], cClassic, 14).escaped, false, "B37: decoupled membership interior");
+  eq(evalQuatJuliaMembershipF64([5, 0, 0, 0], cClassic, 14).escaped, true, "B37: decoupled membership exterior");
+
+  // B39: True 4x4 singular values on diagonal & non-diagonal & rank-deficient & nonfinite matrices
+  const svDiag = singularValues4x4([[5, 0, 0, 0], [0, 3, 0, 0], [0, 0, 2, 0], [0, 0, 0, 1]]);
+  eq(svDiag.status, "OK", "B39: diagonal SVD OK");
+  ok(Math.abs(svDiag.sigmaMax - 5) < 1e-12 && Math.abs(svDiag.sigmaMin - 1) < 1e-12, "B39: diagonal singular values exact");
+  ok(Math.abs(svDiag.conditionNumber - 5) < 1e-12, "B39: diagonal condition number 5");
+
+  const svRank2 = singularValues4x4([[0, -2, 0, 0], [2, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+  eq(svRank2.status, "OK", "B39: rank-2 SVD OK");
+  ok(Math.abs(svRank2.sigmaMax - 2) < 1e-12 && Math.abs(svRank2.sigmaMin) < 1e-12, "B39: rank-2 singular values [2,2,0,0]");
+  eq(svRank2.conditionNumber, null, "B39: rank-deficient conditionNumber is null");
+
+  const svNan = singularValues4x4([[1, 0, 0, 0], [0, Number.NaN, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]);
+  eq(svNan.status, "NONFINITE_VALUE", "B39: NaN matrix entry rejected with NONFINITE_VALUE");
+
+  // B39: Explicit scalar DE fallback diagnostic when J*v == 0 (never silent)
+  // At q0=[0, 1, 0, 0], c=[6, 0, 0, 0]: step 1 gives q1=[5, 0, 0, 0] (r2=25>16 escaped),
+  // J1 = [[0,-2,0,0],[2,0,0,0],[0,0,0,0],[0,0,0,0]], dScalar = 2.0 > 0, and for dir4=[0,0,1,0], J1*dir4 = [0,0,0,0]!
+  const singEv = evalQuatJuliaFullF64([0, 1, 0, 0], [6, 0, 0, 0], 10, [0, 0, 1, 0]);
+  eq(singEv.status, "OK", "B39: singular jv evaluation completes");
+  eq(singEv.deJacStatus, "SCALAR_FALLBACK_SINGULAR_JV", "B39: singular jv exposes explicit SCALAR_FALLBACK_SINGULAR_JV status");
+  eq(singEv.jvNorm, 0.0, "B39: jvNorm == 0");
+
+  // B39: Zero-norm or NaN direction rejected fail-closed
+  const zeroDir = evalQuatJuliaFullF64([2, 0, 0, 0], cClassic, 10, [0, 0, 0, 0]);
+  eq(zeroDir.status, "NONFINITE_VALUE", "B39: zero direction rejected with NONFINITE_VALUE");
+  const nanDir = evalQuatJuliaFullF64([2, 0, 0, 0], cClassic, 10, [Number.NaN, 1, 0, 0]);
+  eq(nanDir.status, "NONFINITE_VALUE", "B39: NaN direction rejected with NONFINITE_VALUE");
+  const nanFd = finiteDiffJacobianCheck([Number.NaN, 0, 0, 0], cClassic, 5);
+  eq(nanFd.status, "NONFINITE_VALUE", "B39: finiteDiffJacobianCheck propagates NONFINITE_VALUE");
+}
+
+// 4. B26 adversarial tests: tampered sample -> SAMPLE_INCONSISTENT; forged sampleSeed
 {
   const tampered = structuredClone(report);
   tampered.results[0].jacMarchDisagrees = !tampered.results[0].jacMarchDisagrees;
@@ -87,7 +185,7 @@ eq(report.resultHash, report2.resultHash, "deterministic resultHash");
   ok(!seedChk.ok, "B26(b): forged sampleSeed rejected");
 }
 
-// 4. B33 NaN/Infinity injection + Refinement C dimension mismatch
+// 5. B33 NaN/Infinity injection + Refinement C dimension mismatch
 {
   const nanEv = evalQuatJuliaFullF64([Number.NaN, 0, 0, 0], [-0.2, 0.6, 0.2, 0], 14, [1, 0, 0, 0]);
   eq(nanEv.status, "NONFINITE_VALUE", "B33(a): NaN propagates to NONFINITE_VALUE");
@@ -103,7 +201,7 @@ eq(report.resultHash, report2.resultHash, "deterministic resultHash");
   ok(dimErr2 && /DIMENSION_MISMATCH/.test(dimErr2.message), "Refinement C: mat4 dimension mismatch");
 }
 
-// 5. CLI run, validate, export + Python independent cross-check
+// 6. CLI run, validate, export + Python independent cross-check
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "exp04-test-"));
 try {
   const outJson = path.join(tmpDir, "report.json");
@@ -117,7 +215,7 @@ try {
   eq(cliRep.recipeHash, report.recipeHash, "CLI recipeHash == in-process");
   eq(cliRep.resultHash, report.resultHash, "CLI resultHash == in-process");
   const csvText = fs.readFileSync(outCsv, "utf8");
-  ok(csvText.includes("anisotropyRatio") && csvText.includes("\r\n"), "CSV export valid RFC 4180");
+  ok(csvText.includes("columnStretchRatio") && csvText.includes("sigmaMax") && csvText.includes("refRayStatus") && csvText.includes("\r\n"), "CSV export valid RFC 4180");
   const texText = fs.readFileSync(outTex, "utf8");
   ok(texText.includes("\\begin{tikzpicture}"), "LaTeX export valid");
 

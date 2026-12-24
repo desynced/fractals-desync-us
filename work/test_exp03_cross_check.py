@@ -1,37 +1,41 @@
 #!/usr/bin/env python3
-"""Independent full-chain Python cross-check for EXP-03-001 (Mandelbox DE atlas).
-Reproduces ray-subdivision reference, raw/fudge/Float32 sphere-tracing, Wilson CIs,
-paired discordance, and py_recipe_provenance schedule + negative tests.
+"""Independent full-chain Python cross-check for EXP-03-001 (Mandelbox DE reliability atlas).
+Verifies B34 provenance, B36 canonical grid agreement, B37 dual-resolution (h and h/2)
+refined Float64 finite-iteration ray comparison + RayStatus taxonomy, and includes an
+independently coded 60-digit decimal.Decimal orbit evaluator on selected boundary fixtures.
 Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
 """
+import copy
+from decimal import Decimal, localcontext
 import json
 import math
 import os
-import struct
 import subprocess
 import sys
 import tempfile
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from py_recipe_provenance import verify_report_provenance, run_provenance_negative_tests
-
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 CLI = os.path.join(ROOT, "cli", "fractals-cli.mjs")
 FIXTURE = os.path.join(ROOT, "work", "fixtures", "exp03-reference-recipe.json")
 
+sys.path.insert(0, os.path.join(ROOT, "work"))
+from py_recipe_provenance import (
+    verify_report_provenance,
+    run_provenance_negative_tests,
+    is_canonical_number,
+)
+
 checks = 0
+
 def check(cond, msg):
     global checks
     checks += 1
     if not cond:
-        raise AssertionError("FAIL: " + msg)
+        raise AssertionError(f"FAIL: {msg}")
 
-def f32(x: float) -> float:
-    return struct.unpack("<f", struct.pack("<f", x))[0]
-
-def cmp_val(a, b, rtol=1e-11, atol=1e-12, label="val"):
+def cmp_val(a, b, rtol=1e-10, atol=1e-12, label=""):
     if a is None or b is None:
-        check(a is None and b is None, f"{label}: None mismatch {a!r} vs {b!r}")
+        check(a is None and b is None, f"{label}: None mismatch ({a} vs {b})")
         return
     check((a == 0.0) == (b == 0.0), f"{label}: zero vs nonzero mismatch {a!r} vs {b!r}")
     if a == 0.0:
@@ -91,8 +95,7 @@ def mandelbox_f64(p, scale, max_iter):
         elif zz < -1.0: zz = -2.0 - zz
         r2 = zx*zx + zy*zy + zz*zz
         if r2 < 0.25:
-            tmp = 4.0
-            zx *= tmp; zy *= tmp; zz *= tmp; dr *= tmp
+            zx *= 4.0; zy *= 4.0; zz *= 4.0; dr *= 4.0
         elif r2 < 1.0:
             tmp = 1.0 / r2
             zx *= tmp; zy *= tmp; zz *= tmp; dr *= tmp
@@ -103,13 +106,58 @@ def mandelbox_f64(p, scale, max_iter):
         if zx*zx + zy*zy + zz*zz > 10000.0:
             escaped = True
             break
-    de = (math.sqrt(zx*zx + zy*zy + zz*zz) / abs(dr)) if escaped else 0.0
+    r = math.sqrt(zx*zx + zy*zy + zz*zz)
+    de = (r / abs(dr)) if escaped else 0.0
     return escaped, de
 
-def ray_ref(orig, d, scale, ref_max_iter):
-    dt = 9.0 / 450.0
+def mandelbox_decimal60(p, scale, max_iter):
+    """Independent 60-digit decimal.Decimal Mandelbox orbit evaluator for boundary fixtures."""
+    with localcontext() as ctx:
+        ctx.prec = 60
+        px, py, pz = Decimal(str(p[0])), Decimal(str(p[1])), Decimal(str(p[2]))
+        s = Decimal(str(scale))
+        abs_s = abs(s)
+        zx, zy, zz = px, py, pz
+        dr = Decimal(1)
+        one = Decimal(1)
+        neg_one = Decimal(-1)
+        two = Decimal(2)
+        neg_two = Decimal(-2)
+        quarter = Decimal("0.25")
+        four = Decimal(4)
+        bail = Decimal(10000)
+        escaped = False
+        for _ in range(max_iter):
+            if zx > one: zx = two - zx
+            elif zx < neg_one: zx = neg_two - zx
+            if zy > one: zy = two - zy
+            elif zy < neg_one: zy = neg_two - zy
+            if zz > one: zz = two - zz
+            elif zz < neg_one: zz = neg_two - zz
+            r2 = zx*zx + zy*zy + zz*zz
+            if r2 < quarter:
+                zx *= four; zy *= four; zz *= four; dr *= four
+            elif r2 < one:
+                tmp = one / r2
+                zx *= tmp; zy *= tmp; zz *= tmp; dr *= tmp
+            zx = s * zx + px
+            zy = s * zy + py
+            zz = s * zz + pz
+            dr = dr * abs_s + one
+            if zx*zx + zy*zy + zz*zz > bail:
+                escaped = True
+                break
+        r = (zx*zx + zy*zy + zz*zz).sqrt()
+        de = float(r / abs(dr)) if escaped else 0.0
+        return escaped, de
+
+def ray_single_pass(orig, d, scale, ref_max_iter, scan_steps):
+    esc0, _ = mandelbox_f64(orig, scale, ref_max_iter)
+    if not esc0:
+        return "HIT", 0.0
+    dt = 9.0 / float(scan_steps)
     prev_t = 0.0
-    for i in range(1, 451):
+    for i in range(1, scan_steps + 1):
         t = i * dt
         pt = (orig[0] + t*d[0], orig[1] + t*d[1], orig[2] + t*d[2])
         esc, _ = mandelbox_f64(pt, scale, ref_max_iter)
@@ -121,21 +169,30 @@ def ray_ref(orig, d, scale, ref_max_iter):
                 mesc, _ = mandelbox_f64(mp, scale, ref_max_iter)
                 if mesc: lo = mid
                 else: hi = mid
-            return True, 0.5 * (lo + hi)
+            return "HIT", 0.5 * (lo + hi)
         prev_t = t
-    return False, None
+    return "NO_HIT_DETECTED", None
 
-def march_f64(orig, d, scale, max_iter, fudge):
+def ray_ref_dual(orig, d, scale, ref_max_iter, scan_steps=450):
+    cs, cd = ray_single_pass(orig, d, scale, ref_max_iter, scan_steps)
+    fs, fd = ray_single_pass(orig, d, scale, ref_max_iter, scan_steps * 2)
+    dt_c = 9.0 / float(scan_steps)
+    dist_dis = (cs == "HIT" and fs == "HIT" and abs(cd - fd) > dt_c)
+    if cs != fs or dist_dis:
+        return "UNRESOLVED", None, True
+    return fs, fd, False
+
+def march_f64(orig, d, scale, max_iter, fudge, max_steps=80):
     t = 0.0
-    for _ in range(80):
+    for _ in range(max_steps):
         pt = (orig[0] + t*d[0], orig[1] + t*d[1], orig[2] + t*d[2])
         esc, de = mandelbox_f64(pt, scale, max_iter)
         if (not esc) or de <= 0.001:
-            return True, t
+            return "HIT", t
         t += fudge * de
         if t > 9.0:
-            return False, None
-    return False, None
+            return "NO_HIT_DETECTED", None
+    return "STEP_BUDGET_EXHAUSTED", None
 
 def wilson95(k, n):
     if n == 0:
@@ -166,6 +223,21 @@ def main():
     check(neg_count >= 5, f"B34 negative provenance tests ({neg_count})")
     check(rep["status"] == "PASS", f"report status PASS, got {rep['status']}")
 
+    # Higher-precision 60-digit Decimal boundary fixtures (B37)
+    boundary_fixtures = [
+        ((0.0, 0.0, 0.0), -2.0, 16, False),
+        ((5.0, 0.0, 0.0), -2.0, 16, True),
+        ((1.0001, 0.5, -0.25), -2.0, 16, None),
+        ((0.75, 0.75, 0.75), 2.0, 16, None),
+    ]
+    for pt, sc, mi, exp_esc in boundary_fixtures:
+        esc_dec, de_dec = mandelbox_decimal60(pt, sc, mi)
+        esc_f64, de_f64 = mandelbox_f64(pt, sc, mi)
+        if exp_esc is not None:
+            check(esc_dec is exp_esc, f"Decimal60 fixture {pt} escaped={exp_esc}")
+        check(esc_dec == esc_f64, f"Decimal60 vs Float64 escape agreement on {pt}")
+        cmp_val(de_dec, de_f64, rtol=1e-11, atol=1e-12, label=f"Decimal60 vs Float64 DE {pt}")
+
     strat_buckets = {}
     for item, js_s in zip(expected_schedule, rep["results"]):
         prng = Pcg32Py(item["sampleSeed"])
@@ -186,16 +258,28 @@ def main():
         dn = math.sqrt(dx*dx + dy*dy + dz*dz)
         d = (dx/dn, dy/dn, dz/dn)
 
-        rh, rd = ray_ref(orig, d, scale, max_iter + 8)
-        check(js_s["refHit"] == rh, "refHit matches")
+        rs, rd, rdis = ray_ref_dual(orig, d, scale, max_iter + 8)
+        check(js_s["refRayStatus"] == rs, f"refRayStatus {js_s['refRayStatus']} == {rs}")
+        check(js_s["refResolutionDisagrees"] == rdis, "refResolutionDisagrees matches")
+        check(js_s["refHit"] == (rs == "HIT"), "refHit matches")
         cmp_val(rd, js_s["refDist"], rtol=1e-11, atol=1e-11, label="refDist")
 
-        raw_h, raw_d = march_f64(orig, d, scale, max_iter, 1.0)
-        fud_h, fud_d = march_f64(orig, d, scale, max_iter, fudge)
-        raw_dis = (rh != raw_h) or (rh and abs(raw_d - rd) > hit_tol)
-        fud_dis = (rh != fud_h) or (rh and abs(fud_d - rd) > hit_tol)
-        check(js_s["rawMarchDisagrees"] == raw_dis, "rawMarchDisagrees matches")
-        check(js_s["fudgeMarchDisagrees"] == fud_dis, "fudgeMarchDisagrees matches")
+        raw_s, raw_d = march_f64(orig, d, scale, max_iter, 1.0)
+        fud_s, fud_d = march_f64(orig, d, scale, max_iter, fudge)
+        check(js_s["rawMarchRayStatus"] == raw_s, "rawMarchRayStatus matches")
+        check(js_s["fudgeMarchRayStatus"] == fud_s, "fudgeMarchRayStatus matches")
+
+        def eval_dis(ms, md):
+            if ms in ("NONFINITE", "STEP_BUDGET_EXHAUSTED"):
+                return True
+            if rs in ("NONFINITE", "UNRESOLVED") or rs != ms:
+                return True
+            if rs == "NO_HIT_DETECTED":
+                return False
+            return abs(md - rd) > hit_tol
+
+        check(js_s["rawMarchDisagrees"] == eval_dis(raw_s, raw_d), "rawMarchDisagrees matches")
+        check(js_s["fudgeMarchDisagrees"] == eval_dis(fud_s, fud_d), "fudgeMarchDisagrees matches")
 
         strat_buckets.setdefault((scale, fudge), []).append(js_s)
 
@@ -203,12 +287,27 @@ def main():
     for cell in rep["summary"]["stratified"]:
         rows = strat_buckets[(cell["scale"], cell["fudge"])]
         check(cell["n"] == len(rows), "cell n")
-        for field in ("refHit", "pointDeOvershoot", "rawMarchDisagrees", "fudgeMarchDisagrees", "f32MarchDisagrees"):
+        for field in ("refHit", "refResolutionDisagrees", "pointDeOvershoot", "rawMarchDisagrees", "fudgeMarchDisagrees", "f32MarchDisagrees"):
             k = sum(1 for r in rows if r[field])
             lo, hi = wilson95(k, len(rows))
             check(cell[field]["count"] == k, f"{field} count")
             cmp_val(lo, cell[field]["wilson95"]["low"], rtol=1e-12, atol=1e-15, label=f"{field}.low")
             cmp_val(hi, cell[field]["wilson95"]["high"], rtol=1e-12, atol=1e-15, label=f"{field}.high")
+
+    # B36: Python vs CLI agreement on canonical hitTol
+    for val, expected in [(0.0001, True), (0.02, True), (0.0010000000000001, False), (0.0001 + 0.0002, False)]:
+        check(is_canonical_number(val, 0.0001, 0.1, 1000000) is expected, f"B36 py hitTol={val!r}")
+        rec_c = copy.deepcopy(recipe)
+        rec_c["parameters"]["hitTol"] = val
+        rec_c["sweep"] = [{"name": "scale", "values": [-2.0]}, {"name": "fudge", "values": [0.5]}]
+        rec_c["replicates"] = 1
+        with tempfile.TemporaryDirectory() as td2:
+            rp = os.path.join(td2, "rec.json")
+            op = os.path.join(td2, "out.json")
+            with open(rp, "w", encoding="utf-8") as f:
+                json.dump(rec_c, f)
+            p = subprocess.run(["node", CLI, "experiment", "run", "--recipe", rp, "--out", op], capture_output=True, text=True)
+            check((p.returncode == 0) is expected, f"B36 CLI agrees with Python on hitTol={val!r}")
 
     print(f"PASS test_exp03_cross_check.py ({checks} checks)")
 

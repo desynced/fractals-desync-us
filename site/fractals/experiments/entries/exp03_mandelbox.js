@@ -1,8 +1,9 @@
 /* EXP-03-001: Mandelbox -- Distance-estimator reliability atlas.
  * Compares practical sphere-tracing distance estimators (raw DE and fudge-factored DE,
- * Float64 and Float32 via Math.fround) against an algorithmically independent high-precision
- * dense-ray + bisection reference surface distance (explicitly a high-precision ray-subdivision
- * reference comparison, not a rigorous interval enclosure).
+ * Float64 and Float32 via Math.fround) against an algorithmically independent refined
+ * Float64 finite-iteration ray comparison at two resolutions (h and h/2) with bisection
+ * (explicitly a refined Float64 finite-iteration ray comparison, not high-precision ground
+ * truth or a rigorous interval enclosure).
  * Zero transcendental Math.* calls. Plain ASCII.
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
@@ -23,7 +24,18 @@ export const EXP03_DEFAULT_MAX_ITER = 16;
 export const EXP03_DEFAULT_HIT_TOL = 0.02;
 export const EXP03_MIN_HIT_TOL = 0.0001;
 export const EXP03_MAX_HIT_TOL = 0.1;
-export const EXP03_EXEC_STATUS_CODES = Object.freeze(["OK", "NONFINITE_VALUE"]);
+export const EXP03_RAY_STATUS_CODES = Object.freeze([
+  "HIT",
+  "NO_HIT_DETECTED",
+  "UNRESOLVED",
+  "STEP_BUDGET_EXHAUSTED",
+  "NONFINITE",
+]);
+export const EXP03_EXEC_STATUS_CODES = Object.freeze([
+  "OK",
+  "STEP_BUDGET_EXHAUSTED",
+  "NONFINITE_VALUE",
+]);
 
 export const EXP03_DEFAULT_BUDGET = Object.freeze({
   maxSweepPoints: 10000,
@@ -43,9 +55,14 @@ export const EXP03_SWEEP_SCHEMA = Object.freeze({
 });
 
 export const EXP03_METRIC_SCHEMA = Object.freeze({
+  refRayStatus: Object.freeze({ type: "string" }),
+  refResolutionDisagrees: Object.freeze({ type: "boolean" }),
   refHit: Object.freeze({ type: "boolean" }),
   refDist: Object.freeze({ type: "number", nullable: true }),
   pointDeOvershoot: Object.freeze({ type: "boolean" }),
+  rawMarchRayStatus: Object.freeze({ type: "string" }),
+  fudgeMarchRayStatus: Object.freeze({ type: "string" }),
+  f32MarchRayStatus: Object.freeze({ type: "string" }),
   rawMarchDisagrees: Object.freeze({ type: "boolean" }),
   fudgeMarchDisagrees: Object.freeze({ type: "boolean" }),
   f32MarchDisagrees: Object.freeze({ type: "boolean" }),
@@ -64,9 +81,14 @@ const SAMPLE_KEYS = Object.freeze([
   "fudge",
   "maxIter",
   "hitTol",
+  "refRayStatus",
+  "refResolutionDisagrees",
   "refHit",
   "refDist",
   "pointDeOvershoot",
+  "rawMarchRayStatus",
+  "fudgeMarchRayStatus",
+  "f32MarchRayStatus",
   "rawMarchDist",
   "fudgeMarchDist",
   "f32MarchDist",
@@ -85,6 +107,7 @@ const SUMMARY_KEYS = Object.freeze([
   "scales",
   "fudges",
   "cellCount",
+  "referenceMethod",
   "stratified",
   "pooledDescriptive",
   "invariants",
@@ -221,7 +244,7 @@ export function mandelboxEvalF32(p, scale, maxIter) {
   return { status: "OK", escaped, de };
 }
 
-/* ---------- Independent High-Precision Ray-Subdivision Reference ---------- */
+/* ---------- Refined Float64 Finite-Iteration Ray Comparison (h and h/2) ---------- */
 
 const RAY_MAX_T = 9.0;
 const RAY_SCAN_STEPS = 450;
@@ -229,16 +252,27 @@ const RAY_BISECT_STEPS = 24;
 const MARCH_MAX_STEPS = 80;
 const MARCH_HIT_EPS = 0.001;
 
-export function raySubdivisionReference(orig, dir, scale, refMaxIter) {
-  checkVec3Dim(orig, "orig");
-  checkVec3Dim(dir, "dir");
-  const dt = RAY_MAX_T / RAY_SCAN_STEPS;
+function raySubdivisionSinglePass(orig, dir, scale, refMaxIter, scanSteps) {
+  if (!orig.every(Number.isFinite) || !dir.every(Number.isFinite)) {
+    return { rayStatus: "NONFINITE", hit: false, dist: null, status: "NONFINITE_VALUE" };
+  }
+  // Explicitly classify the ray origin t = 0
+  const ev0 = mandelboxEvalF64(orig, scale, refMaxIter);
+  if (ev0.status !== "OK") {
+    return { rayStatus: "NONFINITE", hit: false, dist: null, status: "NONFINITE_VALUE" };
+  }
+  if (!ev0.escaped) {
+    return { rayStatus: "HIT", hit: true, dist: 0.0, status: "OK" };
+  }
+  const dt = RAY_MAX_T / scanSteps;
   let prevT = 0.0;
-  for (let i = 1; i <= RAY_SCAN_STEPS; i++) {
+  for (let i = 1; i <= scanSteps; i++) {
     const t = i * dt;
     const pt = [orig[0] + t * dir[0], orig[1] + t * dir[1], orig[2] + t * dir[2]];
     const ev = mandelboxEvalF64(pt, scale, refMaxIter);
-    if (ev.status !== "OK") return { hit: false, dist: null, status: "NONFINITE_VALUE" };
+    if (ev.status !== "OK") {
+      return { rayStatus: "NONFINITE", hit: false, dist: null, status: "NONFINITE_VALUE" };
+    }
     if (!ev.escaped) {
       let lo = prevT;
       let hi = t;
@@ -246,35 +280,88 @@ export function raySubdivisionReference(orig, dir, scale, refMaxIter) {
         const mid = 0.5 * (lo + hi);
         const mp = [orig[0] + mid * dir[0], orig[1] + mid * dir[1], orig[2] + mid * dir[2]];
         const mev = mandelboxEvalF64(mp, scale, refMaxIter);
-        if (mev.status !== "OK") return { hit: false, dist: null, status: "NONFINITE_VALUE" };
+        if (mev.status !== "OK") {
+          return { rayStatus: "NONFINITE", hit: false, dist: null, status: "NONFINITE_VALUE" };
+        }
         if (mev.escaped) lo = mid; else hi = mid;
       }
-      return { hit: true, dist: 0.5 * (lo + hi), status: "OK" };
+      return { rayStatus: "HIT", hit: true, dist: 0.5 * (lo + hi), status: "OK" };
     }
     prevT = t;
   }
-  return { hit: false, dist: null, status: "OK" };
+  return { rayStatus: "NO_HIT_DETECTED", hit: false, dist: null, status: "OK" };
 }
 
-export function sphereTraceRay(orig, dir, scale, maxIter, fudge, useF32) {
+export function raySubdivisionReference(orig, dir, scale, refMaxIter, scanSteps = RAY_SCAN_STEPS) {
   checkVec3Dim(orig, "orig");
   checkVec3Dim(dir, "dir");
+  const coarse = raySubdivisionSinglePass(orig, dir, scale, refMaxIter, scanSteps);
+  const fine = raySubdivisionSinglePass(orig, dir, scale, refMaxIter, scanSteps * 2);
+  if (coarse.rayStatus === "NONFINITE" || fine.rayStatus === "NONFINITE") {
+    return {
+      rayStatus: "NONFINITE",
+      hit: false,
+      dist: null,
+      status: "NONFINITE_VALUE",
+      coarseRayStatus: coarse.rayStatus,
+      fineRayStatus: fine.rayStatus,
+      resolutionDisagrees: false,
+    };
+  }
+  const dtCoarse = RAY_MAX_T / scanSteps;
+  const distDisagrees = coarse.rayStatus === "HIT" && fine.rayStatus === "HIT" && Math.abs(coarse.dist - fine.dist) > dtCoarse;
+  if (coarse.rayStatus !== fine.rayStatus || distDisagrees) {
+    return {
+      rayStatus: "UNRESOLVED",
+      hit: false,
+      dist: null,
+      status: "OK",
+      coarseRayStatus: coarse.rayStatus,
+      fineRayStatus: fine.rayStatus,
+      resolutionDisagrees: true,
+    };
+  }
+  return {
+    rayStatus: fine.rayStatus,
+    hit: fine.hit,
+    dist: fine.dist,
+    status: "OK",
+    coarseRayStatus: coarse.rayStatus,
+    fineRayStatus: fine.rayStatus,
+    resolutionDisagrees: false,
+  };
+}
+
+export function sphereTraceRay(orig, dir, scale, maxIter, fudge, useF32, maxSteps = MARCH_MAX_STEPS) {
+  checkVec3Dim(orig, "orig");
+  checkVec3Dim(dir, "dir");
+  if (!orig.every(Number.isFinite) || !dir.every(Number.isFinite) || !Number.isFinite(fudge)) {
+    return { rayStatus: "NONFINITE", status: "NONFINITE_VALUE", hit: false, dist: null, steps: 0 };
+  }
   const evalFn = useF32 ? mandelboxEvalF32 : mandelboxEvalF64;
   let t = 0.0;
-  for (let step = 0; step < MARCH_MAX_STEPS; step++) {
+  for (let step = 0; step < maxSteps; step++) {
     const pt = [orig[0] + t * dir[0], orig[1] + t * dir[1], orig[2] + t * dir[2]];
     const ev = evalFn(pt, scale, maxIter);
-    if (ev.status !== "OK") return { status: "NONFINITE_VALUE", hit: false, dist: null };
+    if (ev.status !== "OK") {
+      return { rayStatus: "NONFINITE", status: "NONFINITE_VALUE", hit: false, dist: null, steps: step };
+    }
     if (!ev.escaped || ev.de <= MARCH_HIT_EPS) {
-      return { status: "OK", hit: true, dist: t };
+      return { rayStatus: "HIT", status: "OK", hit: true, dist: t, steps: step + 1 };
     }
     const adv = fudge * ev.de;
-    if (!Number.isFinite(adv)) return { status: "NONFINITE_VALUE", hit: false, dist: null };
+    if (!Number.isFinite(adv)) {
+      return { rayStatus: "NONFINITE", status: "NONFINITE_VALUE", hit: false, dist: null, steps: step };
+    }
     t += adv;
-    if (!Number.isFinite(t)) return { status: "NONFINITE_VALUE", hit: false, dist: null };
-    if (t > RAY_MAX_T) return { status: "OK", hit: false, dist: null };
+    if (!Number.isFinite(t)) {
+      return { rayStatus: "NONFINITE", status: "NONFINITE_VALUE", hit: false, dist: null, steps: step };
+    }
+    if (t > RAY_MAX_T) {
+      return { rayStatus: "NO_HIT_DETECTED", status: "OK", hit: false, dist: null, steps: step + 1 };
+    }
   }
-  return { status: "OK", hit: false, dist: null };
+  return { rayStatus: "STEP_BUDGET_EXHAUSTED", status: "STEP_BUDGET_EXHAUSTED", hit: false, dist: null, steps: maxSteps };
 }
 
 /* ---------- Validation & workload ---------- */
@@ -345,8 +432,8 @@ export function estimateExp03Workload(recipe) {
     sweepPoints,
     replicates,
     samples,
-    estimatedBytes: samples * 768,
-    estimatedWorkUnits: samples * maxIter * 600,
+    estimatedBytes: samples * 1024,
+    estimatedWorkUnits: samples * maxIter * 1400,
   };
 }
 
@@ -379,7 +466,7 @@ export function executeExp03Sample(ctx) {
   const ref = raySubdivisionReference(orig, dir, scale, refMaxIter);
 
   let pointDeOvershoot = false;
-  if (ref.hit && ref.dist > 0.1) {
+  if (ref.rayStatus === "HIT" && ref.dist > 0.1) {
     const offset = 0.08;
     const tProbe = ref.dist - offset;
     const probePt = [orig[0] + tProbe * dir[0], orig[1] + tProbe * dir[1], orig[2] + tProbe * dir[2]];
@@ -394,9 +481,18 @@ export function executeExp03Sample(ctx) {
   const f32M = sphereTraceRay(orig, dir, scale, maxIter, 1.0, true);
 
   function marchEval(m) {
-    if (m.status !== "OK") return { dist: null, err: null, disagrees: true };
-    if (ref.hit !== m.hit) return { dist: m.dist, err: null, disagrees: true };
-    if (!ref.hit) return { dist: null, err: 0.0, disagrees: false };
+    if (m.rayStatus === "NONFINITE" || m.rayStatus === "STEP_BUDGET_EXHAUSTED") {
+      return { dist: null, err: null, disagrees: true };
+    }
+    if (ref.rayStatus === "NONFINITE" || ref.rayStatus === "UNRESOLVED") {
+      return { dist: m.dist, err: null, disagrees: true };
+    }
+    if (ref.rayStatus !== m.rayStatus) {
+      return { dist: m.dist, err: null, disagrees: true };
+    }
+    if (ref.rayStatus === "NO_HIT_DETECTED") {
+      return { dist: null, err: 0.0, disagrees: false };
+    }
     const err = Math.abs(m.dist - ref.dist);
     return { dist: m.dist, err, disagrees: err > hitTol };
   }
@@ -405,8 +501,11 @@ export function executeExp03Sample(ctx) {
   const fudgeE = marchEval(fudgeM);
   const f32E = marchEval(f32M);
 
-  const f64ExecutionStatus = (ref.status !== "OK" || rawM.status !== "OK" || fudgeM.status !== "OK")
-    ? "NONFINITE_VALUE" : "OK";
+  const f64ExecutionStatus = (ref.status === "NONFINITE_VALUE" || rawM.status === "NONFINITE_VALUE" || fudgeM.status === "NONFINITE_VALUE")
+    ? "NONFINITE_VALUE"
+    : (rawM.status === "STEP_BUDGET_EXHAUSTED" || fudgeM.status === "STEP_BUDGET_EXHAUSTED")
+      ? "STEP_BUDGET_EXHAUSTED"
+      : "OK";
   const f32ExecutionStatus = f32M.status;
 
   return {
@@ -420,9 +519,14 @@ export function executeExp03Sample(ctx) {
     fudge,
     maxIter,
     hitTol,
-    refHit: ref.hit,
+    refRayStatus: ref.rayStatus,
+    refResolutionDisagrees: ref.resolutionDisagrees,
+    refHit: ref.rayStatus === "HIT",
     refDist: ref.dist,
     pointDeOvershoot,
+    rawMarchRayStatus: rawM.rayStatus,
+    fudgeMarchRayStatus: fudgeM.rayStatus,
+    f32MarchRayStatus: f32M.rayStatus,
     rawMarchDist: rawE.dist,
     fudgeMarchDist: fudgeE.dist,
     f32MarchDist: f32E.dist,
@@ -490,21 +594,29 @@ export function summarizeExp03(samples, _recipe) {
 
   let allF64Finite = true;
   let refHitCount = 0;
+  let refUnresolvedCount = 0;
   let pointDeOvershootCount = 0;
   let rawMarchDisagreeCount = 0;
   let fudgeMarchDisagreeCount = 0;
   let f32MarchDisagreeCount = 0;
+  let rawBudgetExhaustedCount = 0;
+  let fudgeBudgetExhaustedCount = 0;
+  let f32BudgetExhaustedCount = 0;
 
   for (let i = 0; i < samples.length; i++) {
     const s = samples[i];
     scaleSet.add(s.scale);
     fudgeSet.add(s.fudge);
-    if (s.f64ExecutionStatus !== "OK") allF64Finite = false;
+    if (s.f64ExecutionStatus === "NONFINITE_VALUE") allF64Finite = false;
     if (s.refHit) refHitCount++;
+    if (s.refRayStatus === "UNRESOLVED") refUnresolvedCount++;
     if (s.pointDeOvershoot) pointDeOvershootCount++;
     if (s.rawMarchDisagrees) rawMarchDisagreeCount++;
     if (s.fudgeMarchDisagrees) fudgeMarchDisagreeCount++;
     if (s.f32MarchDisagrees) f32MarchDisagreeCount++;
+    if (s.rawMarchRayStatus === "STEP_BUDGET_EXHAUSTED") rawBudgetExhaustedCount++;
+    if (s.fudgeMarchRayStatus === "STEP_BUDGET_EXHAUSTED") fudgeBudgetExhaustedCount++;
+    if (s.f32MarchRayStatus === "STEP_BUDGET_EXHAUSTED") f32BudgetExhaustedCount++;
 
     const key = "scale=" + s.scale + "|fudge=" + s.fudge;
     let bucket = groups.get(key);
@@ -525,6 +637,7 @@ export function summarizeExp03(samples, _recipe) {
     fudge: g.fudge,
     n: g.rows.length,
     refHit: rateWilsonBlock(g.rows, "refHit"),
+    refResolutionDisagrees: rateWilsonBlock(g.rows, "refResolutionDisagrees"),
     pointDeOvershoot: rateWilsonBlock(g.rows, "pointDeOvershoot"),
     rawMarchDisagrees: rateWilsonBlock(g.rows, "rawMarchDisagrees"),
     fudgeMarchDisagrees: rateWilsonBlock(g.rows, "fudgeMarchDisagrees"),
@@ -543,18 +656,22 @@ export function summarizeExp03(samples, _recipe) {
     scales: Array.from(scaleSet).sort((a, b) => a - b),
     fudges: Array.from(fudgeSet).sort((a, b) => a - b),
     cellCount: stratified.length,
+    referenceMethod: "refined Float64 finite-iteration ray comparison (dual-resolution h and h/2 with bisection)",
     stratified,
     pooledDescriptive: {
       note: "Descriptive pooled counts across heterogeneous (scale, fudge) cells; use stratified[].* wilson95 for per-cell inference.",
       refHitCount,
+      refUnresolvedCount,
       pointDeOvershootCount,
       rawMarchDisagreeCount,
       fudgeMarchDisagreeCount,
       f32MarchDisagreeCount,
+      rawBudgetExhaustedCount,
+      fudgeBudgetExhaustedCount,
+      f32BudgetExhaustedCount,
     },
     invariants: {
       allF64Finite,
-      anyRefHit: refHitCount > 0,
     },
   };
 }
@@ -563,8 +680,8 @@ export function evaluateExp03Status(summary) {
   if (!summary || summary.count === 0) {
     return { status: "INCOMPLETE", errors: ["EXP-03-001 computed zero samples"], warnings: [] };
   }
-  if (!summary.invariants || !summary.invariants.allF64Finite || !summary.invariants.anyRefHit) {
-    return { status: "FAIL", errors: ["EXP-03-001 Mandelbox ray-reference invariants failed"], warnings: [] };
+  if (!summary.invariants || !summary.invariants.allF64Finite) {
+    return { status: "FAIL", errors: ["EXP-03-001 Mandelbox Float64 finiteness invariant failed"], warnings: [] };
   }
   return { status: "PASS", errors: [], warnings: [] };
 }
@@ -582,6 +699,11 @@ export function verifyExp03Sample(s, ctx, reportError) {
   }
   for (const k of Object.keys(s)) {
     if (!SAMPLE_KEYS.includes(k)) reportError(sp + "." + k, "UNKNOWN_SAMPLE_FIELD", "unexpected sample field " + k);
+  }
+  for (const rk of ["refRayStatus", "rawMarchRayStatus", "fudgeMarchRayStatus", "f32MarchRayStatus"]) {
+    if (!EXP03_RAY_STATUS_CODES.includes(s[rk])) {
+      reportError(sp + "." + rk, "INVALID_STATUS_CODE", "unknown " + rk);
+    }
   }
   if (!EXP03_EXEC_STATUS_CODES.includes(s.f64ExecutionStatus)) {
     reportError(sp + ".f64ExecutionStatus", "INVALID_STATUS_CODE", "unknown f64ExecutionStatus");

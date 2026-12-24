@@ -1,0 +1,1018 @@
+{
+  "edgeCount": 74,
+  "edges": [
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-01-001 instruments mathematical object INS-001.",
+      "relation": "isSupplementTo",
+      "source": "EXP-01-001",
+      "target": "INS-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-01-001 contributes to the Mathematical Failure Atlas (STUDY-001).",
+      "relation": "isSupplementTo",
+      "source": "EXP-01-001",
+      "target": "STUDY-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-02-001 instruments mathematical object INS-002.",
+      "relation": "isSupplementTo",
+      "source": "EXP-02-001",
+      "target": "INS-002"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-02-001 contributes to the Mathematical Failure Atlas (STUDY-001).",
+      "relation": "isSupplementTo",
+      "source": "EXP-02-001",
+      "target": "STUDY-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-03-001 instruments mathematical object INS-003.",
+      "relation": "isSupplementTo",
+      "source": "EXP-03-001",
+      "target": "INS-003"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-03-001 contributes to the Mathematical Failure Atlas (STUDY-001).",
+      "relation": "isSupplementTo",
+      "source": "EXP-03-001",
+      "target": "STUDY-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-04-001 instruments mathematical object INS-004.",
+      "relation": "isSupplementTo",
+      "source": "EXP-04-001",
+      "target": "INS-004"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-04-001 contributes to the Mathematical Failure Atlas (STUDY-001).",
+      "relation": "isSupplementTo",
+      "source": "EXP-04-001",
+      "target": "STUDY-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-05-001 instruments mathematical object INS-005.",
+      "relation": "isSupplementTo",
+      "source": "EXP-05-001",
+      "target": "INS-005"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-05-001 contributes to the Mathematical Failure Atlas (STUDY-001).",
+      "relation": "isSupplementTo",
+      "source": "EXP-05-001",
+      "target": "STUDY-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-06-001 instruments mathematical object INS-006.",
+      "relation": "isSupplementTo",
+      "source": "EXP-06-001",
+      "target": "INS-006"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-06-001 contributes to the Mathematical Failure Atlas (STUDY-001).",
+      "relation": "isSupplementTo",
+      "source": "EXP-06-001",
+      "target": "STUDY-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-07-001 instruments mathematical object INS-007.",
+      "relation": "isSupplementTo",
+      "source": "EXP-07-001",
+      "target": "INS-007"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-07-001 contributes to the Mathematical Failure Atlas (STUDY-001).",
+      "relation": "isSupplementTo",
+      "source": "EXP-07-001",
+      "target": "STUDY-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-08-001 instruments mathematical object INS-008.",
+      "relation": "isSupplementTo",
+      "source": "EXP-08-001",
+      "target": "INS-008"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-08-001 contributes to the Mathematical Failure Atlas (STUDY-001).",
+      "relation": "isSupplementTo",
+      "source": "EXP-08-001",
+      "target": "STUDY-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-09-001 instruments mathematical object INS-009.",
+      "relation": "isSupplementTo",
+      "source": "EXP-09-001",
+      "target": "INS-009"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-09-001 contributes to the Mathematical Failure Atlas (STUDY-001).",
+      "relation": "isSupplementTo",
+      "source": "EXP-09-001",
+      "target": "STUDY-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-10-001 instruments mathematical object INS-010.",
+      "relation": "isSupplementTo",
+      "source": "EXP-10-001",
+      "target": "INS-010"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-10-001 contributes to the Mathematical Failure Atlas (STUDY-001).",
+      "relation": "isSupplementTo",
+      "source": "EXP-10-001",
+      "target": "STUDY-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-11-001 instruments mathematical object INS-011.",
+      "relation": "isSupplementTo",
+      "source": "EXP-11-001",
+      "target": "INS-011"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-11-001 contributes to the Mathematical Failure Atlas (STUDY-001).",
+      "relation": "isSupplementTo",
+      "source": "EXP-11-001",
+      "target": "STUDY-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-12-001 instruments mathematical object INS-012.",
+      "relation": "isSupplementTo",
+      "source": "EXP-12-001",
+      "target": "INS-012"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-12-001 contributes to the Mathematical Failure Atlas (STUDY-001).",
+      "relation": "isSupplementTo",
+      "source": "EXP-12-001",
+      "target": "STUDY-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-13-001 instruments mathematical object INS-013.",
+      "relation": "isSupplementTo",
+      "source": "EXP-13-001",
+      "target": "INS-013"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-13-001 contributes to the Mathematical Failure Atlas (STUDY-001).",
+      "relation": "isSupplementTo",
+      "source": "EXP-13-001",
+      "target": "STUDY-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-14-001 instruments mathematical object INS-014.",
+      "relation": "isSupplementTo",
+      "source": "EXP-14-001",
+      "target": "INS-014"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Experiment EXP-14-001 contributes to the Mathematical Failure Atlas (STUDY-001).",
+      "relation": "isSupplementTo",
+      "source": "EXP-14-001",
+      "target": "STUDY-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Frozen v1.4.0 baseline dataset DATA-01-001 is generated by executing EXP-01-001.",
+      "relation": "isDerivedFrom",
+      "source": "DATA-01-001",
+      "target": "EXP-01-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Frozen v1.4.0 baseline dataset DATA-02-001 is generated by executing EXP-02-001.",
+      "relation": "isDerivedFrom",
+      "source": "DATA-02-001",
+      "target": "EXP-02-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Frozen v1.4.0 baseline dataset DATA-03-001 is generated by executing EXP-03-001.",
+      "relation": "isDerivedFrom",
+      "source": "DATA-03-001",
+      "target": "EXP-03-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Frozen v1.4.0 baseline dataset DATA-04-001 is generated by executing EXP-04-001.",
+      "relation": "isDerivedFrom",
+      "source": "DATA-04-001",
+      "target": "EXP-04-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Frozen v1.4.0 baseline dataset DATA-05-001 is generated by executing EXP-05-001.",
+      "relation": "isDerivedFrom",
+      "source": "DATA-05-001",
+      "target": "EXP-05-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Frozen v1.4.0 baseline dataset DATA-06-001 is generated by executing EXP-06-001.",
+      "relation": "isDerivedFrom",
+      "source": "DATA-06-001",
+      "target": "EXP-06-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Frozen v1.4.0 baseline dataset DATA-07-001 is generated by executing EXP-07-001.",
+      "relation": "isDerivedFrom",
+      "source": "DATA-07-001",
+      "target": "EXP-07-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Frozen v1.4.0 baseline dataset DATA-08-001 is generated by executing EXP-08-001.",
+      "relation": "isDerivedFrom",
+      "source": "DATA-08-001",
+      "target": "EXP-08-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Frozen v1.4.0 baseline dataset DATA-09-001 is generated by executing EXP-09-001.",
+      "relation": "isDerivedFrom",
+      "source": "DATA-09-001",
+      "target": "EXP-09-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Frozen v1.4.0 baseline dataset DATA-10-001 is generated by executing EXP-10-001.",
+      "relation": "isDerivedFrom",
+      "source": "DATA-10-001",
+      "target": "EXP-10-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Frozen v1.4.0 baseline dataset DATA-11-001 is generated by executing EXP-11-001.",
+      "relation": "isDerivedFrom",
+      "source": "DATA-11-001",
+      "target": "EXP-11-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Frozen v1.4.0 baseline dataset DATA-12-001 is generated by executing EXP-12-001.",
+      "relation": "isDerivedFrom",
+      "source": "DATA-12-001",
+      "target": "EXP-12-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Frozen v1.4.0 baseline dataset DATA-13-001 is generated by executing EXP-13-001.",
+      "relation": "isDerivedFrom",
+      "source": "DATA-13-001",
+      "target": "EXP-13-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Frozen v1.4.0 baseline dataset DATA-14-001 is generated by executing EXP-14-001.",
+      "relation": "isDerivedFrom",
+      "source": "DATA-14-001",
+      "target": "EXP-14-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Canonical default view SCN-001-001 renders instrument INS-001.",
+      "relation": "isSupplementTo",
+      "source": "SCN-001-001",
+      "target": "INS-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Canonical default view SCN-002-001 renders instrument INS-002.",
+      "relation": "isSupplementTo",
+      "source": "SCN-002-001",
+      "target": "INS-002"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Canonical default view SCN-003-001 renders instrument INS-003.",
+      "relation": "isSupplementTo",
+      "source": "SCN-003-001",
+      "target": "INS-003"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Canonical default view SCN-004-001 renders instrument INS-004.",
+      "relation": "isSupplementTo",
+      "source": "SCN-004-001",
+      "target": "INS-004"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Canonical default view SCN-005-001 renders instrument INS-005.",
+      "relation": "isSupplementTo",
+      "source": "SCN-005-001",
+      "target": "INS-005"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Canonical default view SCN-006-001 renders instrument INS-006.",
+      "relation": "isSupplementTo",
+      "source": "SCN-006-001",
+      "target": "INS-006"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Canonical default view SCN-007-001 renders instrument INS-007.",
+      "relation": "isSupplementTo",
+      "source": "SCN-007-001",
+      "target": "INS-007"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Canonical default view SCN-008-001 renders instrument INS-008.",
+      "relation": "isSupplementTo",
+      "source": "SCN-008-001",
+      "target": "INS-008"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Canonical default view SCN-009-001 renders instrument INS-009.",
+      "relation": "isSupplementTo",
+      "source": "SCN-009-001",
+      "target": "INS-009"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Canonical default view SCN-010-001 renders instrument INS-010.",
+      "relation": "isSupplementTo",
+      "source": "SCN-010-001",
+      "target": "INS-010"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Canonical default view SCN-011-001 renders instrument INS-011.",
+      "relation": "isSupplementTo",
+      "source": "SCN-011-001",
+      "target": "INS-011"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Canonical default view SCN-012-001 renders instrument INS-012.",
+      "relation": "isSupplementTo",
+      "source": "SCN-012-001",
+      "target": "INS-012"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Canonical default view SCN-013-001 renders instrument INS-013.",
+      "relation": "isSupplementTo",
+      "source": "SCN-013-001",
+      "target": "INS-013"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Canonical default view SCN-014-001 renders instrument INS-014.",
+      "relation": "isSupplementTo",
+      "source": "SCN-014-001",
+      "target": "INS-014"
+    },
+    {
+      "namespace": "fractals-sci",
+      "rationale": "Experiment EXP-04-001 interpretation depends on assumption ASM-04-001.",
+      "relation": "dependsOnAssumption",
+      "source": "EXP-04-001",
+      "target": "ASM-04-001"
+    },
+    {
+      "namespace": "fractals-sci",
+      "rationale": "Experiment EXP-07-001 interpretation depends on assumption ASM-07-001.",
+      "relation": "dependsOnAssumption",
+      "source": "EXP-07-001",
+      "target": "ASM-07-001"
+    },
+    {
+      "namespace": "fractals-sci",
+      "rationale": "Experiment EXP-08-001 interpretation depends on assumption ASM-08-001.",
+      "relation": "dependsOnAssumption",
+      "source": "EXP-08-001",
+      "target": "ASM-08-001"
+    },
+    {
+      "namespace": "fractals-sci",
+      "rationale": "Experiment EXP-12-001 interpretation depends on assumption ASM-12-001.",
+      "relation": "dependsOnAssumption",
+      "source": "EXP-12-001",
+      "target": "ASM-12-001"
+    },
+    {
+      "namespace": "fractals-sci",
+      "rationale": "Experiment EXP-13-001 interpretation depends on assumption ASM-13-001.",
+      "relation": "dependsOnAssumption",
+      "source": "EXP-13-001",
+      "target": "ASM-13-001"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Kleinian Mobius limit sets continue into Picard modular H3 reflections.",
+      "relation": "isReferencedBy",
+      "source": "INS-001",
+      "target": "INS-006"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Modular j-invariants and Phi_2 feed the supersingular isogeny graph.",
+      "relation": "isReferencedBy",
+      "source": "INS-006",
+      "target": "INS-009"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Genus-1 supersingular isogenies lift to genus-2 Richelot (2,2)-isogenies.",
+      "relation": "isReferencedBy",
+      "source": "INS-009",
+      "target": "INS-013"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Mobius maps and sphere inversions share Apollonian limit-set geometry.",
+      "relation": "isReferencedBy",
+      "source": "INS-001",
+      "target": "INS-005"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Escape-time folding steps from 3D Mandelbox folds to 4D quaternion Julia slices.",
+      "relation": "isReferencedBy",
+      "source": "INS-003",
+      "target": "INS-004"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Iterated complex maps continue into delay embeddings of chaotic flows.",
+      "relation": "isReferencedBy",
+      "source": "INS-002",
+      "target": "INS-008"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Lyapunov stretch on chaotic filaments meets the KKT Fibonacci trace map.",
+      "relation": "isReferencedBy",
+      "source": "INS-008",
+      "target": "INS-010"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Kleinian character varieties and traces land on the Fricke-Vogt cubic.",
+      "relation": "isReferencedBy",
+      "source": "INS-001",
+      "target": "INS-010"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Lattice decoding and quasi-cyclic syndrome decoding are sister PQ families.",
+      "relation": "isReferencedBy",
+      "source": "INS-007",
+      "target": "INS-011"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Coding-theory syndromes continue into Reed-Solomon FRI polynomial folding.",
+      "relation": "isReferencedBy",
+      "source": "INS-011",
+      "target": "INS-012"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Algebraic proof folding sits beside multivariate quadric trapdoors.",
+      "relation": "isReferencedBy",
+      "source": "INS-012",
+      "target": "INS-014"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Isogeny expanders and LWE lattices are the two core PQ hardness families.",
+      "relation": "isReferencedBy",
+      "source": "INS-009",
+      "target": "INS-007"
+    },
+    {
+      "namespace": "datacite",
+      "rationale": "Genus-2 isogeny walks and UOV / MAYO quadrics are algebraic PQ trapdoors.",
+      "relation": "isReferencedBy",
+      "source": "INS-013",
+      "target": "INS-014"
+    }
+  ],
+  "nodeCount": 62,
+  "nodes": [
+    {
+      "artifactClass": "study",
+      "group": "study",
+      "id": "STUDY-001",
+      "title": "Mathematical Failure Atlas",
+      "url": "/findings"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "01",
+      "group": "geometry",
+      "id": "INS-001",
+      "title": "Twin-Spiral Kleinian Column",
+      "url": "/twin-spiral-kleinian-column"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "02",
+      "group": "geometry",
+      "id": "INS-002",
+      "title": "Henon-Atanh Bifolium Totem",
+      "url": "/henon-atanh-bifolium-totem"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "03",
+      "group": "geometry",
+      "id": "INS-003",
+      "title": "3D Mandelbox Cathedral",
+      "url": "/mandelbox-cathedral"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "04",
+      "group": "geometry",
+      "id": "INS-004",
+      "title": "4D Quaternion Julia Sculpture",
+      "url": "/quaternion-julia-4d"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "05",
+      "group": "geometry",
+      "id": "INS-005",
+      "title": "Apollonian Crystal Tunnel",
+      "url": "/apollonian-crystal-tunnel"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "06",
+      "group": "geometry",
+      "id": "INS-006",
+      "title": "Hyperbolic H3 Modular Honeycomb",
+      "url": "/hyperbolic-modular-honeycomb"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "07",
+      "group": "pqzk",
+      "id": "INS-007",
+      "title": "LWE Lattice Horizon",
+      "url": "/lwe-lattice-horizon"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "08",
+      "group": "geometry",
+      "id": "INS-008",
+      "title": "Delay-Differential Silk Attractor",
+      "url": "/delay-differential-silk-attractor"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "09",
+      "group": "pqzk",
+      "id": "INS-009",
+      "title": "Supersingular Isogeny Expander",
+      "url": "/supersingular-isogeny-expander"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "10",
+      "group": "geometry",
+      "id": "INS-010",
+      "title": "Fricke-Vogt / KKT Quasicrystal Cavity",
+      "url": "/fricke-vogt-quasicrystal-cavity"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "11",
+      "group": "pqzk",
+      "id": "INS-011",
+      "title": "HQC / Quasi-Cyclic Syndrome Decoding",
+      "url": "/hqc-syndrome-decoding"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "12",
+      "group": "pqzk",
+      "id": "INS-012",
+      "title": "ZK-STARK / FRI Polynomial Folding",
+      "url": "/fri-polynomial-folding"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "13",
+      "group": "pqzk",
+      "id": "INS-013",
+      "title": "Genus-2 / Superspecial Richelot Isogenies & Humbert Slice",
+      "url": "/genus2-richelot-humbert"
+    },
+    {
+      "artifactClass": "instrument",
+      "entryNumber": "14",
+      "group": "pqzk",
+      "id": "INS-014",
+      "title": "Multivariate Quadratic Trapdoor (UOV / MAYO)",
+      "url": "/multivariate-quadric-trapdoor"
+    },
+    {
+      "artifactClass": "experiment",
+      "entryNumber": "01",
+      "group": "experiment",
+      "id": "EXP-01-001",
+      "title": "Twin-Spiral Kleinian Column",
+      "url": "/research#EXP-01-001"
+    },
+    {
+      "artifactClass": "experiment",
+      "entryNumber": "02",
+      "group": "experiment",
+      "id": "EXP-02-001",
+      "title": "Henon-Atanh Bifolium Totem",
+      "url": "/research#EXP-02-001"
+    },
+    {
+      "artifactClass": "experiment",
+      "entryNumber": "03",
+      "group": "experiment",
+      "id": "EXP-03-001",
+      "title": "3D Mandelbox Cathedral",
+      "url": "/research#EXP-03-001"
+    },
+    {
+      "artifactClass": "experiment",
+      "entryNumber": "04",
+      "group": "experiment",
+      "id": "EXP-04-001",
+      "title": "4D Quaternion Julia Sculpture",
+      "url": "/research#EXP-04-001"
+    },
+    {
+      "artifactClass": "experiment",
+      "entryNumber": "05",
+      "group": "experiment",
+      "id": "EXP-05-001",
+      "title": "Apollonian Crystal Tunnel",
+      "url": "/research#EXP-05-001"
+    },
+    {
+      "artifactClass": "experiment",
+      "entryNumber": "06",
+      "group": "experiment",
+      "id": "EXP-06-001",
+      "title": "Hyperbolic H3 Modular Honeycomb",
+      "url": "/research#EXP-06-001"
+    },
+    {
+      "artifactClass": "experiment",
+      "entryNumber": "07",
+      "group": "experiment",
+      "id": "EXP-07-001",
+      "title": "LWE Lattice Horizon",
+      "url": "/research#EXP-07-001"
+    },
+    {
+      "artifactClass": "experiment",
+      "entryNumber": "08",
+      "group": "experiment",
+      "id": "EXP-08-001",
+      "title": "Delay-Differential Silk Attractor",
+      "url": "/research#EXP-08-001"
+    },
+    {
+      "artifactClass": "experiment",
+      "entryNumber": "09",
+      "group": "experiment",
+      "id": "EXP-09-001",
+      "title": "Supersingular Isogeny Expander",
+      "url": "/research#EXP-09-001"
+    },
+    {
+      "artifactClass": "experiment",
+      "entryNumber": "10",
+      "group": "experiment",
+      "id": "EXP-10-001",
+      "title": "Fricke-Vogt / KKT Quasicrystal Cavity",
+      "url": "/research#EXP-10-001"
+    },
+    {
+      "artifactClass": "experiment",
+      "entryNumber": "11",
+      "group": "experiment",
+      "id": "EXP-11-001",
+      "title": "HQC / Quasi-Cyclic Syndrome Decoding",
+      "url": "/research#EXP-11-001"
+    },
+    {
+      "artifactClass": "experiment",
+      "entryNumber": "12",
+      "group": "experiment",
+      "id": "EXP-12-001",
+      "title": "ZK-STARK / FRI Polynomial Folding",
+      "url": "/research#EXP-12-001"
+    },
+    {
+      "artifactClass": "experiment",
+      "entryNumber": "13",
+      "group": "experiment",
+      "id": "EXP-13-001",
+      "title": "Genus-2 / Superspecial Richelot Isogenies & Humbert Slice",
+      "url": "/research#EXP-13-001"
+    },
+    {
+      "artifactClass": "experiment",
+      "entryNumber": "14",
+      "group": "experiment",
+      "id": "EXP-14-001",
+      "title": "Multivariate Quadratic Trapdoor (UOV / MAYO)",
+      "url": "/research#EXP-14-001"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "01",
+      "group": "dataset",
+      "id": "DATA-01-001",
+      "title": "EXP-01-001 Twin-Spiral Kleinian Frozen Baseline Fixture (v1.4.0)",
+      "url": "/research#DATA-01-001"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "02",
+      "group": "dataset",
+      "id": "DATA-02-001",
+      "title": "EXP-02-001 Henon-Atanh Bifolium Frozen Baseline Fixture (v1.4.0)",
+      "url": "/research#DATA-02-001"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "03",
+      "group": "dataset",
+      "id": "DATA-03-001",
+      "title": "EXP-03-001 3D Mandelbox Frozen Baseline Fixture (v1.4.0)",
+      "url": "/research#DATA-03-001"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "04",
+      "group": "dataset",
+      "id": "DATA-04-001",
+      "title": "EXP-04-001 4D Quaternion Julia Frozen Baseline Fixture (v1.4.0)",
+      "url": "/research#DATA-04-001"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "05",
+      "group": "dataset",
+      "id": "DATA-05-001",
+      "title": "EXP-05-001 Apollonian Crystal Tunnel Frozen Baseline Fixture (v1.4.0)",
+      "url": "/research#DATA-05-001"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "06",
+      "group": "dataset",
+      "id": "DATA-06-001",
+      "title": "EXP-06-001 Picard H3 Modular Honeycomb Frozen Baseline Fixture (v1.4.0)",
+      "url": "/research#DATA-06-001"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "07",
+      "group": "dataset",
+      "id": "DATA-07-001",
+      "title": "EXP-07-001 LWE Lattice Horizon Frozen Baseline Fixture (v1.4.0)",
+      "url": "/research#DATA-07-001"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "08",
+      "group": "dataset",
+      "id": "DATA-08-001",
+      "title": "EXP-08-001 Delay-Differential Silk Attractor Frozen Baseline Fixture (v1.4.0)",
+      "url": "/research#DATA-08-001"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "09",
+      "group": "dataset",
+      "id": "DATA-09-001",
+      "title": "EXP-09-001 Supersingular Isogeny Expander Frozen Baseline Fixture (v1.4.0)",
+      "url": "/research#DATA-09-001"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "10",
+      "group": "dataset",
+      "id": "DATA-10-001",
+      "title": "EXP-10-001 Fricke-Vogt Quasicrystal Cavity Frozen Baseline Fixture (v1.4.0)",
+      "url": "/research#DATA-10-001"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "11",
+      "group": "dataset",
+      "id": "DATA-11-001",
+      "title": "EXP-11-001 HQC Syndrome Decoding Frozen Baseline Fixture (v1.4.0)",
+      "url": "/research#DATA-11-001"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "12",
+      "group": "dataset",
+      "id": "DATA-12-001",
+      "title": "EXP-12-001 ZK-STARK / FRI Polynomial Folding Frozen Baseline Fixture (v1.4.0)",
+      "url": "/research#DATA-12-001"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "13",
+      "group": "dataset",
+      "id": "DATA-13-001",
+      "title": "EXP-13-001 Genus-2 Richelot Isogenies Frozen Baseline Fixture (v1.4.0)",
+      "url": "/research#DATA-13-001"
+    },
+    {
+      "artifactClass": "dataset",
+      "entryNumber": "14",
+      "group": "dataset",
+      "id": "DATA-14-001",
+      "title": "EXP-14-001 Multivariate Quadratic Trapdoor Frozen Baseline Fixture (v1.4.0)",
+      "url": "/research#DATA-14-001"
+    },
+    {
+      "artifactClass": "assumption",
+      "group": "assumption",
+      "id": "ASM-04-001",
+      "title": "Dual-resolution ray-hit bracket resolves non-grazing quaternion Julia boundaries",
+      "url": "/research#ASM-04-001"
+    },
+    {
+      "artifactClass": "assumption",
+      "group": "assumption",
+      "id": "ASM-07-001",
+      "title": "Toy 2D unimodular lattice CVP isolates basis-geometry error from cryptographic dimension scaling",
+      "url": "/research#ASM-07-001"
+    },
+    {
+      "artifactClass": "assumption",
+      "group": "assumption",
+      "id": "ASM-08-001",
+      "title": "Piecewise-constant history and fixed-step discretization approximate Mackey-Glass DDE",
+      "url": "/research#ASM-08-001"
+    },
+    {
+      "artifactClass": "assumption",
+      "group": "assumption",
+      "id": "ASM-12-001",
+      "title": "Small multiplicative subgroup FRI folds isolate proximity-gap soundness mechanics",
+      "url": "/research#ASM-12-001"
+    },
+    {
+      "artifactClass": "assumption",
+      "group": "assumption",
+      "id": "ASM-13-001",
+      "title": "Small-prime local Richelot (2,2)-isogeny neighborhoods model Humbert split-locus hits",
+      "url": "/research#ASM-13-001"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "01",
+      "group": "scene",
+      "id": "SCN-001-001",
+      "title": "Twin-Spiral Kleinian Column Canonical Default View",
+      "url": "/twin-spiral-kleinian-column"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "02",
+      "group": "scene",
+      "id": "SCN-002-001",
+      "title": "Henon-Atanh Bifolium Totem Canonical Default View",
+      "url": "/henon-atanh-bifolium-totem"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "03",
+      "group": "scene",
+      "id": "SCN-003-001",
+      "title": "3D Mandelbox Cathedral Canonical Default View",
+      "url": "/mandelbox-cathedral"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "04",
+      "group": "scene",
+      "id": "SCN-004-001",
+      "title": "4D Quaternion Julia Sculpture Canonical Default View",
+      "url": "/quaternion-julia-4d"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "05",
+      "group": "scene",
+      "id": "SCN-005-001",
+      "title": "Apollonian Crystal Tunnel Canonical Default View",
+      "url": "/apollonian-crystal-tunnel"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "06",
+      "group": "scene",
+      "id": "SCN-006-001",
+      "title": "Hyperbolic H3 Modular Honeycomb Canonical Default View",
+      "url": "/hyperbolic-modular-honeycomb"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "07",
+      "group": "scene",
+      "id": "SCN-007-001",
+      "title": "LWE Lattice Horizon Canonical Default View",
+      "url": "/lwe-lattice-horizon"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "08",
+      "group": "scene",
+      "id": "SCN-008-001",
+      "title": "Delay-Differential Silk Attractor Canonical Default View",
+      "url": "/delay-differential-silk-attractor"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "09",
+      "group": "scene",
+      "id": "SCN-009-001",
+      "title": "Supersingular Isogeny Expander Canonical Default View",
+      "url": "/supersingular-isogeny-expander"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "10",
+      "group": "scene",
+      "id": "SCN-010-001",
+      "title": "Fricke-Vogt / KKT Quasicrystal Cavity Canonical Default View",
+      "url": "/fricke-vogt-quasicrystal-cavity"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "11",
+      "group": "scene",
+      "id": "SCN-011-001",
+      "title": "HQC / Quasi-Cyclic Syndrome Decoding Canonical Default View",
+      "url": "/hqc-syndrome-decoding"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "12",
+      "group": "scene",
+      "id": "SCN-012-001",
+      "title": "ZK-STARK / FRI Polynomial Folding Canonical Default View",
+      "url": "/fri-polynomial-folding"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "13",
+      "group": "scene",
+      "id": "SCN-013-001",
+      "title": "Genus-2 / Superspecial Richelot Isogenies & Humbert Slice Canonical Default View",
+      "url": "/genus2-richelot-humbert"
+    },
+    {
+      "artifactClass": "scene",
+      "entryNumber": "14",
+      "group": "scene",
+      "id": "SCN-014-001",
+      "title": "Multivariate Quadratic Trapdoor (UOV / MAYO) Canonical Default View",
+      "url": "/multivariate-quadric-trapdoor"
+    }
+  ],
+  "schemaVersion": "1.5.0",
+  "studyId": "STUDY-001"
+}

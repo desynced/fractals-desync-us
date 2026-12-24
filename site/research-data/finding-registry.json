@@ -1,0 +1,14 @@
+{
+  "baselineVersion": "1.4.0",
+  "findings": [],
+  "outcomeCounts": {
+    "negative": 0,
+    "positive": 0,
+    "total": 0,
+    "unresolved": 0
+  },
+  "schemaVersion": "1.5.0",
+  "studyId": "STUDY-001",
+  "zenodoConceptDoi": "10.5281/zenodo.25496500",
+  "zenodoVersionDoi": "10.5281/zenodo.25588503"
+}

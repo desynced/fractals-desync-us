@@ -466,7 +466,7 @@ export function telemetry(theta, whip, vinegar) {
   };
 }
 
-export const LAB_BUILD = "v1.5.0 / ?v=55";
+export const LAB_BUILD = "v1.5.1 / ?v=56";
 
 /* CPU-only CSV snapshot. Independent of WebGL frames and GPU readbacks. */
 export function uovCsv(opts) {

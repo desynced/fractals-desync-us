@@ -61,6 +61,14 @@ class CleanRouteHandler(http.server.SimpleHTTPRequestHandler):
         if os.path.isfile(target):
             return
         if os.path.isdir(target) and os.path.isfile(os.path.join(target, "index.html")):
+            # Directory route without a trailing slash (e.g.
+            # /learn/investigate/entry-04): serve <dir>/index.html directly
+            # with HTTP 200 instead of the default 301 to the trailing slash.
+            if not raw_path.endswith("/"):
+                new_path = urllib.parse.quote(raw_path + "/index.html")
+                if parsed.query:
+                    new_path += "?" + parsed.query
+                self.path = new_path
             return
         trimmed = raw_path.rstrip("/")
         if trimmed and "." not in os.path.basename(trimmed):
@@ -120,6 +128,7 @@ On an air-gapped lab machine:
 Why serve.py instead of python3 -m http.server:
   serve.py uses only the Python standard library and resolves clean routes
   (/teach -> /teach.html, /labs -> /labs.html, /research -> /research.html, /learn/pqc -> /learn/pqc.html,
+  /learn/investigate/entry-04 -> /learn/investigate/entry-04/index.html,
   /verify -> /verify.html, /benchmarks -> /benchmarks.html, and all 14 viewer
   slugs such as /mandelbox-cathedral -> /mandelbox-cathedral.html).
 
@@ -180,6 +189,9 @@ def check_zip(dest):
             "findings.html",
             "learn/pqc.html",
             "learn/pqc.js",
+            "learn/investigate/entry-04/index.html",
+            "learn/investigate/entry-04/entry-04.js",
+            "fractals/lessons/lesson-engine.js",
             "learn/pqc-curriculum.js",
             "learn/pqc.css",
             "research-data/data-atlas-001/atlas-v1.0.0.json",
@@ -219,7 +231,7 @@ def check_zip(dest):
             rel = entry.split("?", 1)[0].lstrip("/")
             if rel == "":
                 rel = "index.html"
-            if rel not in names:
+            if rel not in names and (rel.rstrip("/") + "/index.html") not in names:
                 missing_sw.append(entry)
         if missing_sw:
             raise SystemExit("sw.js PRECACHE entries missing from bundle: " + ", ".join(missing_sw))

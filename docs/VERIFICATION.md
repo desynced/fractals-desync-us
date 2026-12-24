@@ -8,9 +8,9 @@ All text is plain ASCII.
 
 ## 1. Automated suites
 
-### 1.1 Node suites (`work/test_*.mjs`, 22 files)
+### 1.1 Node suites (`work/test_*.mjs`, 39 files)
 
-`.github/workflows/ci.yml` runs every `work/test_*.mjs` file with Node 20.
+`.github/workflows/ci.yml` runs every `work/test_*.mjs` file with Node 20. Node >= 20 is the runtime floor.
 
 | Suite | Scope |
 |---|---|
@@ -36,6 +36,23 @@ All text is plain ASCII.
 | `work/test_recipe_tour.mjs` | Settled tour recipes keep math parameters and drop tour metadata |
 | `work/test_uov_mayo_quadric.mjs` | Entry 14 UOV / MAYO quadric math |
 | `work/test_v13_scientific.mjs` | v1.3 scientific engine features (Kahan summation, safeguarded bisection, double-float emulation) |
+| `work/test_entry04_discovery.mjs` | Entry 04 Guided Discovery pilot (`/learn/investigate/entry-04`, `INV-04-002`): lesson engine, 6 stages, hints, notebook export, CSP and offline wiring |
+| `work/test_exp01_kleinian.mjs` | Entry 01 experiment math and fixtures |
+| `work/test_exp02_henon_atanh.mjs` | Entry 02 experiment math and fixtures |
+| `work/test_exp03_mandelbox.mjs` | Entry 03 experiment math and fixtures |
+| `work/test_exp04_quat_julia.mjs` | Entry 04 experiment math and fixtures |
+| `work/test_exp05_apollonian.mjs` | Entry 05 experiment math and fixtures |
+| `work/test_exp06_picard_h3.mjs` | Entry 06 experiment math and fixtures |
+| `work/test_exp07_lwe.mjs` | Entry 07 experiment math and fixtures |
+| `work/test_exp08_dde_silk.mjs` | Entry 08 experiment math and fixtures |
+| `work/test_exp09_isogeny.mjs` | Entry 09 experiment math and fixtures |
+| `work/test_exp10_fricke_vogt.mjs` | Entry 10 experiment math and fixtures |
+| `work/test_exp11_hqc.mjs` | Entry 11 experiment math and fixtures |
+| `work/test_exp12_fri.mjs` | Entry 12 experiment math and fixtures |
+| `work/test_exp13_richelot.mjs` | Entry 13 experiment math and fixtures |
+| `work/test_exp14_uov_mayo.mjs` | Entry 14 experiment math and fixtures |
+| `work/test_research_platform.mjs` | v1.5.0 research platform: registries, `/findings`, Verification Receipts, `DATA-ATLAS-001`, `/learn/pqc` |
+| `work/test_v15_audit_fixes.mjs` | v1.5.0 Astra audit fixes, including the B4 release stamp and cache consistency check |
 
 ### 1.2 Python suites and reference verifiers
 

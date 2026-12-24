@@ -34,7 +34,7 @@ def fail(msg):
     return 1
 
 
-NESTED_HTML_PAGES = ["learn/pqc.html"]
+NESTED_HTML_PAGES = ["learn/pqc.html", "learn/investigate/entry-04/index.html"]
 
 
 def html_pages():
@@ -63,6 +63,9 @@ def local_from_abs(url):
         return direct
     if os.path.isfile(html):
         return html
+    index = os.path.join(SITE, rel, "index.html")
+    if os.path.isfile(index):
+        return index
     return None
 
 
@@ -134,8 +137,8 @@ def main():
             errors += fail("sitemap must not include /methods redirects")
 
     pages = html_pages()
-    if len(pages) != 22:
-        errors += fail("expected 21 HTML pages, found %d" % len(pages))
+    if len(pages) != 23:
+        errors += fail("expected 23 HTML pages, found %d" % len(pages))
 
     canonicals = []
     rel_hits = 0
@@ -252,6 +255,39 @@ def main():
             errors += fail("sitemap.xml missing https://fractals.desync.us/learn/pqc")
         else:
             print("PASS /learn/pqc page: canonical, Course + BreadcrumbList JSON-LD, root-absolute assets, sitemap coverage")
+
+    gd_page = os.path.join(SITE, "learn", "investigate", "entry-04", "index.html")
+    if not os.path.isfile(gd_page):
+        errors += fail("site/learn/investigate/entry-04/index.html (/learn/investigate/entry-04) is missing")
+    else:
+        gd_html = open(gd_page, encoding="ascii").read()
+        if '<link rel="canonical" href="https://fractals.desync.us/learn/investigate/entry-04">' not in gd_html:
+            errors += fail("entry-04 index.html canonical must be https://fractals.desync.us/learn/investigate/entry-04")
+        gd_types = []
+        gd_blocks = re.findall(r'<script type="application/ld\+json">\s*(.*?)\s*</script>', gd_html, flags=re.S)
+        if not gd_blocks:
+            errors += fail("entry-04 index.html must carry an inline JSON-LD data block")
+        for block_text in gd_blocks:
+            try:
+                payload = json.loads(block_text)
+            except json.JSONDecodeError:
+                continue
+            nodes = payload.get("@graph", [payload]) if isinstance(payload, dict) else payload
+            for node in nodes:
+                if isinstance(node, dict) and "@type" in node:
+                    gd_types.append(node["@type"])
+        for needed_type in ("LearningResource", "BreadcrumbList"):
+            if needed_type not in gd_types:
+                errors += fail("entry-04 index.html JSON-LD missing %s" % needed_type)
+        for asset in re.findall(r'(?:href|src)="([^"]+)"', gd_html):
+            if not (asset.startswith("/") or asset.startswith("https://") or asset.startswith("#")):
+                errors += fail("entry-04 index.html uses non-root-absolute asset path %s" % asset)
+        if os.path.exists(os.path.join(SITE, "learn", "investigate", "entry-04", "entry-04.jsonld")):
+            errors += fail("entry-04 JSON-LD must not be duplicated in an external .jsonld file")
+        if ORIGIN + "/learn/investigate/entry-04" not in locs:
+            errors += fail("sitemap.xml missing https://fractals.desync.us/learn/investigate/entry-04")
+        else:
+            print("PASS /learn/investigate/entry-04 page: canonical, inline LearningResource + BreadcrumbList JSON-LD, root-absolute assets, sitemap coverage")
 
     if locs:
         if sorted(locs) != sorted(canonicals):

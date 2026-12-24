@@ -23,6 +23,8 @@ const DOC_PATHS = {
   "/benchmarks.html": 1,
   "/learn/pqc": 1,
   "/learn/pqc.html": 1,
+  "/learn/investigate/entry-04": 1,
+  "/learn/investigate/entry-04/index.html": 1,
 };
 
 function pageDefaultTheme() {

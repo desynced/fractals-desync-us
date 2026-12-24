@@ -103,7 +103,7 @@ export function buildRecipeObject(opts) {
   const cleaned = validateAndCleanParams(rawState, {});
   const state = cleaned.ok ? cleaned.params : {};
   const seed = o.seed == null || !Number.isFinite(Number(o.seed)) ? 1 : (Number(o.seed) >>> 0);
-  const assetVersion = o.assetVersion || "v55";
+  const assetVersion = o.assetVersion || "v56";
   const commit = o.commit || null;
   return {
     schema: RECIPE_SCHEMA,
@@ -246,7 +246,7 @@ export function parseRecipeJson(input, opts) {
     seed: obj.seed == null ? 1 : obj.seed,
     hash: obj.hash || "",
     timestamp: obj.timestamp || new Date().toISOString(),
-    assetVersion: obj.assetVersion || obj.version || "v55",
+    assetVersion: obj.assetVersion || obj.version || "v56",
     commit: obj.commit || null,
   });
   return { ok: true, error: null, recipe: recipe, warnings: warnings };

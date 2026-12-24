@@ -1,34 +1,42 @@
 # Public Research Roadmap: v1.4 to v2.0
 
-Concise public summary of the research roadmap for fractals.desync.us. It separates what is shipped and verified, what is implemented and verified on the development branch (not yet merged or deployed), and what is planned. Roadmap items are targets, not commitments or completed results.
+Concise public summary of the research roadmap for fractals.desync.us. It separates what is shipped and verified, what is implemented and verified on a development branch (not yet merged or deployed), and what is planned. Roadmap items are targets, not commitments or completed results.
 
 Companion documents: [ARCHITECTURE.md](ARCHITECTURE.md), [VERIFICATION.md](VERIFICATION.md), [EXPERIMENTS.md](EXPERIMENTS.md), and [EXPERIMENT-METHODS.md](EXPERIMENT-METHODS.md).
 
 All text is plain ASCII.
 
-## 1. Shipped and verified: v1.4.0
+## 1. Shipped and verified: v1.4.0 and v1.5.0
 
-- Live at https://fractals.desync.us: 14 interactive WebGL2 instruments across geometry, dynamics, post-quantum lattices, coding, isogenies, and multivariate trapdoors, with `/verify`, `/benchmarks`, `/labs`, `/teach`, `/research`, and classroom materials.
+### v1.4.0
+
+- Live at https://fractals.desync.us (at the v1.4.0 release): 14 interactive WebGL2 instruments across geometry, dynamics, post-quantum lattices, coding, isogenies, and multivariate trapdoors, with `/verify`, `/benchmarks`, `/labs`, `/teach`, `/research`, and classroom materials.
 - Reproducible Experiment Engine covering all 14 entries plus the smoke fixture: unified recipe schema, deterministic PRNG, Web Worker and headless CLI execution, structured validation, and JSON / CSV / LaTeX exports.
 - Bit-exact cross-runtime parity (zero transcendental Math.* calls in experiment math kernels) and independent verification stack (Python provenance and algorithm cross-checks, Lean 4, SageMath).
 - Released 2026-12-23. See [../CHANGELOG.md](../CHANGELOG.md).
 - Concept DOI: `10.5281/zenodo.25496500`.
 - Citation metadata: [../CITATION.cff](../CITATION.cff).
 
-## 2. Implemented on branch (not yet merged or deployed): v1.5.0 Research Platform
+### v1.5.0 Research Platform (shipped)
 
-v1.5.0 is developed on the `v1.5-research-platform` branch (Draft PR #38). It is not merged, released, or deployed. The v1.4.0 scientific baseline stays frozen: all 15 frozen `recipeHash` / `resultHash` pairs are unchanged.
+v1.5.0 is shipped: merged to `main` as `d2f3094` (PR #38), released 2026-12-24, Zenodo Version DOI `10.5281/zenodo.25606970`. The v1.4.0 scientific baseline stays frozen: all 15 frozen `recipeHash` / `resultHash` pairs are unchanged.
 
-- Research platform: versioned research artifact catalog and registries (`research-index.json`, `finding-registry.json`, `relationship-graph.json`), the `/findings` library with 5 flagship finding briefs that reproduce live against the frozen v1.4.0 experiments, local in-browser Verification Receipts, and InvenioRDM / DataCite metadata exports staged for future deposits (nothing uploaded to Zenodo).
+- Research platform: versioned research artifact catalog and registries (`research-index.json`, `finding-registry.json`, `relationship-graph.json`), the `/findings` library with 5 flagship finding briefs that reproduce live against the frozen v1.4.0 experiments, local in-browser Verification Receipts, and InvenioRDM / DataCite metadata exports staged for future deposits.
 - Mathematical Failure Atlas: the 3-style SVG atlas graph on `/research` and the versioned 14-entry dataset package `DATA-ATLAS-001` v1.0.0, publishing positive, negative, and unresolved failure coordinates with JSON / CSV files and a SHA-256 checksum manifest.
 - `/learn/pqc` Post-Quantum Cryptography Academy: a 6-stage teaching curriculum linking the verified crypto and ZK instruments (07 LWE, 09 Isogenies, 11 HQC, 12 ZK-STARK/FRI, 13 Genus-2 Richelot, 14 UOV/MAYO) with local in-browser reproduction exercises and explicit verification-scope framing.
+
+## 2. Implemented on branch (not yet merged or deployed): v1.5.1 Entry 04 Guided Discovery
+
+v1.5.1 is implemented on the `v1.5.1-entry04-discovery` branch (Draft PR #39). It is not merged, released, or deployed. The frozen v1.4.0 baseline and `site/fractals/experiments/` are unchanged.
+
+- Entry 04 guided discovery pilot: a 6-stage investigation at `/learn/investigate/entry-04` built on a reusable lesson layer under `site/fractals/lessons/`.
+- Investigation `INV-04-002` with finding `FINDING-04-002`, tagged as a derived proposition awaiting review (no new theorem or Lean verification claimed).
 
 ## 3. Planned: v1.5.x to v2.0
 
 | Release | Core capability | Planned outcome |
 |---|---|---|
 | v1.5.x | Numerical hardening and exact algebra | Scaled one-sided Jacobi SVD under a new versioned method ID, cubic Hermite DDE history, isolation of Math.expm1/log from hashed payloads, Weyl residual bound, expanded /labs and /teach, JOSS publication prep |
-| v1.5.x / v1.6.0 | Entry 04 guided discovery pilot | Guided discovery walkthrough for Entry 04 (Quaternion Julia) built on finding `FINDING-04-002` |
 | v1.6.0 | Coupled systems and adaptive exploration | Streaming accumulators, continuation/hysteresis protocols, Monte Carlo ensembles, additional Lean 4 theorems, offline client-side student receipt verifier |
 | v1.7 | Shared empirical-artifact schema | Zenodo-archived raw data plus deterministic classical analysis hashes supporting STUDY-001 and Q-07 |
 | v1.8 | Scalable reproducible research workflows | Resumable headless execution, artifact manifests, portable run bundles, research notebooks, resource controls |

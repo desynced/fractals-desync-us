@@ -711,25 +711,25 @@ await check("H2: /build-meta.json is network-first with bounded fallback tied to
   assert.ok(sw.includes("caches.open(CACHE_NAME).then((cache) => buildMetaNetworkFirst(req, cache))"), "fallback must use this build's CACHE_NAME");
 });
 
-await check("B4: v1.5.0 release stamp consistent (asset v55, desync-v57, CITATION 2026-12-24); baseline v1.4.0 and DATA-ATLAS-001 v1.0.0 preserved", () => {
-  assert.ok(readText("site/fractals/engine.js").includes('export const ASSET_V = "55";'));
-  assert.ok(readText("site/sw.js").includes('const CACHE_NAME = "desync-v57";'));
-  assert.ok(readText("work/stamp_build_meta.mjs").includes('const RELEASE_VERSION = "1.5.0";'));
+await check("B4: v1.5.1 release stamp consistent (asset v56, desync-v58, CITATION 2026-12-24); baseline v1.4.0 and DATA-ATLAS-001 v1.0.0 preserved", () => {
+  assert.ok(readText("site/fractals/engine.js").includes('export const ASSET_V = "56";'));
+  assert.ok(readText("site/sw.js").includes('const CACHE_NAME = "desync-v58";'));
+  assert.ok(readText("work/stamp_build_meta.mjs").includes('const RELEASE_VERSION = "1.5.1";'));
   const meta = readJson("site/build-meta.json");
-  assert.equal(meta.version, "1.5.0");
-  assert.equal(meta.assetVersion, "v55");
+  assert.equal(meta.version, "1.5.1");
+  assert.equal(meta.assetVersion, "v56");
   const cff = readText("CITATION.cff");
-  assert.ok(cff.includes('version: "1.5.0"') && cff.includes('date-released: "2026-12-24"'));
+  assert.ok(cff.includes('version: "1.5.1"') && cff.includes('date-released: "2026-12-24"'));
   assert.ok(cff.includes("0009-0007-3980-6895") && cff.includes("10.5281/zenodo.25496500"));
-  assert.ok(readText("site/fractals/citation-export.js").includes('version: "1.5.0"'));
-  assert.ok(readText("site/app.js").includes("version 1.5.0}"));
-  assert.ok(readText("site/fractals/a11y.js").includes('SW_URL = "/sw.js?v=55"'));
+  assert.ok(readText("site/fractals/citation-export.js").includes('version: "1.5.1"'));
+  assert.ok(readText("site/app.js").includes("version 1.5.1}"));
+  assert.ok(readText("site/fractals/a11y.js").includes('SW_URL = "/sw.js?v=56"'));
   const stale = [];
   const walkDir = (d) => {
     for (const n of fs.readdirSync(d)) {
       const f = path.join(d, n);
       if (fs.statSync(f).isDirectory()) walkDir(f);
-      else if (/\.(html|js|css)$/.test(n) && /\?v=5[0-4]\b/.test(fs.readFileSync(f, "utf8"))) stale.push(path.relative(ROOT, f));
+      else if (/\.(html|js|css)$/.test(n) && /\?v=5[0-5]\b/.test(fs.readFileSync(f, "utf8"))) stale.push(path.relative(ROOT, f));
     }
   };
   walkDir(path.join(ROOT, "site"));

@@ -11,6 +11,7 @@
 import { listResearchExperiments, SMOKE_EXPERIMENT, createDefaultRecipe } from "./fractals/experiments/registry.js";
 import { createExperimentWorkerClient, buildSyntheticIncompleteReport, snapshotRecipeForDispatch } from "./fractals/experiments/worker.js";
 import { exportReportJson, exportReportCsv, exportReportLatex } from "./fractals/experiments/export.js";
+import { formatExperimentResultSummary, formatVerificationClaims } from "./fractals/experiments/format.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -80,64 +81,8 @@ function loadBuildProvenance(runSignal) {
   return fetchBuildMetaOnce(runSignal).then(provenanceFromMeta);
 }
 
-function formatExpSummary(rep) {
-  const s = rep && rep.summary;
-  const pooled = s && s.pooledDescriptive;
-  if (!s || !pooled) return "";
-  if (Array.isArray(s.domainSizes) && Array.isArray(s.corruptionCounts)) {
-    const cells = Array.isArray(s.stratified) ? s.stratified.length : 0;
-    return "recipeHash " + (rep.recipeHash || "-").slice(0, 12) +
-      " | cells:" + cells +
-      " | N:[" + s.domainSizes.join(",") + "]" +
-      " | pooled descriptive reject Q1:" + pooled.singleQueryRejectCount +
-      " Qm:" + pooled.multiQueryRejectCount + " exactDeg:" + pooled.exactDegreeRejectCount;
-  }
-  if (Array.isArray(s.blockLengths) && pooled.decoders && pooled.decoders.gallager) {
-    const cells = Array.isArray(s.stratified) ? s.stratified.length : 0;
-    const d = pooled.decoders;
-    return "recipeHash " + (rep.recipeHash || "-").slice(0, 12) +
-      " | cells:" + cells +
-      " | n:[" + s.blockLengths.join(",") + "]" +
-      " | pooled descriptive mlFail Gal:" + d.gallager.mlFailCount +
-      " BP:" + d.minSumBp.mlFailCount + " ML:" + d.exactMl.mlFailCount +
-      " | synFail Gal:" + d.gallager.syndromeFailCount + " BP:" + d.minSumBp.syndromeFailCount;
-  }
-  if (s.invariants && s.invariants.allPartitionCounts15 !== undefined) {
-    const cells = Array.isArray(s.stratified) ? s.stratified.length : 0;
-    return "recipeHash " + (rep.recipeHash || "-").slice(0, 12) +
-      " | cells:" + cells +
-      " | primes:[" + s.primes.join(",") + "]" +
-      " | pooled descriptive humbertHit unif:" + pooled.uniformHitCount +
-      " nb14:" + pooled.nonBacktrackingHitCount + " step1:" + pooled.uniformStep1HitCount;
-  }
-  if (s.invariants && Array.isArray(s.primes)) {
-    const cells = Array.isArray(s.stratified) ? s.stratified.length : 0;
-    const inv = s.invariants;
-    const minMargin = typeof inv.minRamanujanMargin === "number" ? inv.minRamanujanMargin.toFixed(4) : "-";
-    return "recipeHash " + (rep.recipeHash || "-").slice(0, 12) +
-      " | cells:" + cells +
-      " | primes:[" + s.primes.join(",") + "]" +
-      " | minRamanujanMargin:" + minMargin +
-      " | pooled descriptive autMixed:" + pooled.autWithinThresholdCount +
-      " unifMixed:" + pooled.unifWithinThresholdCount +
-      " empMixed:" + pooled.empWithinThresholdCount +
-      " | f64Disagree:" + pooled.f64WalkDisagreeCount;
-  }
-  const d = pooled.decoders;
-  if (!d || !s.conditionNumber) return "";
-  const kMin = typeof s.conditionNumber.min === "number" ? s.conditionNumber.min.toFixed(1) : "-";
-  const kMax = typeof s.conditionNumber.max === "number" ? s.conditionNumber.max.toFixed(1) : "-";
-  const cells = Array.isArray(s.stratified) ? s.stratified.length : 0;
-  const f64 = pooled.pairedDisagreement && pooled.pairedDisagreement.anyF64VsExact
-    ? pooled.pairedDisagreement.anyF64VsExact.count : 0;
-  return "recipeHash " + (rep.recipeHash || "-").slice(0, 12) +
-    " | cells:" + cells +
-    " | kappaF [" + kMin + ", " + kMax + "]" +
-    " | pooled descriptive plantedFail R:" + d.rounding.plantedFailCount + " B:" + d.babai.plantedFailCount +
-    " Red:" + d.reducedBabai.plantedFailCount + " CVP:" + d.exactCvp.plantedFailCount +
-    " | cvpFail R:" + d.rounding.cvpFailCount + " B:" + d.babai.cvpFailCount +
-    " Red:" + d.reducedBabai.cvpFailCount + " CVP:" + d.exactCvp.cvpFailCount +
-    " | f64Disagree:" + f64;
+function formatExpSummary(rep, expMeta) {
+  return formatExperimentResultSummary(rep, expMeta);
 }
 
 /* Headless execution controller separate from DOM/UI consumers (B25).
@@ -415,6 +360,14 @@ function renderResearchGrid() {
   if (!grid) return;
   grid.replaceChildren();
   const list = listResearchExperiments();
+  const implCount = list.filter((item) => item.implemented).length;
+  const countsEl = $("researchCounts");
+  if (countsEl) {
+    countsEl.textContent = implCount + " / " + list.length + " registered research experiments IMPLEMENTED" +
+      (implCount < list.length ? " (" + (list.length - implCount) + " pending)" : " (all live)");
+    countsEl.setAttribute("data-implemented-count", String(implCount));
+    countsEl.setAttribute("data-total-count", String(list.length));
+  }
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
     const card = el("article", { className: "research-exp", "data-experiment-id": e.id, "data-status": e.status });
@@ -430,19 +383,37 @@ function renderResearchGrid() {
     h.appendChild(a);
     card.appendChild(h);
     const dl = el("dl", { className: "research-exp-meta" });
+    if (e.description) {
+      card.appendChild(el("p", { className: "research-exp-desc" }, e.description));
+    }
+    const plannedList = Array.isArray(e.plannedBackends) && e.plannedBackends.length
+      ? e.plannedBackends.join(", ")
+      : "none";
     const rows = [
       ["Entry route", e.entryUrl],
       ["Scope", e.scopeTag],
-      ["Backends", e.backends.join(", ")],
+      ["Unit of analysis", e.unitOfAnalysis || "sample"],
+      ["Backends (executable)", e.backends.join(", ")],
+      ["Backends (planned)", plannedList],
+      ["Published fixture", e.publishedFixture || "default recipe"],
+      ["Limitations", e.limitations || "See docs/EXPERIMENT-METHODS.md"],
       ["Budget", "sweep points <= " + e.defaultBudget.maxSweepPoints + ", samples <= " + e.defaultBudget.maxSamples +
         ", replicates <= " + e.defaultBudget.maxReplicates + ", wall <= " + e.defaultBudget.maxWallMs + " ms"],
-      ["Planned packet", e.extensions && e.extensions.plannedPacket ? e.extensions.plannedPacket : "later"],
     ];
     for (let j = 0; j < rows.length; j++) {
       dl.appendChild(el("dt", null, rows[j][0]));
       dl.appendChild(el("dd", null, rows[j][1]));
     }
     card.appendChild(dl);
+    const claims = formatVerificationClaims(e);
+    const claimsBox = el("div", { className: "research-claims", "data-verification-claims": e.id });
+    for (let c = 0; c < claims.length; c++) {
+      const item = el("div", { className: "research-claim-row", "data-claim": claims[c].key });
+      item.appendChild(el("span", { className: "research-claim-badge" }, claims[c].label));
+      item.appendChild(el("span", { className: "research-claim-val" }, " " + claims[c].value));
+      claimsBox.appendChild(item);
+    }
+    card.appendChild(claimsBox);
     if (e.implemented) {
       const box = el("div", {
         className: "research-live-box",
@@ -564,11 +535,8 @@ function mountPortal() {
         if (slot.lastError) {
           detP.textContent = slot.lastError;
         } else if (rep) {
-          const extra = formatExpSummary(rep);
-          const parts = [rep.experimentId + ": completed " + (rep.completedSamples || 0) + " / " + (rep.sampleCount || 0) + " samples"];
-          if (extra) parts.push(extra);
-          if (rep.warnings && rep.warnings.length) parts.push(rep.warnings.join(" | "));
-          detP.textContent = parts.join(". ");
+          const expMeta = listResearchExperiments().find((item) => item.id === expId) || null;
+          detP.textContent = formatExpSummary(rep, expMeta);
         } else if (!isRunning) {
           detP.textContent = "";
         }

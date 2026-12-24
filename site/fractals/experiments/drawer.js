@@ -8,7 +8,7 @@
  *
  * Presets: the deterministic engine smoke fixture EXP-00-SMOKE (default, via
  * getDefaultSmokeRecipe()) and the current entry's registered research
- * experiment, which honestly reports NOT_IMPLEMENTED until its packet lands.
+ * experiment (all 14/14 research experiments IMPLEMENTED).
  *
  * Lifecycle: the worker client is disposed (terminating any worker) on the
  * viewer's navigation AbortSignal, on pagehide, and on explicit unmount, so no
@@ -21,6 +21,7 @@
 import { listResearchExperiments, SMOKE_EXPERIMENT, createDefaultRecipe } from "./registry.js";
 import { createExperimentWorkerClient, buildSyntheticIncompleteReport, snapshotRecipeForDispatch } from "./worker.js";
 import { exportReportJson, exportReportCsv, exportReportLatex } from "./export.js";
+import { formatExperimentResultSummary, formatVerificationClaims } from "./format.js";
 
 const SMOKE_PRESET = "smoke";
 const RESEARCH_PRESET = "research";
@@ -248,8 +249,13 @@ export function mountExperimentDrawer(host, opts) {
   function updateMeta() {
     if (presetSel.value === RESEARCH_PRESET && research) {
       if (research.implemented) {
-        meta.textContent = research.id + ": scope " + research.scopeTag + "; backends " + research.backends.join(", ") +
-          "; status " + research.status + " (live background Worker run enabled).";
+        const claimsText = formatVerificationClaims(research).map((c) => c.label + ": " + c.value).join(" | ");
+        const plannedText = Array.isArray(research.plannedBackends) && research.plannedBackends.length
+          ? "; planned backends " + research.plannedBackends.join(", ") : "";
+        meta.textContent = research.id + ": " + (research.description || research.scopeTag) +
+          " Unit: " + (research.unitOfAnalysis || "sample") +
+          "; executable backends " + research.backends.join(", ") + plannedText +
+          "; status " + research.status + ". " + claimsText;
       } else {
         meta.textContent = research.id + ": scope " + research.scopeTag + "; backends " + research.backends.join(", ") +
           "; status " + research.status + " (planned packet " + research.extensions.plannedPacket + "). Running it returns an honest " +
@@ -273,79 +279,17 @@ export function mountExperimentDrawer(host, opts) {
     presetSel.disabled = on;
   }
 
-  function formatResearchSummary(rep) {
-    const s = rep && rep.summary;
-    const pooled = s && s.pooledDescriptive;
-    if (!s || !pooled) return "";
-    if (Array.isArray(s.domainSizes) && Array.isArray(s.corruptionCounts)) {
-      const cells = Array.isArray(s.stratified) ? s.stratified.length : 0;
-      return "recipeHash " + (rep.recipeHash || "-").slice(0, 12) +
-        " | cells:" + cells +
-        " | N:[" + s.domainSizes.join(",") + "]" +
-        " | pooled descriptive reject Q1:" + pooled.singleQueryRejectCount +
-        " Qm:" + pooled.multiQueryRejectCount + " exactDeg:" + pooled.exactDegreeRejectCount;
-    }
-    if (Array.isArray(s.blockLengths) && pooled.decoders && pooled.decoders.gallager) {
-      const cells = Array.isArray(s.stratified) ? s.stratified.length : 0;
-      const d = pooled.decoders;
-      return "recipeHash " + (rep.recipeHash || "-").slice(0, 12) +
-        " | cells:" + cells +
-        " | n:[" + s.blockLengths.join(",") + "]" +
-        " | pooled descriptive mlFail Gal:" + d.gallager.mlFailCount +
-        " BP:" + d.minSumBp.mlFailCount + " ML:" + d.exactMl.mlFailCount +
-        " | synFail Gal:" + d.gallager.syndromeFailCount + " BP:" + d.minSumBp.syndromeFailCount;
-    }
-    if (s.invariants && s.invariants.allPartitionCounts15 !== undefined) {
-      const cells = Array.isArray(s.stratified) ? s.stratified.length : 0;
-      return "recipeHash " + (rep.recipeHash || "-").slice(0, 12) +
-        " | cells:" + cells +
-        " | primes:[" + s.primes.join(",") + "]" +
-        " | pooled descriptive humbertHit unif:" + pooled.uniformHitCount +
-        " nb14:" + pooled.nonBacktrackingHitCount + " step1:" + pooled.uniformStep1HitCount;
-    }
-    if (s.invariants && Array.isArray(s.primes)) {
-      const cells = Array.isArray(s.stratified) ? s.stratified.length : 0;
-      const inv = s.invariants;
-      const minMargin = typeof inv.minRamanujanMargin === "number" ? inv.minRamanujanMargin.toFixed(4) : "-";
-      return "recipeHash " + (rep.recipeHash || "-").slice(0, 12) +
-        " | cells:" + cells +
-        " | primes:[" + s.primes.join(",") + "]" +
-        " | minRamanujanMargin:" + minMargin +
-        " | pooled descriptive autMixed:" + pooled.autWithinThresholdCount +
-        " unifMixed:" + pooled.unifWithinThresholdCount +
-        " empMixed:" + pooled.empWithinThresholdCount +
-        " | f64Disagree:" + pooled.f64WalkDisagreeCount;
-    }
-    const d = pooled.decoders;
-    if (!d || !s.conditionNumber) return "";
-    const kMin = typeof s.conditionNumber.min === "number" ? s.conditionNumber.min.toFixed(1) : "-";
-    const kMax = typeof s.conditionNumber.max === "number" ? s.conditionNumber.max.toFixed(1) : "-";
-    const cells = Array.isArray(s.stratified) ? s.stratified.length : 0;
-    const f64Count = pooled.pairedDisagreement && pooled.pairedDisagreement.anyF64VsExact
-      ? pooled.pairedDisagreement.anyF64VsExact.count : 0;
-    return "recipeHash " + (rep.recipeHash || "-").slice(0, 12) +
-      " | cells:" + cells +
-      " | kappaF [" + kMin + ", " + kMax + "]" +
-      " | pooled descriptive plantedFail R:" + d.rounding.plantedFailCount + " B:" + d.babai.plantedFailCount +
-      " Red:" + d.reducedBabai.plantedFailCount + " CVP:" + d.exactCvp.plantedFailCount +
-      " | cvpFail R:" + d.rounding.cvpFailCount + " B:" + d.babai.cvpFailCount +
-      " Red:" + d.reducedBabai.cvpFailCount + " CVP:" + d.exactCvp.cvpFailCount +
-      " | f64Disagree:" + f64Count;
-  }
-
   function showReport(rep) {
     lastReport = rep;
     const st = rep && rep.status ? rep.status : "FAIL";
     setStatus(st);
     hashEl.textContent = rep && rep.resultHash ? rep.resultHash : "-";
-    const parts = [];
     if (rep) {
-      parts.push(rep.experimentId + ": completed " + (rep.completedSamples || 0) + " / " + (rep.sampleCount || 0) + " samples");
-      const extra = formatResearchSummary(rep);
-      if (extra) parts.push(extra);
-      if (rep.warnings && rep.warnings.length) parts.push(rep.warnings.join(" | "));
+      const expMeta = (research && rep.experimentId === research.id) ? research : null;
+      detail.textContent = formatExperimentResultSummary(rep, expMeta);
+    } else {
+      detail.textContent = "";
     }
-    detail.textContent = parts.join(". ");
     jsonBtn.disabled = !rep;
     csvBtn.disabled = !rep;
     texBtn.disabled = !rep;

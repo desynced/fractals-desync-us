@@ -1,20 +1,17 @@
 /* Zero-telemetry offline cache for fractals.desync.us.
  * Cache key is tied to the asset build. Old desync-* caches are purged on activate.
+ * Every PRECACHE path resolves to an actual static file in site/; clean routes
+ * (e.g. /teach -> /teach.html) fall back to their .html file on fetch.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-const CACHE_NAME = "desync-v54";
+const CACHE_NAME = "desync-v55";
 const PRECACHE = [
   "/",
   "/index.html",
-  "/verify",
   "/verify.html",
-  "/benchmarks",
   "/benchmarks.html",
-  "/research",
   "/research.html",
-  "/labs",
   "/labs.html",
-  "/teach",
   "/teach.html",
   "/styles.css?v=53",
   "/fractals/viewer-shared.css?v=53",
@@ -56,10 +53,26 @@ const PRECACHE = [
   "/fractals/experiments/prng.js",
   "/fractals/experiments/provenance.js",
   "/fractals/experiments/stats.js",
+  "/fractals/experiments/canonical_grid.js",
+  "/fractals/experiments/format.js",
   "/fractals/experiments/runner.js",
   "/fractals/experiments/worker.js",
   "/fractals/experiments/export.js",
   "/fractals/experiments/drawer.js",
+  "/fractals/experiments/entries/exp01_kleinian.js",
+  "/fractals/experiments/entries/exp02_henon_atanh.js",
+  "/fractals/experiments/entries/exp03_mandelbox.js",
+  "/fractals/experiments/entries/exp04_quat_julia.js",
+  "/fractals/experiments/entries/exp05_apollonian.js",
+  "/fractals/experiments/entries/exp06_picard_h3.js",
+  "/fractals/experiments/entries/exp07_lwe.js",
+  "/fractals/experiments/entries/exp08_dde_silk.js",
+  "/fractals/experiments/entries/exp09_isogeny.js",
+  "/fractals/experiments/entries/exp10_fricke_vogt.js",
+  "/fractals/experiments/entries/exp11_hqc.js",
+  "/fractals/experiments/entries/exp12_fri.js",
+  "/fractals/experiments/entries/exp13_richelot.js",
+  "/fractals/experiments/entries/exp14_uov_mayo.js",
   "/doc-theme.css?v=53",
   "/build-meta.json",
   "/favicon.svg",
@@ -86,6 +99,14 @@ function isLocalAsset(url) {
   return url.origin === self.location.origin;
 }
 
+function cleanHtmlFallbackPath(url) {
+  const path = url.pathname.replace(/\/+$/, "");
+  if (!path) return "/index.html";
+  const leaf = path.slice(path.lastIndexOf("/") + 1);
+  if (leaf.indexOf(".") >= 0) return null;
+  return path + ".html";
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
@@ -93,14 +114,22 @@ self.addEventListener("fetch", (event) => {
   try { url = new URL(req.url); } catch (_) { return; }
   if (!isLocalAsset(url)) return;
   event.respondWith(
-    caches.open(CACHE_NAME).then((cache) => cache.match(req).then((hit) => {
-      const fetched = fetch(req).then((res) => {
-        if (res && res.ok && res.type === "basic") {
-          cache.put(req, res.clone());
-        }
-        return res;
-      }).catch(() => hit);
-      return hit || fetched;
+    caches.open(CACHE_NAME).then((cache) => cache.match(req).then((directHit) => {
+      const lookup = directHit
+        ? Promise.resolve(directHit)
+        : (() => {
+            const alt = cleanHtmlFallbackPath(url);
+            return alt ? cache.match(alt) : Promise.resolve(undefined);
+          })();
+      return lookup.then((hit) => {
+        const fetched = fetch(req).then((res) => {
+          if (res && res.ok && res.type === "basic") {
+            cache.put(req, res.clone());
+          }
+          return res;
+        }).catch(() => hit);
+        return hit || fetched;
+      });
     }))
   );
 });

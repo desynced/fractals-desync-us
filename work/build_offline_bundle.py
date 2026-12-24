@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 import zipfile
 
@@ -14,17 +15,113 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SITE = os.path.join(ROOT, "site")
 OUT = os.path.join(ROOT, "offline-bundle.zip")
 
+SERVE_PY = """#!/usr/bin/env python3
+\"\"\"Zero-dependency stdlib HTTP server for the fractals.desync.us offline bundle.
+
+Resolves clean routes (/teach -> /teach.html, /mandelbox-cathedral ->
+/mandelbox-cathedral.html, directory -> index.html) so every internal link and
+sitemap route works identically to Cloudflare Pages without external packages.
+
+Usage:
+  python3 serve.py [port] [--bind 127.0.0.1] [--dir .]
+
+Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
+\"\"\"
+from __future__ import annotations
+
+import argparse
+import http.server
+import os
+import urllib.parse
+
+
+class CleanRouteHandler(http.server.SimpleHTTPRequestHandler):
+    extensions_map = {
+        **http.server.SimpleHTTPRequestHandler.extensions_map,
+        ".js": "application/javascript; charset=utf-8",
+        ".mjs": "application/javascript; charset=utf-8",
+        ".json": "application/json; charset=utf-8",
+        ".svg": "image/svg+xml",
+        ".css": "text/css; charset=utf-8",
+        ".html": "text/html; charset=utf-8",
+        ".ipynb": "application/json; charset=utf-8",
+        ".sage": "text/plain; charset=utf-8",
+    }
+
+    def _resolve_clean_path(self) -> None:
+        parsed = urllib.parse.urlsplit(self.path)
+        raw_path = urllib.parse.unquote(parsed.path or "/")
+        if raw_path == "/":
+            return
+        rel = raw_path.lstrip("/")
+        base_dir = os.path.abspath(self.directory or os.getcwd())
+        target = os.path.abspath(os.path.join(base_dir, rel))
+        if not (target == base_dir or target.startswith(base_dir + os.sep)):
+            return
+        if os.path.isfile(target):
+            return
+        if os.path.isdir(target) and os.path.isfile(os.path.join(target, "index.html")):
+            return
+        trimmed = raw_path.rstrip("/")
+        if trimmed and "." not in os.path.basename(trimmed):
+            html_target = os.path.abspath(os.path.join(base_dir, trimmed.lstrip("/") + ".html"))
+            if html_target.startswith(base_dir + os.sep) and os.path.isfile(html_target):
+                new_path = urllib.parse.quote(trimmed + ".html")
+                if parsed.query:
+                    new_path += "?" + parsed.query
+                self.path = new_path
+
+    def do_GET(self) -> None:
+        self._resolve_clean_path()
+        super().do_GET()
+
+    def do_HEAD(self) -> None:
+        self._resolve_clean_path()
+        super().do_HEAD()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Serve fractals.desync.us offline bundle with clean routes")
+    parser.add_argument("port", nargs="?", type=int, default=8000, help="TCP port (default: 8000)")
+    parser.add_argument("--bind", default="127.0.0.1", help="Bind address (default: 127.0.0.1)")
+    parser.add_argument("--dir", default=os.path.dirname(os.path.abspath(__file__)), help="Site root directory")
+    args = parser.parse_args()
+
+    root = os.path.abspath(args.dir)
+    handler = lambda *h_args, **h_kwargs: CleanRouteHandler(*h_args, directory=root, **h_kwargs)
+    httpd = http.server.ThreadingHTTPServer((args.bind, args.port), handler)
+    host, actual_port = httpd.server_address[:2]
+    print("Serving fractals.desync.us offline bundle at http://%s:%d/ (dir=%s)" % (host, actual_port, root), flush=True)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+"""
+
 README_OFFLINE = """fractals.desync.us offline classroom bundle
 ==========================================
 
-This archive is a self-contained copy of the static site/.
+This archive is a self-contained copy of the static site/ plus serve.py.
 
 On an air-gapped lab machine:
 
   1. Unzip offline-bundle.zip
-  2. cd into the unzipped folder that contains index.html
-  3. Run: python3 -m http.server 8000
+  2. cd into the unzipped folder that contains index.html and serve.py
+  3. Run: python3 serve.py 8000
   4. Open http://127.0.0.1:8000/ in a WebGL2 browser
+
+Why serve.py instead of python3 -m http.server:
+  serve.py uses only the Python standard library and resolves clean routes
+  (/teach -> /teach.html, /labs -> /labs.html, /research -> /research.html,
+  /verify -> /verify.html, /benchmarks -> /benchmarks.html, and all 14 viewer
+  slugs such as /mandelbox-cathedral -> /mandelbox-cathedral.html).
 
 Do not open index.html as a file:// URL. The viewers use ES modules and a
 service worker, which need a local HTTP origin.
@@ -44,12 +141,22 @@ def iter_site_files():
             yield path, rel
 
 
+def extract_sw_precache(sw_text: str) -> list[str]:
+    m = re.search(r"const\s+PRECACHE\s*=\s*\[(.*?)\];", sw_text, re.S)
+    if not m:
+        raise SystemExit("sw.js PRECACHE array not found")
+    return re.findall(r'"(/[^"]+)"', m.group(1))
+
+
 def build(dest):
     if not os.path.isdir(SITE):
         raise SystemExit("site/ is missing")
     count = 0
     with zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("README-OFFLINE.txt", README_OFFLINE)
+        zi = zipfile.ZipInfo("serve.py")
+        zi.external_attr = 0o755 << 16
+        zf.writestr(zi, SERVE_PY)
         for path, rel in iter_site_files():
             zf.write(path, rel)
             count += 1
@@ -65,8 +172,11 @@ def check_zip(dest):
         names = set(zf.namelist())
         needed = [
             "README-OFFLINE.txt",
+            "serve.py",
             "index.html",
             "verify.html",
+            "benchmarks.html",
+            "research.html",
             "labs.html",
             "teach.html",
             "robots.txt",
@@ -78,6 +188,8 @@ def check_zip(dest):
             "fractals/a11y.js",
             "fractals/tour-engine.js",
             "fractals/tours-data.js",
+            "fractals/experiments/canonical_grid.js",
+            "fractals/experiments/format.js",
             "doc-theme.css",
             "doc-theme.js",
             "notebooks/verify_isogenies.sage",
@@ -85,6 +197,17 @@ def check_zip(dest):
         missing = [n for n in needed if n not in names]
         if missing:
             raise SystemExit("offline bundle missing: " + ", ".join(missing))
+        sw_text = zf.read("sw.js").decode("utf-8")
+        precache = extract_sw_precache(sw_text)
+        missing_sw = []
+        for entry in precache:
+            rel = entry.split("?", 1)[0].lstrip("/")
+            if rel == "":
+                rel = "index.html"
+            if rel not in names:
+                missing_sw.append(entry)
+        if missing_sw:
+            raise SystemExit("sw.js PRECACHE entries missing from bundle: " + ", ".join(missing_sw))
         bad = zf.testzip()
         if bad:
             raise SystemExit("corrupt zip member: " + bad)
@@ -102,9 +225,8 @@ def main():
     print("bundled %d site files, %d zip members -> %s" % (count, n, dest))
     if args.check:
         os.remove(dest)
-        print("check ok; removed temporary zip")
-    return 0
+        print("check ok (removed temporary zip)")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

@@ -314,6 +314,23 @@ Archived pre-Gate-A (`ac22968`) result hashes before this denominator correction
 - `EXP-03-001`: `00ef8efebf7c6014a00a6f3d24f4fbb2abf74b15f3f6391d004d962536336823` (replaced by `5d57398262805257cda9c3776fe77793c408a2f4d8ba7004c7a39b87c4384c1b`)
 - `EXP-04-001`: `2d143b78cc089af4a6aa513f7fbed80de3a5ff4f17650c29200df16bb66fd372` (replaced by `43ccb009f7810e8f0cd84c9c0e8831053c7263f531b22f34f5590a9ba32c1b82`)
 
+### Gate B (Product, Portal, and Verification Claim Alignment)
+
+In Gate B (Findings 07, 09-14):
+- **Offline bundle clean routes and SW precache (Finding 07)**: `work/build_offline_bundle.py` packages a stdlib `serve.py` supporting clean routes (20/20 `sitemap.xml` routes verified 200 OK by `work/test_offline_bundle_serve.py`), and `site/sw.js` precaches only real static files in `site/` (including `canonical_grid.js`, `format.js`, and all 14 `entries/exp01..14`) with clean-route `.html` fetch fallback.
+- **CLI conflict detection, lab metadata, and report exports (Findings 09-11)**: `cli/fractals-cli.mjs` resolves explicit entry tokens and `--recipe` slugs to canonical IDs and rejects mismatches naming both entries; stale `v1.1.1 / ?v=37` lab fallbacks in entries 09, 12, 14, `site/labs.html`, and `work/test_lab_csv.mjs` are updated to `v1.3.1 / ?v=53`; `exportReportCsv` emits manifest metadata (`recipeHash`, `resultHash`, sample counts) even on 0-row interrupted reports; `exportReportLatex` emits compact wrapped summary tables and plots a measured output metric rather than a swept input axis.
+- **Portal alignment, EXP-04 published fixture parity, and separated verification claims (Findings 12-14)**: `site/research.html`, `site/research.js`, `site/fractals/experiments/drawer.js`, and `docs/EXPERIMENTS.md` render `14/14` implemented counts, descriptions, unit of analysis, excluded counts, and limitations dynamically from `registry.js` via shared `format.js`. `EXP-04-001` `buildDefaultExp04Recipe()` now aligns with `work/fixtures/exp04-reference-recipe.json` (`sliceZ: [0, 0.25]`), so running from the portal card or drawer yields the exact archived `recipeHash` (`8026931e58baa2291f2ab73e8ab306557d5b54e6b4874b2f1c0b74f64f3e4db0`) and `resultHash` (`43ccb009f7810e8f0cd84c9c0e8831053c7263f531b22f34f5590a9ba32c1b82`).
+
+Verification claims are separated explicitly across all five dimensions:
+
+| Dimension | Scope |
+|---|---|
+| Runtime parity | Node CLI == Chromium == WebKit bit-for-bit on `recipeHash` and `resultHash` across all 15 recipes (14 research + 1 smoke). |
+| Independent Python reference | `work/test_exp01_cross_check.py` .. `work/test_exp14_cross_check.py` recompute metrics, summaries, and invariants independently. |
+| Lean theorem scope | Formal Lean 4 proofs in `lean/` cover exact algebraic identities for selected cryptographic entries (plus SageMath cross-checks for 09 and 13); numerical geometry/dynamics studies do not claim Lean theorems. |
+| Local reproduction | All 14/14 published reference fixtures run locally in a browser Web Worker or Node CLI with zero telemetry. |
+| Archived evidence | Published fixtures in `work/fixtures/exp01..14-reference-recipe.json` and SHA-256 hashes in Section 5 above. |
+
 ## 6. Baseline dataset catalogue (planned)
 
 The roadmap (Section 3.1) lists the planned baseline artifact per instrument. None of these datasets exists yet.

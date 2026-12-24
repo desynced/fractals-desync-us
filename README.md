@@ -46,7 +46,7 @@ The site registers a zero-telemetry service worker (`site/sw.js`) that caches lo
 ```bash
 python3 work/build_offline_bundle.py
 unzip offline-bundle.zip
-python3 -m http.server 8000
+python3 serve.py 8000
 ```
 
 Then open `http://127.0.0.1:8000/`. Do not open `index.html` as a `file://` URL.

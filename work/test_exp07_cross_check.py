@@ -837,9 +837,13 @@ def verify_recipe_against_python(recipe, label, tmpdir, check_exports=True):
                 eq(parsed["resultHash"], report["resultHash"], f"{label}: JSON export resultHash matches")
             elif fmt == "csv":
                 ok("\r\n" in out_path.read_bytes().decode("ascii"), f"{label}: CSV uses RFC 4180 CRLF")
-                rows_csv = list(csv.reader(io.StringIO(raw)))
+                manifest_lines = [ln for ln in raw.splitlines() if ln.startswith("# ")]
+                ok(any(ln == f"# recipeHash,{report['recipeHash']}" for ln in manifest_lines), f"{label}: CSV manifest includes recipeHash")
+                ok(any(ln == f"# resultHash,{report['resultHash']}" for ln in manifest_lines), f"{label}: CSV manifest includes resultHash")
+                data_raw = "\r\n".join(ln for ln in raw.splitlines() if not ln.startswith("# "))
+                rows_csv = list(csv.reader(io.StringIO(data_raw)))
                 eq(len(rows_csv), len(samples) + 1, f"{label}: CSV row count == header + samples")
-                ok("kappaF" in rows_csv[0] and "roundingF64Reason" in rows_csv[0], f"{label}: CSV contains EXP-07-001 columns")
+                ok("recipeHash" in rows_csv[0] and "resultHash" in rows_csv[0] and "kappaF" in rows_csv[0] and "roundingF64Reason" in rows_csv[0], f"{label}: CSV contains EXP-07-001 columns")
             elif fmt == "tex":
                 ok("\\begin{table}" in raw and "\\begin{tikzpicture}" in raw, f"{label}: LaTeX has table + PGFPlots")
                 ok("ylabel={kappaF}" in raw, f"{label}: PGFPlots plots kappaF")

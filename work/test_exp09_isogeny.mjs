@@ -308,7 +308,7 @@ function near(a, b, tol, msg) {
         eq(JSON.parse(raw).resultHash, cliRep.resultHash, "CLI JSON export preserves resultHash");
       } else if (fmt === "csv") {
         ok(raw.includes("\r\n"), "CLI CSV export uses RFC 4180 CRLF");
-        ok(raw.startsWith("experimentId,status,sampleIndex,sweepIndex,replicateIndex,sweepIndexTuple"), "CLI CSV header order");
+        ok(raw.includes("# recipeHash," + cliRep.recipeHash) && raw.includes("# resultHash," + cliRep.resultHash) && raw.includes("\r\nexperimentId,status,recipeHash,resultHash,sampleIndex,sweepIndex,replicateIndex,sweepIndexTuple"), "CLI CSV manifest and header order");
       } else if (fmt === "tex") {
         ok(raw.includes("\\begin{table}") && raw.includes("\\begin{tikzpicture}"), "CLI LaTeX export includes table and PGFPlots");
       }

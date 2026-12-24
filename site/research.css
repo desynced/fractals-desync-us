@@ -55,3 +55,8 @@ body.research-page { overflow: auto; }
 @media (prefers-reduced-motion: reduce) {
   .research-page * { transition: none !important; animation: none !important; }
 }
+.research-exp-desc { margin: 6px 0 8px; font-size: 13px; opacity: .9; }
+.research-claims-legend { margin: 6px 0 12px; padding-left: 18px; }
+.research-claims { margin: 8px 0; font-size: 11.5px; display: flex; flex-direction: column; gap: 3px; }
+.research-claim-row { line-height: 1.35; }
+.research-claim-badge { display: inline-block; padding: 0 4px; border: 1px solid currentColor; font-size: 10.5px; margin-right: 4px; }

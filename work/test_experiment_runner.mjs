@@ -251,13 +251,41 @@ for (const e of listResearchExperiments()) {
   const csv = exportReportCsv(tricky);
   ok(csv.includes('"a,b ""c""\r\nd"'), "csv quotes commas, quotes, CR, LF");
   ok(csv.includes("\r\n"), "csv uses CRLF");
-  const header = csv.split("\r\n")[0].split(",");
-  eq(header.slice(0, 6).join(","), "experimentId,status,sampleIndex,sweepIndex,replicateIndex,sweepIndexTuple", "csv deterministic leading columns");
+  const csvLines = csv.split("\r\n");
+  ok(csvLines[0].startsWith("# experimentId,"), "csv manifest includes experimentId");
+  ok(csvLines[1].startsWith("# status,"), "csv manifest includes status");
+  ok(csvLines[2] === "# recipeHash," + tricky.recipeHash, "csv manifest includes recipeHash");
+  ok(csvLines[3] === "# resultHash," + tricky.resultHash, "csv manifest includes resultHash");
+  const header = csvLines[6].split(",");
+  eq(header.slice(0, 8).join(","), "experimentId,status,recipeHash,resultHash,sampleIndex,sweepIndex,replicateIndex,sweepIndexTuple", "csv deterministic leading columns");
   eq(exportReportCsv(tricky), csv, "csv deterministic");
+
+  // Gate B Finding 11: 0-row interrupted report preserves manifest metadata in CSV
+  const interrupted = JSON.parse(JSON.stringify(base));
+  interrupted.status = "INCOMPLETE";
+  interrupted.completedSamples = 0;
+  interrupted.results = [];
+  const csvEmpty = exportReportCsv(interrupted);
+  ok(csvEmpty.includes("# status,INCOMPLETE"), "0-row interrupted CSV preserves status manifest");
+  ok(csvEmpty.includes("# recipeHash," + interrupted.recipeHash), "0-row interrupted CSV preserves recipeHash");
+  ok(csvEmpty.includes("# resultHash," + interrupted.resultHash), "0-row interrupted CSV preserves resultHash");
+  ok(csvEmpty.includes("# completedSamples,0"), "0-row interrupted CSV preserves completedSamples=0");
 
   const tex0 = exportReportLatex(base);
   ok(tex0.includes("\\begin{tabular}"), "latex table present");
   ok(tex0.includes("\\addplot"), "pgfplots present");
+  ok(tex0.includes("ylabel={y}"), "pgfplots default plots measured quantity y, not swept input x");
+  ok(tex0.includes("xlabel={x}"), "pgfplots uses 1D swept input x as xlabel");
+
+  // Gate B Finding 11: TeX summary wraps/compacts large arrays (never 8,533-char single-cell blob)
+  const bulky = JSON.parse(JSON.stringify(base));
+  bulky.summary.stratified = Array.from({ length: 120 }, (_, idx) => ({
+    cell: idx, alpha: idx * 0.1, rate: 0.25, note: "x".repeat(40),
+  }));
+  const texBulky = exportReportLatex(bulky);
+  const maxTexLineLen = Math.max(...texBulky.split("\n").map((l) => l.length));
+  ok(maxTexLineLen < 220, "TeX lines stay compact and wrapped (max=" + maxTexLineLen + ")");
+  ok(texBulky.includes("120 entries"), "TeX compacts large summary object arrays");
 
   const special = JSON.parse(JSON.stringify(base));
   special.results[0].label = "\\ % _ & # $ { } ^ ~";

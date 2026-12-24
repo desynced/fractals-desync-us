@@ -300,8 +300,8 @@ The `[ experiment ]` drawer and `/research` use the worker client, so in a brows
 Each exporter calls `validateExperimentReport`, which is structural validation only. Integrity verification is enforced by the callers: the CLI runs `verifyExperimentReportIntegrity` before `experiment export`, and browser downloads export only reports produced by the engine in that session.
 
 - `exportReportJson(report)`: validates the report, rejects NaN, Infinity, bigint, circular references, and other non-JSON values (`NonFiniteExportError`), and returns pretty 2-space JSON with a trailing newline.
-- `exportReportCsv(report)`: RFC 4180 CSV of per-sample results. Records end with CRLF. Columns are `experimentId`, `status`, then `sampleIndex`, `sweepIndex`, `replicateIndex`, `sweepIndexTuple` when present, then remaining sample keys in first-seen order. Fields containing quotes, commas, CR, or LF are quoted, and quotes are doubled. Array values such as `sweepIndexTuple` are written as JSON and therefore quoted.
-- `exportReportLatex(report, { maxRows })`: single-pass output with a summary table, a per-sample table, and PGFPlots coordinates of `y` by sample index (or the first numeric non-index field). Text is escaped exactly once with `escapeLatex` from `citation-export.js`. Timing fields (`frameMs`, `medianMs`, `p95Ms`, `p99Ms`, and similar) go through the P29 sub-resolution censoring from `benchmarks.js`: values below the frame-clock resolution print as `\textless{} timer res` and are left out of PGFPlots coordinates, with a comment counting censored or omitted values. Null or missing cells print as `--`.
+- `exportReportCsv(report)`: RFC 4180 CSV with manifest header lines (`# experimentId`, `# status`, `# recipeHash`, `# resultHash`, `# completedSamples`, `# sampleCount`) preserved even on 0-row interrupted reports, followed by columns `experimentId`, `status`, `recipeHash`, `resultHash`, leading index columns, and remaining sample keys in first-seen order. Records end with CRLF.
+- `exportReportLatex(report, { maxRows })`: single-pass output with a compact wrapped summary table (`p{0.42\linewidth}p{0.50\linewidth}`, summarizing large arrays compactly instead of emitting multi-kilobyte single-cell JSON blobs), a per-sample table, and PGFPlots coordinates of a measured quantity (excluding swept input axes when picking the default y-metric, plotting against a 1D numeric swept axis when present or sample index otherwise, with wrapped coordinate lines). Text is escaped exactly once with `escapeLatex` from `citation-export.js`. Timing fields go through P29 sub-resolution censoring.
 - BibTeX: `export.js` does not implement a BibTeX export in P1. Citation metadata lives in `CITATION.cff`.
 
 ## 10. CLI
@@ -325,16 +325,16 @@ Integrity (B01): both `experiment validate` and `experiment export` run `verifyE
 Prints the 14 research experiments as JSON. `--include-smoke` appends `EXP-00-SMOKE`. Verified condensed output of `experiments list --include-smoke` (one line per experiment: id, entry, slug, scopeTag, status, plannedPacket, backends):
 
 ```text
-EXP-01-001 01 twin-spiral-kleinian-column limit-set-geometry NOT_IMPLEMENTED P4 ["cpu-f64","cpu-mpmath"]
-EXP-02-001 02 henon-atanh-bifolium-totem orbit-dynamics NOT_IMPLEMENTED P4 ["cpu-f64"]
-EXP-03-001 03 mandelbox-cathedral escape-time-distance NOT_IMPLEMENTED P2 ["cpu-f64","webgl2-f32"]
-EXP-04-001 04 quaternion-julia-4d escape-time-distance NOT_IMPLEMENTED P2 ["cpu-f64","webgl2-f32"]
-EXP-05-001 05 apollonian-crystal-tunnel sphere-inversion-geometry NOT_IMPLEMENTED P4 ["cpu-f64","cpu-mpmath"]
-EXP-06-001 06 hyperbolic-modular-honeycomb modular-group-geometry NOT_IMPLEMENTED P4 ["cpu-f64","cpu-exact"]
+EXP-01-001 01 twin-spiral-kleinian-column limit-set-geometry IMPLEMENTED P4 ["cpu-f64"] (planned: ["cpu-mpmath"])
+EXP-02-001 02 henon-atanh-bifolium-totem orbit-dynamics IMPLEMENTED P4 ["cpu-f64"]
+EXP-03-001 03 mandelbox-cathedral escape-time-distance IMPLEMENTED P2 ["cpu-f64"] (planned: ["webgl2-f32"])
+EXP-04-001 04 quaternion-julia-4d escape-time-distance IMPLEMENTED P2 ["cpu-f64"] (planned: ["webgl2-f32"])
+EXP-05-001 05 apollonian-crystal-tunnel sphere-inversion-geometry IMPLEMENTED P4 ["cpu-f64"] (planned: ["cpu-mpmath"])
+EXP-06-001 06 hyperbolic-modular-honeycomb modular-group-geometry IMPLEMENTED P4 ["cpu-f64"] (planned: ["cpu-exact"])
 EXP-07-001 07 lwe-lattice-horizon lattice-decoding IMPLEMENTED P2 ["cpu-exact","cpu-f64"]
-EXP-08-001 08 delay-differential-silk-attractor delay-embedding-dynamics NOT_IMPLEMENTED P4 ["cpu-f64"]
+EXP-08-001 08 delay-differential-silk-attractor delay-embedding-dynamics IMPLEMENTED P4 ["cpu-f64"]
 EXP-09-001 09 supersingular-isogeny-expander isogeny-graph IMPLEMENTED P3 ["cpu-exact","cpu-f64"]
-EXP-10-001 10 fricke-vogt-quasicrystal-cavity trace-map-surface NOT_IMPLEMENTED P2 ["cpu-f64","cpu-mpmath"]
+EXP-10-001 10 fricke-vogt-quasicrystal-cavity trace-map-surface IMPLEMENTED P2 ["cpu-f64"] (planned: ["cpu-mpmath"])
 EXP-11-001 11 hqc-syndrome-decoding syndrome-decoding IMPLEMENTED P3 ["cpu-exact"]
 EXP-12-001 12 fri-polynomial-folding polynomial-folding IMPLEMENTED P2 ["cpu-exact"]
 EXP-13-001 13 genus2-richelot-humbert genus2-isogeny-graph IMPLEMENTED P3 ["cpu-exact","cpu-f64"]
@@ -559,7 +559,16 @@ Mounted by `site/fractals/viewer-tools.js` in every viewer, next to `[ compare ]
 - Non-blocking: browser runs execute in a Web Worker. If Worker construction fails, the inline fallback yields between time-bounded slices, so cancellation stays responsive.
 - Offline: `site/sw.js` precaches `/research`, `/research.html`, `research.js`, `research.css`, and all nine experiment modules for the zero-telemetry offline classroom mode.
 
+## 12. Separated Verification Claims and Shared Formatting (`format.js`)
 
+Both `/research` (`site/research.js`) and the viewer drawer (`site/fractals/experiments/drawer.js`) read registry counts, descriptions, unit of analysis, limitations, and verification metadata from `site/fractals/experiments/registry.js` and render summaries through `site/fractals/experiments/format.js`. Verification claims are separated into five explicit dimensions:
 
+1. **Runtime parity**: Node CLI == Chromium == WebKit bit-for-bit on `recipeHash` and `resultHash` across all 15 recipes (14 research + 1 smoke).
+2. **Independent Python reference**: Separate Python cross-checks (`work/test_exp01_cross_check.py` .. `work/test_exp14_cross_check.py`) recompute metrics, summaries, and invariants independently.
+3. **Lean theorem scope**: Formal Lean 4 proofs in `lean/` cover exact algebraic identities for selected cryptographic entries only (plus SageMath cross-checks for 09 and 13); numerical geometry and dynamics studies do not claim Lean theorems.
+4. **Local reproduction**: Published reference fixtures (`work/fixtures/exp01..14-reference-recipe.json`, aligned 14/14 with `createDefaultRecipe(id)`) run deterministically in a background Web Worker or Node CLI with zero telemetry.
+5. **Archived evidence**: Published reference fixtures and SHA-256 hashes documented in `docs/EXPERIMENT-METHODS.md`.
 
+## 13. Offline Classroom Bundle (`serve.py`)
 
+`work/build_offline_bundle.py` packages `site/` together with a stdlib-only `serve.py` that resolves clean routes (`/teach` -> `/teach.html`, `/research` -> `/research.html`, all 14 viewer slugs, and directory indexes). Every entry in `site/sw.js` `PRECACHE` maps directly to an actual static file in `site/` (verified by `work/test_offline_bundle_serve.py` and `python3 work/build_offline_bundle.py --check`).

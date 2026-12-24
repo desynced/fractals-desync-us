@@ -1246,6 +1246,51 @@ console.log("H5 reverse-mutation core checks: ok");
 }
 console.log("Gate A core checks (F01, F02-03, F05): ok");
 
+
+// Gate B Findings 12-14: 14/14 registry metadata, published fixture parity (incl. EXP-04), shared formatter
+{
+  const { readFileSync } = await import("fs");
+  const { join, dirname } = await import("path");
+  const { fileURLToPath } = await import("url");
+  const { formatExperimentResultSummary, formatVerificationClaims, VERIFICATION_CLAIM_KEYS } =
+    await import("../site/fractals/experiments/format.js");
+  const { runExperiment } = await import("../site/fractals/experiments/runner.js");
+  const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+  const list = listResearchExperiments();
+  eq(list.length, 14, "14 registered research experiments");
+  eq(list.filter((e) => e.implemented).length, 14, "all 14/14 research experiments are IMPLEMENTED");
+
+  for (const e of list) {
+    ok(typeof e.description === "string" && e.description.length > 10, e.id + " has registry description");
+    ok(typeof e.unitOfAnalysis === "string" && e.unitOfAnalysis.length > 3, e.id + " has unitOfAnalysis");
+    ok(typeof e.limitations === "string" && e.limitations.length > 10, e.id + " has limitations");
+    ok(typeof e.publishedFixture === "string" && e.publishedFixture.endsWith(".json"), e.id + " has publishedFixture");
+    const claims = formatVerificationClaims(e);
+    eq(claims.length, VERIFICATION_CLAIM_KEYS.length, e.id + " exposes all 5 verification claims");
+    for (const c of claims) {
+      ok(typeof c.value === "string" && c.value.length > 5 && c.value !== "Not specified", e.id + " claim " + c.key);
+    }
+    const fixtureRecipe = JSON.parse(readFileSync(join(rootDir, e.publishedFixture), "utf8"));
+    const defaultRecipe = createDefaultRecipe(e.id);
+    eq(JSON.stringify(defaultRecipe), JSON.stringify(fixtureRecipe), e.id + " createDefaultRecipe matches published fixture");
+  }
+
+  // Finding 13: EXP-04 Explore/Reproduce default recipe produces exact archived recipeHash & resultHash
+  const exp04Rep = await runExperiment(createDefaultRecipe("EXP-04-001"));
+  eq(exp04Rep.status, "PASS", "EXP-04 default recipe passes");
+  eq(exp04Rep.recipeHash, "8026931e58baa2291f2ab73e8ab306557d5b54e6b4874b2f1c0b74f64f3e4db0", "EXP-04 recipeHash matches archive");
+  eq(exp04Rep.resultHash, "43ccb009f7810e8f0cd84c9c0e8831053c7263f531b22f34f5590a9ba32c1b82", "EXP-04 resultHash matches archive");
+
+  // Finding 12: shared formatter surfaces unitOfAnalysis, excluded/denominator counts, and limitations
+  const exp04Meta = list.find((e) => e.id === "EXP-04-001");
+  const formatted = formatExperimentResultSummary(exp04Rep, exp04Meta);
+  ok(formatted.includes(exp04Meta.unitOfAnalysis), "shared formatter includes unitOfAnalysis");
+  ok(formatted.includes("denominators/excluded"), "shared formatter includes denominator/excluded counts");
+  ok(formatted.includes("scope limit:"), "shared formatter includes limitations");
+}
+console.log("Gate B Findings 12-14 registry/fixture/format checks: ok");
+
 console.log("test_experiment_core: all " + checks + " checks passed");
 
 

@@ -533,8 +533,12 @@ def run(base_url):
             assert craw, "empty CSV download"
             ctext = craw.decode("ascii")
             assert "\r\n" in ctext, "CSV is not CRLF (RFC 4180)"
-            rows = list(csv.reader(io.StringIO(ctext, newline="")))
-            assert rows[0][:2] == ["experimentId", "status"], rows[0]
+            manifest_lines = [ln for ln in ctext.splitlines() if ln.startswith("# ")]
+            assert any(ln == f"# recipeHash,{jrep['recipeHash']}" for ln in manifest_lines), manifest_lines
+            assert any(ln == f"# resultHash,{jrep['resultHash']}" for ln in manifest_lines), manifest_lines
+            data_csv = "\r\n".join(ln for ln in ctext.splitlines() if not ln.startswith("# "))
+            rows = list(csv.reader(io.StringIO(data_csv, newline="")))
+            assert rows[0][:4] == ["experimentId", "status", "recipeHash", "resultHash"], rows[0]
             assert len(rows) == 1 + cli_smoke["completedSamples"], (len(rows), cli_smoke["completedSamples"])
             hook_csv = page.evaluate("() => window.fractalsExperimentDrawer.getLastExport('csv')")
             assert hook_csv == ctext, "downloaded CSV differs from exportReportCsv"

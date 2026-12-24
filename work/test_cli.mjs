@@ -91,6 +91,40 @@ check(verifyGeom.status === 0 && verifyGeom.stdout.indexOf("PASS") >= 0, "verify
 const bad = run(["run", "99"]);
 check(bad.status !== 0, "unknown entry exits non-zero");
 
+// Gate B Finding 09: explicit entry + --recipe canonical ID conflict & alias checks
+{
+  const { mkdtempSync, writeFileSync, rmSync } = await import("fs");
+  const { tmpdir } = await import("os");
+  const tmp = mkdtempSync(join(tmpdir(), "fractals-cli-conflict-"));
+  try {
+    const rec09 = run(["recipe", "09", "--seed", "7"]);
+    check(rec09.status === 0, "recipe 09 exits 0");
+    const recPath = join(tmp, "rec09.json");
+    writeFileSync(recPath, rec09.stdout, "utf8");
+
+    // Matching alias: numeric "09" vs slug "supersingular-isogeny-expander" in recipe
+    const aliasMatch = run(["run", "09", "--recipe", recPath, "--format", "json"]);
+    check(aliasMatch.status === 0, "run 09 --recipe rec09.json succeeds on matching alias");
+
+    // Matching slug explicitly
+    const slugMatch = run(["run", "supersingular-isogeny-expander", "--recipe", recPath, "--format", "json"]);
+    check(slugMatch.status === 0, "run slug --recipe rec09.json succeeds on matching slug");
+
+    // Conflicting explicit entry vs recipe entry must fail non-zero and name BOTH entries
+    const conflict = run(["run", "11", "--recipe", recPath, "--format", "json"]);
+    check(conflict.status !== 0, "run 11 --recipe rec09.json exits non-zero on conflict");
+    const errText = String(conflict.stderr || "");
+    check(errText.includes("11") && errText.includes("09"), "conflict error names both entry numbers");
+    check(
+      errText.includes("hqc-syndrome-decoding") && errText.includes("supersingular-isogeny-expander"),
+      "conflict error names both canonical slugs"
+    );
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+
 if (fail) {
   console.log("FAILED", fail);
   process.exit(1);

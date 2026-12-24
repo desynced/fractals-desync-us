@@ -23,7 +23,7 @@ function readBuildMeta() {
   try {
     return JSON.parse(readFileSync(join(ROOT, "site/build-meta.json"), "utf8"));
   } catch (_) {
-    return { assetVersion: "v48", commit: null };
+    return { assetVersion: "v53", commit: null };
   }
 }
 
@@ -123,18 +123,32 @@ function cmdList(opts) {
 }
 
 function cmdRun(opts) {
-  let entryToken = opts._[1];
+  const explicitToken = opts._[1];
   let params = Object.assign({}, opts.param);
   let seed = opts.seed;
+  let explicitEntry = null;
+  if (explicitToken !== undefined && explicitToken !== null && String(explicitToken).trim() !== "") {
+    explicitEntry = resolveEntry(explicitToken);
+    if (!explicitEntry) throw new Error("unknown entry: " + String(explicitToken));
+  }
+  let recipeEntry = null;
   if (opts.recipe) {
     const raw = readFileSync(opts.recipe, "utf8");
     const parsed = parseRecipeJson(raw);
     if (!parsed.ok) throw new Error(parsed.error);
-    if (!entryToken) entryToken = parsed.recipe.slug;
+    const recipeToken = parsed.recipe.slug || parsed.recipe.entry;
+    recipeEntry = resolveEntry(recipeToken);
+    if (!recipeEntry) throw new Error("unknown recipe entry: " + String(recipeToken));
+    if (explicitEntry && explicitEntry.entry !== recipeEntry.entry) {
+      throw new Error(
+        "entry conflict: CLI entry '" + String(explicitToken) + "' (" + explicitEntry.entry + " " + explicitEntry.slug +
+        ") does not match --recipe entry '" + String(recipeToken) + "' (" + recipeEntry.entry + " " + recipeEntry.slug + ")"
+      );
+    }
     params = Object.assign({}, recipeToCliParams(parsed.recipe), params);
     if (seed == null && parsed.recipe.seed != null) seed = parsed.recipe.seed;
   }
-  const entry = resolveEntry(entryToken);
+  const entry = explicitEntry || recipeEntry;
   if (!entry) throw new Error("unknown entry");
   const row = flattenRow(runKernel(entry, params, seed));
   const format = opts.format || (opts.json ? "json" : "json");
@@ -158,7 +172,7 @@ function cmdRecipe(opts) {
     entry: entry.entry,
     params: params,
     seed: opts.seed == null ? 1 : opts.seed,
-    assetVersion: meta.assetVersion || "v48",
+    assetVersion: meta.assetVersion || "v53",
     commit: meta.commit && meta.commit !== "stamped-at-deploy" ? meta.commit : null,
   });
   writeOut(JSON.stringify(recipe, null, 2) + "\n");

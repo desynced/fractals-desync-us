@@ -155,7 +155,7 @@ export function buildDefaultExp04Recipe() {
     replicates: 4,
     sweep: [
       { name: "cPreset", values: ["classic", "spiral", "dust"] },
-      { name: "sliceZ", values: [-0.25, 0.25] },
+      { name: "sliceZ", values: [0, 0.25] },
     ],
     parameters: {
       maxIter: EXP04_DEFAULT_MAX_ITER,

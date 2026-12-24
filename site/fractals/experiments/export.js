@@ -1,9 +1,11 @@
-/* Report exporters for research experiments (Packet P1b):
+/* Report exporters for research experiments (Packet P1b / Gate B):
  *   exportReportJson  finite, pretty-printed 2-space JSON (rejects NaN/Infinity)
- *   exportReportCsv   RFC 4180 CSV with deterministic column ordering
- *   exportReportLatex single-pass escaped LaTeX table + PGFPlots coordinates,
- *                     reusing escapeLatex from ../citation-export.js and the
- *                     P29 sub-resolution timing censoring from ../benchmarks.js
+ *   exportReportCsv   RFC 4180 CSV with manifest metadata (recipeHash, resultHash,
+ *                     even on 0-row interrupted reports) and deterministic columns
+ *   exportReportLatex single-pass escaped LaTeX summary table (compact/wrapped,
+ *                     never multi-kilobyte single-cell blobs) + PGFPlots of a
+ *                     measured quantity, reusing escapeLatex from ../citation-export.js
+ *                     and P29 sub-resolution timing censoring from ../benchmarks.js
  * Pure ES module. Bare relative imports only. Plain ASCII.
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
@@ -122,15 +124,30 @@ function collectColumns(rows) {
   return cols;
 }
 
-/* RFC 4180 CSV of the per-sample results. Records end with CRLF. */
+/* RFC 4180 CSV with manifest header lines preserving experimentId, status,
+ * recipeHash, and resultHash even on 0-row interrupted reports. Records end with CRLF.
+ */
 export function exportReportCsv(report) {
   assertFiniteJson(report);
   const rows = sampleRows(report);
   const cols = collectColumns(rows);
-  const lines = [];
-  lines.push(["experimentId", "status"].concat(cols).map(csvEscapeField).join(","));
+  const expId = report && report.experimentId != null ? String(report.experimentId) : "";
+  const status = report && report.status != null ? String(report.status) : "";
+  const recipeHash = report && report.recipeHash != null ? String(report.recipeHash) : "";
+  const resultHash = report && report.resultHash != null ? String(report.resultHash) : "";
+  const completedSamples = report && report.completedSamples != null ? report.completedSamples : rows.length;
+  const sampleCount = report && report.sampleCount != null ? report.sampleCount : rows.length;
+  const lines = [
+    "# experimentId," + csvEscapeField(expId),
+    "# status," + csvEscapeField(status),
+    "# recipeHash," + csvEscapeField(recipeHash),
+    "# resultHash," + csvEscapeField(resultHash),
+    "# completedSamples," + csvEscapeField(completedSamples),
+    "# sampleCount," + csvEscapeField(sampleCount),
+  ];
+  lines.push(["experimentId", "status", "recipeHash", "resultHash"].concat(cols).map(csvEscapeField).join(","));
   for (const r of rows) {
-    const cells = [report.experimentId, report.status];
+    const cells = [expId, status, recipeHash, resultHash];
     for (const c of cols) {
       if (isPlainObject(r)) cells.push(Object.prototype.hasOwnProperty.call(r, c) ? r[c] : "");
       else cells.push(c === "value" ? r : "");
@@ -160,8 +177,27 @@ function fmtNumber(v) {
   return String(Number(v.toPrecision(12)));
 }
 
+function summarizeArrayCompact(arr) {
+  if (arr.length === 0) return "[]";
+  const allPrimitive = arr.every((x) => x === null || typeof x !== "object");
+  if (allPrimitive) {
+    const shown = arr.slice(0, 6).map((x) => (typeof x === "number" ? fmtNumber(x) : String(x)));
+    const suffix = arr.length > 6 ? ", ... (" + arr.length + " total)" : "";
+    return "[" + shown.join(", ") + suffix + "]";
+  }
+  const firstObj = arr.find(isPlainObject);
+  const keys = firstObj ? Object.keys(firstObj).slice(0, 4) : [];
+  const keyHint = keys.length ? "; keys: " + keys.join(", ") + (Object.keys(firstObj).length > 4 ? ", ..." : "") : "";
+  return "[" + arr.length + " entries" + keyHint + "]";
+}
+
+function truncateCompactText(raw, maxChars = 96) {
+  if (raw.length <= maxChars) return raw;
+  return raw.slice(0, maxChars - 3) + "...";
+}
+
 /* Format one cell for LaTeX. Timing cells go through the shared censoring
- * helper; everything else is single-pass escaped.
+ * helper; everything else is single-pass escaped and kept compact.
  */
 export function formatLatexCell(key, value, ctx) {
   if (value === null || value === undefined) return "--";
@@ -171,8 +207,9 @@ export function formatLatexCell(key, value, ctx) {
     return fmtNumber(value);
   }
   if (typeof value === "boolean") return value ? "true" : "false";
-  if (typeof value === "object") return escapeLatex(JSON.stringify(value));
-  return escapeLatex(String(value));
+  if (Array.isArray(value)) return escapeLatex(truncateCompactText(summarizeArrayCompact(value)));
+  if (typeof value === "object") return escapeLatex(truncateCompactText(JSON.stringify(value)));
+  return escapeLatex(truncateCompactText(String(value)));
 }
 
 function flattenSummary(summary, prefix, out) {
@@ -180,16 +217,87 @@ function flattenSummary(summary, prefix, out) {
     const v = summary[k];
     const name = prefix ? prefix + "." + k : k;
     if (isPlainObject(v)) flattenSummary(v, name, out);
-    else if (Array.isArray(v)) out.push([name, JSON.stringify(v)]);
+    else if (Array.isArray(v)) out.push([name, summarizeArrayCompact(v)]);
     else out.push([name, v]);
   }
   return out;
 }
 
-/* Single-pass LaTeX: summary table, per-sample table, and PGFPlots
- * coordinates of the sample values (y when present, else the first numeric
- * non-index field). Sub-resolution timing values are printed as
- * "\textless{} timer res" and omitted from PGFPlots coordinates.
+const PREFERRED_MEASURED_KEYS = [
+  "y",
+  "kappaF",
+  "disagreementRate",
+  "failureRate",
+  "escapeRate",
+  "hitRate",
+  "acceptanceRate",
+  "overshootRate",
+  "tvDistance",
+  "meanError",
+  "maxError",
+  "residual",
+  "columnStretchRatio",
+  "singularConditionNumber",
+  "scalarOverestRatio",
+  "boxDim",
+  "lyapunov",
+  "amplitude",
+  "rankDeficit",
+  "solvableRate",
+  "singleQueryReject",
+  "mlFail",
+  "syndromeFail",
+  "humbertHit",
+  "frameMs",
+  "medianMs",
+];
+
+function extractSweptAxes(report) {
+  const sweep = report && report.recipe && Array.isArray(report.recipe.sweep) ? report.recipe.sweep : [];
+  const names = [];
+  for (const ax of sweep) {
+    if (ax && typeof ax.name === "string" && ax.name.length > 0) names.push(ax.name);
+  }
+  return names;
+}
+
+function selectMeasuredYKey(cols, rows, sweptAxes, explicitYKey) {
+  if (typeof explicitYKey === "string" && cols.includes(explicitYKey)) return explicitYKey;
+  const sweptSet = new Set(sweptAxes);
+  const skipMeta = new Set(
+    CSV_LEADING.concat(["replicates", "seed", "sampleSeed", "experimentId", "status", "recipeHash", "resultHash"])
+  );
+  const hasNumeric = (c) => rows.some((r) => typeof r[c] === "number" && Number.isFinite(r[c]));
+  for (const pref of PREFERRED_MEASURED_KEYS) {
+    if (cols.includes(pref) && !sweptSet.has(pref) && hasNumeric(pref)) return pref;
+  }
+  const nonSwept = cols.find((c) => !skipMeta.has(c) && !sweptSet.has(c) && hasNumeric(c));
+  if (nonSwept) return nonSwept;
+  return cols.find((c) => !skipMeta.has(c) && hasNumeric(c)) || null;
+}
+
+function selectPlotXKey(cols, rows, sweptAxes, yKey) {
+  if (sweptAxes.length === 1) {
+    const ax = sweptAxes[0];
+    if (ax !== yKey && cols.includes(ax) && rows.every((r) => typeof r[ax] === "number" && Number.isFinite(r[ax]))) {
+      return ax;
+    }
+  }
+  return null;
+}
+
+function wrapCoordinateLines(coords, maxPerLine = 6) {
+  const lines = [];
+  for (let i = 0; i < coords.length; i += maxPerLine) {
+    lines.push("  " + coords.slice(i, i + maxPerLine).join(" "));
+  }
+  return lines;
+}
+
+/* Single-pass LaTeX: compact wrapped summary table, per-sample table, and
+ * PGFPlots coordinates of a measured quantity (excluding swept input axes
+ * when selecting the default y-metric). Sub-resolution timing values are
+ * printed as "\textless{} timer res" and omitted from PGFPlots coordinates.
  */
 export function exportReportLatex(report, options = {}) {
   assertFiniteJson(report);
@@ -203,14 +311,21 @@ export function exportReportLatex(report, options = {}) {
   L.push("\\begin{table}[htbp]");
   L.push("\\centering");
   L.push("\\caption{Experiment " + id + " summary (status " + escapeLatex(String(report.status || "")) + ")}");
-  L.push("\\begin{tabular}{ll}");
+  L.push("\\begin{tabular}{p{0.42\\linewidth}p{0.50\\linewidth}}");
   L.push("\\hline");
   L.push("Quantity & Value \\\\");
   L.push("\\hline");
   const sumRows = isPlainObject(report.summary) ? flattenSummary(report.summary, "", []) : [];
-  for (const [k, v] of sumRows) {
+  const maxSummaryRows = Number.isSafeInteger(options.maxSummaryRows) && options.maxSummaryRows > 0
+    ? options.maxSummaryRows
+    : 60;
+  for (let i = 0; i < Math.min(sumRows.length, maxSummaryRows); i++) {
+    const [k, v] = sumRows[i];
     const leaf = k.indexOf(".") >= 0 ? k.slice(k.lastIndexOf(".") + 1) : k;
-    L.push(escapeLatex(k) + " & " + formatLatexCell(leaf, v, ctx) + " \\\\");
+    L.push(escapeLatex(truncateCompactText(k, 64)) + " & " + formatLatexCell(leaf, v, ctx) + " \\\\");
+  }
+  if (sumRows.length > maxSummaryRows) {
+    L.push("% " + (sumRows.length - maxSummaryRows) + " additional summary rows omitted; see JSON export");
   }
   L.push("\\hline");
   L.push("\\end{tabular}");
@@ -219,19 +334,22 @@ export function exportReportLatex(report, options = {}) {
 
   const rows = sampleRows(report).filter(isPlainObject);
   const cols = collectColumns(rows);
+  const sweptAxes = extractSweptAxes(report);
   if (rows.length && cols.length) {
-    const maxRows = Number.isSafeInteger(options.maxRows) && options.maxRows > 0 ? options.maxRows : rows.length;
+    const maxRows = Number.isSafeInteger(options.maxRows) && options.maxRows > 0 ? options.maxRows : Math.min(rows.length, 40);
+    const maxCols = Number.isSafeInteger(options.maxCols) && options.maxCols > 0 ? options.maxCols : 16;
+    const shownCols = cols.slice(0, maxCols);
     L.push("\\begin{table}[htbp]");
     L.push("\\centering");
     L.push("\\caption{Experiment " + id + " samples}");
-    L.push("\\begin{tabular}{" + "r".repeat(cols.length) + "}");
+    L.push("\\begin{tabular}{" + "r".repeat(shownCols.length) + "}");
     L.push("\\hline");
-    L.push(cols.map(escapeLatex).join(" & ") + " \\\\");
+    L.push(shownCols.map(escapeLatex).join(" & ") + " \\\\");
     L.push("\\hline");
     let censored = 0;
     for (let i = 0; i < Math.min(rows.length, maxRows); i++) {
       const r = rows[i];
-      L.push(cols.map((c) => {
+      L.push(shownCols.map((c) => {
         const cell = formatLatexCell(c, r[c], ctx);
         if (typeof r[c] === "number" && isTimingKey(c) && isSubResolutionTiming(r[c], ctx.res, ctx.gpu)) censored++;
         return cell;
@@ -239,34 +357,32 @@ export function exportReportLatex(report, options = {}) {
     }
     L.push("\\hline");
     L.push("\\end{tabular}");
+    if (cols.length > shownCols.length) {
+      L.push("% " + (cols.length - shownCols.length) + " additional sample columns omitted; see CSV/JSON export");
+    }
     if (rows.length > maxRows) L.push("% " + (rows.length - maxRows) + " further sample rows omitted");
     if (censored) L.push("% " + censored + " timing values below the frame-clock resolution are censored");
     L.push("\\end{table}");
     L.push("");
 
-    let yKey = null;
-    if (typeof options.yKey === "string" && cols.includes(options.yKey)) yKey = options.yKey;
-    else if (cols.includes("y")) yKey = "y";
-    else if (cols.includes("kappaF")) yKey = "kappaF";
-    else {
-      const skipMeta = new Set(CSV_LEADING.concat(["replicates"]));
-      yKey = cols.find((c) => !skipMeta.has(c) && rows.some((r) => typeof r[c] === "number")) || null;
-    }
+    const yKey = selectMeasuredYKey(cols, rows, sweptAxes, options.yKey);
+    const xKey = selectPlotXKey(cols, rows, sweptAxes, yKey);
     if (yKey) {
       const coords = [];
       let omitted = 0;
       rows.forEach((r, i) => {
         const v = r[yKey];
-        const x = typeof r.sampleIndex === "number" ? r.sampleIndex : i;
+        const x = xKey ? r[xKey] : (typeof r.sampleIndex === "number" ? r.sampleIndex : i);
         if (typeof v !== "number" || !Number.isFinite(v)) { omitted++; return; }
         if (isTimingKey(yKey) && isSubResolutionTiming(v, ctx.res, ctx.gpu)) { omitted++; return; }
-        coords.push("(" + x + "," + fmtNumber(v) + ")");
+        coords.push("(" + fmtNumber(x) + "," + fmtNumber(v) + ")");
       });
-      L.push("% PGFPlots coordinates: " + escapeLatex(yKey) + " by sample index");
+      const xLabel = xKey ? escapeLatex(xKey) : "sample index";
+      L.push("% PGFPlots coordinates: measured " + escapeLatex(yKey) + " vs " + xLabel);
       L.push("\\begin{tikzpicture}");
-      L.push("\\begin{axis}[xlabel={sample index}, ylabel={" + escapeLatex(yKey) + "}]");
+      L.push("\\begin{axis}[xlabel={" + xLabel + "}, ylabel={" + escapeLatex(yKey) + "}]");
       L.push("\\addplot+[mark=*] coordinates {");
-      L.push("  " + coords.join(" "));
+      for (const cl of wrapCoordinateLines(coords)) L.push(cl);
       L.push("};");
       L.push("\\end{axis}");
       L.push("\\end{tikzpicture}");

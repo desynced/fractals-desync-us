@@ -1,6 +1,6 @@
 /* EXP-03-001: Mandelbox -- Distance-estimator reliability atlas.
- * Compares practical sphere-tracing distance estimators (raw DE and fudge-factored DE,
- * Float64 and Float32 via Math.fround) against an algorithmically independent refined
+ * Compares practical sphere-tracing distance estimators (raw DE and fudge-factored DE in
+ * Float64, plus mixed-precision Float32 point DE evaluator inside a Float64 marching loop) against an algorithmically independent refined
  * Float64 finite-iteration ray comparison at two resolutions (h and h/2) with bisection
  * (explicitly a refined Float64 finite-iteration ray comparison, not high-precision ground
  * truth or a rigorous interval enclosure).
@@ -452,14 +452,15 @@ export function executeExp03Sample(ctx) {
   const ox = (prng.nextInt(201) - 100) / 100;
   const oy = (prng.nextInt(201) - 100) / 100;
   const oz = (prng.nextInt(201) - 100) / 100;
-  const oNorm = Math.sqrt(ox * ox + oy * oy + oz * oz) || 1.0;
-  const orig = [4.5 * ox / oNorm, 4.5 * oy / oNorm, 4.5 * oz / oNorm];
+  const oNorm = Math.sqrt(ox * ox + oy * oy + oz * oz);
+  const orig = oNorm > 1e-12 ? [4.5 * ox / oNorm, 4.5 * oy / oNorm, 4.5 * oz / oNorm] : [4.5, 0.0, 0.0];
 
   const tx = (prng.nextInt(81) - 40) / 100;
   const ty = (prng.nextInt(81) - 40) / 100;
   const tz = (prng.nextInt(81) - 40) / 100;
   const dx = tx - orig[0], dy = ty - orig[1], dz = tz - orig[2];
   const dNorm = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  if (!Number.isFinite(dNorm) || dNorm <= 1e-12) throw new Error("EXP03_DEGENERATE_RAY_DIR");
   const dir = [dx / dNorm, dy / dNorm, dz / dNorm];
 
   const refMaxIter = maxIter + 8;

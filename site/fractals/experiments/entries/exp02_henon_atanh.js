@@ -1,6 +1,6 @@
 /* EXP-02-001: Henon-Atanh Bifolium -- Complex branch-cut and orbit discontinuity atlas.
  * Distinguishes discontinuities intrinsic to principal-branch complex atanh(z) across
- * (-inf, -1] and [1, +inf) (confirmed by an independent BigInt 2^80 fixed-point reference)
+ * (-inf, -1] and [1, +inf) (confirmed by an independent BigInt 2^80 fixed-point reference: 80 fractional bits representation precision, separately documented from estimated ~1e-22 numerical accuracy)
  * from numerical precision artifacts between Float64 and Float32 (Math.fround).
  * Zero transcendental Math.* calls (+, -, *, /, Math.sqrt, Math.abs, Math.fround, BigInt only)
  * for bit-exact V8 / Chromium / WebKit parity. Plain ASCII.

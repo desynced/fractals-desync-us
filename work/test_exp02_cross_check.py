@@ -91,6 +91,55 @@ def run_orbit_cmath(x0, y0, max_iter):
             break
     return escaped, esc_step, trace
 
+
+import struct
+
+def f32(x):
+    return struct.unpack("<f", struct.pack("<f", float(x)))[0]
+
+def paired_counts(rows, ka, kb):
+    n00 = sum(1 for r in rows if (not r[ka]) and (not r[kb]))
+    n01 = sum(1 for r in rows if (not r[ka]) and r[kb])
+    n10 = sum(1 for r in rows if r[ka] and (not r[kb]))
+    n11 = sum(1 for r in rows if r[ka] and r[kb])
+    return (n00, n01, n10, n11)
+
+def run_orbit_float(z0, y0, max_iter, use_f32):
+    a = f32(0.65) if use_f32 else 0.65
+    b = f32(0.30) if use_f32 else 0.30
+    cr = f32(1.25) if use_f32 else 1.25
+    ci = f32(0.0) if use_f32 else 0.0
+    xr = f32(z0.real) if use_f32 else float(z0.real)
+    xi = f32(z0.imag) if use_f32 else float(z0.imag)
+    yr = f32(y0.real) if use_f32 else float(y0.real)
+    yi = f32(y0.imag) if use_f32 else float(y0.imag)
+    trace = []
+    escaped = False
+    for _ in range(max_iter):
+        at = cmath.atanh(complex(xr, xi))
+        atr = f32(at.real) if use_f32 else at.real
+        ati = f32(at.imag) if use_f32 else at.imag
+        if use_f32:
+            nxr = f32(f32(cr - f32(a * atr)) + yr)
+            nxi = f32(f32(ci - f32(a * ati)) + yi)
+            nyr = f32(b * xr)
+            nyi = f32(b * xi)
+            r2 = f32(f32(nxr * nxr) + f32(nxi * nxi))
+        else:
+            nxr = cr - a * atr + yr
+            nxi = ci - a * ati + yi
+            nyr = b * xr
+            nyi = b * xi
+            r2 = nxr * nxr + nxi * nxi
+        if not (math.isfinite(nxr) and math.isfinite(nxi) and math.isfinite(r2)):
+            return "NONFINITE_VALUE", False, trace
+        xr, xi, yr, yi = nxr, nxi, nyr, nyi
+        trace.append(complex(xr, xi))
+        if r2 > 64.0:
+            escaped = True
+            break
+    return "OK", escaped, trace
+
 def wilson95(k, n):
     if n == 0:
         return (0.0, 0.0)
@@ -120,60 +169,118 @@ def main():
     check(neg_count >= 5, f"B34 negative provenance tests ({neg_count})")
     check(rep["status"] == "PASS", f"report status PASS, got {rep['status']}")
 
-    strat_buckets = {}
-    for item, js_s in zip(expected_schedule, rep["results"]):
-        prng = Pcg32Py(item["sampleSeed"])
-        regime = item["resolvedParams"]["regime"]
-        eps_exp = item["resolvedParams"]["epsExp"]
-        max_iter = item["resolvedParams"]["maxIter"]
-        eps = 10.0 ** (-eps_exp)
+    def verify_scientific(rep_obj):
+        strat_buckets = {}
+        for item, js_s in zip(expected_schedule, rep_obj["results"]):
+            prng = Pcg32Py(item["sampleSeed"])
+            regime = item["resolvedParams"]["regime"]
+            eps_exp = item["resolvedParams"]["epsExp"]
+            max_iter = item["resolvedParams"]["maxIter"]
+            drift_tol = item["resolvedParams"]["driftTol"]
+            eps = 10.0 ** (-eps_exp)
 
-        if regime == "branch-cut":
-            sign = 1 if prng.next_int(2) == 0 else -1
-            base_re = sign * (115 + prng.next_int(121)) / 100.0
-            base_im = 0.0
-        else:
-            base_re = (prng.next_int(131) - 65) / 100.0
-            base_im = (35 + prng.next_int(41)) / 100.0
-        y0_re = (prng.next_int(41) - 20) / 100.0
-        y0_im = (prng.next_int(41) - 20) / 100.0
+            if regime == "branch-cut":
+                sign = 1 if prng.next_int(2) == 0 else -1
+                base_re = sign * (115 + prng.next_int(121)) / 100.0
+                base_im = 0.0
+            else:
+                base_re = (prng.next_int(131) - 65) / 100.0
+                base_im = (35 + prng.next_int(41)) / 100.0
+            y0_re = (prng.next_int(41) - 20) / 100.0
+            y0_im = (prng.next_int(41) - 20) / 100.0
 
-        z_plus = complex(base_re, base_im + eps)
-        z_minus = complex(base_re, base_im - eps)
-        y0 = complex(y0_re, y0_im)
+            z_plus = complex(base_re, base_im + eps)
+            z_minus = complex(base_re, base_im - eps)
+            y0 = complex(y0_re, y0_im)
 
-        # Independent cmath.atanh principal-branch jump check
-        at_jump = abs(cmath.atanh(z_plus).imag - cmath.atanh(z_minus).imag)
-        if regime == "branch-cut":
-            check(at_jump > 0.8 * math.pi, f"cmath branch-cut jump {at_jump}")
-        else:
-            check(at_jump < 0.1, f"cmath smooth jump {at_jump}")
-        check(js_s["refBranchJumpConfirmed"] is True, "js refBranchJumpConfirmed")
+            at_jump = abs(cmath.atanh(z_plus).imag - cmath.atanh(z_minus).imag)
+            if regime == "branch-cut":
+                check(at_jump > 0.8 * math.pi, f"cmath branch-cut jump {at_jump}")
+            else:
+                check(at_jump < 0.1, f"cmath smooth jump {at_jump}")
+            check(js_s["refBranchJumpConfirmed"] is True, "js refBranchJumpConfirmed")
 
-        esc_p, _, tr_p = run_orbit_cmath(z_plus, y0, max_iter)
-        esc_m, _, tr_m = run_orbit_cmath(z_minus, y0, max_iter)
-        check(js_s["refEscapedPlus"] == esc_p, "refEscapedPlus matches cmath")
-        check(js_s["refEscapedMinus"] == esc_m, "refEscapedMinus matches cmath")
-        check(js_s["refPlusStatus"] == "OK" and js_s["refMinusStatus"] == "OK", "ref statuses OK")
-        pair_gap = max((abs(a - b) for a, b in zip(tr_p, tr_m)), default=0.0)
-        cmp_val(at_jump, js_s["branchJumpMagnitude"], rtol=1e-7, atol=1e-9, label="branchJumpMagnitude")
-        cmp_val(pair_gap, js_s["finiteOrbitSeparation"], rtol=1e-7, atol=1e-9, label="finiteOrbitSeparation")
-        check(js_s["initialBranchCutStraddle"] == (regime == "branch-cut" and at_jump > 0.8 * math.pi), "initialBranchCutStraddle matches cmath")
-        check(js_s["escapeClassificationDisagrees"] == (esc_p != esc_m), "escapeClassificationDisagrees matches cmath")
-        check(js_s["precisionDisagrees"] == (js_s["f64Disagrees"] or js_s["f32Disagrees"]), "precisionDisagrees consistent")
+            esc_p, _, tr_p = run_orbit_cmath(z_plus, y0, max_iter)
+            esc_m, _, tr_m = run_orbit_cmath(z_minus, y0, max_iter)
+            check(js_s["refEscapedPlus"] == esc_p, "refEscapedPlus matches cmath")
+            check(js_s["refEscapedMinus"] == esc_m, "refEscapedMinus matches cmath")
+            check(js_s["refPlusStatus"] == "OK" and js_s["refMinusStatus"] == "OK", "ref statuses OK")
+            pair_gap = max((abs(a - b) for a, b in zip(tr_p, tr_m)), default=0.0)
+            cmp_val(at_jump, js_s["branchJumpMagnitude"], rtol=1e-7, atol=1e-9, label="branchJumpMagnitude")
+            cmp_val(pair_gap, js_s["finiteOrbitSeparation"], rtol=1e-7, atol=1e-9, label="finiteOrbitSeparation")
 
-        strat_buckets.setdefault((regime, eps_exp), []).append(js_s)
+            # Independent Float64 & Float32 execution (B42)
+            st64_p, esc64_p, tr64_p = run_orbit_float(z_plus, y0, max_iter, False)
+            st64_m, esc64_m, tr64_m = run_orbit_float(z_minus, y0, max_iter, False)
+            drift64 = max(
+                max((abs(a - b) for a, b in zip(tr64_p, tr_p)), default=0.0),
+                max((abs(a - b) for a, b in zip(tr64_m, tr_m)), default=0.0),
+            )
+            f64_dis = (st64_p != "OK" or st64_m != "OK" or esc64_p != esc_p or esc64_m != esc_m or drift64 > drift_tol)
 
-    check(len(rep["summary"]["stratified"]) == len(strat_buckets), "stratified cell count")
-    for cell in rep["summary"]["stratified"]:
-        rows = strat_buckets[(cell["regime"], cell["epsExp"])]
-        check(cell["n"] == len(rows), "cell n matches")
-        for field in ("initialBranchCutStraddle", "escapeClassificationDisagrees", "precisionDisagrees", "f64Disagrees", "f32Disagrees"):
-            k = sum(1 for r in rows if r[field])
-            lo, hi = wilson95(k, len(rows))
-            check(cell[field]["count"] == k, f"{field} count")
-            cmp_val(lo, cell[field]["wilson95"]["low"], rtol=1e-12, atol=1e-15, label=f"{field}.low")
-            cmp_val(hi, cell[field]["wilson95"]["high"], rtol=1e-12, atol=1e-15, label=f"{field}.high")
+            st32_p, esc32_p, tr32_p = run_orbit_float(z_plus, y0, max_iter, True)
+            st32_m, esc32_m, tr32_m = run_orbit_float(z_minus, y0, max_iter, True)
+            drift32 = max(
+                max((abs(a - b) for a, b in zip(tr32_p, tr_p)), default=0.0),
+                max((abs(a - b) for a, b in zip(tr32_m, tr_m)), default=0.0),
+            )
+            f32_dis = (st32_p != "OK" or st32_m != "OK" or esc32_p != esc_p or esc32_m != esc_m or drift32 > drift_tol)
+
+            init_straddle = (regime == "branch-cut" and at_jump > 0.8 * math.pi)
+            esc_dis = (esc_p != esc_m)
+            prec_dis = (f64_dis or f32_dis)
+
+            check(js_s["initialBranchCutStraddle"] == init_straddle, "initialBranchCutStraddle matches")
+            check(js_s["escapeClassificationDisagrees"] == esc_dis, "escapeClassificationDisagrees matches")
+            check(js_s["f64Disagrees"] == f64_dis, "f64Disagrees matches independent Float64")
+            check(js_s["f32Disagrees"] == f32_dis, "f32Disagrees matches independent Float32")
+            check(js_s["precisionDisagrees"] == prec_dis, "precisionDisagrees matches")
+
+            py_row = {
+                "initialBranchCutStraddle": init_straddle,
+                "escapeClassificationDisagrees": esc_dis,
+                "precisionDisagrees": prec_dis,
+                "f64Disagrees": f64_dis,
+                "f32Disagrees": f32_dis,
+            }
+            strat_buckets.setdefault((regime, eps_exp), []).append(py_row)
+
+        check(len(rep_obj["summary"]["stratified"]) == len(strat_buckets), "stratified cell count")
+        for cell in rep_obj["summary"]["stratified"]:
+            rows = strat_buckets[(cell["regime"], cell["epsExp"])]
+            check(cell["n"] == len(rows), "cell n matches")
+            for field in ("initialBranchCutStraddle", "escapeClassificationDisagrees", "precisionDisagrees", "f64Disagrees", "f32Disagrees"):
+                k = sum(1 for r in rows if r[field])
+                lo, hi = wilson95(k, len(rows))
+                check(cell[field]["count"] == k, f"{field} count")
+                cmp_val(lo, cell[field]["wilson95"]["low"], rtol=1e-12, atol=1e-15, label=f"{field}.low")
+                cmp_val(hi, cell[field]["wilson95"]["high"], rtol=1e-12, atol=1e-15, label=f"{field}.high")
+            for pname, ka, kb in (
+                ("f64VsF32", "f64Disagrees", "f32Disagrees"),
+                ("branchStraddleVsPrecision", "initialBranchCutStraddle", "precisionDisagrees"),
+                ("escapeDisagreeVsPrecision", "escapeClassificationDisagrees", "precisionDisagrees"),
+            ):
+                pd = cell["pairedDiscordance"][pname]
+                check((pd["n00"], pd["n01"], pd["n10"], pd["n11"]) == paired_counts(rows, ka, kb), f"paired {pname}")
+
+    verify_scientific(rep)
+
+    # B42 negative forged-outcome mutation test
+    forged = copy.deepcopy(rep)
+    forged["results"][0]["f32Disagrees"] = not forged["results"][0]["f32Disagrees"]
+    forged["results"][0]["precisionDisagrees"] = forged["results"][0]["f64Disagrees"] or forged["results"][0]["f32Disagrees"]
+    for cell in forged["summary"]["stratified"]:
+        crows = [r for r in forged["results"] if r["regime"] == cell["regime"] and r["epsExp"] == cell["epsExp"]]
+        for field in ("f32Disagrees", "precisionDisagrees"):
+            k = sum(1 for r in crows if r[field])
+            lo, hi = wilson95(k, len(crows))
+            cell[field] = {"count": k, "rate": k / len(crows), "wilson95": {"low": lo, "high": hi}}
+    forged_rejected = False
+    try:
+        verify_scientific(forged)
+    except AssertionError:
+        forged_rejected = True
+    check(forged_rejected, "B42 forged-outcome mutation rejected despite consistent summary")
 
     # B36: Python vs CLI agreement on canonical-grid acceptance/rejection
     for val, expected in [(0.000001, True), (0.001, True), (0.1, True), (0.0010000000000001, False), (0.0001 + 0.0002, False), (0.0000005, False)]:

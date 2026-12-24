@@ -5,6 +5,8 @@
  * true 4x4 singular values via symmetric J^T J cyclic Jacobi eigenvalues, and a decoupled
  * refined Float64 finite-iteration ray comparison at two resolutions (h and h/2).
  * Note: directional Jacobian DE is labeled as a heuristic (not guaranteed conservative).
+ * Note (N17): f32 mode evaluates the quaternion Julia point DE in Float32 (Math.fround)
+ * inside a Float64 ray-marching loop (mixed-precision).
  * Zero transcendental Math.* calls (+, -, *, /, Math.sqrt, Math.abs, Math.fround only).
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
@@ -895,6 +897,7 @@ export function executeExp04Sample(ctx) {
   const ty = (prng.nextInt(61) - 30) / 100;
   const dw = tw - orig[0], dx = tx - orig[1], dy = ty - orig[2];
   const dNorm = Math.sqrt(dw * dw + dx * dx + dy * dy);
+  if (!Number.isFinite(dNorm) || dNorm <= 1e-12) throw new Error("EXP04_DEGENERATE_RAY_DIR");
   const dir = [dw / dNorm, dx / dNorm, dy / dNorm, 0.0];
 
   const ref = raySubdivisionRef4D(orig, dir, c, maxIter + 8);

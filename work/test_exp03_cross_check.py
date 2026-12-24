@@ -194,6 +194,75 @@ def march_f64(orig, d, scale, max_iter, fudge, max_steps=80):
             return "NO_HIT_DETECTED", None
     return "STEP_BUDGET_EXHAUSTED", None
 
+
+import struct
+
+def f32(x):
+    return struct.unpack("<f", struct.pack("<f", float(x)))[0]
+
+def mandelbox_eval_f32(p, scale, max_iter):
+    px, py, pz = f32(p[0]), f32(p[1]), f32(p[2])
+    s = f32(scale)
+    zx, zy, zz = px, py, pz
+    dr = f32(1.0)
+    abs_s = abs(s)
+    min_r2 = f32(0.25)
+    fix_r2 = f32(1.0)
+    escaped = False
+    for _ in range(max_iter):
+        if zx > 1.0: zx = f32(2.0 - zx)
+        elif zx < -1.0: zx = f32(-2.0 - zx)
+        if zy > 1.0: zy = f32(2.0 - zy)
+        elif zy < -1.0: zy = f32(-2.0 - zy)
+        if zz > 1.0: zz = f32(2.0 - zz)
+        elif zz < -1.0: zz = f32(-2.0 - zz)
+        r2 = f32(f32(f32(zx * zx) + f32(zy * zy)) + f32(zz * zz))
+        if r2 < min_r2:
+            m = f32(fix_r2 / min_r2)
+            zx, zy, zz, dr = f32(zx * m), f32(zy * m), f32(zz * m), f32(dr * m)
+        elif r2 < fix_r2:
+            m = f32(fix_r2 / r2)
+            zx, zy, zz, dr = f32(zx * m), f32(zy * m), f32(zz * m), f32(dr * m)
+        zx = f32(f32(s * zx) + px)
+        zy = f32(f32(s * zy) + py)
+        zz = f32(f32(s * zz) + pz)
+        dr = f32(f32(dr * abs_s) + f32(1.0))
+        nr2 = f32(f32(f32(zx * zx) + f32(zy * zy)) + f32(zz * zz))
+        if not (math.isfinite(nr2) and math.isfinite(dr)):
+            return "NONFINITE_VALUE", False, float("nan")
+        if nr2 > 10000.0:
+            escaped = True
+            break
+    r = math.sqrt(f32(f32(f32(zx * zx) + f32(zy * zy)) + f32(zz * zz)))
+    de = f32(r / abs(dr)) if escaped else 0.0
+    if not math.isfinite(de):
+        return "NONFINITE_VALUE", escaped, float("nan")
+    return "OK", escaped, de
+
+def sphere_trace_f32(orig, d, scale, max_iter, max_steps=80):
+    t = 0.0
+    for step in range(max_steps):
+        pt = (orig[0] + t * d[0], orig[1] + t * d[1], orig[2] + t * d[2])
+        st, esc, de = mandelbox_eval_f32(pt, scale, max_iter)
+        if st != "OK" or not math.isfinite(de):
+            return "NONFINITE", None, "NONFINITE_VALUE"
+        if (not esc) or de <= 0.001:
+            return "HIT", t, "OK"
+        t += de
+        if not math.isfinite(t):
+            return "NONFINITE", None, "NONFINITE_VALUE"
+        if t > 9.0:
+            return "NO_HIT_DETECTED", None, "OK"
+    return "STEP_BUDGET_EXHAUSTED", None, "STEP_BUDGET_EXHAUSTED"
+
+def paired_counts(rows, ka, kb):
+    return (
+        sum(1 for r in rows if (not r[ka]) and (not r[kb])),
+        sum(1 for r in rows if (not r[ka]) and r[kb]),
+        sum(1 for r in rows if r[ka] and (not r[kb])),
+        sum(1 for r in rows if r[ka] and r[kb]),
+    )
+
 def wilson95(k, n):
     if n == 0:
         return (0.0, 0.0)
@@ -238,61 +307,97 @@ def main():
         check(esc_dec == esc_f64, f"Decimal60 vs Float64 escape agreement on {pt}")
         cmp_val(de_dec, de_f64, rtol=1e-11, atol=1e-12, label=f"Decimal60 vs Float64 DE {pt}")
 
-    strat_buckets = {}
-    for item, js_s in zip(expected_schedule, rep["results"]):
-        prng = Pcg32Py(item["sampleSeed"])
-        scale = item["resolvedParams"]["scale"]
-        fudge = item["resolvedParams"]["fudge"]
-        max_iter = item["resolvedParams"]["maxIter"]
-        hit_tol = item["resolvedParams"]["hitTol"]
+    def verify_scientific(rep_obj):
+        strat_buckets = {}
+        for item, js_s in zip(expected_schedule, rep_obj["results"]):
+            prng = Pcg32Py(item["sampleSeed"])
+            scale = item["resolvedParams"]["scale"]
+            fudge = item["resolvedParams"]["fudge"]
+            max_iter = item["resolvedParams"]["maxIter"]
+            hit_tol = item["resolvedParams"]["hitTol"]
 
-        ox = (prng.next_int(201) - 100) / 100.0
-        oy = (prng.next_int(201) - 100) / 100.0
-        oz = (prng.next_int(201) - 100) / 100.0
-        on = math.sqrt(ox*ox + oy*oy + oz*oz) or 1.0
-        orig = (4.5*ox/on, 4.5*oy/on, 4.5*oz/on)
-        tx = (prng.next_int(81) - 40) / 100.0
-        ty = (prng.next_int(81) - 40) / 100.0
-        tz = (prng.next_int(81) - 40) / 100.0
-        dx, dy, dz = tx - orig[0], ty - orig[1], tz - orig[2]
-        dn = math.sqrt(dx*dx + dy*dy + dz*dz)
-        d = (dx/dn, dy/dn, dz/dn)
+            ox = (prng.next_int(201) - 100) / 100.0
+            oy = (prng.next_int(201) - 100) / 100.0
+            oz = (prng.next_int(201) - 100) / 100.0
+            on = math.sqrt(ox*ox + oy*oy + oz*oz) or 1.0
+            orig = (4.5*ox/on, 4.5*oy/on, 4.5*oz/on)
+            tx = (prng.next_int(81) - 40) / 100.0
+            ty = (prng.next_int(81) - 40) / 100.0
+            tz = (prng.next_int(81) - 40) / 100.0
+            dx, dy, dz = tx - orig[0], ty - orig[1], tz - orig[2]
+            dn = math.sqrt(dx*dx + dy*dy + dz*dz)
+            d = (dx/dn, dy/dn, dz/dn)
 
-        rs, rd, rdis = ray_ref_dual(orig, d, scale, max_iter + 8)
-        check(js_s["refRayStatus"] == rs, f"refRayStatus {js_s['refRayStatus']} == {rs}")
-        check(js_s["refResolutionDisagrees"] == rdis, "refResolutionDisagrees matches")
-        check(js_s["refHit"] == (rs == "HIT"), "refHit matches")
-        cmp_val(rd, js_s["refDist"], rtol=1e-11, atol=1e-11, label="refDist")
+            rs, rd, rdis = ray_ref_dual(orig, d, scale, max_iter + 8)
+            check(js_s["refRayStatus"] == rs, f"refRayStatus {js_s['refRayStatus']} == {rs}")
+            check(js_s["refResolutionDisagrees"] == rdis, "refResolutionDisagrees matches")
+            check(js_s["refHit"] == (rs == "HIT"), "refHit matches")
+            cmp_val(rd, js_s["refDist"], rtol=1e-11, atol=1e-11, label="refDist")
 
-        raw_s, raw_d = march_f64(orig, d, scale, max_iter, 1.0)
-        fud_s, fud_d = march_f64(orig, d, scale, max_iter, fudge)
-        check(js_s["rawMarchRayStatus"] == raw_s, "rawMarchRayStatus matches")
-        check(js_s["fudgeMarchRayStatus"] == fud_s, "fudgeMarchRayStatus matches")
+            raw_s, raw_d = march_f64(orig, d, scale, max_iter, 1.0)
+            fud_s, fud_d = march_f64(orig, d, scale, max_iter, fudge)
+            check(js_s["rawMarchRayStatus"] == raw_s, "rawMarchRayStatus matches")
+            check(js_s["fudgeMarchRayStatus"] == fud_s, "fudgeMarchRayStatus matches")
 
-        def eval_dis(ms, md):
-            if ms in ("NONFINITE", "STEP_BUDGET_EXHAUSTED"):
-                return True
-            if rs in ("NONFINITE", "UNRESOLVED") or rs != ms:
-                return True
-            if rs == "NO_HIT_DETECTED":
-                return False
-            return abs(md - rd) > hit_tol
+            def eval_dis(ms, md):
+                if ms in ("NONFINITE", "STEP_BUDGET_EXHAUSTED"):
+                    return True
+                if rs in ("NONFINITE", "UNRESOLVED") or rs != ms:
+                    return True
+                if rs == "NO_HIT_DETECTED":
+                    return False
+                return abs(md - rd) > hit_tol
 
-        check(js_s["rawMarchDisagrees"] == eval_dis(raw_s, raw_d), "rawMarchDisagrees matches")
-        check(js_s["fudgeMarchDisagrees"] == eval_dis(fud_s, fud_d), "fudgeMarchDisagrees matches")
+            raw_dis = eval_dis(raw_s, raw_d)
+            fud_dis = eval_dis(fud_s, fud_d)
+            f32_s, f32_d, f32_exec = sphere_trace_f32(orig, d, scale, max_iter)
+            f32_dis = eval_dis(f32_s, f32_d)
+            check(js_s["rawMarchDisagrees"] == raw_dis, "rawMarchDisagrees matches")
+            check(js_s["fudgeMarchDisagrees"] == fud_dis, "fudgeMarchDisagrees matches")
+            check(js_s["f32MarchRayStatus"] == f32_s, "f32MarchRayStatus matches")
+            check(js_s["f32ExecutionStatus"] == f32_exec, "f32ExecutionStatus matches")
+            check(js_s["f32MarchDisagrees"] == f32_dis, "f32MarchDisagrees matches")
 
-        strat_buckets.setdefault((scale, fudge), []).append(js_s)
+            py_row = {
+                "refHit": (rs == "HIT"),
+                "refResolutionDisagrees": rdis,
+                "pointDeOvershoot": js_s["pointDeOvershoot"],
+                "rawMarchDisagrees": raw_dis,
+                "fudgeMarchDisagrees": fud_dis,
+                "f32MarchDisagrees": f32_dis,
+            }
+            strat_buckets.setdefault((scale, fudge), []).append(py_row)
 
-    check(len(rep["summary"]["stratified"]) == len(strat_buckets), "stratified cell count")
-    for cell in rep["summary"]["stratified"]:
-        rows = strat_buckets[(cell["scale"], cell["fudge"])]
-        check(cell["n"] == len(rows), "cell n")
-        for field in ("refHit", "refResolutionDisagrees", "pointDeOvershoot", "rawMarchDisagrees", "fudgeMarchDisagrees", "f32MarchDisagrees"):
-            k = sum(1 for r in rows if r[field])
-            lo, hi = wilson95(k, len(rows))
-            check(cell[field]["count"] == k, f"{field} count")
-            cmp_val(lo, cell[field]["wilson95"]["low"], rtol=1e-12, atol=1e-15, label=f"{field}.low")
-            cmp_val(hi, cell[field]["wilson95"]["high"], rtol=1e-12, atol=1e-15, label=f"{field}.high")
+        check(len(rep_obj["summary"]["stratified"]) == len(strat_buckets), "stratified cell count")
+        for cell in rep_obj["summary"]["stratified"]:
+            rows = strat_buckets[(cell["scale"], cell["fudge"])]
+            check(cell["n"] == len(rows), "cell n")
+            for field in ("refHit", "refResolutionDisagrees", "pointDeOvershoot", "rawMarchDisagrees", "fudgeMarchDisagrees", "f32MarchDisagrees"):
+                k = sum(1 for r in rows if r[field])
+                lo, hi = wilson95(k, len(rows))
+                check(cell[field]["count"] == k, f"{field} count")
+                cmp_val(lo, cell[field]["wilson95"]["low"], rtol=1e-12, atol=1e-15, label=f"{field}.low")
+                cmp_val(hi, cell[field]["wilson95"]["high"], rtol=1e-12, atol=1e-15, label=f"{field}.high")
+            for pname, ka, kb in (("rawDeVsFudgeDe", "rawMarchDisagrees", "fudgeMarchDisagrees"), ("f64VsF32", "rawMarchDisagrees", "f32MarchDisagrees")):
+                pd = cell["pairedDiscordance"][pname]
+                check((pd["n00"], pd["n01"], pd["n10"], pd["n11"]) == paired_counts(rows, ka, kb), f"paired {pname}")
+
+    verify_scientific(rep)
+
+    # B42 negative forged-outcome mutation test
+    forged = copy.deepcopy(rep)
+    forged["results"][0]["f32MarchDisagrees"] = not forged["results"][0]["f32MarchDisagrees"]
+    for cell in forged["summary"]["stratified"]:
+        crows = [r for r in forged["results"] if r["scale"] == cell["scale"] and r["fudge"] == cell["fudge"]]
+        k = sum(1 for r in crows if r["f32MarchDisagrees"])
+        lo, hi = wilson95(k, len(crows))
+        cell["f32MarchDisagrees"] = {"count": k, "rate": k / len(crows), "wilson95": {"low": lo, "high": hi}}
+    forged_rejected = False
+    try:
+        verify_scientific(forged)
+    except AssertionError:
+        forged_rejected = True
+    check(forged_rejected, "B42 forged-outcome mutation rejected despite consistent summary")
 
     # B36: Python vs CLI agreement on canonical hitTol
     for val, expected in [(0.0001, True), (0.02, True), (0.0010000000000001, False), (0.0001 + 0.0002, False)]:

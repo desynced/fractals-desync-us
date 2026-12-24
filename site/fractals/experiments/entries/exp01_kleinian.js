@@ -3,6 +3,8 @@
  * truth (BigInt, exact det = 1 + 0i, exact projective equivalence W == +/- W_equiv
  * on Q(i) test points) against IEEE-754 Float64 and Float32 (Math.fround) matrix
  * multiplication on algebraically equivalent words.
+ * Scope (N15): Tests Mobius word equivalence and precision stability; limit-set
+ * dimension estimation is listed as a planned future extension.
  * Pure ES module (Node + browser). Zero transcendental Math.* calls. Plain ASCII.
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */

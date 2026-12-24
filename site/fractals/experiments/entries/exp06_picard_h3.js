@@ -348,12 +348,34 @@ export function inPicardDomainFloat64(p) {
   return t > 0 && (x > 0 || (x === 0 && y >= 0)) && Math.abs(x) <= 0.5 && Math.abs(y) <= 0.5 && r2 >= 1.0;
 }
 
+export function inPicardDomainFloat32(p) {
+  // N19: Genuine IEEE-754 Float32 (Math.fround) domain membership classifier for Float32 trajectories.
+  checkH3PointDim(p, "inPicardDomainFloat32");
+  const x = f32(p[0]), y = f32(p[1]), t = f32(p[2]);
+  if (!isFiniteNumber(x) || !isFiniteNumber(y) || !isFiniteNumber(t)) return null;
+  const r2 = f32(f32(f32(x * x) + f32(y * y)) + f32(t * t));
+  if (!isFiniteNumber(r2)) return null;
+  return t > f32(0) && (x > f32(0) || (x === f32(0) && y >= f32(0))) && Math.abs(x) <= f32(0.5) && Math.abs(y) <= f32(0.5) && r2 >= f32(1.0);
+}
+
 export function classifyTrajectoryDomainF64(executionStatus, p, exactInDomain) {
   // B40: Separate NONFINITE/ZERO_DENOM trajectory failures from domain-membership misclassifications.
   if (executionStatus !== "OK") {
     return { status: executionStatus, trajectoryFailed: true, domainMisclassified: false };
   }
   const cls = inPicardDomainFloat64(p);
+  if (cls === null) {
+    return { status: "NONFINITE_VALUE", trajectoryFailed: true, domainMisclassified: false };
+  }
+  return { status: "OK", trajectoryFailed: false, domainMisclassified: cls !== exactInDomain };
+}
+
+export function classifyTrajectoryDomainF32(executionStatus, p, exactInDomain) {
+  // B40 + N19: Genuine Float32 domain classifier on Float32 trajectory, separating trajectory failures.
+  if (executionStatus !== "OK") {
+    return { status: executionStatus, trajectoryFailed: true, domainMisclassified: false };
+  }
+  const cls = inPicardDomainFloat32(p);
   if (cls === null) {
     return { status: "NONFINITE_VALUE", trajectoryFailed: true, domainMisclassified: false };
   }
@@ -547,7 +569,7 @@ export function executeExp06Sample({ recipe, point, replicateIndex, sampleIndex,
   const f64TrajectoryFailed = f64Cls.trajectoryFailed;
   const f64DomainMisclassified = f64Cls.domainMisclassified;
 
-  // Float32 sequential group action (evaluated with Float64 domain classifier)
+  // Float32 sequential group action (classified with genuine Float32 domain predicate, N19)
   let f32ExecutionStatus = "OK";
   let m32 = [[f32(1), f32(0)], [f32(0), f32(0)], [f32(0), f32(0)], [f32(1), f32(0)]];
   let p32 = [f32(p0F64[0]), f32(p0F64[1]), f32(p0F64[2])];
@@ -576,7 +598,7 @@ export function executeExp06Sample({ recipe, point, replicateIndex, sampleIndex,
       f32PointDrift = pd;
     }
   }
-  const f32Cls = classifyTrajectoryDomainF64(f32ExecutionStatus, p32, exactInDomain);
+  const f32Cls = classifyTrajectoryDomainF32(f32ExecutionStatus, p32, exactInDomain);
   f32ExecutionStatus = f32Cls.status;
   const f32TrajectoryFailed = f32Cls.trajectoryFailed;
   const f32DomainMisclassified = f32Cls.domainMisclassified;

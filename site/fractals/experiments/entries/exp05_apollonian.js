@@ -14,9 +14,10 @@
 
 import { createPrng } from "../prng.js";
 import { welfordSummary, quantileR7, wilsonInterval } from "../stats.js";
+import { isCanonicalNumber } from "../canonical_grid.js";
 
 export const EXP05_ID = "EXP-05-001";
-export const EXP05_IMPLEMENTATION_VERSION = "1.0.0";
+export const EXP05_IMPLEMENTATION_VERSION = "1.1.0";
 
 export const EXP05_PACKINGS = Object.freeze(["soddy", "nested"]);
 
@@ -26,9 +27,11 @@ const PACKING_ROOTS = Object.freeze({
 });
 
 export const EXP05_EXEC_STATUS_CODES = Object.freeze([
-  "OK",
-  "NONFINITE_VALUE",
-  "SINGULAR_DUAL_SPHERE",
+  "VALID",
+  "DEGENERATE_PLANE",
+  "SINGULAR_INVERSION",
+  "NONFINITE",
+  "ORIENTATION_DISAGREEMENT",
 ]);
 
 export const EXP05_DEFAULT_BUDGET = Object.freeze({
@@ -171,13 +174,13 @@ export function buildInitialPackingF64(bendsNum) {
   checkPackingDim(bendsNum, "buildInitialPackingF64");
   const r = new Array(5);
   for (let i = 0; i < 5; i++) {
-    if (!isFiniteNumber(bendsNum[i]) || bendsNum[i] === 0) return { ok: false, status: "NONFINITE_VALUE" };
+    if (!isFiniteNumber(bendsNum[i]) || bendsNum[i] === 0) return { ok: false, status: "NONFINITE" };
     r[i] = 1 / bendsNum[i];
-    if (!isFiniteNumber(r[i])) return { ok: false, status: "NONFINITE_VALUE" };
+    if (!isFiniteNumber(r[i])) return { ok: false, status: "NONFINITE" };
   }
   const c0 = [0, 0, 0];
   const d2 = -(r[0] + r[1]);
-  if (!isFiniteNumber(d2) || d2 === 0) return { ok: false, status: "NONFINITE_VALUE" };
+  if (!isFiniteNumber(d2) || d2 === 0) return { ok: false, status: "NONFINITE" };
   const c1 = [d2, 0, 0];
 
   const r02 = r[0] + r[2];
@@ -185,7 +188,7 @@ export function buildInitialPackingF64(bendsNum) {
   const x3 = (r02 * r02 + d2 * d2 - r12 * r12) / (2 * d2);
   const y3Sq = r02 * r02 - x3 * x3;
   if (!isFiniteNumber(x3) || !isFiniteNumber(y3Sq) || y3Sq <= 0) {
-    return { ok: false, status: "NONFINITE_VALUE" };
+    return { ok: false, status: "NONFINITE" };
   }
   const y3 = Math.sqrt(y3Sq);
   const c2 = [x3, y3, 0];
@@ -197,7 +200,7 @@ export function buildInitialPackingF64(bendsNum) {
   const y4 = (r03 * r03 + x3 * x3 + y3 * y3 - r23 * r23 - 2 * x3 * x4) / (2 * y3);
   const z4Sq = r03 * r03 - x4 * x4 - y4 * y4;
   if (!isFiniteNumber(x4) || !isFiniteNumber(y4) || !isFiniteNumber(z4Sq) || z4Sq < 0) {
-    return { ok: false, status: "NONFINITE_VALUE" };
+    return { ok: false, status: "NONFINITE" };
   }
   const z4 = Math.sqrt(z4Sq);
   const c3 = [x4, y4, z4];
@@ -210,7 +213,7 @@ export function buildInitialPackingF64(bendsNum) {
   const y5 = (r04 * r04 + x3 * x3 + y3 * y3 - r24 * r24 - 2 * x3 * x5) / (2 * y3);
   const z5Sq = r04 * r04 - x5 * x5 - y5 * y5;
   if (!isFiniteNumber(x5) || !isFiniteNumber(y5) || !isFiniteNumber(z5Sq) || z5Sq < 0) {
-    return { ok: false, status: "NONFINITE_VALUE" };
+    return { ok: false, status: "NONFINITE" };
   }
   const z5Mag = Math.sqrt(z5Sq);
   const dx45 = x5 - x4;
@@ -218,10 +221,10 @@ export function buildInitialPackingF64(bendsNum) {
   const errPlus = Math.abs(dx45 * dx45 + dy45 * dy45 + (z5Mag - z4) * (z5Mag - z4) - r34 * r34);
   const errMinus = Math.abs(dx45 * dx45 + dy45 * dy45 + (-z5Mag - z4) * (-z5Mag - z4) - r34 * r34);
   if (!isFiniteNumber(errPlus) || !isFiniteNumber(errMinus)) {
-    return { ok: false, status: "NONFINITE_VALUE" };
+    return { ok: false, status: "NONFINITE" };
   }
   const c4 = [x5, y5, errPlus <= errMinus ? z5Mag : -z5Mag];
-  return { ok: true, status: "OK", c: [c0, c1, c2, c3, c4], r };
+  return { ok: true, status: "VALID", c: [c0, c1, c2, c3, c4], r };
 }
 
 /* ---------- 4x4 linear solver & geometric sphere inversion (Float64 / Float32) ---------- */
@@ -236,16 +239,16 @@ function solve4x4F64(A, rhs) {
   for (let col = 0; col < 4; col++) {
     let piv = col;
     let best = Math.abs(M[col][col]);
-    if (!isFiniteNumber(best)) return { ok: false, status: "NONFINITE_VALUE" };
+    if (!isFiniteNumber(best)) return { ok: false, status: "NONFINITE" };
     for (let row = col + 1; row < 4; row++) {
       const v = Math.abs(M[row][col]);
-      if (!isFiniteNumber(v)) return { ok: false, status: "NONFINITE_VALUE" };
+      if (!isFiniteNumber(v)) return { ok: false, status: "NONFINITE" };
       if (v > best) {
         best = v;
         piv = row;
       }
     }
-    if (best < 1e-18) return { ok: false, status: "SINGULAR_DUAL_SPHERE" };
+    if (best < 1e-18) return { ok: false, status: "SINGULAR_INVERSION" };
     if (piv !== col) {
       const tmp = M[col];
       M[col] = M[piv];
@@ -254,18 +257,18 @@ function solve4x4F64(A, rhs) {
     const diag = M[col][col];
     for (let j = col; j <= 4; j++) {
       M[col][j] = M[col][j] / diag;
-      if (!isFiniteNumber(M[col][j])) return { ok: false, status: "NONFINITE_VALUE" };
+      if (!isFiniteNumber(M[col][j])) return { ok: false, status: "NONFINITE" };
     }
     for (let row = 0; row < 4; row++) {
       if (row === col) continue;
       const factor = M[row][col];
       for (let j = col; j <= 4; j++) {
         M[row][j] = M[row][j] - factor * M[col][j];
-        if (!isFiniteNumber(M[row][j])) return { ok: false, status: "NONFINITE_VALUE" };
+        if (!isFiniteNumber(M[row][j])) return { ok: false, status: "NONFINITE" };
       }
     }
   }
-  return { ok: true, status: "OK", x: [M[0][4], M[1][4], M[2][4], M[3][4]] };
+  return { ok: true, status: "VALID", x: [M[0][4], M[1][4], M[2][4], M[3][4]] };
 }
 
 function solve4x4F32(A, rhs) {
@@ -278,16 +281,16 @@ function solve4x4F32(A, rhs) {
   for (let col = 0; col < 4; col++) {
     let piv = col;
     let best = Math.abs(M[col][col]);
-    if (!isFiniteNumber(best)) return { ok: false, status: "NONFINITE_VALUE" };
+    if (!isFiniteNumber(best)) return { ok: false, status: "NONFINITE" };
     for (let row = col + 1; row < 4; row++) {
       const v = Math.abs(M[row][col]);
-      if (!isFiniteNumber(v)) return { ok: false, status: "NONFINITE_VALUE" };
+      if (!isFiniteNumber(v)) return { ok: false, status: "NONFINITE" };
       if (v > best) {
         best = v;
         piv = row;
       }
     }
-    if (best < 1e-12) return { ok: false, status: "SINGULAR_DUAL_SPHERE" };
+    if (best < 1e-12) return { ok: false, status: "SINGULAR_INVERSION" };
     if (piv !== col) {
       const tmp = M[col];
       M[col] = M[piv];
@@ -296,18 +299,18 @@ function solve4x4F32(A, rhs) {
     const diag = M[col][col];
     for (let j = col; j <= 4; j++) {
       M[col][j] = f32(M[col][j] / diag);
-      if (!isFiniteNumber(M[col][j])) return { ok: false, status: "NONFINITE_VALUE" };
+      if (!isFiniteNumber(M[col][j])) return { ok: false, status: "NONFINITE" };
     }
     for (let row = 0; row < 4; row++) {
       if (row === col) continue;
       const factor = M[row][col];
       for (let j = col; j <= 4; j++) {
         M[row][j] = f32(M[row][j] - f32(factor * M[col][j]));
-        if (!isFiniteNumber(M[row][j])) return { ok: false, status: "NONFINITE_VALUE" };
+        if (!isFiniteNumber(M[row][j])) return { ok: false, status: "NONFINITE" };
       }
     }
   }
-  return { ok: true, status: "OK", x: [M[0][4], M[1][4], M[2][4], M[3][4]] };
+  return { ok: true, status: "VALID", x: [M[0][4], M[1][4], M[2][4], M[3][4]] };
 }
 
 export function invertSphereStepF64(c, r, k) {
@@ -322,7 +325,7 @@ export function invertSphereStepF64(c, r, k) {
     const n2 = cj[0] * cj[0] + cj[1] * cj[1] + cj[2] * cj[2];
     const rv = r[j] * r[j] - n2;
     if (!isFiniteNumber(n2) || !isFiniteNumber(rv)) {
-      return { ok: false, status: "NONFINITE_VALUE" };
+      return { ok: false, status: "NONFINITE" };
     }
     A.push([-2 * cj[0], -2 * cj[1], -2 * cj[2], 1]);
     rhs.push(rv);
@@ -338,20 +341,21 @@ export function invertSphereStepF64(c, r, k) {
   const dz = ck[2] - oz;
   const s = dx * dx + dy * dy + dz * dz - r[k] * r[k];
   if (!isFiniteNumber(R2) || !isFiniteNumber(s)) {
-    return { ok: false, status: "NONFINITE_VALUE" };
+    return { ok: false, status: "NONFINITE" };
   }
-  if (Math.abs(s) < 1e-30) return { ok: false, status: "SINGULAR_DUAL_SPHERE" };
+  if (R2 <= 0) return { ok: false, status: "SINGULAR_INVERSION" };
+  if (Math.abs(s) < 1e-30) return { ok: false, status: "DEGENERATE_PLANE" };
   const scale = R2 / s;
   const nx = ox + scale * dx;
   const ny = oy + scale * dy;
   const nz = oz + scale * dz;
   const nr = scale * r[k];
   if (!isFiniteNumber(scale) || !isFiniteNumber(nx) || !isFiniteNumber(ny) || !isFiniteNumber(nz) || !isFiniteNumber(nr) || nr === 0) {
-    return { ok: false, status: "NONFINITE_VALUE" };
+    return { ok: false, status: "NONFINITE" };
   }
   c[k] = [nx, ny, nz];
   r[k] = nr;
-  return { ok: true, status: "OK" };
+  return { ok: true, status: "VALID" };
 }
 
 export function invertSphereStepF32(c, r, k) {
@@ -367,7 +371,7 @@ export function invertSphereStepF32(c, r, k) {
     const n2 = f32(f32(f32(cx * cx) + f32(cy * cy)) + f32(cz * cz));
     const rv = f32(f32(rj * rj) - n2);
     if (!isFiniteNumber(n2) || !isFiniteNumber(rv)) {
-      return { ok: false, status: "NONFINITE_VALUE" };
+      return { ok: false, status: "NONFINITE" };
     }
     A.push([f32(-2 * cx), f32(-2 * cy), f32(-2 * cz), f32(1)]);
     rhs.push(rv);
@@ -384,34 +388,37 @@ export function invertSphereStepF32(c, r, k) {
   const rk = f32(r[k]);
   const s = f32(f32(f32(f32(dx * dx) + f32(dy * dy)) + f32(dz * dz)) - f32(rk * rk));
   if (!isFiniteNumber(R2) || !isFiniteNumber(s)) {
-    return { ok: false, status: "NONFINITE_VALUE" };
+    return { ok: false, status: "NONFINITE" };
   }
-  if (Math.abs(s) < 1e-30) return { ok: false, status: "SINGULAR_DUAL_SPHERE" };
+  if (R2 <= 0) return { ok: false, status: "SINGULAR_INVERSION" };
+  if (Math.abs(s) < 1e-18) return { ok: false, status: "DEGENERATE_PLANE" };
   const scale = f32(R2 / s);
   const nx = f32(ox + f32(scale * dx));
   const ny = f32(oy + f32(scale * dy));
   const nz = f32(oz + f32(scale * dz));
   const nr = f32(scale * rk);
   if (!isFiniteNumber(scale) || !isFiniteNumber(nx) || !isFiniteNumber(ny) || !isFiniteNumber(nz) || !isFiniteNumber(nr) || nr === 0) {
-    return { ok: false, status: "NONFINITE_VALUE" };
+    return { ok: false, status: "NONFINITE" };
   }
   c[k] = [nx, ny, nz];
   r[k] = nr;
-  return { ok: true, status: "OK" };
+  return { ok: true, status: "VALID" };
 }
 
-function measurePackingErrors(c, r, exactBends) {
+export function measurePackingErrors(c, r, exactBends) {
   let sumB = 0;
   let sumB2 = 0;
   let maxCurvRelErr = 0;
+  let orientationDisagreement = false;
   for (let i = 0; i < 5; i++) {
-    if (!isFiniteNumber(r[i]) || r[i] === 0) return { ok: false };
+    if (!isFiniteNumber(r[i]) || r[i] === 0) return { ok: false, status: "NONFINITE" };
     const bi = 1 / r[i];
-    if (!isFiniteNumber(bi)) return { ok: false };
+    if (!isFiniteNumber(bi)) return { ok: false, status: "NONFINITE" };
     sumB += bi;
     sumB2 += bi * bi;
     const exNum = Number(exactBends[i]);
-    if (!isFiniteNumber(exNum) || exNum === 0) return { ok: false };
+    if (!isFiniteNumber(exNum) || exNum === 0) return { ok: false, status: "NONFINITE" };
+    if ((bi > 0 && exNum < 0) || (bi < 0 && exNum > 0)) orientationDisagreement = true;
     const rel = Math.abs(bi - exNum) / Math.abs(exNum);
     if (!isFiniteNumber(rel)) return { ok: false };
     if (rel > maxCurvRelErr) maxCurvRelErr = rel;
@@ -440,6 +447,7 @@ function measurePackingErrors(c, r, exactBends) {
   }
   return {
     ok: true,
+    status: orientationDisagreement ? "ORIENTATION_DISAGREEMENT" : "VALID",
     soddyRelErr,
     curvatureRelErr: maxCurvRelErr,
     tangencyRelErr: maxTangRelErr,
@@ -489,8 +497,8 @@ export function validateExp05Params(params, path, report) {
   if (!isPlainObject(params)) return 0;
   if (Object.hasOwn(params, "tol")) {
     const t = params.tol;
-    if (!isFiniteNumber(t) || t < 1e-12 || t > 0.5) {
-      report(path + ".tol", "INVALID_PARAM", "tol must be a finite number in [1e-12, 0.5]");
+    if (!isCanonicalNumber(t, 1e-12, 0.5, 1e12)) {
+      report(path + ".tol", "INVALID_PARAM", "tol must be a canonical finite number in [1e-12, 0.5] (scale 1e12)");
       errors++;
     }
   }
@@ -611,14 +619,15 @@ export function executeExp05Sample({ recipe, point, replicateIndex, sampleIndex,
         break;
       }
     }
-    if (f64ExecutionStatus === "OK") {
+    if (f64ExecutionStatus === "VALID") {
       const m64 = measurePackingErrors(c64, r64, bExact);
       if (m64.ok) {
+        f64ExecutionStatus = m64.status;
         f64SoddyRelErr = m64.soddyRelErr;
         f64CurvatureRelErr = m64.curvatureRelErr;
         f64TangencyRelErr = m64.tangencyRelErr;
       } else {
-        f64ExecutionStatus = "NONFINITE_VALUE";
+        f64ExecutionStatus = "NONFINITE";
       }
     }
   }
@@ -638,21 +647,22 @@ export function executeExp05Sample({ recipe, point, replicateIndex, sampleIndex,
         break;
       }
     }
-    if (f32ExecutionStatus === "OK") {
+    if (f32ExecutionStatus === "VALID") {
       const m32 = measurePackingErrors(c32, r32, bExact);
       if (m32.ok) {
+        f32ExecutionStatus = m32.status;
         f32SoddyRelErr = m32.soddyRelErr;
         f32CurvatureRelErr = m32.curvatureRelErr;
         f32TangencyRelErr = m32.tangencyRelErr;
       } else {
-        f32ExecutionStatus = "NONFINITE_VALUE";
+        f32ExecutionStatus = "NONFINITE";
       }
     }
   }
 
-  const f64Diverged = f64ExecutionStatus !== "OK" ||
+  const f64Diverged = f64ExecutionStatus !== "VALID" ||
     f64CurvatureRelErr > tol || f64TangencyRelErr > tol;
-  const f32Diverged = f32ExecutionStatus !== "OK" ||
+  const f32Diverged = f32ExecutionStatus !== "VALID" ||
     f32CurvatureRelErr > tol || f32TangencyRelErr > tol;
 
   return {

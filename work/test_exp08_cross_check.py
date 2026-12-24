@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Independent full-chain Python cross-check for EXP-08-001 (Delay-Differential Silk Attractor).
-Independently integrates the Mackey-Glass DDE (RK4 reference, coarse RK4, coarse Euler),
-verifies the exact equilibrium x*=1, Hopf stability consistency, tail amplitudes, Wilson CIs,
-and py_recipe_provenance schedule + negative tests.
+Full-chain B42 + B41 + N20: original recipe -> py_recipe_provenance -> independent RK4
+(h, h/2, h/4, h/8 convergence ladder + dtRef=0.05) and Forward Euler DDE integration ->
+independent stratified Wilson 95% CIs & paired discordance -> forged-outcome negative test.
 Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
 """
+import copy
 import json
 import math
 import os
@@ -26,7 +27,7 @@ def check(cond, msg):
     if not cond:
         raise AssertionError("FAIL: " + msg)
 
-def cmp_val(a, b, rtol=1e-10, atol=1e-12, label="val"):
+def cmp_val(a, b, rtol=1e-9, atol=1e-11, label="val"):
     if a is None or b is None:
         check(a is None and b is None, f"{label}: None mismatch {a!r} vs {b!r}")
         return
@@ -50,12 +51,10 @@ class Pcg32Py:
         self._step()
         self.state = (self.state + seed64) & MASK64
         self._step()
-
     def _step(self) -> int:
         old = self.state
         self.state = (old * PCG_MULT + self.inc) & MASK64
         return old
-
     def next_uint32(self) -> int:
         old = self._step()
         xorshifted = (((old >> 18) ^ old) >> 27) & 0xFFFFFFFF
@@ -63,7 +62,6 @@ class Pcg32Py:
         if rot == 0:
             return xorshifted
         return ((xorshifted >> rot) | ((xorshifted << (32 - rot)) & 0xFFFFFFFF)) & 0xFFFFFFFF
-
     def next_int(self, bound: int) -> int:
         if bound == TWO32:
             return self.next_uint32()
@@ -74,23 +72,22 @@ class Pcg32Py:
                 return r % bound
 
 def mg_rhs(x, xd):
-    x2 = xd * xd
-    x4 = x2 * x2
-    x10 = (x4 * x4) * x2
-    return (0.2 * xd) / (1.0 + x10) - 0.1 * x
+    return (0.2 * xd) / (1.0 + xd**10) - 0.1 * x
 
 def integrate_dde(method, tau, dt, t_horizon, x_init, osc_tol):
     steps = round(t_horizon / dt)
-    delay_exact = tau / dt
-    delay_steps = max(1, math.floor(delay_exact))
+    delay_steps_exact = tau / dt
+    delay_steps = max(1, math.floor(delay_steps_exact))
     hist_len = delay_steps + 2
-    buf = [x_init] * hist_len
+    buf = [x_init] * hist_len + [None] * (steps + 2)
 
     def sample_delay(idx, sub_frac):
-        pos = idx - delay_exact + sub_frac
+        pos = idx - delay_steps_exact + sub_frac
         i0 = math.floor(pos)
         alpha = pos - i0
         v0 = buf[0 if i0 < 0 else i0]
+        if alpha == 0.0:
+            return v0
         v1 = buf[0 if (i0 + 1) < 0 else (i0 + 1)]
         return v0 + alpha * (v1 - v0)
 
@@ -100,9 +97,10 @@ def integrate_dde(method, tau, dt, t_horizon, x_init, osc_tol):
     tmax = float("-inf")
     for _ in range(steps):
         x = buf[cur]
+        if abs(x) > 100.0:
+            return "BLOWUP", "BLOWUP", None
         if method == "euler":
-            k1 = mg_rhs(x, sample_delay(cur, 0.0))
-            xn = x + dt * k1
+            xn = x + dt * mg_rhs(x, sample_delay(cur, 0.0))
         else:
             k1 = mg_rhs(x, sample_delay(cur, 0.0))
             xd2 = sample_delay(cur, 0.5)
@@ -110,14 +108,17 @@ def integrate_dde(method, tau, dt, t_horizon, x_init, osc_tol):
             k3 = mg_rhs(x + 0.5 * dt * k2, xd2)
             k4 = mg_rhs(x + dt * k3, sample_delay(cur, 1.0))
             xn = x + (dt / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
+        if not math.isfinite(xn):
+            return "NONFINITE_VALUE", "BLOWUP", None
+        if abs(xn) > 100.0:
+            return "BLOWUP", "BLOWUP", None
         cur += 1
-        buf.append(xn)
+        buf[cur] = xn
         if cur >= tail_start:
             if xn < tmin: tmin = xn
             if xn > tmax: tmax = xn
     amp = tmax - tmin
-    regime = "FIXED_POINT" if amp < osc_tol else "OSCILLATORY"
-    return regime, amp
+    return "OK", ("FIXED_POINT" if amp < osc_tol else "OSCILLATORY"), amp
 
 def wilson95(k, n):
     if n == 0:
@@ -130,48 +131,97 @@ def wilson95(k, n):
     half = (z * math.sqrt((p * (1.0 - p) + z2 / (4.0 * n)) / n)) / denom
     return max(0.0, center - half), min(1.0, center + half)
 
+def paired_counts(rows, ka, kb):
+    return (
+        sum(1 for r in rows if (not r[ka]) and (not r[kb])),
+        sum(1 for r in rows if (not r[ka]) and r[kb]),
+        sum(1 for r in rows if r[ka] and (not r[kb])),
+        sum(1 for r in rows if r[ka] and r[kb]),
+    )
+
 def main():
     with open(FIXTURE, "r", encoding="ascii") as fh:
         recipe = json.load(fh)
-    with tempfile.TemporaryDirectory(prefix="exp08-py-") as tmpdir:
-        out_path = os.path.join(tmpdir, "report.json")
-        subprocess.run(["node", CLI, "experiment", "run", "--recipe", FIXTURE, "--out", out_path],
-                       check=True, cwd=ROOT)
-        with open(out_path, "r", encoding="ascii") as fh:
+    with tempfile.TemporaryDirectory(prefix="exp08-py-") as td:
+        out_json = os.path.join(td, "report.json")
+        subprocess.run(["node", CLI, "experiment", "run", "--recipe", FIXTURE, "--out", out_json], check=True, cwd=ROOT)
+        with open(out_json, "r", encoding="ascii") as fh:
             report = json.load(fh)
 
-    computed_rhash, expected_schedule = verify_report_provenance(recipe, report)
-    check(computed_rhash == report["recipeHash"], "B34 provenance verified")
-    check(len(expected_schedule) == len(report["results"]), "schedule length matches")
+    rhash, expected_schedule = verify_report_provenance(recipe, report)
+    check(rhash == report["recipeHash"], "B34 provenance recipeHash")
     neg_checks = run_provenance_negative_tests(recipe, report)
     check(neg_checks >= 5, f"B34 negative provenance tests ({neg_checks})")
-
     check(mg_rhs(1.0, 1.0) == 0.0, "exact equilibrium x*=1")
 
-    for row in report["results"]:
-        prng = Pcg32Py(row["seed"])
-        sign = -1 if prng.next_int(2) == 0 else 1
-        offset = (5 + prng.next_int(31)) / 100.0
-        x_init = 1.0 + sign * offset
-        ref_reg, ref_amp = integrate_dde("rk4", row["tau"], 0.05, 80.0, x_init, row["oscTol"])
-        rk4_reg, rk4_amp = integrate_dde("rk4", row["tau"], row["dt"], 80.0, x_init, row["oscTol"])
-        eul_reg, eul_amp = integrate_dde("euler", row["tau"], row["dt"], 80.0, x_init, row["oscTol"])
-        check(row["refRegime"] == ref_reg, "refRegime matches")
-        check(row["rk4Regime"] == rk4_reg, "rk4Regime matches")
-        check(row["eulerRegime"] == eul_reg, "eulerRegime matches")
-        cmp_val(row["refTailAmp"], ref_amp, rtol=1e-9, atol=1e-11, label="refTailAmp")
-        cmp_val(row["rk4TailAmp"], rk4_amp, rtol=1e-9, atol=1e-11, label="rk4TailAmp")
-        cmp_val(row["eulerTailAmp"], eul_amp, rtol=1e-9, atol=1e-11, label="eulerTailAmp")
+    # B41 dt = tau regression in Python
+    st_eq, _, amp_eq = integrate_dde("rk4", 1, 1.0, 80.0, 1.2, 0.02)
+    check(st_eq == "OK" and math.isfinite(amp_eq), "B41 dt == tau RK4 OK in Python")
 
-    for cell in report["summary"]["stratified"]:
-        rows = [r for r in report["results"] if r["tau"] == cell["tau"] and r["dt"] == cell["dt"]]
-        check(len(rows) == cell["n"], "stratified n")
-        for field in ("rk4RegimeDisagrees", "eulerRegimeDisagrees"):
-            k = sum(1 for r in rows if r[field])
-            lo, hi = wilson95(k, len(rows))
-            check(cell[field]["count"] == k, f"{field} count")
-            cmp_val(cell[field]["wilson95"]["low"], lo, rtol=1e-12, atol=1e-12, label=f"{field}.low")
-            cmp_val(cell[field]["wilson95"]["high"], hi, rtol=1e-12, atol=1e-12, label=f"{field}.high")
+    def verify_scientific(rep_obj):
+        strat = {}
+        for item, row in zip(expected_schedule, rep_obj["results"]):
+            prng = Pcg32Py(item["sampleSeed"])
+            tau = item["resolvedParams"]["tau"]
+            dt = item["resolvedParams"]["dt"]
+            osc_tol = item["resolvedParams"]["oscTol"]
+            sign = -1 if prng.next_int(2) == 0 else 1
+            offset = (5 + prng.next_int(31)) / 100.0
+            x_init = 1.0 + sign * offset
+
+            ref_st, ref_reg, ref_amp = integrate_dde("rk4", tau, 0.05, 80.0, x_init, osc_tol)
+            rk4_st, rk4_reg, rk4_amp = integrate_dde("rk4", tau, dt, 80.0, x_init, osc_tol)
+            _, _, rk4_h2 = integrate_dde("rk4", tau, dt / 2.0, 80.0, x_init, osc_tol)
+            _, _, rk4_h4 = integrate_dde("rk4", tau, dt / 4.0, 80.0, x_init, osc_tol)
+            _, _, rk4_h8 = integrate_dde("rk4", tau, dt / 8.0, 80.0, x_init, osc_tol)
+            eul_st, eul_reg, eul_amp = integrate_dde("euler", tau, dt, 80.0, x_init, osc_tol)
+
+            rk4_dis = (rk4_st != "OK") or (rk4_reg != ref_reg)
+            eul_dis = (eul_st != "OK") or (eul_reg != ref_reg)
+
+            check(row["refRegime"] == ref_reg, "refRegime matches")
+            check(row["rk4Regime"] == rk4_reg, "rk4Regime matches")
+            check(row["eulerRegime"] == eul_reg, "eulerRegime matches")
+            check(row["rk4ExecutionStatus"] == rk4_st, "rk4ExecutionStatus")
+            check(row["eulerExecutionStatus"] == eul_st, "eulerExecutionStatus")
+            check(row["rk4RegimeDisagrees"] == rk4_dis, "rk4RegimeDisagrees")
+            check(row["eulerRegimeDisagrees"] == eul_dis, "eulerRegimeDisagrees")
+            cmp_val(row["refTailAmp"], ref_amp, label="refTailAmp")
+            cmp_val(row["rk4TailAmp"], rk4_amp, label="rk4TailAmp")
+            cmp_val(row["rk4TailAmpH2"], rk4_h2, label="rk4TailAmpH2")
+            cmp_val(row["rk4TailAmpH4"], rk4_h4, label="rk4TailAmpH4")
+            cmp_val(row["rk4TailAmpH8"], rk4_h8, label="rk4TailAmpH8")
+            cmp_val(row["eulerTailAmp"], eul_amp, label="eulerTailAmp")
+            strat.setdefault((tau, dt), []).append({"rk4RegimeDisagrees": rk4_dis, "eulerRegimeDisagrees": eul_dis})
+
+        for cell in rep_obj["summary"]["stratified"]:
+            rows = strat[(cell["tau"], cell["dt"])]
+            check(len(rows) == cell["n"], "stratified n")
+            for field in ("rk4RegimeDisagrees", "eulerRegimeDisagrees"):
+                k = sum(1 for r in rows if r[field])
+                lo, hi = wilson95(k, len(rows))
+                check(cell[field]["count"] == k, f"{field} count")
+                cmp_val(cell[field]["wilson95"]["low"], lo, rtol=1e-12, atol=1e-12, label=f"{field}.low")
+                cmp_val(cell[field]["wilson95"]["high"], hi, rtol=1e-12, atol=1e-12, label=f"{field}.high")
+            pd = cell["pairedEulerVsRk4"]
+            check((pd["n00"], pd["n01"], pd["n10"], pd["n11"]) == paired_counts(rows, "eulerRegimeDisagrees", "rk4RegimeDisagrees"), "pairedEulerVsRk4")
+
+    verify_scientific(report)
+
+    # B42 negative forged-outcome mutation test
+    forged = copy.deepcopy(report)
+    forged["results"][0]["eulerRegimeDisagrees"] = not forged["results"][0]["eulerRegimeDisagrees"]
+    for cell in forged["summary"]["stratified"]:
+        crows = [r for r in forged["results"] if r["tau"] == cell["tau"] and r["dt"] == cell["dt"]]
+        k = sum(1 for r in crows if r["eulerRegimeDisagrees"])
+        lo, hi = wilson95(k, len(crows))
+        cell["eulerRegimeDisagrees"] = {"count": k, "rate": k / len(crows), "wilson95": {"low": lo, "high": hi}}
+    forged_rejected = False
+    try:
+        verify_scientific(forged)
+    except AssertionError:
+        forged_rejected = True
+    check(forged_rejected, "B42 forged-outcome mutation rejected despite consistent summary")
 
     print(f"PASS test_exp08_cross_check.py ({checks} checks, neg={neg_checks})")
 

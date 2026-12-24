@@ -4,7 +4,7 @@ Specification for how v1.4 research experiments are described, evidenced, plotte
 
 Companion documents: [EXPERIMENTS.md](EXPERIMENTS.md) (engine, schema, hashes, CLI, drawer, and `/research` reference), [ARCHITECTURE.md](ARCHITECTURE.md), [VERIFICATION.md](VERIFICATION.md), and [ROADMAP.md](ROADMAP.md).
 
-Current status: the engine (Packet P1, frozen after H6 on `v1.4-instrumentation`) and the first production research experiment `EXP-07-001` (Entry 07, LWE Lattice Horizon, Packet P2) are `IMPLEMENTED`. The remaining 13 research experiments (`EXP-01-001` .. `EXP-06-001`, `EXP-08-001` .. `EXP-14-001`) remain strictly `NOT_IMPLEMENTED` in `site/fractals/experiments/registry.js`.
+Current status: the engine (`EXP-00-SMOKE`, Packet P1) and all 14 research experiments (`EXP-01-001` .. `EXP-14-001`) are `IMPLEMENTED` in `site/fractals/experiments/registry.js`. The 6 crypto entries (`EXP-07/09/11/12/13/14`) and `EXP-00-SMOKE` are frozen at `7ddb6bf`; the 8 geometry and dynamical systems entries (`EXP-01/02/03/04/05/06/08/10`) are hardened through `GEO-H1`..`GEO-H4` (`B36`..`B42`, `N15`..`N22`) with bit-exact CLI == Chromium == CI WebKit parity and full-chain independent Python cross-checks.
 
 All text is plain ASCII.
 
@@ -89,8 +89,8 @@ All 14 research experiments (`EXP-01-001` through `EXP-14-001`) plus the determi
 
 | ID | Entry | Slug | Scope tag (registry) | Planned packet | Status |
 |---|---|---|---|---|---|
-| `EXP-01-001` | 01 Twin-Spiral Kleinian Column | `twin-spiral-kleinian-column` | `limit-set-geometry` | P2 | `IMPLEMENTED` |
-| `EXP-02-001` | 02 Henon-Atanh Bifolium Totem | `henon-atanh-bifolium-totem` | `orbit-dynamics` | P2 | `IMPLEMENTED` |
+| `EXP-01-001` | 01 Twin-Spiral Kleinian Column | `twin-spiral-kleinian-column` | `limit-set-geometry` | P4 | `IMPLEMENTED` |
+| `EXP-02-001` | 02 Henon-Atanh Bifolium Totem | `henon-atanh-bifolium-totem` | `orbit-dynamics` | P4 | `IMPLEMENTED` |
 | `EXP-03-001` | 03 3D Mandelbox Cathedral | `mandelbox-cathedral` | `escape-time-distance` | P2 | `IMPLEMENTED` |
 | `EXP-04-001` | 04 4D Quaternion Julia | `quaternion-julia-4d` | `escape-time-distance` | P2 | `IMPLEMENTED` |
 | `EXP-05-001` | 05 Apollonian Crystal Tunnel | `apollonian-crystal-tunnel` | `sphere-inversion-geometry` | P4 | `IMPLEMENTED` |
@@ -106,53 +106,53 @@ All 14 research experiments (`EXP-01-001` through `EXP-14-001`) plus the determi
 
 Questions below are quoted from the implementation plan where Section 4 states a "Question". Where it does not, the question is phrased from the experiment title and marked "(phrased from title)". Scope tags are the registry values. References and negative controls are the planned ones from Sections 4 and 5 of the plan.
 
-### EXP-01-001: Limit-set deformation and dimension convergence (Mobius word equivalence)
+### EXP-01-001: Mobius word equivalence and precision stability (Kleinian Column)
 
-- Status: `IMPLEMENTED` (P2, `site/fractals/experiments/entries/exp01_kleinian.js`). Exact BigInt `SL(2, Z[i])` / `PSL(2, Z[i])` Mobius word ground truth vs IEEE-754 Float64 and Float32 (`Math.fround`) matrix multiplication; verified by `work/test_exp01_kleinian.mjs` and `work/test_exp01_cross_check.py`.
-- Question: how does a specified family's numerical dimension estimate change under deformation? The current hybrid shader is not automatically an exact group limit set.
-- Scope tag: `limit-set-geometry`.
-- Planned independent reference: independent Python complex / mpmath reference for generator action, determinant and projective normalization, composition inverse, and fixed points; known elementary fixtures (finite orbit dimension 0, straight line about 1, filled grid about 2).
-- Negative controls: wrong inverse or denominator, omitted inverse exclusion, viewport cropping.
+- Status: `IMPLEMENTED` (Packet P4, `site/fractals/experiments/entries/exp01_kleinian.js`).
+- Original Research Objective: characterize how Kleinian / Mobius group generators behave under deformation and limit-set approximation, noting that a hybrid WebGL2 shader is not automatically an exact group limit set.
+- Current Implemented Experiment (N15): compares exact BigInt Gaussian-integer `SL(2, Z[i])` / `PSL(2, Z[i])` Mobius word ground truth (exact `det = 1 + 0i`, projective equivalence `W == +-W_equiv` on `Q(i)` test points) against IEEE-754 Float64 and Float32 (`Math.fround`) matrix multiplication on algebraically equivalent words. Uses shared strict canonical-grid parameter validation (`canonical_grid.js`, B36).
+- Verification Coverage: `work/test_exp01_kleinian.mjs` (B26/B27/B33/B36), `work/test_exp01_cross_check.py` (full-chain B34/B42 independent exact + Float64 + Float32 reproduction, stratified Wilson 95% CIs, paired discordance, and forged-outcome mutation rejection), plus Playwright CLI == Chromium == CI WebKit parity.
+- Planned Extensions: multiscale limit-set Hausdorff / box-counting dimension estimation under Schottky / Kleinian deformation.
 
-### EXP-02-001: Bifurcation and stability atlas (Complex branch-cut discontinuity)
+### EXP-02-001: Complex branch-cut and orbit discontinuity atlas (Henon-Atanh Bifolium)
 
-- Status: `IMPLEMENTED` (P2, `site/fractals/experiments/entries/exp02_henon_atanh.js`). Zero-transcendental algebraic/series complex `atanh` (using only `+, -, *, /, Math.sqrt, Math.abs`) plus independent BigInt `2^80` fixed-point reference and Python `cmath.atanh` cross-check (`work/test_exp02_cross_check.py`) distinguishing intrinsic principal-branch discontinuities on `(-inf, -1]` and `[1, +inf)` from Float64/Float32 precision artifacts.
-- Question: which dynamical regimes occur in actual recurrence and which are branch/sampling artifacts?
-- Scope tag: `orbit-dynamics`.
-- Planned independent reference: independent high-precision complex evaluation and finite differences away from cuts; analytic `g = 0` fixture reducing to `-z^2 + c`; stable fixed point `c = 0`, `z0 = 0`.
-- Negative controls: incorrect derivative mutation, missed branch masking, branch-cut approach and near `beta * z = +/-1` cases.
+- Status: `IMPLEMENTED` (Packet P4, `site/fractals/experiments/entries/exp02_henon_atanh.js`).
+- Original Research Objective: map which dynamical regimes in the complex Henon-atanh recurrence are genuine orbit dynamics versus branch-cut or numerical precision artifacts.
+- Current Implemented Experiment (B38, N16): distinguishes intrinsic principal-branch discontinuities of complex `atanh(z)` across `(-inf, -1]` and `[1, +inf)` from Float64/Float32 precision artifacts using zero-transcendental algebraic/series evaluation. The BigInt fixed-point reference has 80 fractional bits of representation precision (`2^80` scaling), which is documented separately from its estimated numerical accuracy (~1e-22 from fixed-order series/Newton truncation). Separates `initialBranchCutStraddle`, `branchJumpMagnitude`, `finiteOrbitSeparation`, `escapeClassificationDisagrees`, and `precisionDisagrees`, gives `atanh` evaluation failures explicit `ATANH_EVAL_FAILURE` status, and fails closed on truncated/malformed trace dimensions in `compareOrbitAgainstRef()`.
+- Verification Coverage: `work/test_exp02_henon_atanh.mjs` (B26/B27/B33/B36/B38), `work/test_exp02_cross_check.py` (full-chain B34/B42 independent Python `cmath.atanh` + Float64 + Float32 reproduction, stratified Wilson 95% CIs, 3 paired discordance tables, and forged-outcome mutation rejection), plus Playwright parity.
+- Planned Extensions: full 2D parameter-space basin boundary and periodic-orbit stability atlas.
 
-### EXP-03-001: Distance-estimator boundary sensitivity (Mandelbox DE reliability atlas)
+### EXP-03-001: Distance-estimator reliability atlas (3D Mandelbox)
 
-- Status: `IMPLEMENTED` (P2, `site/fractals/experiments/entries/exp03_mandelbox.js`). Compares raw and fudge-factored Float64/Float32 sphere-tracing distance estimators against an independent refined Float64 finite-iteration ray comparison at two resolutions (`h` and `h/2`) with explicit `RayStatus` taxonomy (`HIT`, `NO_HIT_DETECTED`, `UNRESOLVED`, `STEP_BUDGET_EXHAUSTED`, `NONFINITE`) and origin classification (explicitly a refined Float64 finite-iteration ray comparison, not high-precision ground truth or a rigorous interval enclosure); verified by `work/test_exp03_mandelbox.mjs` and `work/test_exp03_cross_check.py` (including independent 60-digit `decimal.Decimal` boundary orbit checks).
-- Question (phrased from title): how sensitive is the Mandelbox distance estimator and its derivative near fold boundaries, across Float32, Float64, and high-precision references?
-- Scope tag: `escape-time-distance`.
-- Planned independent reference: independently coded Float64 / 60-digit `decimal.Decimal` component functions with analytic single-fold fixtures; the refined Float64 finite-iteration ray comparison is not high-precision ground truth or an exact distance-to-fractal oracle.
-- Negative controls: mutated twist sign or radius branch.
+- Status: `IMPLEMENTED` (Packet P2, `site/fractals/experiments/entries/exp03_mandelbox.js`).
+- Original Research Objective: map where practical sphere-tracing distance estimators overshoot or lose accuracy near box/sphere fold boundaries across precisions.
+- Current Implemented Experiment (B37, N17): compares raw DE and fudge-factored DE in Float64 plus mixed-precision Float32 point DE evaluation inside a Float64 marching loop (`f32` mode) against an algorithmically independent refined Float64 finite-iteration ray comparison at two resolutions (`h` and `h/2`) with bisection. Uses explicit `RayStatus` taxonomy `{ HIT, NO_HIT_DETECTED, UNRESOLVED, STEP_BUDGET_EXHAUSTED, NONFINITE }`, explicitly classifies the ray origin, guards against degenerate ray directions, and marks `h` vs `h/2` disagreements as `UNRESOLVED`. Explicitly labeled as a refined Float64 finite-iteration ray comparison (not high-precision ground truth or rigorous interval enclosure).
+- Verification Coverage: `work/test_exp03_mandelbox.mjs` (B26/B27/B33/B36/B37 thin-intersection & exhausted-step-budget fixtures), `work/test_exp03_cross_check.py` (full-chain B34/B42 independent Float64 + mixed-precision Float32 reproduction, 60-digit `decimal.Decimal` boundary orbit checks, stratified Wilson 95% CIs, paired discordance, and forged-outcome mutation rejection), plus Playwright parity.
+- Planned Extensions: pure-Float32 end-to-end ray marching loop and rigorous interval-arithmetic surface enclosures.
 
-### EXP-04-001: Full real Jacobian versus scalar derivative bound (Quaternion Julia)
+### EXP-04-001: Noncommutative 4x4 Jacobian versus scalar derivative bound (Quaternion Julia)
 
-- Status: `IMPLEMENTED` (P2, `site/fractals/experiments/entries/exp04_quat_julia.js`). Propagates the exact 4x4 real Jacobian `J_{n+1} = (L(q_n) + R(q_n)) J_n` vs the scalar derivative bound `d_{n+1} = 2 |q_n| d_n`, computes true 4x4 singular values via zero-transcendental symmetric `J^T J` Jacobi eigenvalues (cross-checked against NumPy `np.linalg.svd`) alongside `columnStretchRatio`, exposes scalar DE fallback explicitly, labels directional Jacobian DE as a heuristic (not guaranteed conservative), and uses a decoupled refined Float64 finite-iteration ray comparison at two resolutions (`h` and `h/2`) with explicit `RayStatus` taxonomy (`work/test_exp04_quat_julia.mjs`, `work/test_exp04_cross_check.py`, including 60-digit `decimal.Decimal` boundary orbit checks).
-- Question (phrased from title): how does the propagated full real 4x4 Jacobian compare with the existing scalar derivative bound and DE proxy?
-- Scope tag: `escape-time-distance`.
-- Planned independent reference: independent Python quaternion / matrix implementation with SVD and central differences; literature reference Hart, Sandin, Kauffman, Ray Tracing Deterministic 3-D Fractals (1989).
-- Negative controls: chain-rule mutation replacing `qh + hq` by `2qh`, which must fail on a noncommuting fixture.
+- Status: `IMPLEMENTED` (Packet P2, `site/fractals/experiments/entries/exp04_quat_julia.js`).
+- Original Research Objective: compare the propagated full 4x4 real Frechet Jacobian `J_{n+1} = (L(q_n) + R(q_n)) J_n` against the scalar derivative bound `d_{n+1} = 2 |q_n| d_n` and distance-estimator proxies over `H = R^4`.
+- Current Implemented Experiment (B37, B39, N17): propagates the exact 4x4 real Jacobian verified by central finite differences, computes `columnStretchRatio` AND true 4x4 singular values via zero-transcendental symmetric `J^T J` cyclic Jacobi eigenvalues, labels directional Jacobian DE explicitly as a heuristic (not guaranteed conservative), exposes scalar DE fallback as explicit status `SCALAR_FALLBACK_SINGULAR_JV`, decouples dual-resolution (`h` and `h/2`) refined Float64 ray membership from Jacobian evaluation, guards against degenerate ray directions, and labels `f32` mode accurately as mixed-precision (Float32 point DE inside a Float64 marching loop).
+- Verification Coverage: `work/test_exp04_quat_julia.mjs` (B26/B27/B33/B36/B37/B39), `work/test_exp04_cross_check.py` (full-chain B34/B42 independent Float64 + mixed-precision Float32 ray marching, NumPy `np.linalg.svd` singular-value cross-check, 60-digit `decimal.Decimal` boundary orbit checks, stratified Wilson 95% CIs, paired discordance, and forged-outcome mutation rejection), plus Playwright parity.
+- Planned Extensions: pure-Float32 quaternion ray marcher and certified conservative 4D Lipschitz bounds.
 
-### EXP-05-001: Exact oriented sphere packing curvature enumeration (Inversive packing invariant drift)
+### EXP-05-001: Inversive packing invariant drift (Apollonian Tunnel)
 
-- Status: `IMPLEMENTED` (P4, `site/fractals/experiments/entries/exp05_apollonian.js`). Compares exact BigInt 3D Soddy-Gossett bend identities `(sum b_i)^2 = 3 * sum b_i^2` and exact replacement involutions `b_k' = (sum_{j!=k} b_j) - b_k` against finite-precision IEEE-754 Float64 and Float32 (`Math.fround`) geometric 3D dual-sphere inversions, measuring curvature and tangency invariant drift across non-backtracking inversion depth; verified by `work/test_exp05_apollonian.mjs` and `work/test_exp05_cross_check.py`. Exact BigInt identities govern the curvature ground truth, while geometric Float64/Float32 inversions model finite-precision viewer approximations.
-- Question (phrased from title): what exact curvature counts and configuration multiplicities does the 3D oriented sphere packing produce under bounded enumeration?
-- Scope tag: `sphere-inversion-geometry`.
-- Planned independent reference: independent exact arithmetic checking the Soddy-Gossett relation, replacement involution, and signed tangency; independent small-depth enumeration. Literature reference Kontorovich (2017).
-- Negative controls: wrong 2D Descartes formula mutation, dropped enclosing sphere.
+- Status: `IMPLEMENTED` (Packet P4, `site/fractals/experiments/entries/exp05_apollonian.js`).
+- Original Research Objective: verify exact 3D Soddy-Gossett sphere-packing curvature evolution and measure numerical invariant drift under repeated geometric sphere inversions.
+- Current Implemented Experiment (N18): compares exact BigInt 3D Soddy-Gossett bend identities `(sum b_i)^2 = 3 * sum b_i^2` and exact replacement involutions `b_k' = (sum_{j!=k} b_j) - b_k` against explicit IEEE-754 Float64 and Float32 (`Math.fround`) 3D geometric sphere inversions across non-backtracking inversion depth. Explicitly rejects nonpositive squared inversion radii (`R^2 <= 0`) with status taxonomy `{ VALID, DEGENERATE_PLANE, SINGULAR_INVERSION, NONFINITE, ORIENTATION_DISAGREEMENT }`.
+- Verification Coverage: `work/test_exp05_apollonian.mjs` (B26/B27/B33/N18 including `R^2 <= 0`, `DEGENERATE_PLANE`, and `ORIENTATION_DISAGREEMENT` tests), `work/test_exp05_cross_check.py` (full-chain B34/B42 independent BigInt + Float64 + Float32 reproduction, stratified Wilson 95% CIs, paired discordance, and forged-outcome mutation rejection), plus Playwright parity.
+- Planned Extensions: bounded exact oriented-sphere multiplicity enumeration across full Apollonian gaskets.
 
-### EXP-06-001: Exact Picard actions, orbit growth and cusp stability (PSL(2, Z[i]) group action)
+### EXP-06-001: Exact Gaussian-integer PSL(2, Z[i]) group action (Hyperbolic H3 Modular Honeycomb)
 
-- Status: `IMPLEMENTED` (P4, `site/fractals/experiments/entries/exp06_picard_h3.js`). Compares exact BigInt `SL(2, Z[i])` / `PSL(2, Z[i])` matrix composition (`det = 1`, conjugated relator `W * R * W^-1 = +-I`) and exact BigInt rational Poincare upper-half-space action / fundamental-domain membership (`|x|<=1/2, |y|<=1/2, x^2+y^2+t^2>=1`) against sequential IEEE-754 Float64 and Float32 (`Math.fround`) group actions to map modular drift and boundary misclassification; verified by `work/test_exp06_picard_h3.mjs` and `work/test_exp06_cross_check.py`.
-- Question (phrased from title): how do exact Picard group actions behave in orbit growth, isometry residual, and cusp sensitivity?
-- Scope tag: `modular-group-geometry`.
-- Planned independent reference: independent exact Gaussian integer composition (Python / Sage), determinant exactly 1, `M` / `-M` equivalence, and high-precision hyperbolic distance comparison.
-- Negative controls: wrong complex conjugation or sign mutation.
+- Status: `IMPLEMENTED` (Packet P4, `site/fractals/experiments/entries/exp06_picard_h3.js`).
+- Original Research Objective: test exact Picard group `PSL(2, Z[i])` matrix actions, relator identities, and hyperbolic fundamental-domain membership against floating-point actions.
+- Current Implemented Experiment (B40, N19): compares exact BigInt `SL(2, Z[i])` / `PSL(2, Z[i])` matrix composition (`det = 1`, conjugated relator `W * R * W^-1 = +-I`) and exact BigInt rational Poincare upper-half-space action against sequential IEEE-754 Float64 and Float32 (`Math.fround`) group actions. Enforces the true full `PSL(2, Z[i])` fundamental domain `F`: `t > 0`, `|x| <= 1/2`, `|y| <= 1/2`, `x^2 + y^2 + t^2 >= 1`, and half-space cut `x > 0 || (x === 0 && y >= 0)` removing the residual order-2 symmetry `U = diag(i, -i)` (`(x, y, t) -> (-x, -y, t)`). Separates `NONFINITE_VALUE` / `ZERO_DENOM` trajectory failures (`f64TrajectoryFailed` / `f32TrajectoryFailed`) from domain-membership misclassifications, and classifies Float32 trajectories with a genuine IEEE-754 Float32 domain predicate (`inPicardDomainFloat32`).
+- Verification Coverage: `work/test_exp06_picard_h3.mjs` (B26/B27/B33/B40 including the exact `(1/4, 1/4, 2)` vs `(-1/4, -1/4, 2)` `U`-equivalence counterexample and failure-separation tests), `work/test_exp06_cross_check.py` (full-chain B34/B42 independent BigInt + Float64 + Float32 reproduction, stratified Wilson 95% CIs, paired discordance, and forged-outcome mutation rejection), plus Playwright parity.
+- Planned Extensions: exact hyperbolic orbit growth counts and cusp-neighborhood horoball escape statistics.
 
 ### EXP-07-001: Basis quality versus exact and approximate CVP decoding
 
@@ -173,13 +173,13 @@ Questions below are quoted from the implementation plan where Section 4 states a
   python3 work/test_exp07_cross_check.py
   ```
 
-### EXP-08-001: Delay history and numerical convergence (Delay-Differential Silk Attractor)
+### EXP-08-001: Numerical bifurcation reproducibility (Delay-Differential Silk Attractor)
 
-- Status: `IMPLEMENTED` (P4, `site/fractals/experiments/entries/exp08_dde_silk.js`). Evaluates numerical bifurcation reproducibility of the algebraic-rational Mackey-Glass DDE (`beta=0.2, gamma=0.1, n=10`, exact positive equilibrium `x*=1`, linear Hopf threshold `tau_c ~ 4.708`) under coarse Forward Euler and coarse RK4 step-size discretization compared against a refined RK4 reference integrator (`dtRef = 0.05`, explicitly a high-resolution numerical reference comparison rather than a rigorous enclosure); verified by `work/test_exp08_dde_silk.mjs` and `work/test_exp08_cross_check.py`.
-- Question (phrased from title): how do delay history handling and step refinement affect numerical convergence of the delay-differential model?
-- Scope tag: `delay-embedding-dynamics`.
-- Planned independent reference: independent Python DDE solver (version documented) at increased precision and resolution; analytic constant or linear fixtures. Literature reference Breda et al. on Lyapunov exponents of delay equations.
-- Negative controls: mutated delay index or history interpolation.
+- Status: `IMPLEMENTED` (Packet P4, `site/fractals/experiments/entries/exp08_dde_silk.js`).
+- Original Research Objective: test which fixed-point and oscillatory regimes of the Mackey-Glass delay-differential equation survive coarse time-step and delay-history discretization.
+- Current Implemented Experiment (B41, N20): integrates `dx/dt = 0.2 * x(t - tau) / (1 + x(t - tau)^10) - 0.1 * x(t)` (`x* = 1`, local Hopf threshold `tau_c ~ 4.70766`) using Forward Euler and RK4 with an `h, h/2, h/4, h/8` convergence ladder against a refined RK4 reference (`dtRef = 0.05`). Fixes `sampleDelay()` at `alpha === 0` (safe at `dt === tau`), enforces `0 < dt <= tau` and aligned terminal horizon grids (`T_HORIZON = 80`) in joint Cartesian sweep validation, and separates analytical local Hopf stability (`LOCALLY_STABLE`, `NEAR_HOPF_THRESHOLD`, `LOCALLY_UNSTABLE`) from observed finite-window tail-amplitude agreement (empirical observation, not a pass/fail invariant). Note: linear delay-history interpolation caps the global convergence order of the RK4 DDE scheme at `O(h^2)`.
+- Verification Coverage: `work/test_exp08_dde_silk.mjs` (B26/B27/B33/B41 including `dt = tau` regression, `dt > tau` rejection, unaligned horizon rejection, and constant equilibrium `xInit = 1.0` on both sides of `tau_c`), `work/test_exp08_cross_check.py` (full-chain B34/B42 independent Python RK4 ladder + Euler reproduction, stratified Wilson 95% CIs, paired discordance, and forged-outcome mutation rejection), plus Playwright parity.
+- Planned Extensions: cubic Hermite continuous-extension delay interpolation (`O(h^4)`) and Lyapunov exponent estimation in the chaotic regime.
 
 ### EXP-09-001: Weighted spectral and random-walk atlas
 
@@ -200,13 +200,13 @@ Questions below are quoted from the implementation plan where Section 4 states a
   python3 work/test_exp09_cross_check.py
   ```
 
-### EXP-10-001: Independent Fibonacci spectral approximants and trace convergence (Fricke-Vogt Surface)
+### EXP-10-001: Trace-map escape versus periodic-approximant spectral criteria (Fricke-Vogt Surface)
 
-- Status: `IMPLEMENTED` (P2, `site/fractals/experiments/entries/exp10_fricke_vogt.js`). Verifies exact BigInt rational Fricke-Vogt invariant `I(x,y,z) = x^2 + y^2 + z^2 - x*y*z - 2 = lambda^2 + 2` conservation and exact equality between trace-map iterates and independently computed `2x2` rational transfer-matrix products over the Fibonacci substitution word `W_7` (length 21), comparing exact periodic-approximant spectral membership `|Tr(M_7(E))| <= 2` against finite-time IEEE-754 Float64 and Float32 trace-map escape classifications and invariant drift; verified by `work/test_exp10_fricke_vogt.mjs` and `work/test_exp10_cross_check.py`.
-- Question (phrased from title): do independent Fibonacci spectral approximants and trace computations agree on finite band edges as the order grows?
-- Scope tag: `trace-map-surface`.
-- Planned independent reference: high-precision transfer matrices and independent NumPy eigenvalue / band-edge fixtures; free spectrum `[-2, 2]` for `V = 0`. Literature references Damanik / Gorodetski.
-- Negative controls: reversed word convention, wrong factor of two, mismatched boundary condition.
+- Status: `IMPLEMENTED` (Packet P2, `site/fractals/experiments/entries/exp10_fricke_vogt.js`).
+- Original Research Objective: test Fricke-Vogt invariant conservation under numerical iteration and compare finite-time trace-map escape against periodic-approximant spectral band criteria.
+- Current Implemented Experiment (N21): compares exact BigInt rational Fricke-Vogt invariant conservation `I(x, y, z) = x^2 + y^2 + z^2 - x*y*z - 2 = lambda^2 + 2` and exact rational finite-time trace escape (`exactTraceBounded`) against IEEE-754 Float64 and Float32 (`Math.fround`) trace-map iteration and an independently computed exact BigInt period-21 Fibonacci transfer-matrix band criterion `|Tr(M_7(E))| <= 2` (`exactInPeriodic21Band`, word `W_7` of length `21 = F_8` with `F_1=1, F_2=1, ..., F_8=21`). Explicitly separates numerical precision disagreement (`f64PrecisionDisagree`, `f32PrecisionDisagree`), finite-iteration vs periodic-21 disagreement (`exactFiniteVsPeriodic21Disagree`), and float vs periodic-21 disagreement (`f64Periodic21Disagree`, `f32Periodic21Disagree`).
+- Verification Coverage: `work/test_exp10_fricke_vogt.mjs` (B26/B27/B33/N21), `work/test_exp10_cross_check.py` (full-chain B34/B42 independent exact `Fraction` + Float64 + Float32 reproduction, stratified Wilson 95% CIs, paired discordance, and forged-outcome mutation rejection), plus Playwright parity.
+- Planned Extensions: higher-order periodic Fibonacci approximants (`W_8` period 34, `W_9` period 55) and integrated density-of-states scaling.
 
 ### EXP-11-001: Controlled decoding-failure distributions
 
@@ -290,17 +290,17 @@ All 15 active experiments (`EXP-00-SMOKE` plus `EXP-01-001` through `EXP-14-001`
 
 | Experiment ID | Samples | `recipeHash` | `resultHash` |
 |---|---:|---|---|
-| `EXP-00-SMOKE` | 20 | `4d922f0c058a661ff0ebc58c26d8b6ea44c6d79af857b3f35276d9a5b0e48889` | `d3050a92c6da3ce00e478c50c86334e5b7cf492055d4ab9100887dee69cd6b5b` |
+| `EXP-00-SMOKE` | 6 | `4d922f0c058a661ff0ebc58c26d8b6ea44c6d79af857b3f35276d9a5b0e48889` | `d3050a92c6da3ce00e478c50c86334e5b7cf492055d4ab9100887dee69cd6b5b` |
 | `EXP-01-001` | 24 | `ca25a267fe76d6a3468d39825908e24e0760c724ba0c2b61fc607812fd4a535a` | `8a3a29a905d78ce308be590673799200c6412c7f33eec9cff3b2a865af01dad5` |
-| `EXP-02-001` | 24 | `1d1077b11fcba61751602120e7a8298b80663684378b222daf18533f81893bd0` | `c8be1dcef7d3ae955f66a141bb8077daf8a1f7c7c76479d07f1b856f851548d7` |
-| `EXP-03-001` | 24 | `70004fa5e25d105ae6b490eaa1ebc54d33db118765b6bbd84475eb069fc916d5` | `c3b696e3c10d7025d35fc4ce3ab8c64bd731e4e55960e0a1d8bf24a233f132bf` |
-| `EXP-04-001` | 24 | `8026931e58baa2291f2ab73e8ab306557d5b54e6b4874b2f1c0b74f64f3e4db0` | `459e5c9abc6487b34b66e7b1a738b69ffbf19aaebac2a5cbd5b68a43aeefbc74` |
-| `EXP-05-001` | 24 | `4d727fcd3a336fcee1d73463aeb64f4412222640b7fbf398b81b879cb0af4b93` | `dcad40f5e7d29d3fa1a3ed76ce26d6cead700bc12192fc0303040e692887928c` |
-| `EXP-06-001` | 24 | `01118847f42b72c3df5b2d9e117158db793b9b4caee5f1dcc9d821d14301b0df` | `ca3e0557767127cb0dadc067b90857ef7ae08db82611e887b8fb429390dd7014` |
+| `EXP-02-001` | 24 | `1d1077b11fcba61751602120e7a8298b80663684378b222daf18533f81893bd0` | `da1e291686c9629da9039bdedcaa36b59a7e5855bbac9c89376d4d3baf161f90` |
+| `EXP-03-001` | 24 | `70004fa5e25d105ae6b490eaa1ebc54d33db118765b6bbd84475eb069fc916d5` | `00ef8efebf7c6014a00a6f3d24f4fbb2abf74b15f3f6391d004d962536336823` |
+| `EXP-04-001` | 24 | `a27e47c0f268905150d12fb1574f59b6797e53500bfcc058659ce1bd966de874` | `8fbd31e3d4e09a885f3c343e83119a5c5508fa273c57be23728a944e4d17b325` |
+| `EXP-05-001` | 24 | `4d727fcd3a336fcee1d73463aeb64f4412222640b7fbf398b81b879cb0af4b93` | `de4b787bca267921a69b8b53f6dd946190941ce4710f91e11975af53fbbc36ba` |
+| `EXP-06-001` | 24 | `01118847f42b72c3df5b2d9e117158db793b9b4caee5f1dcc9d821d14301b0df` | `aacbf25e7151294c2199137e51f87de942f84bc3cc1c78c526852113373c111a` |
 | `EXP-07-001` | 48 | `fcdfd6af9c756b79145a749eb22280ce2cc52bc31574a033ee254c9a34c2f109` | `34a2e782dc022437036c96e4e2cd6aa3452f22f47a57d6be7743ee0778b1746a` |
-| `EXP-08-001` | 24 | `33adc62b1e4f42004069689b2caf1a6a302513a99014580fa2d3d8fcb6e86788` | `2f6f18c48cd7da8eaf69974465259c361a58d24f7d9d8516ea582027ee7c7a88` |
+| `EXP-08-001` | 24 | `33adc62b1e4f42004069689b2caf1a6a302513a99014580fa2d3d8fcb6e86788` | `64ad7bff400639efe1cfcd277f9f61f12a76c9c8dcd6ed94cdbb9667f02eac53` |
 | `EXP-09-001` | 36 | `2695f8d006215c7a7cfb558afd39f07ef6e5f116ef663f1f1805d5f81c088ae2` | `97d254d069700dc66a275bed69fb77a6eb5885af363681a2e017a7451da7d042` |
-| `EXP-10-001` | 24 | `b948fd903f02c718cbaad8b6fc05818c86710060a93da428cf4780a2024dffbc` | `2b6629258e3488deebb454688afe1249340087d1b22dfb24a49574d15fe67bd6` |
+| `EXP-10-001` | 24 | `b948fd903f02c718cbaad8b6fc05818c86710060a93da428cf4780a2024dffbc` | `5b87b0ca8c7abea12ec835f8dc265687adf879d62e01372871af791b8013e57d` |
 | `EXP-11-001` | 24 | `a28949df17ad39a106eb23782b62741137cf35886abdbb76aa18d4fc8fbe1c5c` | `756119bcd00c6825324a0c136eab3916c2af14e7a7e001a10fc9e53b2edd499d` |
 | `EXP-12-001` | 24 | `776890ae63d2491ce54d6bdd05d527c2efd66f3eb12886a627d9ef40c427da3e` | `54ac12410d5044c3f98ac35637dcee3e75144b47d6ab6fd477b904ee670cb105` |
 | `EXP-13-001` | 36 | `f16b4a9175ae91da094c447f6bd1e965229a0594c62ffad3e352692c063be564` | `13ae96237e645b9cf1b4cb20f707e29f7a310999538c2d6dbc9e60e3d4c248d5` |

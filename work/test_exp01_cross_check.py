@@ -212,117 +212,138 @@ def main():
     check(rep["status"] == "PASS", f"report status PASS, got {rep['status']}")
 
     # Full-chain independent reproduction of every sample from expected_schedule
-    strat_buckets = {}
-    for item, js_s in zip(expected_schedule, rep["results"]):
-        prng = Pcg32Py(item["sampleSeed"])
-        wl = item["resolvedParams"]["wordLength"]
-        rc = item["resolvedParams"]["relatorCount"]
-        tol = item["resolvedParams"]["driftTol"]
+    def verify_scientific(rep_obj):
+        strat_buckets = {}
+        for item, js_s in zip(expected_schedule, rep_obj["results"]):
+            py_row = {}
+            prng = Pcg32Py(item["sampleSeed"])
+            wl = item["resolvedParams"]["wordLength"]
+            rc = item["resolvedParams"]["relatorCount"]
+            tol = item["resolvedParams"]["driftTol"]
 
-        word = []
-        for _ in range(wl):
-            g = prng.next_int(len(GENS))
-            if word and GENS[word[-1]][0] == g:
-                g = (g + 2) % len(GENS)
-            word.append(g)
-        equiv = list(word)
-        for _ in range(rc):
-            rel = RELATORS[prng.next_int(len(RELATORS))]
-            conj = prng.next_int(len(GENS))
-            conj_inv = GENS[conj][0]
-            block = [conj] + rel + [conj_inv]
-            pos = prng.next_int(len(equiv) + 1)
-            equiv[pos:pos] = block
+            word = []
+            for _ in range(wl):
+                g = prng.next_int(len(GENS))
+                if word and GENS[word[-1]][0] == g:
+                    g = (g + 2) % len(GENS)
+                word.append(g)
+            equiv = list(word)
+            for _ in range(rc):
+                rel = RELATORS[prng.next_int(len(RELATORS))]
+                conj = prng.next_int(len(GENS))
+                conj_inv = GENS[conj][0]
+                block = [conj] + rel + [conj_inv]
+                pos = prng.next_int(len(equiv) + 1)
+                equiv[pos:pos] = block
 
-        pRe = prng.next_int(13) - 6
-        pIm = prng.next_int(13) - 6
-        if pRe == 0 and pIm == 0:
-            pRe = 3
-        qDen = 8
+            pRe = prng.next_int(13) - 6
+            pIm = prng.next_int(13) - 6
+            if pRe == 0 and pIm == 0:
+                pRe = 3
+            qDen = 8
 
-        m1 = eval_word_exact(word)
-        m2 = eval_word_exact(equiv)
-        check(sl2_det_exact(m1) == (1, 0) and sl2_det_exact(m2) == (1, 0), "py exact det == 1")
-        check(psl2_eq(m1, m2), "py exact PSL(2, Z[i]) equivalence")
-        w1 = mobius_exact(m1, pRe, pIm, qDen)
-        w2 = mobius_exact(m2, pRe, pIm, qDen)
-        if w1 is None or w2 is None:
-            pRe += 1
-            pIm += 2
+            m1 = eval_word_exact(word)
+            m2 = eval_word_exact(equiv)
+            check(sl2_det_exact(m1) == (1, 0) and sl2_det_exact(m2) == (1, 0), "py exact det == 1")
+            check(psl2_eq(m1, m2), "py exact PSL(2, Z[i]) equivalence")
             w1 = mobius_exact(m1, pRe, pIm, qDen)
             w2 = mobius_exact(m2, pRe, pIm, qDen)
-        check(w1 is not None and w2 is not None and w1[0]*w2[2] == w2[0]*w1[2] and w1[1]*w2[2] == w2[1]*w1[2], "py exact Mobius equiv")
-        check(js_s["exactDetOne"] is True and js_s["exactPslEquiv"] is True and js_s["exactMobiusEquiv"] is True, "js exact flags true")
-        check(js_s["equivWordLength"] == len(equiv), "equivWordLength matches")
+            if w1 is None or w2 is None:
+                pRe += 1
+                pIm += 2
+                w1 = mobius_exact(m1, pRe, pIm, qDen)
+                w2 = mobius_exact(m2, pRe, pIm, qDen)
+            check(w1 is not None and w2 is not None and w1[0]*w2[2] == w2[0]*w1[2] and w1[1]*w2[2] == w2[1]*w1[2], "py exact Mobius equiv")
+            check(js_s["exactDetOne"] is True and js_s["exactPslEquiv"] is True and js_s["exactMobiusEquiv"] is True, "js exact flags true")
+            check(js_s["equivWordLength"] == len(equiv), "equivWordLength matches")
 
-        # Verify Float64 & Float32 execution status and drift
-        ex_re = w1[0] / w1[2]
-        ex_im = w1[1] / w1[2]
-        for use_f32, prefix in [(False, "f64"), (True, "f32")]:
-            M1f, nf1 = eval_word_float(word, use_f32)
-            M2f, nf2 = eval_word_float(equiv, use_f32)
-            if nf1 or nf2:
-                check(js_s[prefix + "ExecutionStatus"] == "NONFINITE_VALUE", f"{prefix} NONFINITE_VALUE")
-                check(js_s[prefix + "Disagrees"] is True, f"{prefix} disagrees on nonfinite")
-                continue
-            check(js_s[prefix + "ExecutionStatus"] == "OK", f"{prefix} OK")
-            # Recompute exactDrift and equivDrift
-            def mob_f(M):
-                z0 = (f32(pRe / qDen), f32(pIm / qDen)) if use_f32 else (pRe / qDen, pIm / qDen)
-                if use_f32:
-                    a00z = (f32(f32(M[0][0][0]*z0[0]) - f32(M[0][0][1]*z0[1])), f32(f32(M[0][0][0]*z0[1]) + f32(M[0][0][1]*z0[0])))
-                    num = (f32(a00z[0] + M[0][1][0]), f32(a00z[1] + M[0][1][1]))
-                    a10z = (f32(f32(M[1][0][0]*z0[0]) - f32(M[1][0][1]*z0[1])), f32(f32(M[1][0][0]*z0[1]) + f32(M[1][0][1]*z0[0])))
-                    den = (f32(a10z[0] + M[1][1][0]), f32(a10z[1] + M[1][1][1]))
-                    d2 = f32(f32(den[0]*den[0]) + f32(den[1]*den[1]))
-                    return (f32(f32(f32(num[0]*den[0]) + f32(num[1]*den[1])) / d2),
-                            f32(f32(f32(num[1]*den[0]) - f32(num[0]*den[1])) / d2))
-                num = (M[0][0][0]*z0[0] - M[0][0][1]*z0[1] + M[0][1][0], M[0][0][0]*z0[1] + M[0][0][1]*z0[0] + M[0][1][1])
-                den = (M[1][0][0]*z0[0] - M[1][0][1]*z0[1] + M[1][1][0], M[1][0][0]*z0[1] + M[1][0][1]*z0[0] + M[1][1][1])
-                d2 = den[0]*den[0] + den[1]*den[1]
-                return ((num[0]*den[0] + num[1]*den[1]) / d2, (num[1]*den[0] - num[0]*den[1]) / d2)
-            wf1 = mob_f(M1f)
-            wf2 = mob_f(M2f)
-            ex1 = math.sqrt((wf1[0] - ex_re)**2 + (wf1[1] - ex_im)**2)
-            ex2 = math.sqrt((wf2[0] - ex_re)**2 + (wf2[1] - ex_im)**2)
-            eqd = math.sqrt((wf1[0] - wf2[0])**2 + (wf1[1] - wf2[1])**2)
-            exd = max(ex1, ex2)
-            cmp_prob_or_val(exd, js_s[prefix + "ExactDrift"], 1e-11, f"{prefix}ExactDrift")
-            cmp_prob_or_val(eqd, js_s[prefix + "EquivDrift"], 1e-11, f"{prefix}EquivDrift")
-            def det_err(M):
-                if use_f32:
-                    ad = (f32(f32(M[0][0][0]*M[1][1][0]) - f32(M[0][0][1]*M[1][1][1])), f32(f32(M[0][0][0]*M[1][1][1]) + f32(M[0][0][1]*M[1][1][0])))
-                    bc = (f32(f32(M[0][1][0]*M[1][0][0]) - f32(M[0][1][1]*M[1][0][1])), f32(f32(M[0][1][0]*M[1][0][1]) + f32(M[0][1][1]*M[1][0][0])))
-                    d = (f32(ad[0] - bc[0]), f32(ad[1] - bc[1]))
-                else:
-                    ad = (M[0][0][0]*M[1][1][0] - M[0][0][1]*M[1][1][1], M[0][0][0]*M[1][1][1] + M[0][0][1]*M[1][1][0])
-                    bc = (M[0][1][0]*M[1][0][0] - M[0][1][1]*M[1][0][1], M[0][1][0]*M[1][0][1] + M[0][1][1]*M[1][0][0])
-                    d = (ad[0] - bc[0], ad[1] - bc[1])
-                return math.sqrt((d[0] - 1.0)**2 + d[1]**2)
-            detd = max(det_err(M1f), det_err(M2f))
-            cmp_prob_or_val(detd, js_s[prefix + "DetDrift"], 1e-11, f"{prefix}DetDrift")
-            check(js_s[prefix + "Disagrees"] == (detd > tol or exd > tol or eqd > tol), f"{prefix}Disagrees match")
+            # Verify Float64 & Float32 execution status and drift
+            ex_re = w1[0] / w1[2]
+            ex_im = w1[1] / w1[2]
+            for use_f32, prefix in [(False, "f64"), (True, "f32")]:
+                M1f, nf1 = eval_word_float(word, use_f32)
+                M2f, nf2 = eval_word_float(equiv, use_f32)
+                if nf1 or nf2:
+                    check(js_s[prefix + "ExecutionStatus"] == "NONFINITE_VALUE", f"{prefix} NONFINITE_VALUE")
+                    check(js_s[prefix + "Disagrees"] is True, f"{prefix} disagrees on nonfinite")
+                    continue
+                check(js_s[prefix + "ExecutionStatus"] == "OK", f"{prefix} OK")
+                # Recompute exactDrift and equivDrift
+                def mob_f(M):
+                    z0 = (f32(pRe / qDen), f32(pIm / qDen)) if use_f32 else (pRe / qDen, pIm / qDen)
+                    if use_f32:
+                        a00z = (f32(f32(M[0][0][0]*z0[0]) - f32(M[0][0][1]*z0[1])), f32(f32(M[0][0][0]*z0[1]) + f32(M[0][0][1]*z0[0])))
+                        num = (f32(a00z[0] + M[0][1][0]), f32(a00z[1] + M[0][1][1]))
+                        a10z = (f32(f32(M[1][0][0]*z0[0]) - f32(M[1][0][1]*z0[1])), f32(f32(M[1][0][0]*z0[1]) + f32(M[1][0][1]*z0[0])))
+                        den = (f32(a10z[0] + M[1][1][0]), f32(a10z[1] + M[1][1][1]))
+                        d2 = f32(f32(den[0]*den[0]) + f32(den[1]*den[1]))
+                        return (f32(f32(f32(num[0]*den[0]) + f32(num[1]*den[1])) / d2),
+                                f32(f32(f32(num[1]*den[0]) - f32(num[0]*den[1])) / d2))
+                    num = (M[0][0][0]*z0[0] - M[0][0][1]*z0[1] + M[0][1][0], M[0][0][0]*z0[1] + M[0][0][1]*z0[0] + M[0][1][1])
+                    den = (M[1][0][0]*z0[0] - M[1][0][1]*z0[1] + M[1][1][0], M[1][0][0]*z0[1] + M[1][0][1]*z0[0] + M[1][1][1])
+                    d2 = den[0]*den[0] + den[1]*den[1]
+                    return ((num[0]*den[0] + num[1]*den[1]) / d2, (num[1]*den[0] - num[0]*den[1]) / d2)
+                wf1 = mob_f(M1f)
+                wf2 = mob_f(M2f)
+                ex1 = math.sqrt((wf1[0] - ex_re)**2 + (wf1[1] - ex_im)**2)
+                ex2 = math.sqrt((wf2[0] - ex_re)**2 + (wf2[1] - ex_im)**2)
+                eqd = math.sqrt((wf1[0] - wf2[0])**2 + (wf1[1] - wf2[1])**2)
+                exd = max(ex1, ex2)
+                cmp_prob_or_val(exd, js_s[prefix + "ExactDrift"], 1e-11, f"{prefix}ExactDrift")
+                cmp_prob_or_val(eqd, js_s[prefix + "EquivDrift"], 1e-11, f"{prefix}EquivDrift")
+                def det_err(M):
+                    if use_f32:
+                        ad = (f32(f32(M[0][0][0]*M[1][1][0]) - f32(M[0][0][1]*M[1][1][1])), f32(f32(M[0][0][0]*M[1][1][1]) + f32(M[0][0][1]*M[1][1][0])))
+                        bc = (f32(f32(M[0][1][0]*M[1][0][0]) - f32(M[0][1][1]*M[1][0][1])), f32(f32(M[0][1][0]*M[1][0][1]) + f32(M[0][1][1]*M[1][0][0])))
+                        d = (f32(ad[0] - bc[0]), f32(ad[1] - bc[1]))
+                    else:
+                        ad = (M[0][0][0]*M[1][1][0] - M[0][0][1]*M[1][1][1], M[0][0][0]*M[1][1][1] + M[0][0][1]*M[1][1][0])
+                        bc = (M[0][1][0]*M[1][0][0] - M[0][1][1]*M[1][0][1], M[0][1][0]*M[1][0][1] + M[0][1][1]*M[1][0][0])
+                        d = (ad[0] - bc[0], ad[1] - bc[1])
+                    return math.sqrt((d[0] - 1.0)**2 + d[1]**2)
+                detd = max(det_err(M1f), det_err(M2f))
+                cmp_prob_or_val(detd, js_s[prefix + "DetDrift"], 1e-11, f"{prefix}DetDrift")
+                dis_flag = (detd > tol or exd > tol or eqd > tol)
+                py_row[prefix + "Disagrees"] = dis_flag
+                check(js_s[prefix + "Disagrees"] == dis_flag, f"{prefix}Disagrees match")
 
-        key = (wl, rc)
-        strat_buckets.setdefault(key, []).append(js_s)
+            key = (wl, rc)
+            strat_buckets.setdefault(key, []).append(py_row)
 
-    # Verify stratified Wilson 95% CIs and paired discordance
-    check(len(rep["summary"]["stratified"]) == len(strat_buckets), "stratified cell count matches")
-    for cell in rep["summary"]["stratified"]:
-        rows = strat_buckets[(cell["wordLength"], cell["relatorCount"])]
-        check(cell["n"] == len(rows), "cell n matches")
-        for field in ("f64Disagrees", "f32Disagrees"):
-            k = sum(1 for r in rows if r[field])
-            lo, hi = wilson95(k, len(rows))
-            check(cell[field]["count"] == k, f"{field} count")
-            cmp_prob_or_val(lo, cell[field]["wilson95"]["low"], 1e-12, f"{field}.low")
-            cmp_prob_or_val(hi, cell[field]["wilson95"]["high"], 1e-12, f"{field}.high")
-        n00 = sum(1 for r in rows if (not r["f64Disagrees"]) and (not r["f32Disagrees"]))
-        n01 = sum(1 for r in rows if (not r["f64Disagrees"]) and r["f32Disagrees"])
-        n10 = sum(1 for r in rows if r["f64Disagrees"] and (not r["f32Disagrees"]))
-        n11 = sum(1 for r in rows if r["f64Disagrees"] and r["f32Disagrees"])
-        pd = cell["pairedDiscordance"]["f64VsF32"]
-        check((pd["n00"], pd["n01"], pd["n10"], pd["n11"]) == (n00, n01, n10, n11), "paired discordance exact")
+        # Verify stratified Wilson 95% CIs and paired discordance
+        check(len(rep_obj["summary"]["stratified"]) == len(strat_buckets), "stratified cell count matches")
+        for cell in rep_obj["summary"]["stratified"]:
+            rows = strat_buckets[(cell["wordLength"], cell["relatorCount"])]
+            check(cell["n"] == len(rows), "cell n matches")
+            for field in ("f64Disagrees", "f32Disagrees"):
+                k = sum(1 for r in rows if r[field])
+                lo, hi = wilson95(k, len(rows))
+                check(cell[field]["count"] == k, f"{field} count")
+                cmp_prob_or_val(lo, cell[field]["wilson95"]["low"], 1e-12, f"{field}.low")
+                cmp_prob_or_val(hi, cell[field]["wilson95"]["high"], 1e-12, f"{field}.high")
+            n00 = sum(1 for r in rows if (not r["f64Disagrees"]) and (not r["f32Disagrees"]))
+            n01 = sum(1 for r in rows if (not r["f64Disagrees"]) and r["f32Disagrees"])
+            n10 = sum(1 for r in rows if r["f64Disagrees"] and (not r["f32Disagrees"]))
+            n11 = sum(1 for r in rows if r["f64Disagrees"] and r["f32Disagrees"])
+            pd = cell["pairedDiscordance"]["f64VsF32"]
+            check((pd["n00"], pd["n01"], pd["n10"], pd["n11"]) == (n00, n01, n10, n11), "paired discordance exact")
+
+    verify_scientific(rep)
+
+    # B42 negative forged-outcome mutation test: mutate f64Disagrees + recompute summary consistently -> must reject
+    forged = copy.deepcopy(rep)
+    forged["results"][0]["f64Disagrees"] = not forged["results"][0]["f64Disagrees"]
+    for cell in forged["summary"]["stratified"]:
+        crows = [r for r in forged["results"] if r["wordLength"] == cell["wordLength"] and r["relatorCount"] == cell["relatorCount"]]
+        k = sum(1 for r in crows if r["f64Disagrees"])
+        lo, hi = wilson95(k, len(crows))
+        cell["f64Disagrees"] = {"count": k, "rate": k / len(crows), "wilson95": {"low": lo, "high": hi}}
+    forged_rejected = False
+    try:
+        verify_scientific(forged)
+    except AssertionError:
+        forged_rejected = True
+    check(forged_rejected, "B42 forged-outcome mutation rejected despite consistent summary")
 
     # B36: Python vs CLI agreement on canonical-grid acceptance/rejection
     b36_cases = [

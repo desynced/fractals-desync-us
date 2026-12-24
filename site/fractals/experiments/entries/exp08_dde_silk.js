@@ -7,6 +7,9 @@
  * survive coarse step-size dt and Forward Euler vs RK4 discretization compared against a
  * refined RK4 reference integrator (dtRef = 0.05) and analytical local linear-stability baseline.
  *
+ * Convergence ladder (N20): evaluates RK4 at h, h/2, h/4, h/8 alongside Forward Euler.
+ * Note: Linear delay-history interpolation caps the global convergence order of the RK4
+ * DDE scheme at O(h^2) even though the underlying ODE stepper is 4th-order.
  * Zero transcendental Math.* calls: uses only +, -, *, /, Math.sqrt, Math.abs for bit-exact
  * CLI == Chromium == WebKit parity.
  *
@@ -88,6 +91,12 @@ export const EXP08_METRIC_SCHEMA = Object.freeze([
   "eulerRegime",
   "refTailAmp",
   "rk4TailAmp",
+  "rk4TailAmpH2",
+  "rk4TailAmpH4",
+  "rk4TailAmpH8",
+  "rk4LadderDiffH1H2",
+  "rk4LadderDiffH2H4",
+  "rk4LadderDiffH4H8",
   "eulerTailAmp",
   "rk4AmpRelErr",
   "eulerAmpRelErr",
@@ -115,6 +124,12 @@ const SAMPLE_KEYS = Object.freeze([
   "eulerRegime",
   "refTailAmp",
   "rk4TailAmp",
+  "rk4TailAmpH2",
+  "rk4TailAmpH4",
+  "rk4TailAmpH8",
+  "rk4LadderDiffH1H2",
+  "rk4LadderDiffH2H4",
+  "rk4LadderDiffH4H8",
   "eulerTailAmp",
   "rk4AmpRelErr",
   "eulerAmpRelErr",
@@ -393,7 +408,13 @@ export function executeExp08Sample({ recipe, point, replicateIndex, sampleIndex,
 
   const ref = integrateDde("rk4", tau, DT_REF, T_HORIZON, xInit, oscTol);
   const rk4 = integrateDde("rk4", tau, dt, T_HORIZON, xInit, oscTol);
+  const rk4H2 = integrateDde("rk4", tau, dt / 2.0, T_HORIZON, xInit, oscTol);
+  const rk4H4 = integrateDde("rk4", tau, dt / 4.0, T_HORIZON, xInit, oscTol);
+  const rk4H8 = integrateDde("rk4", tau, dt / 8.0, T_HORIZON, xInit, oscTol);
   const euler = integrateDde("euler", tau, dt, T_HORIZON, xInit, oscTol);
+  const rk4LadderDiffH1H2 = (rk4.tailAmp !== null && rk4H2.tailAmp !== null) ? Math.abs(rk4.tailAmp - rk4H2.tailAmp) : null;
+  const rk4LadderDiffH2H4 = (rk4H2.tailAmp !== null && rk4H4.tailAmp !== null) ? Math.abs(rk4H2.tailAmp - rk4H4.tailAmp) : null;
+  const rk4LadderDiffH4H8 = (rk4H4.tailAmp !== null && rk4H8.tailAmp !== null) ? Math.abs(rk4H4.tailAmp - rk4H8.tailAmp) : null;
 
   // B41: Empirical observation comparing finite-window reference tail regime against local linear Hopf stability.
   // Reported strictly as an empirical observation, NOT a pass/fail invariant.
@@ -431,6 +452,12 @@ export function executeExp08Sample({ recipe, point, replicateIndex, sampleIndex,
     eulerRegime: euler.regime,
     refTailAmp: ref.tailAmp,
     rk4TailAmp: rk4.tailAmp,
+    rk4TailAmpH2: rk4H2.tailAmp,
+    rk4TailAmpH4: rk4H4.tailAmp,
+    rk4TailAmpH8: rk4H8.tailAmp,
+    rk4LadderDiffH1H2,
+    rk4LadderDiffH2H4,
+    rk4LadderDiffH4H8,
     eulerTailAmp: euler.tailAmp,
     rk4AmpRelErr,
     eulerAmpRelErr,

@@ -5,7 +5,8 @@
  *   I(x, y, z) = x^2 + y^2 + z^2 - x*y*z - 2  (invariant = lambda^2 + 2 for Fibonacci transfer traces)
  * against IEEE-754 Float64 and Float32 (Math.fround) trace-map iteration drift, and maps where
  * finite-time trace-map escape classifications disagree with independently computed exact BigInt
- * periodic-approximant transfer-matrix spectral criteria (|Tr(M_k(E))| <= 2 for period F_8 = 34).
+ * periodic-approximant transfer-matrix spectral criteria (|Tr(M_7(E))| <= 2 for period-21 word W_7,
+ * F_8 = 21 with F_1=1, F_2=1, ..., F_8=21) and exact BigInt rational finite-time trace escape.
  *
  * Zero transcendental Math.* calls: uses only +, -, *, /, Math.abs, Math.fround, and BigInt
  * exact rational arithmetic for bit-exact CLI == Chromium == WebKit parity.
@@ -15,16 +16,17 @@
 
 import { createPrng } from "../prng.js";
 import { welfordSummary, quantileR7, wilsonInterval } from "../stats.js";
+import { isCanonicalNumber } from "../canonical_grid.js";
 
 export const EXP10_ID = "EXP-10-001";
-export const EXP10_IMPLEMENTATION_VERSION = "1.0.0";
+export const EXP10_IMPLEMENTATION_VERSION = "1.1.0";
 
 export const EXP10_EXEC_STATUS_CODES = Object.freeze([
   "OK",
   "NONFINITE_VALUE",
 ]);
 
-// Fibonacci substitution word W_8 of length F_8 = 34 (A -> AB, B -> A; W_1=A, W_2=AB, ...):
+// Fibonacci substitution word W_7 of length 21 (F_8 = 21 with F_1=1, F_2=1, F_3=2, ..., F_8=21):
 // Build deterministically from the substitution rule.
 function buildFibonacciWord(order) {
   let w = "A";
@@ -38,9 +40,7 @@ function buildFibonacciWord(order) {
   }
   return w;
 }
-// Order 7: W_7 has length F_8 = 34 (W_0=B(1), W_1=A(1), W_2=AB(2), W_3=ABA(3), W_4=ABAAB(5), W_5=8, W_6=13, W_7=21, W_8=34)
-// Let's use order 7 (length 21, F_8 = 21 with F_1=1,F_2=1,F_3=2,F_4=3,F_5=5,F_6=8,F_7=13,F_8=21) so exact BigInt
-// transfer-matrix products stay ultra-fast (< 0.05 ms/sample) while still rich with fractal band gaps!
+// Order 7 (W_7, length 21 = F_8): W_1=A(1), W_2=AB(2), W_3=ABA(3), W_4=ABAAB(5), W_5=8, W_6=13, W_7=21.
 const FIB_WORD_LEN21 = buildFibonacciWord(7); // length 21
 
 export const EXP10_DEFAULT_BUDGET = Object.freeze({
@@ -77,13 +77,17 @@ export const EXP10_SWEEP_SCHEMA = Object.freeze({
 export const EXP10_METRIC_SCHEMA = Object.freeze([
   "exactInvariantConserved",
   "exactTransferTraceMatch",
-  "exactInSpectrum",
+  "exactInPeriodic21Band",
+  "exactTraceBounded",
   "f64TraceBounded",
   "f32TraceBounded",
   "f64InvariantDrift",
   "f32InvariantDrift",
-  "f64SpectralDisagree",
-  "f32SpectralDisagree",
+  "f64PrecisionDisagree",
+  "f32PrecisionDisagree",
+  "exactFiniteVsPeriodic21Disagree",
+  "f64Periodic21Disagree",
+  "f32Periodic21Disagree",
   "f64ExecutionStatus",
   "f32ExecutionStatus",
 ]);
@@ -100,13 +104,17 @@ const SAMPLE_KEYS = Object.freeze([
   "escapeRadius",
   "exactInvariantConserved",
   "exactTransferTraceMatch",
-  "exactInSpectrum",
+  "exactInPeriodic21Band",
+  "exactTraceBounded",
   "f64TraceBounded",
   "f32TraceBounded",
   "f64InvariantDrift",
   "f32InvariantDrift",
-  "f64SpectralDisagree",
-  "f32SpectralDisagree",
+  "f64PrecisionDisagree",
+  "f32PrecisionDisagree",
+  "exactFiniteVsPeriodic21Disagree",
+  "f64Periodic21Disagree",
+  "f32Periodic21Disagree",
   "f64ExecutionStatus",
   "f32ExecutionStatus",
 ]);
@@ -323,8 +331,8 @@ export function validateExp10Params(params, path, report) {
   if (!isPlainObject(params)) return 0;
   if (Object.hasOwn(params, "escapeRadius")) {
     const r = params.escapeRadius;
-    if (!isFiniteNumber(r) || r < 2.0 || r > 100.0) {
-      report(path + ".escapeRadius", "INVALID_PARAM", "escapeRadius must be a finite number in [2.0, 100.0]");
+    if (!isCanonicalNumber(r, 2.0, 100.0, 1000)) {
+      report(path + ".escapeRadius", "INVALID_PARAM", "escapeRadius must be a canonical finite number in [2.0, 100.0] (scale 1000)");
       n++;
     }
   }
@@ -404,21 +412,33 @@ export function executeExp10Sample({ recipe, point, replicateIndex, sampleIndex,
   const x2 = qSub(qMul(E, x0), [2n, 1n]);
   const expectedInv = [BigInt(lambdaVal * lambdaVal + 2), 1n];
 
+  // Exact BigInt rational escape radius R = round(escapeRadius * 1000) / 1000 (canonical scale 1000)
+  const rExact = qMake(BigInt(Math.round(escapeRadius * 1000)), 1000n);
+  function qAbsLe(q, bound) {
+    return bigAbs(q[0]) * bound[1] <= bound[0] * q[1];
+  }
+
   let vec = [x0, x1, x2];
   let exactInvariantConserved = qEq(exactFrickeInvariant(vec), expectedInv);
+  let exactTraceBounded = qAbsLe(vec[0], rExact) && qAbsLe(vec[1], rExact) && qAbsLe(vec[2], rExact);
   let traceLen21 = null;
   const exactSteps = Math.max(5, escapeSteps);
   for (let k = 1; k <= exactSteps; k++) {
     vec = exactTraceStep(vec);
     if (!qEq(exactFrickeInvariant(vec), expectedInv)) exactInvariantConserved = false;
+    if (k <= escapeSteps) {
+      if (!qAbsLe(vec[0], rExact) || !qAbsLe(vec[1], rExact) || !qAbsLe(vec[2], rExact)) {
+        exactTraceBounded = false;
+      }
+    }
     if (k === 5) traceLen21 = vec[2];
   }
 
   // Independently compute Tr(M_7(E)) by direct 2x2 matrix product over W_7 (length 21)
   const transferTrace = exactPeriodicTransferTrace(E, lam);
   const exactTransferTraceMatch = traceLen21 !== null && qEq(transferTrace, traceLen21);
-  // Exact BigInt rational spectral criterion: |Tr(M_7(E))| <= 2  <=>  |num| <= 2 * den (B35)
-  const exactInSpectrum = bigAbs(transferTrace[0]) <= 2n * transferTrace[1];
+  // Exact BigInt rational periodic-21 band criterion: |Tr(M_7(E))| <= 2  <=>  |num| <= 2 * den (B35, N21)
+  const exactInPeriodic21Band = bigAbs(transferTrace[0]) <= 2n * transferTrace[1];
 
   const Ef64 = Number(pNum) / 20.0;
   const x0f = Ef64 - lambdaVal;
@@ -429,8 +449,13 @@ export function executeExp10Sample({ recipe, point, replicateIndex, sampleIndex,
   const r64 = evalTraceMapF64(x0f, x1f, x2f, escapeSteps, escapeRadius, exactInvF64);
   const r32 = evalTraceMapF32(x0f, x1f, x2f, escapeSteps, escapeRadius, exactInvF64);
 
-  const f64SpectralDisagree = r64.status !== "OK" || r64.bounded !== exactInSpectrum;
-  const f32SpectralDisagree = r32.status !== "OK" || r32.bounded !== exactInSpectrum;
+  // N21: Separate numerical precision disagreement, finite-iteration vs periodic-21 disagreement,
+  // and float finite-time vs periodic-21 band disagreement.
+  const f64PrecisionDisagree = r64.status !== "OK" || r64.bounded !== exactTraceBounded;
+  const f32PrecisionDisagree = r32.status !== "OK" || r32.bounded !== exactTraceBounded;
+  const exactFiniteVsPeriodic21Disagree = exactTraceBounded !== exactInPeriodic21Band;
+  const f64Periodic21Disagree = r64.status !== "OK" || r64.bounded !== exactInPeriodic21Band;
+  const f32Periodic21Disagree = r32.status !== "OK" || r32.bounded !== exactInPeriodic21Band;
 
   return {
     sampleIndex,
@@ -444,13 +469,17 @@ export function executeExp10Sample({ recipe, point, replicateIndex, sampleIndex,
     escapeRadius,
     exactInvariantConserved,
     exactTransferTraceMatch,
-    exactInSpectrum,
+    exactInPeriodic21Band,
+    exactTraceBounded,
     f64TraceBounded: r64.bounded,
     f32TraceBounded: r32.bounded,
     f64InvariantDrift: r64.maxInvDrift,
     f32InvariantDrift: r32.maxInvDrift,
-    f64SpectralDisagree,
-    f32SpectralDisagree,
+    f64PrecisionDisagree,
+    f32PrecisionDisagree,
+    exactFiniteVsPeriodic21Disagree,
+    f64Periodic21Disagree,
+    f32Periodic21Disagree,
     f64ExecutionStatus: r64.status,
     f32ExecutionStatus: r32.status,
   };
@@ -518,8 +547,8 @@ export function summarizeExp10(samples, _recipe) {
     stepSet.add(s.escapeSteps);
     if (!s.exactInvariantConserved) allExactInvariantConserved = false;
     if (!s.exactTransferTraceMatch) allExactTransferTraceMatch = false;
-    if (s.f64SpectralDisagree) f64DisagreeCount++;
-    if (s.f32SpectralDisagree) f32DisagreeCount++;
+    if (s.f64Periodic21Disagree) f64DisagreeCount++;
+    if (s.f32Periodic21Disagree) f32DisagreeCount++;
 
     const key = "lambdaVal=" + s.lambdaVal + "|escapeSteps=" + s.escapeSteps;
     let bucket = groups.get(key);
@@ -540,9 +569,12 @@ export function summarizeExp10(samples, _recipe) {
     escapeSteps: g.escapeSteps,
     n: g.rows.length,
     exactInSpectrum: rateWilsonBlock(g.rows, "exactInSpectrum"),
-    f64SpectralDisagree: rateWilsonBlock(g.rows, "f64SpectralDisagree"),
-    f32SpectralDisagree: rateWilsonBlock(g.rows, "f32SpectralDisagree"),
-    pairedF32vsF64: pairedDiscordanceBlock(g.rows, "f32SpectralDisagree", "f64SpectralDisagree"),
+    f64PrecisionDisagree: rateWilsonBlock(g.rows, "f64PrecisionDisagree"),
+    f32PrecisionDisagree: rateWilsonBlock(g.rows, "f32PrecisionDisagree"),
+    exactFiniteVsPeriodic21Disagree: rateWilsonBlock(g.rows, "exactFiniteVsPeriodic21Disagree"),
+    f64Periodic21Disagree: rateWilsonBlock(g.rows, "f64Periodic21Disagree"),
+    f32Periodic21Disagree: rateWilsonBlock(g.rows, "f32Periodic21Disagree"),
+    pairedF32vsF64: pairedDiscordanceBlock(g.rows, "f32Periodic21Disagree", "f64Periodic21Disagree"),
     f64InvariantDrift: finiteDistBlock(g.rows.map((r) => r.f64InvariantDrift)),
     f32InvariantDrift: finiteDistBlock(g.rows.map((r) => r.f32InvariantDrift)),
   }));

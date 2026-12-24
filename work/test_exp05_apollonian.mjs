@@ -17,6 +17,7 @@ import {
   buildInitialPackingF64,
   invertSphereStepF64,
   invertSphereStepF32,
+  measurePackingErrors,
   summarizeExp05,
 } from "../site/fractals/experiments/entries/exp05_apollonian.js";
 import { runExperiment } from "../site/fractals/experiments/runner.js";
@@ -73,12 +74,12 @@ function eq(a, b, msg) { checks++; if (a !== b) throw new Error("FAIL: " + msg +
   const cBad = init.c.map((p) => p.slice());
   cBad[0][0] = Number.NaN;
   const stepNan = invertSphereStepF64(cBad, init.r.slice(), 1);
-  eq(stepNan.status, "NONFINITE_VALUE", "NaN injection propagates NONFINITE_VALUE in F64");
+  eq(stepNan.status, "NONFINITE", "NaN injection propagates NONFINITE_VALUE in F64");
 
   const cInf = init.c.map((p) => p.slice());
   cInf[2][1] = Number.POSITIVE_INFINITY;
   const stepInf = invertSphereStepF32(cInf, init.r.slice(), 0);
-  eq(stepInf.status, "NONFINITE_VALUE", "Infinity injection propagates NONFINITE_VALUE in F32");
+  eq(stepInf.status, "NONFINITE", "Infinity injection propagates NONFINITE_VALUE in F32");
 }
 
 // 3. Exact Soddy-Gossett algebra & negative control (wrong 2D Descartes mutation fails)

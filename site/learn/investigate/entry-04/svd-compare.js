@@ -75,25 +75,34 @@ function render() {
   clear(out);
 
   const status = el("p", { class: "svd-status", id: "svdStatus" });
-  status.textContent = "Computation status: " + r.status + " (" + r.path + ", " + r.steps + " of " + r.requestedSteps + " steps)";
+  status.textContent = "Computation status: " + r.status + " (" + r.path + ", " + r.steps + " of " + r.requestedSteps + " steps)"
+    + (r.orbitStatus ? ". Orbit: " + r.orbitStatus + ". SVD: " + r.svdStatus + ". Max stretch: " + r.maxStretchStatus : "")
+    + (r.cycleResidual !== null && r.cycleResidual !== undefined ? ". Two-cycle residual: " + num(r.cycleResidual, 3) : "");
   out.appendChild(status);
 
   const fb = cmp.frozenBaselineInstrument;
   out.appendChild(el("h3", null, "Side-by-side estimators at depth n = " + r.steps));
   out.appendChild(table(["Quantity", "Frozen v1.4.0 baseline (EXP-04-001)", "Versioned SVD (SVD-LYAP-04-v2)"], [
-    ["Method", "scalar surrogate (1/n) log d_n", "exact (1/n) log ||J_n||_2 from 4x4 SVD"],
+    ["Method", "scalar surrogate (1/n) log d_n", "Float64 (1/n) log ||J_n||_2 from log-scaled product + one-sided Jacobi 4x4 SVD"],
     ["Stretch product / norm", "d_n = " + num(r.d) + "  (log d_n = " + logNum(r.logD) + ")", "||J_n||_2 = sigma_1 = " + num(r.sigmaMax) + "  (log = " + logNum(r.logSigmaMax) + ")"],
     ["Exponent", "lambda_v14 = " + num(r.lambdaV14), "lambda_svd = " + num(r.lambdaSvd)],
     ["Gap lambda_v14 - lambda_svd (>= 0)", num(r.gap), num(r.gap)],
     ["Ratio R_n = d_n / ||J_n||_2", r.ratioRn === null ? "undefined (d_n = 0)" : num(r.ratioRn), r.ratioRn === null ? "undefined (d_n = 0)" : num(r.ratioRn)],
     ["Instrument cross-check", fb ? (fb.sigmaMax !== undefined ? "EXP-04-001 finiteDiffJacobianCheck sigmaMax = " + num(fb.sigmaMax) + ", ratio = " + num(fb.scalarOverestRatio) : "EXP-04-001 status " + fb.status) : (path === "constrained" ? "not applicable on the constrained cycle path" : "n/a"), ""],
+    ["Finite-difference verification (frozen EXP-04-001)", fb && fb.verified !== undefined ? "verified = " + String(fb.verified) + ", maxErr = " + num(fb.maxErr) + (fb.verified ? "" : " (finite-difference check did not verify this run)") : (path === "constrained" ? "not applicable on the constrained cycle path" : "n/a"), ""],
   ]));
 
   out.appendChild(el("h3", null, "Singular values of J_n and finite-time SVD spectrum"));
   const sv = r.singularValues, lg = r.logSingularValues, sp = r.spectrum || [];
-  out.appendChild(table(["Index", "sigma_i(J_n)", "log sigma_i", "(1/n) log sigma_i"], [0, 1, 2, 3].map((i) => [
-    "sigma_" + (i + 1), sv[i] === null ? "overflow (see log)" : num(sv[i]), logNum(lg[i]), sp[i] === null || sp[i] === undefined ? "n/a" : num(sp[i]),
+  const src = r.sigmaSource || [], res = r.exponentResolution || [];
+  out.appendChild(table(["Index", "sigma_i(J_n)", "log sigma_i", "(1/n) log sigma_i", "Source / resolution"], [0, 1, 2, 3].map((i) => [
+    "sigma_" + (i + 1),
+    sv[i] === null ? (res[i] && res[i] !== "resolved" ? "unresolved" : "see log") : num(sv[i]),
+    lg[i] === null && sv[i] === 0 ? "-inf (zero)" : (lg[i] === null && res[i] && res[i] !== "resolved" ? "unresolved" : logNum(lg[i])),
+    sp[i] === null || sp[i] === undefined ? (sv[i] === 0 ? "-inf (zero)" : "n/a") : num(sp[i]),
+    (src[i] || "direct SVD") + "; " + (res[i] || "resolved"),
   ])));
+  if (r.sigma4Consistency) out.appendChild(el("p", { class: "gd-note" }, "Consistency check sigma_4(J_n) = e_n (exact coplanar model): " + r.sigma4Consistency + "."));
 
   out.appendChild(el("h3", null, "FINDING-04-002 sandwich bound: (d_n^2 e_n)^(1/3) <= ||J_n||_2 <= d_n"));
   out.appendChild(table(["Lower bound", "||J_n||_2", "Upper bound d_n", "R_n = d_n / ||J_n||_2", "Lower ratio ||J_n||_2 / lower bound", "Status"], [[

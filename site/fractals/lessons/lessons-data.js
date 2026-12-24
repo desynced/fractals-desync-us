@@ -12,6 +12,7 @@ export const ENTRY04_LESSON = Object.freeze({
   investigationId: "INV-04-002",
   methodVersion: "1.0.0",
   findingId: "FINDING-04-002",
+  priorArt: "The quaternionic two-cycle family used in this lesson is due to Shizuo Nakane (2002), Dynamics of a family of quadratic maps in the quaternion space. FINDING-04-002 is a derived proposition awaiting review.",
   title: "Entry 04 Guided Discovery: when the scalar stretch estimate loses the orbit",
   stages: Object.freeze([
     {

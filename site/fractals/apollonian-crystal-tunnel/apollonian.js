@@ -4,13 +4,13 @@
  * HDR optical bloom, AgX tone mapping, and progressive temporal subpixel AA + DoF bokeh.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=61";
-import { GLSL_KERNEL_ROT2, GLSL_KERNEL_APOLLONIAN } from "../glsl-kernels.js?v=61";
-import { createHashState } from "../hash-state.js?v=61";
+import { PANEL_HTML } from "./panel.js?v=62";
+import { GLSL_KERNEL_ROT2, GLSL_KERNEL_APOLLONIAN } from "../glsl-kernels.js?v=62";
+import { createHashState } from "../hash-state.js?v=62";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, bindStandardHotkeys, exportHiResPNG, stampName,
   toggleFullscreen, injectModePanel, mountChrome, updateHint, GLSL_HEAT, GLSL_AGX,
-} from "../engine.js?v=61";
+} from "../engine.js?v=62";
 
 export const VIEW_PRESETS = [
   { name: "Infinite Nave",    zOff: 0.0,  xOff: 0.00, yOff: 0.00, yaw: 0.00,  pitch: 0.02, zoom: 1.00, focus: 2.65 },

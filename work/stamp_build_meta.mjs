@@ -58,7 +58,7 @@ function git(args) {
 }
 
 const CONCEPT_DOI = "10.5281/zenodo.25496500";
-const RELEASE_VERSION = "2.1.0";
+const RELEASE_VERSION = "2.1.1";
 
 function readArgValue(flag) {
   const args = process.argv.slice(2);

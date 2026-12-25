@@ -2,7 +2,7 @@
  * Every fractal module exports: mount(host, opts) -> { unmount() }, plus presets / defaults / controls.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { mount as mountSyndrome, DEFAULTS, VIEW_PRESETS } from "./syndrome.js?v=61";
+import { mount as mountSyndrome, DEFAULTS, VIEW_PRESETS } from "./syndrome.js?v=62";
 
 export const defaults = DEFAULTS;
 export const presets = { views: VIEW_PRESETS };

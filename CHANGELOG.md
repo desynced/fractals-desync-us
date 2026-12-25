@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.1.1] - 2026-12-25 (preview)
+
+Preview on branch v2.1.1-gemini-audit-fixes (Draft PR; not merged, deployed, or tagged).
+
+### Gemini audit fixes
+
+- H1: work/frozen_baseline_manifest.sha256 updates only the .github/workflows/ci.yml digest to match the CI timeout bump from 15 to 20 minutes (commit 4f6bd0c). work/test_v16_svd_hardening.mjs gates ci.yml by that digest; its supplementary git diff against 728ff73 no longer lists ci.yml, and its ASCII scan skips binary assets such as paper/figure1-overview.png.
+- H2: Lab 5 lab5OilBlockEntry(theta) returns the Oil y^2 block lab5PublicQ(0, 1, theta) instead of the Vinegar x^2 block. It is 0 when the Oil line is exposed (theta = 0).
+- M1: Lab 1 lab1Boundaries() reports implEmpty: true when the planted coefficient fails on the compressed path (d = 2 with the off-by-one bug), and the renderer skips the cleared interior and the dashed implementation box. exactLo is -q/4 + 1, the true exact safe range [-15, 15], and the exact oracle wireframe follows it.
+- M2: #demo-lab1 .. #demo-lab5 open the matching lab tab on load and on hashchange. Lab 2's button is labeled Copy Lab Link and copies /learn/pqc#demo-lab2. Labs 1, 3, 4, and 5 encode the live slider and flaw state into the copied ?recipe= URL.
+- L1: moving the slider in Labs 3, 4, and 5 updates the Spec-Compliant / Inject Known Flaw switch (w >= 4, guess === 62, mix === 0).
+- L2: docs and comments say five PQC Failure Lab models including Entry 14 and UOV / MAYO; Lab 5 markup puts the canvas before the controls like Labs 1-4; the Entry 14 Whip 0 preset is marked broken (exposed Oil basis).
+
+### Navigation fixes
+
+- All 14 viewer pages (/slug) shipped an older copy of the index shell. Opening a viewer directly and then using <- index, Escape, or the breadcrumb changed the URL to / inside that document, so the index appeared without the silo nav (Explore, Research, Learn, Verify), the Start Here row, the flagship Failure Atlas link, the theme toggle, the skip link, and the PQC Academy footer link. The 14 viewer shells now match site/index.html exactly, including silo-nav.css.
+- The genus-2 viewer (/genus2-richelot-humbert) bound the <- index button twice. When the viewer was opened from an index card, one click called history.back() twice and landed on whatever page came before the index, such as /supersingular-isogeny-expander or the previous browser page. The duplicate handler is removed.
+- New work/test_index_return.mjs checks that every viewer shell matches the index shell and that each viewer binds the back button once. New work/test_nav_return_browser.py, run from work/test_browser_acceptance.py, opens every viewer directly and returns to / with the <- index button and checks the home elements, and checks index -> viewer -> browser Back and the genus-2 history case.
+
+- Single stamp 2.1.1 / ?v=62 / desync-v64 (releaseStatus preview).
+
 ## [2.1.0] - 2026-12-25 (preview)
 
 Preview on branch v2.1.0-pqc-failure-labs (Draft PR; not merged, deployed, or tagged).

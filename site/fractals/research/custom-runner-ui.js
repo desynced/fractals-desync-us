@@ -8,7 +8,7 @@ import {
   CUSTOM_KERNELS, DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS, validateCustomRecipe, exportRecipeJson, CUSTOM_ORIGIN,
 } from "./custom-runner-core.js";
 
-const WORKER_URL = "/fractals/research/custom-runner-worker.js?v=61";
+const WORKER_URL = "/fractals/research/custom-runner-worker.js?v=62";
 
 const $ = (id) => document.getElementById(id);
 
@@ -81,7 +81,7 @@ const CUSTOM_PRESETS = Object.freeze({
   ],
   "entry-14": [
     { label: "Default Whip 0.5", regime: "safe", params: { whip: 0.5 } },
-    { label: "Whip 0", regime: "safe", params: { whip: 0 } },
+    { label: "Whip 0 (Exposed Oil Basis)", regime: "broken", params: { whip: 0 } },
     { label: "Whip 1, Oil Dim 12", regime: "broken", params: { whip: 1, oilDim: 12 } },
   ],
 });

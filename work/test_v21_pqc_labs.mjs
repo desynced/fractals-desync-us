@@ -227,7 +227,7 @@ check("five-lab layout: segmented switches, auditor checklists, start-here demo 
     assert.ok(html.includes('data-seg-flaw="' + i + '"'), "missing flaw segment " + i);
   }
   assert.equal(html.split("<h4>Auditor's Checklist</h4>").length - 1, 5);
-  assert.equal((html.match(/Share This Failure/g) || []).length, 5);
+  assert.equal((html.match(/Share This Failure/g) || []).length, 4);
   for (const label of ["ML-KEM Rounding", "ML-DSA Rejection", "HQC Cliff", "SIDH Splitting", "UOV/MAYO Oil"]) {
     assert.ok(html.includes(label), "missing tab " + label);
   }
@@ -254,10 +254,81 @@ check("page wiring: booth target, tabs, CSP-safe DOM, zero storage", () => {
   const scripts = html.match(/<script\b[^>]*>/g) || [];
   for (const s of scripts) assert.ok(/src=|application\/ld\+json/.test(s), "inline script: " + s);
   const sw = readFileSync(join(ROOT, "site/sw.js"), "utf8");
-  assert.ok(sw.includes("/learn/pqc-failure-labs.js?v=61"));
+  assert.ok(sw.includes("/learn/pqc-failure-labs.js?v=62"));
   assert.ok(sw.includes("/learn/pqc-failure-labs-model.js"));
   assert.ok(sw.includes("const INSTALL_CONCURRENCY = 10;"));
-  assert.ok(sw.includes('const CACHE_NAME = "desync-v63";') || sw.includes('const CACHE_NAME = "desync-v63";'));
+  assert.ok(sw.includes('const CACHE_NAME = "desync-v64";') || sw.includes('const CACHE_NAME = "desync-v64";'));
+});
+
+check("H2: Lab 5 Oil-block entry is the Oil y^2 block", () => {
+  assert.equal(M.lab5OilBlockEntry(0), 0);
+  assert.ok(Math.abs(M.lab5OilBlockEntry(M.LAB5_MAX_ANGLE)) > 0.5);
+  assert.equal(M.lab5OilBlockEntry(0.4), M.lab5PublicQ(0, 1, 0.4));
+});
+
+check("M1: Lab 1 empty implementation range and true exact safe range", () => {
+  const bug = M.lab1Boundaries(2, true);
+  assert.equal(bug.implEmpty, true, "d=2 with off-by-one should have no implementation safe range at e=0");
+  assert.equal(bug.exactLo, -15);
+  assert.equal(bug.exactHi, 15);
+  assert.equal(M.lab1ExactDecode(16, 64), 0, "tie at 16 decodes to 0");
+  assert.equal(M.lab1ExactDecode(17, 64), 1);
+  assert.equal(M.lab1ExactDecode(47, 64), 1);
+  assert.equal(M.lab1ExactDecode(48, 64), 0, "tie at 48 decodes to 0");
+  for (let d = 2; d <= 6; d++) {
+    assert.equal(M.lab1Boundaries(d, false).implEmpty, false, "spec path safe at e=0 for d=" + d);
+  }
+  assert.equal(M.lab1Boundaries(4, true).implEmpty, false);
+  const ui = readFileSync(join(ROOT, "site/learn/pqc-failure-labs.js"), "utf8");
+  assert.ok(ui.includes("if (!b1.implEmpty) {"), "renderer should skip the implementation box when empty");
+});
+
+check("M2: dynamic recipe encoding reflects the live flaw state", async () => {
+  const L = await import("../site/learn/pqc-failure-labs.js");
+  const cases = [
+    ["lab1", { d: 4, offByOne: false }, { d: 2, offByOne: true }, "entry-07"],
+    ["lab3", { w: 1 }, { w: 5 }, "entry-11"],
+    ["lab4", { guess: 20 }, { guess: 62 }, "entry-13"],
+    ["lab5", { flaw: false, mix: 100 }, { flaw: true, mix: 100 }, "entry-14"],
+  ];
+  for (const [lab, safe, flaw, kernel] of cases) {
+    const a = L.liveLabRecipe(lab, safe);
+    const b = L.liveLabRecipe(lab, flaw);
+    assert.equal(a.kernel, kernel);
+    assert.equal(validateCustomRecipe(a).ok, true, lab + " safe recipe invalid: " + validateCustomRecipe(a).errors.join("; "));
+    assert.equal(validateCustomRecipe(b).ok, true, lab + " flaw recipe invalid: " + validateCustomRecipe(b).errors.join("; "));
+    const pa = encodeRecipeToUrlParam(a);
+    const pb = encodeRecipeToUrlParam(b);
+    assert.notEqual(pa, pb, lab + " flaw state did not change the shared recipe");
+    assert.deepEqual(decodeRecipeFromUrlParam(pb).recipe.params, validateCustomRecipe(b).recipe.params);
+  }
+  assert.equal(L.liveLabRecipe("lab3", { w: 8 }).params.errorWeight, 6, "w is clamped to the Entry 11 max");
+  assert.equal(L.liveLabRecipe("lab5", { flaw: false, mix: 0 }).params.whip, 0);
+  assert.equal(L.liveLabRecipe("lab5", { flaw: false, mix: 50 }).params.whip, 0.5);
+  assert.equal(L.liveLabRecipe("lab4", { guess: 62 }).params.delta, 0);
+  const ui = readFileSync(join(ROOT, "site/learn/pqc-failure-labs.js"), "utf8");
+  assert.ok(ui.includes("liveLabRecipe(lab, liveShareState[lab]())"), "share click should encode live state");
+  assert.ok(ui.includes("demo-lab"), "deep link support missing");
+  const html = readFileSync(join(ROOT, "site/learn/pqc.html"), "utf8");
+  assert.ok(html.includes('data-share-link="/learn/pqc#demo-lab2">Copy Lab Link</button>'));
+  for (const lab of ["lab1", "lab3", "lab4", "lab5"]) assert.ok(html.includes('data-share-lab="' + lab + '"'), "missing live share marker " + lab);
+});
+
+check("L1/L2: slider sync hooks, Lab 5 DOM order, Entry 14 Whip 0 regime", () => {
+  const ui = readFileSync(join(ROOT, "site/learn/pqc-failure-labs.js"), "utf8");
+  assert.ok(ui.includes("panel.pqcSetSegment(Number(wInput.value) >= 4)"));
+  assert.ok(ui.includes("panel.pqcSetSegment(Number(gInput.value) === Model.LAB4_SECRET_GUESS)"));
+  assert.ok(ui.includes("flaw = Number(mixInput.value) === 0;"));
+  const html = readFileSync(join(ROOT, "site/learn/pqc.html"), "utf8");
+  const p5 = html.indexOf('data-lab-panel="lab5"');
+  const c5 = html.indexOf("data-lab5-canvas", p5);
+  const k5 = html.indexOf('class="pqc-lab-controls"', p5);
+  assert.ok(c5 > 0 && c5 < k5, "Lab 5 canvas should come before its controls");
+  assert.equal((html.match(/Share This Failure/g) || []).length, 4);
+  const presets = readFileSync(join(ROOT, "site/fractals/research/custom-runner-ui.js"), "utf8");
+  assert.ok(presets.includes('{ label: "Whip 0 (Exposed Oil Basis)", regime: "broken", params: { whip: 0 } }'));
+  const model = readFileSync(join(ROOT, "site/learn/pqc-failure-labs-model.js"), "utf8");
+  assert.ok(model.includes("five post-quantum failure"));
 });
 
 console.log("PASS test_v21_pqc_labs: " + passed + " checks");

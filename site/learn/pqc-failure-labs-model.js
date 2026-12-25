@@ -1,16 +1,16 @@
-/* v2.1.0 Interactive PQC Failure Labs: pure model module.
- * Deterministic, seeded toy/educational models for four post-quantum failure
+/* v2.1.1 Interactive PQC Failure Labs: pure model module.
+ * Deterministic, seeded toy/educational models for five post-quantum failure
  * modes. Importable by the browser page (/learn/pqc) and by Node tests
  * (work/test_v21_pqc_labs.mjs). No DOM, no storage, no network.
  * These are reduced-parameter teaching models. They are not ML-KEM, ML-DSA,
- * HQC, or SIDH implementations, not security proofs, and not cryptanalytic
+ * HQC, SIDH, or UOV / MAYO implementations, not security proofs, and not cryptanalytic
  * attacks or side-channel-hardened code. Plain ASCII.
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
 
 import { createPrng } from "../fractals/experiments/prng.js";
 
-export const PQC_LABS_MODEL_VERSION = "2.1.0";
+export const PQC_LABS_MODEL_VERSION = "2.1.1";
 
 function clampInt(v, lo, hi, dflt) {
   const n = Math.round(Number(v));
@@ -119,7 +119,15 @@ export function lab1Boundaries(d, offByOne) {
     if (lab1CompressedDecode(v, dd, q, offByOne === true) !== m) break;
     hi = e;
   }
-  return { exactLo: -q / 4, exactHi: q / 4 - 1, implLo: lo, implHi: hi, q };
+  // The planted coefficient (e = 0) itself can fail on the compressed path
+  // (for example d = 2 with the off-by-one bug). Then the implementation has
+  // no safe range around the planted value: report implEmpty so the renderer
+  // does not draw a false safe box at the planted point.
+  const v0 = (m * q) / 2;
+  const implEmpty = lab1CompressedDecode(v0, dd, q, offByOne === true) !== m;
+  // Exact oracle safe range for m = 1 is [-15, 15]: the tie at distance q/4
+  // (lab1ExactDecode(16, 64)) decodes to 0, so the lower edge is -q/4 + 1.
+  return { exactLo: -q / 4 + 1, exactHi: q / 4 - 1, implLo: lo, implHi: hi, implEmpty, q };
 }
 
 /* ------------------------------------------------------------------ */
@@ -369,7 +377,7 @@ export function lab4Curve(steps) {
 /* uov_oil_linear_in_oil. The secret invertible mixing T(whip) rotates  */
 /* secret coordinates into public coordinates. At whip = 1 the Oil     */
 /* line is hidden at an angle; as whip -> 0 the mixing degenerates and */
-/* the Oil line lines up with the public x axis (exposed basis).       */
+/* the Oil line lines up with the public y axis (exposed basis).       */
 /* ------------------------------------------------------------------ */
 
 export const LAB5_A = 1.0;
@@ -389,10 +397,10 @@ export function lab5PublicQ(x, y, theta) {
   return lab5SecretQ(v, o);
 }
 
-/* Coefficient of x^2 in public coordinates: the public-axis Oil-block
- * entry. Zero exactly when the Oil line is exposed along x. */
+/* Coefficient of y^2 in public coordinates: the public-axis Oil-block
+ * entry. Zero exactly when the Oil line is exposed along y. */
 export function lab5OilBlockEntry(theta) {
-  return lab5PublicQ(1, 0, theta);
+  return lab5PublicQ(0, 1, theta);
 }
 
 export function lab5State(opts) {

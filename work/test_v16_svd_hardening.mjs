@@ -263,10 +263,12 @@ await check("zero frozen-hash drift (fail-closed): repo-local SHA-256 manifest o
   assert.ok(manifest.some((e) => e.file === "site/fractals/experiments/entries/exp04_quat_julia.js"));
   void FROZEN_ROOTS;
   // Supplementary git diff: if the base commit is unavailable (shallow checkout), the manifest above still gates.
+  // .github/workflows/ci.yml is gated by its manifest digest only: the CI timeout bump (15 -> 20 minutes,
+  // commit 4f6bd0c) is an intentional change recorded in work/frozen_baseline_manifest.sha256.
   const base = "728ff73636abbf368f34cf8f935c9542588ac495";
   const have = spawnSync("git", ["cat-file", "-e", base + "^{commit}"], { cwd: ROOT, encoding: "utf8" });
   if (have.status === 0) {
-    const diff = spawnSync("git", ["diff", "--stat", base, "--", "site/fractals/experiments/", ".github/workflows/ci.yml", ".github/workflows/verify-lean.yml", ".github/workflows/verify-sagemath.yml"], { cwd: ROOT, encoding: "utf8" });
+    const diff = spawnSync("git", ["diff", "--stat", base, "--", "site/fractals/experiments/", ".github/workflows/verify-lean.yml", ".github/workflows/verify-sagemath.yml"], { cwd: ROOT, encoding: "utf8" });
     assert.equal(diff.status, 0, "git diff failed: " + diff.stderr);
     assert.equal(diff.stdout.trim(), "", "frozen paths changed");
   } else {
@@ -277,13 +279,13 @@ await check("zero frozen-hash drift (fail-closed): repo-local SHA-256 manifest o
   assert.ok(/15\/15 frozen hashes verified/.test(atlas.stdout), atlas.stdout);
 });
 
-await check("SW precache: desync-v63, svd-lyapunov.js and svd-compare.js?v=61 precached", () => {
+await check("SW precache: desync-v64, svd-lyapunov.js and svd-compare.js?v=62 precached", () => {
   const sw = read("site/sw.js");
-  assert.ok(sw.includes('const CACHE_NAME = "desync-v63";'));
+  assert.ok(sw.includes('const CACHE_NAME = "desync-v64";'));
   assert.ok(sw.includes('"/fractals/research/svd-lyapunov.js"'));
-  assert.ok(sw.includes('"/learn/investigate/entry-04/svd-compare.js?v=61"'));
+  assert.ok(sw.includes('"/learn/investigate/entry-04/svd-compare.js?v=62"'));
   const html = read("site/learn/investigate/entry-04/index.html");
-  assert.ok(html.includes('src="/learn/investigate/entry-04/svd-compare.js?v=61"'));
+  assert.ok(html.includes('src="/learn/investigate/entry-04/svd-compare.js?v=62"'));
   assert.ok(html.includes("Versioned SVD Comparison (v1.4.0 Frozen vs v1.6.0 SVD)"));
   assert.ok(html.includes('id="gdNotebook"'), "notebook section preserved");
   const panel = read("site/learn/investigate/entry-04/svd-compare.js");
@@ -294,8 +296,8 @@ await check("SW precache: desync-v63, svd-lyapunov.js and svd-compare.js?v=61 pr
 
 await check("build stamps: 1.6.0 / v57 / preview / stamped-at-deploy", () => {
   const meta = JSON.parse(read("site/build-meta.json"));
-  assert.equal(meta.version, "2.1.0");
-  assert.equal(meta.assetVersion, "v61");
+  assert.equal(meta.version, "2.1.1");
+  assert.equal(meta.assetVersion, "v62");
   assert.equal(meta.releaseStatus, "preview");
   assert.equal(meta.commit, "stamped-at-deploy");
   const stamp = spawnSync(process.execPath, ["work/stamp_build_meta.mjs", "--check"], { cwd: ROOT, encoding: "utf8" });
@@ -427,6 +429,7 @@ await check("plain ASCII (fail-closed): 0 non-ASCII bytes in all v1.6.0 new/modi
   }
   for (const f of files) {
     if (!fs.existsSync(path.join(ROOT, f))) continue; // deleted file
+    if (/\.(png|webp|jpg|jpeg|gif|ico|pdf|zip|woff2?)$/i.test(f)) continue; // binary assets (e.g. paper/figure1-overview.png)
     assertAsciiFile(f);
   }
 });

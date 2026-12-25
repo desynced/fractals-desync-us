@@ -71,6 +71,8 @@ const PRECACHE = [
   "/learn/pqc.js?v=60",
   "/learn/pqc-curriculum.js",
   "/learn/pqc.css?v=60",
+  "/learn/pqc-failure-labs.js?v=60",
+  "/learn/pqc-failure-labs-model.js",
   // v1.5.x Entry 04 Guided Discovery pilot (INV-04-002): directory route plus
   // its index.html, page modules, and the reusable lesson layer.
   "/learn/investigate/entry-04",

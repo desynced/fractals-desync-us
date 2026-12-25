@@ -5,6 +5,16 @@ import { buildBibtex, bibtexOptionsFromMeta, buildLatexBundle, copyTextToClipboa
 
 registerServiceWorker();
 
+/* v2.1.0: /labs?recipe=<param> forwards to the Custom Recipe Runner on
+ * /research, which validates and loads the shared recipe. The parameter is
+ * passed through unchanged and length-capped before forwarding. */
+(function forwardSharedRecipe() {
+  if (typeof window === "undefined" || !window.location) return;
+  const param = new URLSearchParams(window.location.search).get("recipe");
+  if (param === null || param === "" || param.length > 32768) return;
+  window.location.replace("/research?recipe=" + encodeURIComponent(param) + "#customRunnerSection");
+})();
+
 let lastResults = null;
 let buildMeta = { assetVersion: "v58", commit: null };
 

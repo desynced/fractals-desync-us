@@ -30,7 +30,7 @@ The frozen v1.4.0 experiment engine (`site/fractals/experiments/`) uses shared p
 
 # Software description
 
-The repository is structured into four functional silos backed by a static site (`site/`), a frozen experiment baseline (`site/fractals/experiments/`), a research module layer (`site/fractals/research/`), a headless Node CLI (`cli/`), formal proofs (`lean/`), and verification suites (`work/`, `notebooks/`):
+The repository is structured into four functional silos backed by a static site (`site/`), a frozen experiment baseline (`site/fractals/experiments/`), a research module layer (`site/fractals/research/`), a headless Node CLI (`cli/`), formal proofs (`lean/`), and verification suites (`work/`, `notebooks/`) (Figure \ref{fig:overview}):
 
 - **Four-silo architecture:** Explore (`/`), Research (`/findings`, `/research`), Learn (`/teach`, `/learn/pqc`, `/learn/investigate/entry-04`, `/labs`), and Verify (`/verify`, `/benchmarks`).
 - **Hardened `SVD-LYAP-04-v2`:** Computes 4x4 quaternion Julia derivative products in Float64 with log-scale rescaling and a one-sided Jacobi SVD using per-column scaling and exponent-gap orthogonalization so extreme singular-value ratios remain finite and unresolved singular values are reported explicitly rather than silently flushed to zero.

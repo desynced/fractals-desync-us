@@ -105,6 +105,48 @@
   </nav>
 </header>
 <main id="main" class="research-wrap">
+  <section class="research-card pqc-labs" id="demo" aria-labelledby="pqcLabsHeading">
+    <p class="research-label">Interactive PQC Failure Labs | toy educational models</p>
+    <h2 id="pqcLabsHeading">PQC Failure Labs: where an implementation path leaves the exact oracle</h2>
+    <p class="pqc-text">Four toy models of post-quantum failure modes. Visual grammar: the <strong class="pqc-key-oracle">Exact Oracle</strong> is a crisp green wireframe, the <strong class="pqc-key-impl">Implementation / Buggy Path</strong> is a shaded surface or live particle cloud, and the <strong class="pqc-key-div">Divergence Zone</strong> is a high-contrast red/amber highlight. All parameters are reduced toy values for teaching. Nothing here is an ML-KEM, ML-DSA, HQC, or SIDH implementation, a security proof, a real-world cryptanalytic break, or side-channel-hardened code.</p>
+    <div class="pqc-lab-tabs" role="tablist" aria-label="PQC Failure Labs">
+      <button type="button" role="tab" id="pqcTab1" aria-controls="pqcLabPanel1" aria-selected="true" tabindex="0">Lab 1: ML-KEM Rounding</button>
+      <button type="button" role="tab" id="pqcTab2" aria-controls="pqcLabPanel2" aria-selected="false" tabindex="-1">Lab 2: ML-DSA Rejection</button>
+    </div>
+
+    <div class="pqc-lab-panel" role="tabpanel" id="pqcLabPanel1" aria-labelledby="pqcTab1" data-lab-panel="lab1" tabindex="0">
+      <h3>Lab 1 - ML-KEM (FIPS 203) Compression and Rounding Boundary</h3>
+      <p class="pqc-text">Toy modulus q = 64. Two coefficients carry message bits. The green wireframe is the exact nearest-lattice (Voronoi) safe cell. The shaded bins are the compressed implementation grid with step q / 2^d. The red/amber band is the divergence zone where compression error pushes a noisy ciphertext across the decoding boundary. Green dots decrypt correctly; dots that land in the divergence zone flash red.</p>
+      <div class="pqc-lab-grid">
+        <canvas class="pqc-lab-canvas" data-lab1-canvas role="img" aria-label="Lab 1 canvas" width="480" height="340"></canvas>
+        <div class="pqc-lab-controls">
+          <label for="pqcLab1D">Compression Bit-Depth (d)</label>
+          <input type="range" id="pqcLab1D" data-lab1-d min="2" max="6" step="1" value="4" aria-describedby="pqcLab1Stats">
+          <output for="pqcLab1D" data-lab1-d-out>4</output>
+          <label class="pqc-lab-check" for="pqcLab1Bug"><input type="checkbox" id="pqcLab1Bug" data-lab1-bug aria-pressed="false"> Off-by-One Bug</label>
+          <p class="pqc-lab-stats" id="pqcLab1Stats" data-lab1-stats aria-live="polite"></p>
+          <p class="pqc-links"><a data-recipe-link="entry-07" href="/research#customRunnerSection">[ open matching Entry 07 recipe in the Custom Recipe Runner ]</a></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="pqc-lab-panel" role="tabpanel" id="pqcLabPanel2" aria-labelledby="pqcTab2" data-lab-panel="lab2" tabindex="0" hidden>
+      <h3>Lab 2 - ML-DSA (FIPS 204) Rejection-Sampling Leakage</h3>
+      <p class="pqc-text">Toy signing step z = y + c s with a hidden secret vector s. Points are drawn in the challenge-aligned view u = c z. The green wireframe is the centered safe box kept by rejection. With Rejection Loop ON, rejected samples are discarded and the cloud stays symmetric around the center. With Rejection Loop OFF, every sample is published and the cloud and its centroid drift arrow move straight toward s.</p>
+      <div class="pqc-lab-grid">
+        <canvas class="pqc-lab-canvas" data-lab2-canvas role="img" aria-label="Lab 2 canvas" width="480" height="340"></canvas>
+        <div class="pqc-lab-controls">
+          <button type="button" data-lab2-rejection aria-pressed="true">Rejection Loop: ON</button>
+          <label for="pqcLab2N">Signature Count (N = 10..500)</label>
+          <input type="range" id="pqcLab2N" data-lab2-n min="10" max="500" step="10" value="200" aria-describedby="pqcLab2Stats">
+          <output for="pqcLab2N" data-lab2-n-out>200</output>
+          <p class="pqc-lab-stats" id="pqcLab2Stats" data-lab2-stats aria-live="polite"></p>
+        </div>
+      </div>
+    </div>
+    <noscript><p class="research-note">The interactive PQC Failure Labs need JavaScript. They are toy educational models.</p></noscript>
+  </section>
+
   <section class="research-card">
     <p class="research-label">Interactive Computational Mathematics Laboratory | Post-Quantum Cryptography Academy</p>
     <h1>Post-Quantum Cryptography Academy: 6-Stage Teaching Curriculum</h1>
@@ -139,6 +181,7 @@
     </section>
   </section>
 </main>
+<script type="module" src="/learn/pqc-failure-labs.js?v=60"></script>
 <script type="module" src="/learn/pqc.js?v=60"></script>
 <script type="module" src="/doc-theme.js?v=60"></script>
 </body>

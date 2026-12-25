@@ -90,6 +90,7 @@
 <link rel="stylesheet" href="/silo-nav.css?v=58">
 </head>
 <body class="bench-page">
+<a class="skip-link" href="#main">Skip to main content</a>
 <div class="vignette" aria-hidden="true"></div>
 <header class="topbar silo-topbar" id="topbar">
   <div class="silo-bar">
@@ -108,11 +109,10 @@
   </div>
   <nav class="silo-subtabs" aria-label="Verify pages">
     <a href="/verify">Proof &amp; GPU Verify</a>
-    <a href="/labs">Interactive Labs</a>
     <a href="/benchmarks" aria-current="page">Benchmarks</a>
   </nav>
 </header>
-<main class="bench-wrap">
+<main id="main" class="bench-wrap">
   <section class="bench-card">
     <h1>Hardware Benchmarks (WebGL2 GPU + CPU)</h1>
     <p>Deterministic, zero-tracking hardware benchmark lab executing <strong>representative mathematical kernels</strong> (Entries 03, 04, 05, 07, and 10; not full raymarched viewer scenes) on your local CPU and WebGL2 GPU. Uses asynchronous <code>EXT_disjoint_timer_query_webgl2</code> collection across animation frames when available (explicitly reporting valid, disjoint, and unavailable query counts) and falls back to synchronous frame timing when GPU timer queries are unavailable.</p>

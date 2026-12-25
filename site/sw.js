@@ -220,9 +220,29 @@ const PRECACHE = [
   "/og/index.png",
 ];
 
+/* iOS Safari rejects a navigation response whose redirected flag is true
+ * ("Response served by service worker has redirections"). Cloudflare Pages
+ * answers every .html path with a 308 to its clean route, so cache.addAll and
+ * plain fetch results can carry redirected === true. Rebuild such responses
+ * from their bytes so the flag is cleared before caching or serving. The
+ * rebuilt Response can be cloned for cache.put and returned independently. */
+function cleanResponse(res) {
+  if (!res || !res.redirected) return Promise.resolve(res);
+  return res.arrayBuffer().then((buf) => new Response(buf, {
+    status: res.status,
+    statusText: res.statusText,
+    headers: new Headers(res.headers),
+  }));
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => Promise.all(PRECACHE.map((path) =>
+      fetch(path, { cache: "no-store" }).then((res) => {
+        if (!res || !res.ok) throw new Error("precache failed for " + path + ": " + (res ? res.status : "no response"));
+        return cleanResponse(res).then((cleaned) => cache.put(path, cleaned));
+      })
+    ))).then(() => self.skipWaiting())
   );
 });
 
@@ -274,11 +294,11 @@ function fetchWithTimeout(req, ms) {
 function buildMetaNetworkFirst(req, cache) {
   return fetchWithTimeout(req, BUILD_META_TIMEOUT_MS).then((res) => {
     if (res && res.ok && res.type === "basic") {
-      const copy = res.clone();
-      return cache.put(BUILD_META_PATH, copy).then(() => res, () => res);
+      return cleanResponse(res).then((cleaned) =>
+        cache.put(BUILD_META_PATH, cleaned.clone()).then(() => cleaned, () => cleaned));
     }
-    return cache.match(BUILD_META_PATH).then((hit) => hit || res);
-  }).catch(() => cache.match(BUILD_META_PATH).then((hit) => hit || Response.error()));
+    return cache.match(BUILD_META_PATH).then((hit) => cleanResponse(hit || res));
+  }).catch(() => cache.match(BUILD_META_PATH).then((hit) => hit ? cleanResponse(hit) : Response.error()));
 }
 
 self.addEventListener("fetch", (event) => {
@@ -303,13 +323,13 @@ self.addEventListener("fetch", (event) => {
             );
           })();
       return lookup.then((hit) => {
-        const fetched = fetch(req).then((res) => {
-          if (res && res.ok && res.type === "basic") {
-            cache.put(req, res.clone());
+        const fetched = fetch(req).then((res) => cleanResponse(res).then((cleaned) => {
+          if (cleaned && cleaned.ok && cleaned.type === "basic") {
+            cache.put(req, cleaned.clone());
           }
-          return res;
-        }).catch(() => hit);
-        return hit || fetched;
+          return cleaned;
+        })).catch(() => cleanResponse(hit));
+        return hit ? cleanResponse(hit) : fetched;
       });
     }))
   );

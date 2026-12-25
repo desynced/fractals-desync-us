@@ -5,7 +5,7 @@
 - Concept DOI: 10.5281/zenodo.25496500
 - Version DOI: pending Zenodo archival
 
-Four-silo information architecture and declutter pass on branch v1.7.0-four-silo-ia (Draft PR; not merged, deployed, or tagged).
+Four-silo information architecture and declutter pass. v1.7.0 shipped live to https://fractals.desync.us (merged to main as 2243930, PR #41) and was published as GitHub Release v1.7.0.
 
 - Shared static, zero-JS 4-silo top navigation on every non-entry page: Explore (/), Research (/findings), Learn (/teach), and Verify (/verify), with aria-current="page" on the active silo.
 - Slim silo sub-tabs: Research (Failure Atlas, Experiments & Provenance), Learn (Classroom & Worksheets, Entry 04 Investigation, PQC Academy), and Verify (Proof & GPU Verify, Interactive Labs, Benchmarks). There is no /glossary route in this tree; the third Learn page is /learn/pqc.

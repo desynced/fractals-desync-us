@@ -593,4 +593,46 @@ await check("prior art: Nakane (2002) credited for the quaternionic two-cycle fa
   assert.ok(read("site/fractals/lessons/lessons-data.js").includes("Shizuo Nakane (2002)"));
 });
 
+
+// ---------------------------------------------------------------------------
+// v1.7.1 hardening (H1): adversarial SVD matrices.
+// ---------------------------------------------------------------------------
+await check("H1: large column exponent gap keeps the small singular value (no silent rank drop)", () => {
+  const cases = [
+    { M: [[1e200, 1e-150, 0, 0], [1e200, 2e-150, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]], small: Math.SQRT1_2 * 1e-150 },
+    { M: [[1e100, 1e-230, 0, 0], [1e100, -1e-230, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]], small: Math.SQRT2 * 1e-230 },
+  ];
+  for (const c of cases) {
+    const r = S.svd4x4(c.M);
+    assert.equal(r.status, "OK");
+    assert.ok(r.singularValues[3] > 0, "smallest singular value must not drop to zero: " + JSON.stringify(r.singularValues));
+    assert.ok(Math.abs(r.singularValues[3] - c.small) <= 1e-12 * c.small, "smallest singular value " + r.singularValues[3] + " expected " + c.small);
+    assert.ok(Math.abs(r.log2SingularValues[3] - Math.log2(c.small)) <= 1e-9, "log2 smallest " + r.log2SingularValues[3]);
+    assert.ok(Math.abs(r.singularValues[0] - Math.SQRT2 * Math.abs(c.M[0][0])) <= 1e-12 * r.singularValues[0], "largest " + r.singularValues[0]);
+    close(r.singularValues[1], 1, 1e-12, "unit singular value");
+    close(r.singularValues[2], 1, 1e-12, "unit singular value");
+  }
+});
+
+await check("H1: sigma_1 above Number.MAX_VALUE keeps finite log2SingularValues and status OK", () => {
+  const a = 1e308;
+  const blocks = [
+    [[a, a, a, 0], [a, a, -a, 0], [a, -a, 0, a], [a, -a, 0, -a]],
+    [[a, a, a, a], [a, -a, a, -a], [a, a, -a, -a], [a, -a, -a, a]],
+  ];
+  for (const M of blocks) {
+    const r = S.svd4x4(M);
+    assert.equal(r.status, "OK", "overflowing sigma must not be NONFINITE_OR_INVALID: " + JSON.stringify(r));
+    assert.ok(r.log2SingularValues.every((l) => Number.isFinite(l)), "finite log2 values " + JSON.stringify(r.log2SingularValues));
+    // Each block is sqrt(2) * 1e308 or 2 * 1e308 times an orthogonal matrix.
+    assert.ok(r.log2SingularValues[0] > 1024, "log2 sigma above 1024");
+    assert.ok(r.singularValues.every((v) => v === Infinity || (Number.isFinite(v) && v > 1e308)), "singularValues finite or Infinity");
+    for (let i = 1; i < 4; i++) assert.ok(r.log2SingularValues[i] <= r.log2SingularValues[i - 1], "sorted descending by log2");
+  }
+  const had = S.svd4x4(blocks[1]);
+  for (let i = 0; i < 4; i++) assert.ok(Math.abs(had.log2SingularValues[i] - (Math.log2(2) + Math.log2(1e308))) < 1e-9, "Hadamard log2 " + had.log2SingularValues[i]);
+  // Truly invalid input still fails closed.
+  assert.equal(S.svd4x4([[NaN, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]).status, "NONFINITE_OR_INVALID");
+});
+
 console.log("PASS test_v16_svd_hardening: " + passed + " checks");

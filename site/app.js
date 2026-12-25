@@ -113,7 +113,11 @@ const INDEX_THEME_LINK_PATHS = {
   "/benchmarks.html": 1,
   "/learn/pqc": 1,
   "/learn/pqc.html": 1,
+  "/learn/investigate/entry-04": 1,
+  "/learn/investigate/entry-04/index.html": 1,
 };
+
+let indexThemeExplicit = false;
 
 function preserveIndexThemeOnLinks(mode) {
   const links = document.querySelectorAll("a[href]");
@@ -126,8 +130,7 @@ function preserveIndexThemeOnLinks(mode) {
       if (url.origin !== location.origin) continue;
       const path = url.pathname.replace(/\/+$/, "") || "/";
       if (!INDEX_THEME_LINK_PATHS[path] && !INDEX_THEME_LINK_PATHS[path + ".html"]) continue;
-      if (mode === "paper") url.searchParams.set("theme", "paper");
-      else if (mode === "slate") url.searchParams.set("theme", "slate");
+      if (indexThemeExplicit) url.searchParams.set("theme", mode);
       else url.searchParams.delete("theme");
       a.setAttribute("href", url.pathname + url.search + url.hash);
     } catch (_) {}
@@ -135,10 +138,12 @@ function preserveIndexThemeOnLinks(mode) {
 }
 
 function bindIndexTheme() {
+  try { indexThemeExplicit = new URLSearchParams(location.search).has("theme"); } catch (_) {}
   applyIndexTheme(indexThemeFromURL(), { writeQuery: false });
   document.addEventListener("click", (e) => {
     const btn = e.target && e.target.closest ? e.target.closest("[data-index-theme], [data-theme-set]") : null;
     if (!btn) return;
+    indexThemeExplicit = true;
     applyIndexTheme(btn.getAttribute("data-theme-set") || btn.getAttribute("data-index-theme"), { writeQuery: true });
   });
 }

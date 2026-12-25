@@ -106,9 +106,14 @@ export function applyThemeToDynamicLink(a) {
 }
 
 let themeLinkRewriteActive = false;
+let themeChosen = false;
 
 function preserveThemeOnLinks(theme) {
-  themeLinkRewriteActive = true;
+  // Zero-storage propagation: once a theme is explicit (?theme= in the URL or
+  // chosen with the toggle), every internal hub link carries ?theme=<current>,
+  // including terminal. The choice travels only in URLs, never in storage.
+  themeLinkRewriteActive = isThemeExplicitInUrl() || themeChosen;
+  if (!themeLinkRewriteActive) return;
   const links = document.querySelectorAll("a[href]");
   for (let i = 0; i < links.length; i++) {
     const a = links[i];
@@ -154,6 +159,7 @@ export function mountDocTheme() {
   document.addEventListener("click", (e) => {
     const btn = e.target && e.target.closest ? e.target.closest("[data-theme-set]") : null;
     if (!btn) return;
+    themeChosen = true;
     applyTheme(btn.getAttribute("data-theme-set"));
   });
   return currentTheme;

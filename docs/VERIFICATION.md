@@ -71,8 +71,8 @@ All text is plain ASCII.
 
 ## 2. Lean 4 formal proof scope
 
-- Files: `lean/FractalsProofs.lean`, `lean/AxiomAudit.lean`, `lean/lakefile.toml`, `lean/lean-toolchain` (Lean `leanprover/lean4:v4.14.0`). Pure Lean 4 core, no Mathlib.
-- Scope: 12 principal theorems and 18 theorem declarations in total (16 public, 2 private), covering Entries 07 (unimodular shear determinants over `Int`), 10 (Vieta involution and Fricke polynomial preservation over `Int`), 11 (GF(2) XOR and syndrome linearity over `Bool` / `List Bool`), and 14 (UOV Oil-space vanishing and linearity over `Int`).
+- Files: `lean/FractalsProofs.lean`, `lean/FractalsProofs/Finding04002.lean`, `lean/AxiomAudit.lean`, `lean/lakefile.toml`, `lean/lean-toolchain` (Lean `leanprover/lean4:v4.14.0`). Pure Lean 4 core, no Mathlib.
+- Scope: 18 principal theorems (24 theorem declarations in `lean/FractalsProofs.lean`: 22 public, 2 private, plus supporting lemmas in `lean/FractalsProofs/Finding04002.lean`), covering Entries 04 (FINDING-04-002 quaternion Julia finite-step sandwich upper/lower bounds, 3D volume-squared identity, step-2 saturation, step-3 onset lemma, and explicit step-3 strict witness over `Int` quaternions), 07 (unimodular shear determinants over `Int`), 10 (Vieta involution and Fricke polynomial preservation over `Int`), 11 (GF(2) XOR and syndrome linearity over `Bool` / `List Bool`), and 14 (UOV Oil-space vanishing and linearity over `Int`).
 - `.github/workflows/verify-lean.yml` fails if any `.lean` file contains `sorry`, `admit`, or a custom `axiom`, checks plain ASCII in `lean/`, builds with `lake build` and fails on warnings, and runs the `#print axioms` audit. Every audited theorem must depend only on `propext`, `Quot.sound`, `Classical.choice`, or no axioms.
 - Limits: the proofs establish the stated algebraic identities over their declared domains. They do not prove shader correctness, floating-point behavior, graph completeness, or any cryptographic security claim.
 
@@ -173,5 +173,5 @@ v1.7.0 on branch v1.7.0-four-silo-ia is a preview. Asset query strings are ?v=58
 
 - `bash work/run_extended_checks.sh`: frozen baseline manifest (30/30), DATA-ATLAS-001 SHA256SUMS, 14 Python cross-checks, 3 Entry 04 investigation checks.
 - `node work/test_v16_svd_hardening.mjs`: includes the three H1 adversarial SVD matrices.
-- `node work/test_v18_custom_runner.mjs`: deterministic receipts for Entry 04, Entry 07, and Entry 11, schema rejection, origin tagging, JSON round-trip, CSV formula neutralization.
-- Asset query strings ?v=59, service worker cache desync-v61, releaseStatus preview.
+- `node work/test_v18_custom_runner.mjs` and `node work/test_v20_custom_runner_all14.mjs`: deterministic receipts across all 14 entries (`entry-01` through `entry-14`), schema rejection, `runnerVersion` validation, Entry 11 weight-1 recovery, zero-storage `?recipe=` URL sharing, origin tagging, JSON round-trip, and CSV formula neutralization.
+- Asset query strings ?v=60, service worker cache desync-v62, releaseStatus preview.

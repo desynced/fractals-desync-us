@@ -32,14 +32,14 @@ class FakeResponse {
     this.statusText = init.statusText || "";
     this.headers = new Headers(init.headers || {});
     this.redirected = redirected;
-    this.type = "basic";
+    this.type = init.type || "default";
     this.ok = this.status >= 200 && this.status < 300;
     this.url = url;
     this._used = false;
   }
   clone() {
     if (this._used) throw new TypeError("body already consumed");
-    return new FakeResponse(this._body, { status: this.status, statusText: this.statusText, headers: this.headers }, this.redirected, this.url);
+    return new FakeResponse(this._body, { status: this.status, statusText: this.statusText, headers: this.headers, type: this.type }, this.redirected, this.url);
   }
   async arrayBuffer() {
     if (this._used) throw new TypeError("body already consumed");
@@ -68,14 +68,23 @@ function makeEnv() {
     delete: async (k) => stores.delete(k),
   };
   const fetches = [];
+  let inFlight = 0;
+  let maxInFlight = 0;
   // Cloudflare Pages model: .html paths 308 to the clean route; fetch follows and
-  // returns the final 200 with redirected === true.
+  // returns the final 200 with redirected === true and type === "basic".
   async function netFetch(req) {
-    const raw = typeof req === "string" ? req : req.url;
-    const url = new URL(raw, "https://fractals.desync.us");
-    fetches.push(url.pathname);
-    const redirected = url.pathname.endsWith(".html") && url.pathname !== "/index.html" ? true : url.pathname === "/learn/investigate/entry-04";
-    return new FakeResponse("body of " + url.pathname, { status: 200, headers: { "content-type": "text/html" } }, redirected, url.pathname);
+    inFlight++;
+    if (inFlight > maxInFlight) maxInFlight = inFlight;
+    try {
+      await Promise.resolve();
+      const raw = typeof req === "string" ? req : req.url;
+      const url = new URL(raw, "https://fractals.desync.us");
+      fetches.push(url.pathname);
+      const redirected = url.pathname.endsWith(".html") && url.pathname !== "/index.html" ? true : url.pathname === "/learn/investigate/entry-04";
+      return new FakeResponse("body of " + url.pathname, { status: 200, headers: { "content-type": "text/html" }, type: "basic" }, redirected, url.pathname);
+    } finally {
+      inFlight--;
+    }
   }
   const self = {
     location: new URL("https://fractals.desync.us/sw.js"),
@@ -85,7 +94,7 @@ function makeEnv() {
   };
   const ctx = vm.createContext({ self, caches, fetch: netFetch, Response: FakeResponse, Headers, URL, AbortController, setTimeout, clearTimeout, Promise, Error, TypeError });
   vm.runInContext(src, ctx);
-  return { listeners, stores, fetches };
+  return { listeners, stores, fetches, getMaxInFlight: () => maxInFlight };
 }
 
 async function install(env) {
@@ -113,6 +122,7 @@ await check("install precaches every entry without redirected === true", async (
   assert.ok(store.has("/findings.html"), "findings.html precached");
   assert.equal(await store.get("/findings.html").clone().text(), "body of /findings.html", "body preserved");
   assert.equal(store.get("/findings.html").headers.get("content-type"), "text/html", "headers preserved");
+  assert.ok(env.getMaxInFlight() <= 12, "install concurrency bounded (max " + env.getMaxInFlight() + ")");
 });
 
 await check("clean-route navigation served from precached .html fallback is not redirected", async () => {
@@ -136,6 +146,8 @@ await check("navigation to a .html path whose network response is redirected is 
   const store = env.stores.get(cacheName);
   const bad = [...store.entries()].filter(([, r]) => r.redirected).map(([k]) => k);
   assert.deepEqual(bad, [], "redirected responses cached during fetch");
+  // M1-new: redirected basic response MUST actually be cached (even though cleanResponse produces type "default").
+  assert.ok(store.has("/findings.html?fresh=1"), "redirected basic response was cached by fetch handler");
   const again = await navigate(env, "/findings.html?fresh=1");
   assert.equal(again.redirected, false, "cached hit served redirected");
 });

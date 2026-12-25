@@ -8,7 +8,7 @@ import {
   CUSTOM_KERNELS, DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS, validateCustomRecipe, exportRecipeJson, CUSTOM_ORIGIN,
 } from "./custom-runner-core.js";
 
-const WORKER_URL = "/fractals/research/custom-runner-worker.js?v=59";
+const WORKER_URL = "/fractals/research/custom-runner-worker.js?v=60";
 
 const $ = (id) => document.getElementById(id);
 
@@ -222,13 +222,7 @@ function cancelRun() {
 }
 
 function importRecipeText(text) {
-  let parsed;
-  try { parsed = JSON.parse(text); } catch (e) {
-    showErrors(["import: malformed JSON (" + e.message + ")"]);
-    setStatus("INVALID_RECIPE", "Import failed: malformed JSON");
-    return;
-  }
-  const v = validateCustomRecipe(parsed);
+  const v = validateCustomRecipe(text);
   if (!v.ok) {
     showErrors(v.errors);
     setStatus("INVALID_RECIPE", "Import rejected: " + v.errors.length + " error(s)");
@@ -237,6 +231,29 @@ function importRecipeText(text) {
   fillForm(v.recipe);
   showErrors([]);
   setStatus("IDLE", "Imported recipe for " + v.recipe.kernel);
+}
+
+function buildShareUrl(recipe) {
+  const param = encodeRecipeToUrlParam(recipe);
+  const base = window.location.origin + window.location.pathname;
+  return base + "?recipe=" + encodeURIComponent(param) + "#customRunnerSection";
+}
+
+function loadRecipeFromUrl() {
+  if (typeof window === "undefined" || !window.location || !window.location.search) return false;
+  const param = new URLSearchParams(window.location.search).get("recipe");
+  if (param === null || param === "") return false;
+  const v = decodeRecipeFromUrlParam(param);
+  if (!v.ok) {
+    showErrors(v.errors);
+    setStatus("INVALID_RECIPE", "URL ?recipe= rejected: " + v.errors.length + " error(s)");
+    return true;
+  }
+  fillForm(v.recipe);
+  $("customRecipeJson").value = exportRecipeJson(v.recipe);
+  showErrors([]);
+  setStatus("IDLE", "Loaded shared recipe from URL for " + v.recipe.kernel);
+  return true;
 }
 
 export function mountCustomRunner() {
@@ -254,9 +271,36 @@ export function mountCustomRunner() {
     } catch (e) { showErrors([String(e.message)]); }
   });
   $("customImportBtn").addEventListener("click", () => importRecipeText($("customRecipeJson").value));
+  const shareBtn = $("customShareBtn");
+  if (shareBtn) {
+    shareBtn.addEventListener("click", () => {
+      const recipe = lastRun ? lastRun.recipe : readRecipeFromForm();
+      const v = validateCustomRecipe(recipe);
+      if (!v.ok) {
+        showErrors(v.errors);
+        setStatus("INVALID_RECIPE", "Cannot share invalid recipe: " + v.errors.length + " error(s)");
+        return;
+      }
+      showErrors([]);
+      const url = buildShareUrl(v.recipe);
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(url).then(
+          () => setStatus("IDLE", "Share link copied (" + url.length + " chars, zero storage)"),
+          () => setStatus("IDLE", "Share link ready: " + url)
+        );
+      } else {
+        setStatus("IDLE", "Share link ready: " + url);
+      }
+    });
+  }
   $("customImportFile").addEventListener("change", (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
+    if (file.size > MAX_RECIPE_BYTES) {
+      showErrors(["import: file exceeds " + MAX_RECIPE_BYTES + " bytes"]);
+      setStatus("INVALID_RECIPE", "Import rejected: file exceeds " + MAX_RECIPE_BYTES + " bytes");
+      return;
+    }
     file.text().then((t) => { $("customRecipeJson").value = t; importRecipeText(t); });
   });
   $("customResultJsonBtn").addEventListener("click", () => { if (lastRun) download(lastRun.receipt.recipeId + "-result.json", JSON.stringify(lastRun.result, null, 2) + "\n", "application/json"); });
@@ -265,7 +309,7 @@ export function mountCustomRunner() {
   setDownloads(false);
   $("customExportRecipeBtn").disabled = false;
   clearReceipt();
-  setStatus("IDLE", "Idle");
+  if (!loadRecipeFromUrl()) setStatus("IDLE", "Idle");
 }
 
 if (typeof document !== "undefined") {

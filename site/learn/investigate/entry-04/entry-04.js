@@ -17,7 +17,7 @@ import {
 import * as C from "/fractals/lessons/entry04-calc.js";
 import { canonicalJson } from "/fractals/experiments/provenance.js";
 import { INVESTIGATION_FINDINGS } from "/fractals/research/investigations-data.js";
-import { registerServiceWorker } from "/fractals/a11y.js?v=59";
+import { registerServiceWorker } from "/fractals/a11y.js?v=60";
 
 registerServiceWorker();
 

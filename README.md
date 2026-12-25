@@ -6,6 +6,8 @@ Interactive WebGL2 directory of 14 mathematical instruments by Joseph Ball.
 
 Live site: https://fractals.desync.us
 
+Current release target: v2.0.0 (four-silo architecture, hardened SVD-LYAP-04-v2, Lean 4 FINDING-04-002 formalization, 14-entry Web Worker Custom Recipe Runner with zero-storage `?recipe=` sharing, and 4-workflow CI).
+
 ## Entries
 
 Geometry and Dynamics:

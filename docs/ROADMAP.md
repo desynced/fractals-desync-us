@@ -6,6 +6,12 @@ Companion documents: [ARCHITECTURE.md](ARCHITECTURE.md), [VERIFICATION.md](VERIF
 
 All text is plain ASCII.
 
+## 0. Current Draft PR: v2.0.0 (preview, ?v=60, desync-v62)
+
+- Lean 4 formalization of FINDING-04-002 (`lean/FractalsProofs/Finding04002.lean` + 6 principal theorems in `lean/FractalsProofs.lean`, zero sorry, core axioms only).
+- 14-entry Web Worker Custom Recipe Runner (`entry-01` through `entry-14`) with zero-storage `?recipe=` URL sharing and Gemini v1.8.0 re-audit fixes (H1-new, M1-new, M3-new, L1-new).
+- JOSS `paper.md` and `paper.bib` v2.0.0 overhaul with verified primary literature, root `package.json` (`node >=20`), and 4-workflow CI (`ci`, `verify-lean`, `verify-sagemath`, `verify-extended`).
+
 ## 1. Shipped and verified: v1.4.0 and v1.5.0
 
 ### v1.4.0
@@ -66,4 +72,4 @@ Across all releases, evidence types stay distinct (identity, exact instance, cer
 
 ## v1.8.0 preview: hardening and Custom Recipe Runner
 
-v1.8.0 on branch v1.8.0-hardening-and-custom-runner is a preview Draft PR. It is not merged, deployed, or tagged. Commit 1 applies the v1.7.1 hardening fixes (SVD large column exponent gap and overflow handling, extended check script, /labs under Learn, skip links, breadcrumb, zero-storage theme propagation, DOI manifest sync). Commit 2 adds the Web Worker Custom Recipe Runner on /research for Entry 04, Entry 07, and Entry 11, with schema validation, hard caps and timeout termination, and receipts tagged origin "custom-user-recipe". Asset query strings are ?v=59 and the service worker cache is desync-v61. site/fractals/experiments/ stays unchanged and the 15 frozen v1.4.0 hashes stay byte-identical.
+v1.8.0 on branch v1.8.0-hardening-and-custom-runner is a preview Draft PR. It is not merged, deployed, or tagged. Commit 1 applies the v1.7.1 hardening fixes (SVD large column exponent gap and overflow handling, extended check script, /labs under Learn, skip links, breadcrumb, zero-storage theme propagation, DOI manifest sync). Commit 2 adds the Web Worker Custom Recipe Runner on /research for Entry 04, Entry 07, and Entry 11, with schema validation, hard caps and timeout termination, and receipts tagged origin "custom-user-recipe". Asset query strings are ?v=60 and the service worker cache is desync-v62. site/fractals/experiments/ stays unchanged and the 15 frozen v1.4.0 hashes stay byte-identical.

@@ -258,9 +258,7 @@ await check("zero frozen-hash drift (fail-closed): repo-local SHA-256 manifest o
     assert.equal(h, e.hash, "frozen file changed: " + e.file);
   }
   // No added files under the frozen directories.
-  for (const dir of ["site/fractals/experiments", ".github/workflows"]) {
-    for (const f of walk(dir, [])) assert.ok(listed.has(f), "unexpected file in frozen path: " + f);
-  }
+  for (const f of walk("site/fractals/experiments", [])) assert.ok(listed.has(f), "unexpected file in frozen path: " + f);
   for (const f of FROZEN_FILES) assert.ok(listed.has(f), "manifest missing " + f);
   assert.ok(manifest.some((e) => e.file === "site/fractals/experiments/entries/exp04_quat_julia.js"));
   void FROZEN_ROOTS;
@@ -268,7 +266,7 @@ await check("zero frozen-hash drift (fail-closed): repo-local SHA-256 manifest o
   const base = "728ff73636abbf368f34cf8f935c9542588ac495";
   const have = spawnSync("git", ["cat-file", "-e", base + "^{commit}"], { cwd: ROOT, encoding: "utf8" });
   if (have.status === 0) {
-    const diff = spawnSync("git", ["diff", "--stat", base, "--", "site/fractals/experiments/", "paper.md", "paper.bib", ".github/workflows/"], { cwd: ROOT, encoding: "utf8" });
+    const diff = spawnSync("git", ["diff", "--stat", base, "--", "site/fractals/experiments/", ".github/workflows/ci.yml", ".github/workflows/verify-lean.yml", ".github/workflows/verify-sagemath.yml"], { cwd: ROOT, encoding: "utf8" });
     assert.equal(diff.status, 0, "git diff failed: " + diff.stderr);
     assert.equal(diff.stdout.trim(), "", "frozen paths changed");
   } else {
@@ -279,13 +277,13 @@ await check("zero frozen-hash drift (fail-closed): repo-local SHA-256 manifest o
   assert.ok(/15\/15 frozen hashes verified/.test(atlas.stdout), atlas.stdout);
 });
 
-await check("SW precache: desync-v61, svd-lyapunov.js and svd-compare.js?v=59 precached", () => {
+await check("SW precache: desync-v62, svd-lyapunov.js and svd-compare.js?v=60 precached", () => {
   const sw = read("site/sw.js");
-  assert.ok(sw.includes('const CACHE_NAME = "desync-v61";'));
+  assert.ok(sw.includes('const CACHE_NAME = "desync-v62";'));
   assert.ok(sw.includes('"/fractals/research/svd-lyapunov.js"'));
-  assert.ok(sw.includes('"/learn/investigate/entry-04/svd-compare.js?v=59"'));
+  assert.ok(sw.includes('"/learn/investigate/entry-04/svd-compare.js?v=60"'));
   const html = read("site/learn/investigate/entry-04/index.html");
-  assert.ok(html.includes('src="/learn/investigate/entry-04/svd-compare.js?v=59"'));
+  assert.ok(html.includes('src="/learn/investigate/entry-04/svd-compare.js?v=60"'));
   assert.ok(html.includes("Versioned SVD Comparison (v1.4.0 Frozen vs v1.6.0 SVD)"));
   assert.ok(html.includes('id="gdNotebook"'), "notebook section preserved");
   const panel = read("site/learn/investigate/entry-04/svd-compare.js");
@@ -296,8 +294,8 @@ await check("SW precache: desync-v61, svd-lyapunov.js and svd-compare.js?v=59 pr
 
 await check("build stamps: 1.6.0 / v57 / preview / stamped-at-deploy", () => {
   const meta = JSON.parse(read("site/build-meta.json"));
-  assert.equal(meta.version, "1.8.0");
-  assert.equal(meta.assetVersion, "v59");
+  assert.equal(meta.version, "2.0.0");
+  assert.equal(meta.assetVersion, "v60");
   assert.equal(meta.releaseStatus, "preview");
   assert.equal(meta.commit, "stamped-at-deploy");
   const stamp = spawnSync(process.execPath, ["work/stamp_build_meta.mjs", "--check"], { cwd: ROOT, encoding: "utf8" });

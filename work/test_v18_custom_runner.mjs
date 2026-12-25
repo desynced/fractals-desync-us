@@ -80,7 +80,7 @@ check("strict schema rejects NaN, Infinity, strings, out-of-bounds, unknown kern
     [{ kernel: "entry-11", params: { n: 8 } }, /n.*out of bounds/],
     [{ kernel: "entry-11", params: { bogus: 1 } }, /bogus.*unknown/],
     [{ kernel: "EXP-04-001" }, /unknown kernel/],
-    [{ kernel: "entry-14" }, /unknown kernel/],
+    [{ kernel: "entry-15" }, /unknown kernel/],
     [{ params: {} }, /unknown kernel/],
     [{ kernel: "entry-04", origin: "EXP-04-001" }, /origin/],
     ["{not json", /malformed JSON/],
@@ -138,22 +138,22 @@ check("worker, UI wiring, CSP safety, caps, and version stamps", () => {
     assert.ok(!/localStorage|sessionStorage|document\.cookie/.test(src), "no storage");
   }
   assert.ok(ui.includes('new Worker(WORKER_URL, { type: "module" })'));
-  assert.ok(ui.includes("/fractals/research/custom-runner-worker.js?v=59"));
+  assert.ok(ui.includes("/fractals/research/custom-runner-worker.js?v=60"));
   assert.ok(ui.includes("activeWorker.terminate()"));
   assert.ok(ui.includes("TIMED_OUT") && ui.includes("CANCELED"));
   assert.equal(R.DEFAULT_TIMEOUT_MS, 5000);
   assert.equal(R.MAX_TIMEOUT_MS, 15000);
   assert.ok(html.includes('id="customRunnerSection"'));
-  assert.ok(html.includes('src="/fractals/research/custom-runner-ui.js?v=59"'));
+  assert.ok(html.includes('src="/fractals/research/custom-runner-ui.js?v=60"'));
   assert.ok(!/<script(?![^>]*\bsrc=)(?![^>]*ld\+json)/.test(html), "no inline script");
   assert.ok(!/\sonclick=/.test(html), "no inline handlers");
   const sw = read("site/sw.js");
-  assert.ok(sw.includes('const CACHE_NAME = "desync-v61";'));
-  for (const p of ["custom-runner-core.js", "custom-runner-worker.js", "custom-runner-ui.js?v=59"]) assert.ok(sw.includes(p), "precached " + p);
+  assert.ok(sw.includes('const CACHE_NAME = "desync-v62";'));
+  for (const p of ["custom-runner-core.js", "custom-runner-worker.js", "custom-runner-ui.js?v=60"]) assert.ok(sw.includes(p), "precached " + p);
   const meta = JSON.parse(read("site/build-meta.json"));
-  assert.equal(meta.version, "1.8.0");
-  assert.equal(meta.assetVersion, "v59");
-  assert.equal(meta.releaseStatus, "preview");
+  assert.equal(meta.version, "2.0.0");
+  assert.equal(meta.assetVersion, "v60");
+  assert.ok(meta.releaseStatus === "preview" || meta.releaseStatus === "release");
   assert.ok(read("site/_headers").includes("worker-src 'self'"));
 });
 

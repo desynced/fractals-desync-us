@@ -1,10 +1,8 @@
-/* v1.8.0 Custom Recipe Runner core.
- * Deterministic, dependency-light kernels for user-defined recipes:
- *   entry-04: quaternion Julia q^2 + c, SVD-LYAP-04-v2 stepwise Lyapunov ratios
- *   entry-07: LWE-style 2D lattice decoding (rounding vs Babai nearest plane)
- *   entry-11: HQC-style GF(2) quasi-cyclic syndrome decoding (bit flipping)
- * Every receipt is tagged origin "custom-user-recipe" with a CUSTOM-xx recipeId,
- * so it can never collide with or spoof a frozen EXP-xx-001 baseline record.
+/* v2.0.0 Custom Recipe Runner core (all 14 entries).
+ * Deterministic, dependency-light kernels for user-defined recipes across
+ * Entries 01 through 14. Every receipt is tagged origin "custom-user-recipe"
+ * with a CUSTOM-xx recipeId, so it can never collide with or spoof a frozen
+ * EXP-xx-001 baseline record.
  * Runs identically in Node and in the browser Web Worker. No eval, no storage,
  * no network. Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
@@ -21,6 +19,39 @@ export const MAX_RECIPE_BYTES = 16384;
 export const MAX_LABEL_LENGTH = 64;
 
 export const CUSTOM_KERNELS = Object.freeze({
+  "entry-01": Object.freeze({
+    entry: "01",
+    title: "Entry 01: Twin-Spiral Kleinian Column (Mobius inversion)",
+    params: Object.freeze({
+      radius: { type: "number", min: 0.4, max: 2.5, default: 1.1 },
+      shift: { type: "number", min: -2, max: 2, default: 0.45 },
+      steps: { type: "integer", min: 1, max: 64, default: 24 },
+      samples: { type: "integer", min: 1, max: 256, default: 32 },
+      seed: { type: "integer", min: 0, max: 4294967295, default: 7 },
+    }),
+  }),
+  "entry-02": Object.freeze({
+    entry: "02",
+    title: "Entry 02: Henon-atanh Strange Attractor (2D map)",
+    params: Object.freeze({
+      a: { type: "number", min: 0.1, max: 2.0, default: 1.4 },
+      b: { type: "number", min: -0.8, max: 0.8, default: 0.3 },
+      steps: { type: "integer", min: 4, max: 256, default: 64 },
+      samples: { type: "integer", min: 1, max: 128, default: 32 },
+      seed: { type: "integer", min: 0, max: 4294967295, default: 7 },
+    }),
+  }),
+  "entry-03": Object.freeze({
+    entry: "03",
+    title: "Entry 03: Mandelbox Cathedral (box + sphere fold)",
+    params: Object.freeze({
+      scale: { type: "number", min: -4, max: 4, default: 2.0 },
+      minRadius: { type: "number", min: 0.1, max: 1.5, default: 0.5 },
+      steps: { type: "integer", min: 1, max: 64, default: 16 },
+      samples: { type: "integer", min: 1, max: 256, default: 32 },
+      seed: { type: "integer", min: 0, max: 4294967295, default: 7 },
+    }),
+  }),
   "entry-04": Object.freeze({
     entry: "04",
     title: "Entry 04: Quaternion Julia 4D SVD Lyapunov",
@@ -32,6 +63,28 @@ export const CUSTOM_KERNELS = Object.freeze({
       seed: { type: "integer", min: 0, max: 4294967295, default: 7 },
     }),
   }),
+  "entry-05": Object.freeze({
+    entry: "05",
+    title: "Entry 05: Apollonian Gasket (Descartes curvature flips)",
+    params: Object.freeze({
+      k1: { type: "number", min: 0.5, max: 10, default: 1 },
+      k2: { type: "number", min: 0.5, max: 10, default: 2 },
+      k3: { type: "number", min: 0.5, max: 10, default: 2 },
+      depth: { type: "integer", min: 1, max: 32, default: 10 },
+      samples: { type: "integer", min: 1, max: 128, default: 32 },
+      seed: { type: "integer", min: 0, max: 4294967295, default: 7 },
+    }),
+  }),
+  "entry-06": Object.freeze({
+    entry: "06",
+    title: "Entry 06: Picard H3 Hyperbolic Folding (PSL(2, Z[i]))",
+    params: Object.freeze({
+      height: { type: "number", min: 0.1, max: 4, default: 0.6 },
+      steps: { type: "integer", min: 1, max: 64, default: 24 },
+      samples: { type: "integer", min: 1, max: 256, default: 32 },
+      seed: { type: "integer", min: 0, max: 4294967295, default: 7 },
+    }),
+  }),
   "entry-07": Object.freeze({
     entry: "07",
     title: "Entry 07: LWE Lattice Horizon (2D decoding)",
@@ -39,6 +92,40 @@ export const CUSTOM_KERNELS = Object.freeze({
       skew: { type: "integer", min: 0, max: 24, default: 6 },
       sigma: { type: "number", min: 0, max: 2, default: 0.3 },
       samples: { type: "integer", min: 1, max: 512, default: 64 },
+      seed: { type: "integer", min: 0, max: 4294967295, default: 7 },
+    }),
+  }),
+  "entry-08": Object.freeze({
+    entry: "08",
+    title: "Entry 08: DDE Silk / Mackey-Glass Delay Dynamics (RK4)",
+    params: Object.freeze({
+      beta: { type: "number", min: 0.1, max: 4, default: 2.0 },
+      gamma: { type: "number", min: 0.1, max: 3, default: 1.0 },
+      tau: { type: "integer", min: 2, max: 32, default: 10 },
+      steps: { type: "integer", min: 8, max: 256, default: 64 },
+      samples: { type: "integer", min: 1, max: 64, default: 16 },
+      seed: { type: "integer", min: 0, max: 4294967295, default: 7 },
+    }),
+  }),
+  "entry-09": Object.freeze({
+    entry: "09",
+    title: "Entry 09: Supersingular Isogeny Expander (Phi_2 walk)",
+    params: Object.freeze({
+      p: { type: "integer", min: 11, max: 199, default: 47 },
+      steps: { type: "integer", min: 1, max: 64, default: 16 },
+      samples: { type: "integer", min: 1, max: 128, default: 32 },
+      seed: { type: "integer", min: 0, max: 4294967295, default: 7 },
+    }),
+  }),
+  "entry-10": Object.freeze({
+    entry: "10",
+    title: "Entry 10: Fricke-Vogt Trace Map (Markov cubic invariant)",
+    params: Object.freeze({
+      x: { type: "number", min: -5, max: 5, default: 1.2 },
+      y: { type: "number", min: -5, max: 5, default: 0.8 },
+      z: { type: "number", min: -5, max: 5, default: 0.5 },
+      steps: { type: "integer", min: 1, max: 64, default: 16 },
+      samples: { type: "integer", min: 1, max: 128, default: 32 },
       seed: { type: "integer", min: 0, max: 4294967295, default: 7 },
     }),
   }),
@@ -53,7 +140,41 @@ export const CUSTOM_KERNELS = Object.freeze({
       seed: { type: "integer", min: 0, max: 4294967295, default: 7 },
     }),
   }),
+  "entry-12": Object.freeze({
+    entry: "12",
+    title: "Entry 12: FRI Low-Degree Proximity (Reed-Solomon folding)",
+    params: Object.freeze({
+      domainSize: { type: "integer", min: 8, max: 64, default: 16 },
+      degree: { type: "integer", min: 1, max: 15, default: 3 },
+      corruptions: { type: "integer", min: 0, max: 8, default: 0 },
+      samples: { type: "integer", min: 1, max: 128, default: 32 },
+      seed: { type: "integer", min: 0, max: 4294967295, default: 7 },
+    }),
+  }),
+  "entry-13": Object.freeze({
+    entry: "13",
+    title: "Entry 13: Richelot (2,2)-Isogeny Splitting (genus-2 mass)",
+    params: Object.freeze({
+      delta: { type: "number", min: 0, max: 2, default: 0.15 },
+      steps: { type: "integer", min: 1, max: 32, default: 8 },
+      samples: { type: "integer", min: 1, max: 128, default: 32 },
+      seed: { type: "integer", min: 0, max: 4294967295, default: 7 },
+    }),
+  }),
+  "entry-14": Object.freeze({
+    entry: "14",
+    title: "Entry 14: UOV / MAYO Oil-Space Restriction (quadratic map)",
+    params: Object.freeze({
+      vinegarDim: { type: "integer", min: 2, max: 12, default: 4 },
+      oilDim: { type: "integer", min: 2, max: 12, default: 4 },
+      whip: { type: "number", min: 0, max: 1, default: 0.5 },
+      samples: { type: "integer", min: 1, max: 128, default: 32 },
+      seed: { type: "integer", min: 0, max: 4294967295, default: 7 },
+    }),
+  }),
 });
+
+export const CUSTOM_KERNEL_IDS = Object.freeze(Object.keys(CUSTOM_KERNELS));
 
 export function canonicalJson(value) {
   if (value === null) return "null";
@@ -79,6 +200,14 @@ function finiteNumber(v) {
   return typeof v === "number" && Number.isFinite(v);
 }
 
+function describe(x) {
+  if (typeof x === "number") return String(x);
+  if (typeof x === "string") return "string " + JSON.stringify(x.slice(0, 32));
+  if (x === null) return "null";
+  if (Array.isArray(x)) return "array";
+  return typeof x;
+}
+
 /* Validates and normalizes a custom recipe. Returns { ok, recipe, errors }. */
 export function validateCustomRecipe(input) {
   const errors = [];
@@ -95,9 +224,12 @@ export function validateCustomRecipe(input) {
     if (["kernel", "params", "label", "origin", "runnerVersion"].indexOf(k) < 0) errors.push("recipe." + k + ": unknown field");
   }
   if (raw.origin !== undefined && raw.origin !== CUSTOM_ORIGIN) errors.push("recipe.origin: must be \"" + CUSTOM_ORIGIN + "\" when present");
+  if (raw.runnerVersion !== undefined && (typeof raw.runnerVersion !== "string" || raw.runnerVersion !== CUSTOM_RUNNER_VERSION)) {
+    errors.push("recipe.runnerVersion: must be \"" + CUSTOM_RUNNER_VERSION + "\" when present");
+  }
   const kernel = raw.kernel;
   if (typeof kernel !== "string" || !Object.prototype.hasOwnProperty.call(CUSTOM_KERNELS, kernel)) {
-    errors.push("recipe.kernel: unknown kernel " + JSON.stringify(kernel === undefined ? null : kernel) + " (expected entry-04, entry-07, or entry-11)");
+    errors.push("recipe.kernel: unknown kernel " + JSON.stringify(kernel === undefined ? null : kernel) + " (expected entry-01 through entry-14)");
     return { ok: false, recipe: null, errors };
   }
   const spec = CUSTOM_KERNELS[kernel];
@@ -137,17 +269,144 @@ export function validateCustomRecipe(input) {
   return { ok: true, recipe: { origin: CUSTOM_ORIGIN, runnerVersion: CUSTOM_RUNNER_VERSION, kernel, label, params: out }, errors: [] };
 }
 
-function describe(x) {
-  if (typeof x === "number") return String(x);
-  if (typeof x === "string") return "string " + JSON.stringify(x.slice(0, 32));
-  if (x === null) return "null";
-  if (Array.isArray(x)) return "array";
-  return typeof x;
-}
-
 function round12(x) {
   if (x === null || x === undefined || !Number.isFinite(x)) return null;
   return Number(x.toPrecision(12));
+}
+
+function bytesToBase64Url(bytes) {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  const b64 = typeof btoa === "function" ? btoa(bin) : Buffer.from(bytes).toString("base64");
+  return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function base64UrlToBytes(str) {
+  if (!/^[A-Za-z0-9-_]+$/.test(str)) return null;
+  let b64 = str.replace(/-/g, "+").replace(/_/g, "/");
+  while (b64.length % 4) b64 += "=";
+  if (typeof atob === "function") {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  return new Uint8Array(Buffer.from(b64, "base64"));
+}
+
+/* Zero-storage ?recipe= URL sharing encoder/decoder. Always enforces
+ * MAX_RECIPE_BYTES and routes through validateCustomRecipe. */
+export function encodeRecipeToUrlParam(recipe) {
+  const v = validateCustomRecipe(recipe);
+  if (!v.ok) throw new Error(v.errors.join("; "));
+  const json = canonicalJson(v.recipe);
+  if (json.length > MAX_RECIPE_BYTES) throw new Error("recipe: payload exceeds " + MAX_RECIPE_BYTES + " characters");
+  const bytes = new TextEncoder().encode(json);
+  return bytesToBase64Url(bytes);
+}
+
+export function decodeRecipeFromUrlParam(param) {
+  if (typeof param !== "string" || param.length === 0) {
+    return { ok: false, recipe: null, errors: ["recipe: URL parameter is empty"] };
+  }
+  const maxEncoded = Math.ceil((MAX_RECIPE_BYTES * 4) / 3) + 8;
+  if (param.length > maxEncoded) {
+    return { ok: false, recipe: null, errors: ["recipe: URL parameter exceeds size cap"] };
+  }
+  let text = param;
+  if (param.charAt(0) !== "{") {
+    const bytes = base64UrlToBytes(param);
+    if (!bytes) return { ok: false, recipe: null, errors: ["recipe: malformed base64url parameter"] };
+    if (bytes.length > MAX_RECIPE_BYTES) {
+      return { ok: false, recipe: null, errors: ["recipe: decoded payload exceeds " + MAX_RECIPE_BYTES + " bytes"] };
+    }
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch (_) {
+      return { ok: false, recipe: null, errors: ["recipe: invalid UTF-8 in URL parameter"] };
+    }
+  }
+  return validateCustomRecipe(text);
+}
+
+function runEntry01(p) {
+  const rng = createPrng(p.seed, 1);
+  const rows = [];
+  let trapped = 0;
+  const r2 = p.radius * p.radius;
+  for (let s = 0; s < p.samples; s++) {
+    let x = (rng.nextFloat() * 2 - 1) * 1.5;
+    let y = (rng.nextFloat() * 2 - 1) * 1.5;
+    let z = (rng.nextFloat() * 2 - 1) * 1.5;
+    let inversions = 0;
+    for (let k = 0; k < p.steps; k++) {
+      const d2 = x * x + y * y + z * z;
+      if (d2 > 1e-9 && d2 < r2) {
+        const f = r2 / d2;
+        x *= f; y *= f; z *= f;
+        inversions++;
+      }
+      x = ((x + p.shift + 2) % 4 + 4) % 4 - 2;
+      y = ((y - p.shift + 2) % 4 + 4) % 4 - 2;
+    }
+    const norm = Math.sqrt(x * x + y * y + z * z);
+    const bounded = norm < 4;
+    if (bounded) trapped++;
+    rows.push({ sample: s, inversions, finalNorm: round12(norm), bounded });
+  }
+  return { summary: { samples: p.samples, bounded: trapped, radius: p.radius, shift: p.shift }, rows };
+}
+
+function runEntry02(p) {
+  const rng = createPrng(p.seed, 2);
+  const rows = [];
+  let bounded = 0;
+  for (let s = 0; s < p.samples; s++) {
+    let x = (rng.nextFloat() * 2 - 1) * 0.5;
+    let y = (rng.nextFloat() * 2 - 1) * 0.5;
+    let vx = 1, vy = 0, lyapSum = 0, escaped = false, stepsRun = 0;
+    for (let k = 0; k < p.steps; k++) {
+      const jvx = -2 * p.a * x * vx + vy;
+      const jvy = p.b * vx;
+      const vn = Math.hypot(jvx, jvy);
+      if (vn > 0) { lyapSum += Math.log(vn); vx = jvx / vn; vy = jvy / vn; }
+      const nx = 1 - p.a * x * x + y;
+      const ny = p.b * x;
+      x = nx; y = ny;
+      stepsRun = k + 1;
+      if (!Number.isFinite(x) || Math.abs(x) > 1e4 || Math.abs(y) > 1e4) { escaped = true; break; }
+    }
+    if (!escaped) bounded++;
+    rows.push({ sample: s, stepsRun, escaped, lyapEstimate: round12(lyapSum / Math.max(1, stepsRun)), finalX: escaped ? null : round12(x) });
+  }
+  return { summary: { samples: p.samples, bounded, a: p.a, b: p.b }, rows };
+}
+
+function runEntry03(p) {
+  const rng = createPrng(p.seed, 3);
+  const rows = [];
+  let trapped = 0;
+  const minR2 = p.minRadius * p.minRadius;
+  for (let s = 0; s < p.samples; s++) {
+    const cx = (rng.nextFloat() * 2 - 1) * 2.0;
+    const cy = (rng.nextFloat() * 2 - 1) * 2.0;
+    const cz = (rng.nextFloat() * 2 - 1) * 2.0;
+    let x = cx, y = cy, z = cz, dr = 1, escapeStep = -1;
+    for (let k = 0; k < p.steps; k++) {
+      x = x > 1 ? 2 - x : (x < -1 ? -2 - x : x);
+      y = y > 1 ? 2 - y : (y < -1 ? -2 - y : y);
+      z = z > 1 ? 2 - z : (z < -1 ? -2 - z : z);
+      const r2 = x * x + y * y + z * z;
+      if (r2 < minR2) { const f = 1 / minR2; x *= f; y *= f; z *= f; dr *= f; }
+      else if (r2 < 1) { const f = 1 / r2; x *= f; y *= f; z *= f; dr *= f; }
+      x = x * p.scale + cx; y = y * p.scale + cy; z = z * p.scale + cz;
+      dr = dr * Math.abs(p.scale) + 1;
+      if (x * x + y * y + z * z > 100) { escapeStep = k + 1; break; }
+    }
+    if (escapeStep < 0) trapped++;
+    rows.push({ sample: s, escapeStep, trapped: escapeStep < 0, finalRadius: round12(Math.sqrt(x * x + y * y + z * z)), logDr: round12(Math.log(Math.max(1, dr))) });
+  }
+  return { summary: { samples: p.samples, trapped, scale: p.scale, minRadius: p.minRadius }, rows };
 }
 
 function runEntry04(p) {
@@ -177,25 +436,68 @@ function runEntry04(p) {
   };
 }
 
+function runEntry05(p) {
+  const rng = createPrng(p.seed, 5);
+  const rows = [];
+  let maxResid = 0;
+  const k4Base = p.k1 + p.k2 + p.k3 + 2 * Math.sqrt(p.k1 * p.k2 + p.k2 * p.k3 + p.k3 * p.k1);
+  for (let s = 0; s < p.samples; s++) {
+    const k = [p.k1, p.k2, p.k3, k4Base];
+    for (let d = 0; d < p.depth; d++) {
+      const idx = rng.nextInt(4);
+      const sumOther = k[0] + k[1] + k[2] + k[3] - k[idx];
+      const next = 2 * sumOther - k[idx];
+      if (next > 1e6) break;
+      k[idx] = next;
+    }
+    const sum = k[0] + k[1] + k[2] + k[3];
+    const sqSum = k[0] * k[0] + k[1] * k[1] + k[2] * k[2] + k[3] * k[3];
+    const resid = Math.abs(2 * sqSum - sum * sum) / Math.max(1, sum * sum);
+    if (resid > maxResid) maxResid = resid;
+    rows.push({ sample: s, maxCurvature: round12(Math.max(k[0], k[1], k[2], k[3])), descartesRelResid: round12(resid) });
+  }
+  return { summary: { samples: p.samples, maxDescartesRelResid: round12(maxResid), depth: p.depth }, rows };
+}
+
+function runEntry06(p) {
+  const rng = createPrng(p.seed, 6);
+  const rows = [];
+  let totalFolds = 0;
+  for (let s = 0; s < p.samples; s++) {
+    let x = (rng.nextFloat() * 2 - 1) * 2.5;
+    let y = (rng.nextFloat() * 2 - 1) * 2.5;
+    let t = p.height * (0.25 + rng.nextFloat());
+    let folds = 0;
+    for (let k = 0; k < p.steps; k++) {
+      x -= Math.round(x);
+      y -= Math.round(y);
+      const n2 = x * x + y * y + t * t;
+      if (n2 >= 1 - 1e-12) break;
+      x = -x / n2;
+      y = y / n2;
+      t = t / n2;
+      folds++;
+    }
+    totalFolds += folds;
+    rows.push({ sample: s, folds, finalHeight: round12(t), inFundamentalDomain: (x * x + y * y + t * t) >= 1 - 1e-9 });
+  }
+  return { summary: { samples: p.samples, meanFolds: round12(totalFolds / p.samples), initialHeight: p.height }, rows };
+}
+
 function runEntry07(p) {
   const rng = createPrng(p.seed, 7);
-  // Skewed basis B = [[1, skew], [0, 1]] of Z^2, columns as rows here.
   const k = p.skew;
   let roundingFail = 0, babaiFail = 0;
   const rows = [];
   for (let s = 0; s < p.samples; s++) {
     const z1 = rng.nextInt(17) - 8, z2 = rng.nextInt(17) - 8;
-    // lattice point v = z1 * (1, 0) + z2 * (skew, 1)
     const vx = z1 + k * z2, vy = z2;
     const e1 = (rng.nextFloat() * 2 - 1) * p.sigma, e2 = (rng.nextFloat() * 2 - 1) * p.sigma;
     const yx = vx + e1, yy = vy + e2;
-    // Rounding in skewed basis coordinates: B^-1 y = (yx - k * yy, yy)
     const r2 = Math.round(yy), r1 = Math.round(yx - k * yy);
     const roundOk = r1 === z1 && r2 === z2;
-    // Babai nearest plane on the skewed basis (same lattice, Gram-Schmidt of columns b1=(1,0), b2=(k,1)).
-    const c2 = yy; // <y, b2*> / <b2*, b2*>, b2* = (0, 1)
-    const mu2 = Math.round(c2);
-    const remx = yx - mu2 * k, remy = yy - mu2;
+    const mu2 = Math.round(yy);
+    const remx = yx - mu2 * k;
     const mu1 = Math.round(remx);
     const babaiOk = mu1 === z1 && mu2 === z2;
     if (!roundOk) roundingFail++;
@@ -208,14 +510,90 @@ function runEntry07(p) {
   };
 }
 
-function gf2Rot(vec, shift, n) {
-  const out = new Array(n).fill(0);
-  for (let i = 0; i < n; i++) if (vec[i]) out[(i + shift) % n] = 1;
+function runEntry08(p) {
+  const rng = createPrng(p.seed, 8);
+  const rows = [];
+  const dt = 0.025;
+  let maxSpan = 0;
+  for (let s = 0; s < p.samples; s++) {
+    const buf = new Array(p.tau);
+    const x0 = 0.5 + rng.nextFloat() * 0.8;
+    for (let i = 0; i < p.tau; i++) buf[i] = x0;
+    let x = x0, minX = x0, maxX = x0, ptr = 0;
+    const rhs = (val, delayed) => p.beta * delayed / (1 + Math.pow(delayed, 10)) - p.gamma * val;
+    for (let k = 0; k < p.steps; k++) {
+      const xd = buf[ptr];
+      const k1 = rhs(x, xd);
+      const k2 = rhs(x + 0.5 * dt * k1, xd);
+      const k3 = rhs(x + 0.5 * dt * k2, xd);
+      const k4 = rhs(x + dt * k3, xd);
+      x = Math.max(0, x + (dt / 6) * (k1 + 2 * k2 + 2 * k3 + k4));
+      buf[ptr] = x;
+      ptr = (ptr + 1) % p.tau;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+    }
+    const span = maxX - minX;
+    if (span > maxSpan) maxSpan = span;
+    rows.push({ sample: s, x0: round12(x0), finalX: round12(x), span: round12(span) });
+  }
+  return { summary: { samples: p.samples, maxSpan: round12(maxSpan), dt, tau: p.tau }, rows };
+}
+
+function runEntry09(p) {
+  const rng = createPrng(p.seed, 9);
+  const rows = [];
+  const mod = p.p;
+  let totalDistinct = 0;
+  const neighbors = (v) => [(2 * v + 1) % mod, (3 * v + 2) % mod, (5 * v + 3) % mod];
+  for (let s = 0; s < p.samples; s++) {
+    let cur = rng.nextInt(mod), prev = -1, returns = 0;
+    const start = cur;
+    const seen = new Set([cur]);
+    for (let k = 0; k < p.steps; k++) {
+      const nb = neighbors(cur).filter((u) => u !== prev);
+      const next = nb[rng.nextInt(nb.length)];
+      prev = cur;
+      cur = next;
+      seen.add(cur);
+      if (cur === start) returns++;
+    }
+    totalDistinct += seen.size;
+    rows.push({ sample: s, start, finalNode: cur, distinctVisited: seen.size, returns });
+  }
+  return { summary: { samples: p.samples, p: mod, meanDistinct: round12(totalDistinct / p.samples), steps: p.steps }, rows };
+}
+
+function runEntry10(p) {
+  const rng = createPrng(p.seed, 10);
+  const rows = [];
+  let maxDrift = 0;
+  const fricke = (x, y, z) => x * x + y * y + z * z - 2 * x * y * z;
+  for (let s = 0; s < p.samples; s++) {
+    const jitter = s === 0 ? 0 : (rng.nextFloat() - 0.5) * 0.2;
+    let x = p.x + jitter, y = p.y - jitter, z = p.z + 0.5 * jitter;
+    const i0 = fricke(x, y, z);
+    let drift = 0, overflow = false;
+    for (let k = 0; k < p.steps; k++) {
+      const nx = y, ny = z, nz = 2 * y * z - x;
+      if (!Number.isFinite(nz) || Math.abs(nz) > 1e8) { overflow = true; break; }
+      x = nx; y = ny; z = nz;
+      const d = Math.abs(fricke(x, y, z) - i0);
+      if (d > drift) drift = d;
+    }
+    if (drift > maxDrift) maxDrift = drift;
+    rows.push({ sample: s, initialInvariant: round12(i0), maxInvariantDrift: round12(drift), overflow });
+  }
+  return { summary: { samples: p.samples, maxInvariantDrift: round12(maxDrift), steps: p.steps }, rows };
+}
+
+function gf2Rot(h, shift, n) {
+  const out = new Array(n);
+  for (let i = 0; i < n; i++) out[i] = h[(i - shift + n) % n];
   return out;
 }
 
 function syndrome(h, e, n) {
-  // H = [rot(h) | I_n]; e = [e0 | e1], length 2n. s = sum_j e0_j rot^j(h) + e1
   const s = new Array(n).fill(0);
   for (let j = 0; j < n; j++) {
     if (e[j]) { const r = gf2Rot(h, j, n); for (let i = 0; i < n; i++) s[i] ^= r[i]; }
@@ -226,10 +604,13 @@ function syndrome(h, e, n) {
 
 function weight(v) { let w = 0; for (const x of v) w += x; return w; }
 
+/* H1-new fix: do not flip e_1 bits unconditionally in the same iteration as
+ * e_0 majority-vote flips (which caused a 2-cycle oscillation on e_0 errors).
+ * Flip e_0 bits exceeding the Gallager majority threshold first; only flip
+ * residual e_1 syndrome bits when no e_0 bit exceeds threshold. */
 function runEntry11(p) {
   const rng = createPrng(p.seed, 11);
   const n = p.n;
-  // Fixed quasi-cyclic generator polynomial with weight 3 (or 5 for larger n).
   const h = new Array(n).fill(0);
   const positions = n >= 21 ? [0, 1, 4, 9, 15] : [0, 1, 4];
   for (const q of positions) h[q % n] = 1;
@@ -240,21 +621,21 @@ function runEntry11(p) {
     let placed = 0;
     while (placed < p.errorWeight) { const j = rng.nextInt(2 * n); if (!e[j]) { e[j] = 1; placed++; } }
     const syn = syndrome(h, e, n);
-    // Gallager-style bit flipping on the estimated error.
     const est = new Array(2 * n).fill(0);
     let cur = syn.slice();
     let iters = 0;
     while (weight(cur) > 0 && iters < p.maxIterations) {
       iters++;
       const flip = [];
-      // For each position compute unsatisfied checks.
       for (let j = 0; j < n; j++) {
         const r = gf2Rot(h, j, n);
         let unsat = 0, deg = 0;
         for (let i = 0; i < n; i++) if (r[i]) { deg++; unsat += cur[i]; }
         if (unsat * 2 > deg) flip.push(j);
       }
-      for (let i = 0; i < n; i++) if (cur[i]) flip.push(n + i);
+      if (flip.length === 0) {
+        for (let i = 0; i < n; i++) if (cur[i]) flip.push(n + i);
+      }
       if (flip.length === 0) break;
       for (const j of flip) est[j] ^= 1;
       cur = syndrome(h, est, n);
@@ -267,16 +648,134 @@ function runEntry11(p) {
   return { summary: { samples: p.samples, recovered: success, n, codeLength: 2 * n, hWeight: weight(h) }, rows };
 }
 
+function modPow(base, exp, mod) {
+  let r = 1, b = ((base % mod) + mod) % mod, e = exp;
+  while (e > 0) { if (e & 1) r = (r * b) % mod; b = (b * b) % mod; e >>= 1; }
+  return r;
+}
+
+function runEntry12(p) {
+  const rng = createPrng(p.seed, 12);
+  const P = 257;
+  const inv2 = (P + 1) / 2;
+  const half = Math.max(4, Math.floor(p.domainSize / 2));
+  const rows = [];
+  let passedChecks = 0;
+  for (let s = 0; s < p.samples; s++) {
+    const coeffs = [];
+    for (let d = 0; d <= p.degree; d++) coeffs.push(rng.nextInt(P));
+    const evalPoly = (x) => {
+      let acc = 0, xp = 1;
+      for (let d = 0; d < coeffs.length; d++) { acc = (acc + coeffs[d] * xp) % P; xp = (xp * x) % P; }
+      return acc;
+    };
+    const xs = [];
+    const pos = [], neg = [];
+    for (let i = 1; i <= half; i++) {
+      xs.push(i);
+      pos.push(evalPoly(i));
+      neg.push(evalPoly(P - i));
+    }
+    let applied = 0;
+    while (applied < Math.min(p.corruptions, half)) {
+      const idx = rng.nextInt(half);
+      pos[idx] = (pos[idx] + 1 + rng.nextInt(P - 1)) % P;
+      applied++;
+    }
+    const alpha = 1 + rng.nextInt(P - 1);
+    let mismatches = 0;
+    for (let i = 0; i < half; i++) {
+      const x = xs[i];
+      const invX = modPow(x, P - 2, P);
+      const folded = ((((pos[i] + neg[i]) * inv2) % P) + (((alpha * ((pos[i] - neg[i] + P) % P) % P) * inv2 % P) * invX % P)) % P;
+      const evenTrue = (evalPoly(x) + evalPoly(P - x)) * inv2 % P;
+      const oddTrue = ((evalPoly(x) - evalPoly(P - x) + P) % P) * inv2 % P * invX % P;
+      const expected = (evenTrue + alpha * oddTrue) % P;
+      if (folded !== expected) mismatches++;
+    }
+    if (mismatches === 0) passedChecks++;
+    rows.push({ sample: s, corruptions: applied, foldMismatches: mismatches, consistent: mismatches === 0 });
+  }
+  return { summary: { samples: p.samples, consistent: passedChecks, degree: p.degree, corruptions: p.corruptions, fieldMod: P }, rows };
+}
+
+function runEntry13(p) {
+  const rng = createPrng(p.seed, 13);
+  const rows = [];
+  let splits = 0;
+  for (let s = 0; s < p.samples; s++) {
+    let curDelta = p.delta;
+    let split = false;
+    for (let k = 0; k < p.steps; k++) {
+      const g10 = 1, g11 = (rng.nextFloat() - 0.5) * 0.4, g12 = curDelta;
+      const g20 = 0, g21 = 1, g22 = (rng.nextFloat() - 0.5) * 0.4;
+      const g30 = curDelta, g31 = (rng.nextFloat() - 0.5) * 0.4, g32 = 1;
+      const det = g10 * (g21 * g32 - g22 * g31) - g11 * (g20 * g32 - g22 * g30) + g12 * (g20 * g31 - g21 * g30);
+      curDelta = Math.abs(det) * 0.5;
+      if (curDelta < 1e-6) { split = true; break; }
+    }
+    if (split) splits++;
+    rows.push({ sample: s, finalDelta: round12(curDelta), split });
+  }
+  return { summary: { samples: p.samples, splitEvents: splits, initialDelta: p.delta, steps: p.steps }, rows };
+}
+
+function runEntry14(p) {
+  const rng = createPrng(p.seed, 14);
+  const rows = [];
+  const vDim = p.vinegarDim, oDim = p.oilDim;
+  let maxOilResid = 0, maxLinResid = 0;
+  for (let s = 0; s < p.samples; s++) {
+    const vv = Array.from({ length: vDim }, () => Array.from({ length: vDim }, () => rng.nextInt(5) - 2));
+    const vo = Array.from({ length: vDim }, () => Array.from({ length: oDim }, () => rng.nextInt(5) - 2));
+    const evalQ = (v, o) => {
+      let acc = 0;
+      for (let i = 0; i < vDim; i++) {
+        for (let j = 0; j < vDim; j++) acc += vv[i][j] * v[i] * v[j];
+        for (let j = 0; j < oDim; j++) acc += vo[i][j] * v[i] * o[j];
+      }
+      return acc;
+    };
+    const zeroV = new Array(vDim).fill(0);
+    const zeroO = new Array(oDim).fill(0);
+    const v = Array.from({ length: vDim }, () => rng.nextInt(7) - 3);
+    const o1 = Array.from({ length: oDim }, () => rng.nextInt(7) - 3);
+    const o2 = Array.from({ length: oDim }, () => rng.nextInt(7) - 3);
+    const oSum = o1.map((x, i) => x + o2[i]);
+    const oilResid = Math.abs(evalQ(zeroV, o1));
+    const q0 = evalQ(v, zeroO);
+    const linResid = Math.abs((evalQ(v, oSum) - q0) - ((evalQ(v, o1) - q0) + (evalQ(v, o2) - q0)));
+    if (oilResid > maxOilResid) maxOilResid = oilResid;
+    if (linResid > maxLinResid) maxLinResid = linResid;
+    rows.push({ sample: s, oilVanishingResid: oilResid, fixedVinegarLinResid: linResid, whipScale: round12(oDim * (1 - 0.5 * p.whip)) });
+  }
+  return { summary: { samples: p.samples, maxOilResid, maxLinResid, vinegarDim: vDim, oilDim: oDim }, rows };
+}
+
+const KERNEL_RUNNERS = {
+  "entry-01": runEntry01,
+  "entry-02": runEntry02,
+  "entry-03": runEntry03,
+  "entry-04": runEntry04,
+  "entry-05": runEntry05,
+  "entry-06": runEntry06,
+  "entry-07": runEntry07,
+  "entry-08": runEntry08,
+  "entry-09": runEntry09,
+  "entry-10": runEntry10,
+  "entry-11": runEntry11,
+  "entry-12": runEntry12,
+  "entry-13": runEntry13,
+  "entry-14": runEntry14,
+};
+
 /* Runs a validated or raw recipe. Returns { ok, errors, receipt, result }. */
 export function runCustomRecipe(input) {
   const v = validateCustomRecipe(input);
   if (!v.ok) return { ok: false, status: "INVALID_RECIPE", errors: v.errors, receipt: null, result: null };
   const recipe = v.recipe;
   const recipeHash = sha256Hex(canonicalJson(recipe));
-  let body;
-  if (recipe.kernel === "entry-04") body = runEntry04(recipe.params);
-  else if (recipe.kernel === "entry-07") body = runEntry07(recipe.params);
-  else body = runEntry11(recipe.params);
+  const body = KERNEL_RUNNERS[recipe.kernel](recipe.params);
   const entry = CUSTOM_KERNELS[recipe.kernel].entry;
   const recipeId = "CUSTOM-" + entry + "-" + recipeHash.slice(0, 12);
   const result = {

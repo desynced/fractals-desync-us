@@ -26,3 +26,11 @@ import FractalsProofs
 #print axioms FractalsProofs.gf2_xor_assoc
 #print axioms FractalsProofs.gf2_xor_self
 #print axioms FractalsProofs.gf2_and_xor_distrib
+
+-- 6 principal FINDING-04-002 theorems (Entry 04 quaternion Julia sandwich & step-3 onset)
+#print axioms FractalsProofs.finding04_sandwich_upper
+#print axioms FractalsProofs.finding04_volSq_eq
+#print axioms FractalsProofs.finding04_sandwich_lower
+#print axioms FractalsProofs.finding04_step2_full_stretch
+#print axioms FractalsProofs.finding04_step3_onset
+#print axioms FractalsProofs.finding04_step3_strict_witness

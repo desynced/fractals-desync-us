@@ -16,6 +16,7 @@ Four-silo information architecture and declutter pass on branch v1.7.0-four-silo
 - /labs no longer re-runs the /verify CPU invariant suite; it links to /verify and keeps the four printable labs and the course-alignment table.
 - Mobile fixes: separated overlapping desync.us and fractals.desync.us header links at 390px, wrapped the /verify Lean table in a horizontal scroller, and constrained the /benchmarks preset select so the page does not overflow.
 - Asset query strings bumped to ?v=58. Service worker cache key desync-v60. releaseStatus stays preview.
+- Refreshed title, meta description, Open Graph, and Twitter Card copy on /, /findings, /research, /teach, /labs, /verify, /benchmarks, /learn/pqc, and /learn/investigate/entry-04 so link previews describe the current platform. Canonical and og:url values are unchanged.
 - Frozen v1.4.0 baseline preserved: site/fractals/experiments/ unchanged, 15/15 frozen hashes byte-identical. All 23 sitemap URLs unchanged.
 
 

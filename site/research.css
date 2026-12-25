@@ -392,3 +392,19 @@ html[data-theme="paper"] .atlas-node-assumption .atlas-node-dot { stroke: #9d174
     padding: 14px 12px 18px;
   }
 }
+
+/* v1.8.0 Custom Recipe Runner on /research. */
+.custom-runner .custom-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px 14px; margin: 10px 0; }
+.custom-runner .custom-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; }
+.custom-runner input[type="text"], .custom-runner select, .custom-runner textarea { width: 100%; max-width: 100%; box-sizing: border-box; font: inherit; color: inherit; background: transparent; border: 1px solid currentColor; padding: 6px 8px; min-height: 32px; }
+.custom-runner textarea { resize: vertical; }
+.custom-runner .custom-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.custom-runner .custom-errors { border: 1px solid currentColor; padding: 8px 8px 8px 26px; margin: 8px 0; }
+.custom-runner progress { width: 100%; max-width: 420px; height: 12px; }
+.custom-runner .custom-receipt { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 10px 0; font-size: 13px; }
+.custom-runner .custom-receipt dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.custom-runner .custom-origin-badge { display: inline-block; border: 1px solid currentColor; padding: 1px 6px; font-weight: bold; }
+.custom-runner .custom-import { margin-top: 10px; }
+@media (max-width: 480px) {
+  .custom-runner .custom-receipt { grid-template-columns: minmax(0, 1fr); }
+}

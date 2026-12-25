@@ -1,9 +1,9 @@
 /* fractals.desync.us - directory index + SPA router with FLIP transitions. */
-import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=58";
-import { clearHash } from "./fractals/hash-state.js?v=58";
-import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=58";
-import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=58";
-import { registerServiceWorker } from "./fractals/a11y.js?v=58";
+import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=59";
+import { clearHash } from "./fractals/hash-state.js?v=59";
+import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=59";
+import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=59";
+import { registerServiceWorker } from "./fractals/a11y.js?v=59";
 import { FINDINGS } from "./fractals/research/catalog-data.js";
 
 const BIBTEX = [
@@ -12,7 +12,7 @@ const BIBTEX = [
   "  title = {fractals.desync.us},",
   "  year = {2026},",
   "  url = {https://fractals.desync.us},",
-  "  note = {Interactive WebGL2 mathematical directory, version 1.7.0}",
+  "  note = {Interactive WebGL2 mathematical directory, version 1.8.0}",
   "}",
   "",
 ].join("\n");

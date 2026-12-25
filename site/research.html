@@ -24,8 +24,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=58">
-<link rel="stylesheet" href="/doc-theme.css?v=58">
+<link rel="stylesheet" href="/styles.css?v=59">
+<link rel="stylesheet" href="/doc-theme.css?v=59">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -45,8 +45,8 @@
   }
 }
 </script>
-<link rel="stylesheet" href="/research.css?v=58">
-<link rel="stylesheet" href="/silo-nav.css?v=58">
+<link rel="stylesheet" href="/research.css?v=59">
+<link rel="stylesheet" href="/silo-nav.css?v=59">
 </head>
 <body class="research-page">
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -136,9 +136,51 @@
     </section>
     <p class="research-note silo-crosslink" id="atlasGraphSection">The Mathematical Failure Atlas graph lives on <a href="/findings#atlasGraphSection">/findings#atlasGraphSection</a>.</p>
   </section>
+  <section class="research-card custom-runner" id="customRunnerSection" aria-labelledby="customRunnerTitle">
+    <h2 id="customRunnerTitle">Custom Recipe Runner</h2>
+    <p class="research-note">Run your own parameter recipe for Entry 04 (quaternion Julia 4D SVD Lyapunov, <code>SVD-LYAP-04-v2</code>), Entry 07 (LWE Lattice Horizon, 2D decoding), or Entry 11 (HQC syndrome decoding, GF(2) bit flipping) in a dedicated Web Worker. Parameters are schema-validated before execution: non-finite numbers, wrong types, unknown kernels, and out-of-bounds values are rejected with field errors. Every receipt is tagged <code>origin: "custom-user-recipe"</code> with a <code>CUSTOM-xx-</code> recipe ID, so it is never a frozen <code>EXP-xx-001</code> baseline record. Hard caps apply to samples, steps, and wall-clock time; the worker is terminated on timeout or Cancel. Nothing is stored or sent.</p>
+    <div class="research-actions custom-runner-panel" id="customRunnerPanel" data-status="IDLE" data-active-workers="0" data-recipe-hash="" data-result-hash="" data-origin="">
+      <div class="custom-grid">
+        <label class="custom-field"><span>Kernel</span>
+          <select id="customKernel">
+            <option value="entry-04">Entry 04: Quaternion Julia 4D SVD Lyapunov</option>
+            <option value="entry-07">Entry 07: LWE Lattice Horizon (2D decoding)</option>
+            <option value="entry-11">Entry 11: HQC Syndrome Decoding (GF(2) bit flipping)</option>
+          </select>
+        </label>
+        <label class="custom-field"><span>Label (optional, max 64 chars)</span><input type="text" id="customLabel" maxlength="64" autocomplete="off" spellcheck="false"></label>
+        <label class="custom-field"><span>Timeout ms (default 5000, max 15000)</span><input type="text" id="customTimeout" value="5000" inputmode="numeric" autocomplete="off"></label>
+      </div>
+      <div class="custom-grid" id="customParams"></div>
+      <ul class="custom-errors" id="customErrors" role="alert" hidden></ul>
+      <div class="custom-buttons">
+        <button type="button" id="customRunBtn">[ run custom recipe ]</button>
+        <button type="button" id="customCancelBtn" disabled>[ cancel ]</button>
+        <button type="button" id="customExportRecipeBtn">[ export recipe json ]</button>
+        <button type="button" id="customResultJsonBtn" disabled>[ download result json ]</button>
+        <button type="button" id="customCsvBtn" disabled>[ download csv ]</button>
+        <button type="button" id="customReceiptBtn" disabled>[ download receipt ]</button>
+      </div>
+      <p class="research-note">Status: <output id="customStatus" for="customRunBtn">Idle</output></p>
+      <progress id="customProgress" max="1" value="0" aria-label="Custom recipe progress"></progress>
+      <dl class="custom-receipt" id="customReceipt">
+        <dt>origin</dt><dd><span class="custom-origin-badge" id="customOrigin">-</span></dd>
+        <dt>recipeId</dt><dd><code id="customRecipeId">-</code></dd>
+        <dt>recipeHash</dt><dd><code id="customRecipeHash">-</code></dd>
+        <dt>resultHash</dt><dd><code id="customResultHash">-</code></dd>
+        <dt>summary</dt><dd><code id="customSummary">-</code></dd>
+      </dl>
+      <label class="custom-field custom-import"><span>Recipe JSON (paste to import, or filled by export)</span><textarea id="customRecipeJson" rows="6" spellcheck="false"></textarea></label>
+      <div class="custom-buttons">
+        <button type="button" id="customImportBtn">[ import pasted recipe ]</button>
+        <label class="custom-field custom-file"><span>Import recipe file</span><input type="file" id="customImportFile" accept="application/json,.json"></label>
+      </div>
+    </div>
+  </section>
   <p class="research-note silo-crosslink"><a href="/learn/pqc">PQC Academy</a></p>
 </main>
-<script type="module" src="/doc-theme.js?v=58"></script>
-<script type="module" src="/research.js?v=58"></script>
+<script type="module" src="/doc-theme.js?v=59"></script>
+<script type="module" src="/research.js?v=59"></script>
+<script type="module" src="/fractals/research/custom-runner-ui.js?v=59"></script>
 </body>
 </html>

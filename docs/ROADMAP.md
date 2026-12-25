@@ -63,3 +63,7 @@ v1.7.0 is shipped: merged to main as 2243930 (PR #41), deployed live, and publis
 Any numerical-hardening change that alters computed values ships under a new versioned method ID, so the frozen v1.4.0 baseline hashes and datasets remain reproducible as archived.
 
 Across all releases, evidence types stay distinct (identity, exact instance, certified enclosure, numerical reference, empirical estimate, schematic, unresolved), and success is measured by useful, reusable evidence rather than feature count. No roadmap item claims cryptographic security.
+
+## v1.8.0 preview: hardening and Custom Recipe Runner
+
+v1.8.0 on branch v1.8.0-hardening-and-custom-runner is a preview Draft PR. It is not merged, deployed, or tagged. Commit 1 applies the v1.7.1 hardening fixes (SVD large column exponent gap and overflow handling, extended check script, /labs under Learn, skip links, breadcrumb, zero-storage theme propagation, DOI manifest sync). Commit 2 adds the Web Worker Custom Recipe Runner on /research for Entry 04, Entry 07, and Entry 11, with schema validation, hard caps and timeout termination, and receipts tagged origin "custom-user-recipe". Asset query strings are ?v=59 and the service worker cache is desync-v61. site/fractals/experiments/ stays unchanged and the 15 frozen v1.4.0 hashes stay byte-identical.

@@ -5,7 +5,7 @@
  * Zero client-side storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { snapshotsFor } from "./snapshots.js?v=58";
+import { snapshotsFor } from "./snapshots.js?v=59";
 
 export const DEFAULT_WIPE_RATIO = 0.5;
 export const MIN_WIPE_RATIO = 0.02;

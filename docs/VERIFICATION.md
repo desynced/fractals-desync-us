@@ -168,3 +168,10 @@ The repository `desynced/fractals-desync-us` is public. Reproducibility of deter
 ## v1.7.0 four-silo IA preview
 
 v1.7.0 on branch v1.7.0-four-silo-ia is a preview. Asset query strings are ?v=58 and the service worker cache is desync-v60. The 40 Node suites remain the CI set. site/fractals/experiments/ stays unchanged and the 15 frozen v1.4.0 hashes stay byte-identical.
+
+## v1.8.0 hardening and Custom Recipe Runner preview
+
+- `bash work/run_extended_checks.sh`: frozen baseline manifest (30/30), DATA-ATLAS-001 SHA256SUMS, 14 Python cross-checks, 3 Entry 04 investigation checks.
+- `node work/test_v16_svd_hardening.mjs`: includes the three H1 adversarial SVD matrices.
+- `node work/test_v18_custom_runner.mjs`: deterministic receipts for Entry 04, Entry 07, and Entry 11, schema rejection, origin tagging, JSON round-trip, CSV formula neutralization.
+- Asset query strings ?v=59, service worker cache desync-v61, releaseStatus preview.

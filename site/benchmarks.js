@@ -8,15 +8,15 @@ import {
   buildBenchmarkLatex,
   formatBenchmarkSummary,
   formatFrameMsUi,
-} from "/fractals/benchmarks.js?v=62";
+} from "/fractals/benchmarks.js?v=63";
 import {
   buildBibtex,
   bibtexOptionsFromMeta,
   copyTextToClipboard,
   downloadTextFile,
   isPinnedCommit,
-} from "/fractals/citation-export.js?v=62";
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=62";
+} from "/fractals/citation-export.js?v=63";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=63";
 
 registerServiceWorker();
 

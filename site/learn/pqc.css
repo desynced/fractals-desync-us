@@ -323,3 +323,282 @@ body.pqc-booth .pqc-labs {
   body.pqc-booth .pqc-booth-links { display: none; }
   body.pqc-booth .pqc-lab-canvas { height: 210px; }
 }
+
+/* v2.2.0 knowledge-level toggle: pure CSS visibility, 3 rules. */
+html[data-level="intuitive"] [data-for-level]:not([data-for-level="intuitive"]),
+html[data-level="practitioner"] [data-for-level]:not([data-for-level="practitioner"]),
+html[data-level="research"] [data-for-level]:not([data-for-level="research"]) {
+  display: none;
+}
+.pqc-level-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.pqc-level-label {
+  font-size: 12.5px;
+}
+.pqc-level-toggle {
+  display: inline-flex;
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.4));
+}
+.pqc-level-toggle button,
+.pqc-wire-metrics button {
+  font: inherit;
+  font-size: 12.5px;
+  min-height: 44px;
+  padding: 6px 10px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+}
+.pqc-level-toggle button + button {
+  border-left: 1px solid var(--line, rgba(0, 255, 0, 0.4));
+}
+.pqc-level-toggle button[aria-pressed="true"],
+.pqc-wire-metrics button[aria-pressed="true"] {
+  background: rgba(57, 255, 106, 0.18);
+  outline: 1px solid #39ff6a;
+  outline-offset: -1px;
+}
+.pqc-level-copy {
+  border-left: 3px solid var(--line, rgba(0, 255, 0, 0.35));
+  padding-left: 8px;
+}
+.pqc-hybrid-strip {
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.35));
+  padding: 6px 10px;
+  margin: 6px 0 8px;
+  font-size: 12.5px;
+}
+.pqc-hybrid-strip p {
+  margin: 0 0 3px;
+  line-height: 1.4;
+}
+.pqc-hybrid-strip p:last-child {
+  margin-bottom: 0;
+}
+.pqc-predict {
+  border: 1px dashed var(--line, rgba(0, 255, 0, 0.35));
+  padding: 6px 8px;
+  margin: 4px 0 8px;
+  font-size: 12.5px;
+}
+.pqc-predict-q {
+  margin: 0 0 4px;
+  line-height: 1.4;
+}
+.pqc-predict-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pqc-predict-btn {
+  font: inherit;
+  font-size: 12.5px;
+  min-height: 44px;
+  padding: 6px 10px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.4));
+  cursor: pointer;
+}
+.pqc-predict-btn[aria-pressed="true"] {
+  border-color: #39ff6a;
+}
+.pqc-predict[data-predict-result="incorrect"] .pqc-predict-btn[aria-pressed="true"] {
+  border-color: #ffb000;
+}
+.pqc-predict-feedback {
+  margin: 4px 0 0;
+  min-height: 1.2em;
+}
+.pqc-handoff-lines {
+  margin: 0 0 8px;
+  padding-left: 16px;
+}
+.pqc-handoff-btn {
+  font: inherit;
+  font-size: 12.5px;
+  min-height: 44px;
+  width: 100%;
+  margin-bottom: 4px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.4));
+  cursor: pointer;
+}
+.pqc-wire {
+  border-top: 1px solid var(--line, rgba(0, 255, 0, 0.35));
+  margin-top: 14px;
+  padding-top: 8px;
+}
+.pqc-wire h3 {
+  font-size: 15px;
+  margin: 0 0 6px;
+}
+.pqc-wire-note {
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.pqc-wire-metrics {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.4));
+  margin: 4px 0 8px;
+}
+.pqc-wire-row {
+  display: grid;
+  grid-template-columns: minmax(0, 190px) minmax(0, 1fr) minmax(0, 120px);
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  margin: 3px 0;
+}
+.pqc-wire-track {
+  position: relative;
+  display: block;
+  height: 14px;
+  background: rgba(127, 179, 255, 0.12);
+}
+.pqc-wire-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: #7fb3ff;
+}
+.pqc-wire-fill.pqc-wire-over {
+  background: #ffb000;
+}
+.pqc-wire-mtu {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  background: rgba(255, 59, 59, 0.35);
+  border-left: 2px solid #ff3b3b;
+  border-right: 2px solid #ff3b3b;
+  pointer-events: none;
+}
+.pqc-wire-legend {
+  font-size: 12px;
+  margin: 4px 0;
+}
+.pqc-wire-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin-top: 6px;
+}
+.pqc-wire-table th,
+.pqc-wire-table td {
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.25));
+  padding: 3px 5px;
+  text-align: left;
+}
+.pqc-wire-table caption {
+  text-align: left;
+  font-size: 12px;
+  margin-bottom: 3px;
+}
+@media (max-width: 760px) {
+  .pqc-wire-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .pqc-wire-table {
+    display: table;
+    min-width: 560px;
+  }
+}
+/* Booth Mode: hide the v2.2.0 extras so the lab canvas stays above the fold. */
+body.pqc-booth .pqc-level-bar,
+body.pqc-booth .pqc-hybrid-strip,
+body.pqc-booth .pqc-predict,
+html body.pqc-booth .pqc-level-copy,
+body.pqc-booth .pqc-wire,
+body.pqc-booth .pqc-handoff-lines,
+body.pqc-booth .pqc-handoff-btn,
+body.pqc-booth [data-handoff-status] {
+  display: none;
+}
+
+/* v2.2.0 visual review fixes. */
+.pqc-wire-val {
+  white-space: nowrap;
+}
+.pqc-wire-row {
+  grid-template-columns: minmax(0, 190px) minmax(0, 1fr) minmax(0, 150px);
+}
+.pqc-wire-mtu-label {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  line-height: 1;
+  padding-bottom: 2px;
+  white-space: nowrap;
+  color: #ff6b6b;
+}
+html[data-theme="paper"] .pqc-wire-mtu-label {
+  color: #b00020;
+}
+.pqc-wire-bars {
+  padding-top: 14px;
+}
+html[data-theme="paper"] .pqc-key-oracle { color: #0b6b2a; }
+html[data-theme="paper"] .pqc-key-impl { color: #1d4f9c; }
+html[data-theme="paper"] .pqc-key-div { color: #8a5300; }
+html[data-theme="paper"] .pqc-wire-fill { background: #3b6fc4; }
+html[data-theme="paper"] .pqc-wire-fill.pqc-wire-over { background: #c47d00; }
+@media (max-width: 760px) {
+  .pqc-wire-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .pqc-wire-label { grid-column: 1 / -1; grid-row: 1; }
+  .pqc-wire-val { grid-column: 1 / -1; grid-row: 2; text-align: left; }
+  .pqc-wire-track { grid-column: 1 / -1; grid-row: 3; }
+  .pqc-wire-table th,
+  .pqc-wire-table td {
+    min-width: 92px;
+  }
+}
+
+.pqc-wire-scroll-hint { display: none; }
+.pqc-wire-scroll { overflow-x: auto; max-width: 100%; }
+@media (max-width: 760px) {
+  .pqc-wire-scroll-hint { display: block; font-size: 12px; margin: 4px 0; }
+  .pqc-wire-table { scrollbar-width: thin; }
+}
+
+/* v2.2.0 visual review fixes, pass 2. */
+.pqc-level-bar {
+  margin-top: 14px;
+}
+@media (max-width: 760px) {
+  .pqc-wire-track {
+    margin-top: 14px;
+  }
+  body.pqc-booth .pqc-seg {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body.pqc-booth .pqc-seg-btn {
+    flex: 1 1 100%;
+    white-space: nowrap;
+  }
+}
+
+/* v2.2.0 visual review fix: keep the spec/flaw segmented buttons on one line
+   in the narrow desktop controls column by stacking them. */
+@media (min-width: 761px) {
+  .pqc-lab-controls .pqc-seg {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pqc-lab-controls .pqc-seg-btn {
+    white-space: nowrap;
+  }
+}

@@ -354,6 +354,8 @@ def main():
     subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_experiment_browser.py")], check=True)
     # v2.1.1: returning to / from every viewer and hub shows the full home page
     subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_nav_return_browser.py")], check=True)
+    # v2.2.0: /learn/pqc knowledge levels, Predict-Before-Run, wire budget, handoff snippets, Booth Mode fold
+    subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_v22_pqc_browser.py")], check=True)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.2.0] - 2026-12-25 (preview)
+
+Preview on branch v2.2.0-pqc-handoff-and-levels (Draft PR; not merged, deployed, or tagged).
+
+### Knowledge levels and Predict-Before-Run on /learn/pqc
+
+- Knowledge-level toggle (Intuitive | Practitioner | Research) driven by ?level= and data-level on <html>, default practitioner. Level copy for all 5 PQC Failure Labs follows the v2.2.0 copy matrix and is shown or hidden with pure CSS. New site/doc-level.js (zero storage, precached by sw.js) sets aria-pressed, updates the URL with history.replaceState while keeping ?theme= and the hash, and carries ?level= alongside ?theme= on internal hub links.
+- Each lab card has a 1-click Predict-Before-Run check with instant inline feedback. It never disables lab controls.
+
+### Admin-engineer handoff on /learn/pqc
+
+- 3-line Hybrid Rollout strip above the lab tabs: blend key exchange first (X25519 + ML-KEM-768, HQC as code-based backup), then signatures (Ed25519/ECDSA + ML-DSA-65, UOV/MAYO as research backup), and why SIDH shows hybrid combiners and crypto-agility are required.
+- Hybrid Wire-Budget and MTU bar comparing Classical, Hybrid, and Pure PQC byte sizes for public key, ciphertext/signature, and a 3-cert TLS chain model (3 x (public key + signature); KEM rows show public key + ciphertext). ECDSA P-256 uses the 64 B raw public key and 64 B raw signature. A shaded band marks the ~1,200-1,460 B single-packet MTU line.
+- Each Auditor's Checklist gains an Admin gate line, an Engineer proof line, and a Copy Handoff Snippet button that copies a plain-ASCII Markdown block (Failure Mode, Admin Gate, Engineer Proof with the live ?recipe= link or #demo-lab2, Hybrid Rollback) with the same Copied! feedback as the share button.
+- Booth Mode (/learn/pqc#demo) hides the new extras so the lab canvas stays above the fold.
+- Tests: work/test_v22_pqc_handoff.mjs (static and unit) and work/test_v22_pqc_browser.py (browser, run from work/test_browser_acceptance.py).
+
+- Single stamp 2.2.0 / ?v=63 / desync-v65 (releaseStatus preview).
+
 ## [2.1.1] - 2026-12-25 (preview)
 
 Preview on branch v2.1.1-gemini-audit-fixes (Draft PR; not merged, deployed, or tagged).

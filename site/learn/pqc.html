@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="slate" data-default-theme="slate">
+<html lang="en" data-theme="slate" data-default-theme="slate" data-level="practitioner">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -24,11 +24,11 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=62">
-<link rel="stylesheet" href="/doc-theme.css?v=62">
-<link rel="stylesheet" href="/research.css?v=62">
-<link rel="stylesheet" href="/findings.css?v=62">
-<link rel="stylesheet" href="/learn/pqc.css?v=62">
+<link rel="stylesheet" href="/styles.css?v=63">
+<link rel="stylesheet" href="/doc-theme.css?v=63">
+<link rel="stylesheet" href="/research.css?v=63">
+<link rel="stylesheet" href="/findings.css?v=63">
+<link rel="stylesheet" href="/learn/pqc.css?v=63">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -77,7 +77,7 @@
   ]
 }
 </script>
-<link rel="stylesheet" href="/silo-nav.css?v=62">
+<link rel="stylesheet" href="/silo-nav.css?v=63">
 </head>
 <body class="research-page pqc-academy-page">
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -109,6 +109,19 @@
     <p class="research-label">Interactive PQC Failure Labs | toy educational models</p>
     <h2 id="pqcLabsHeading">PQC Flaw &amp; Mitigation Simulator: where an implementation path leaves the exact oracle</h2>
     <p class="pqc-text">Five toy models of post-quantum failure modes. Visual grammar: the <strong class="pqc-key-oracle">Exact Oracle</strong> is a crisp green wireframe, the <strong class="pqc-key-impl">Implementation / Buggy Path</strong> is a shaded surface or live particle cloud, and the <strong class="pqc-key-div">Divergence Zone</strong> is a high-contrast red/amber highlight. All parameters are reduced toy values for teaching. Nothing here is an ML-KEM, ML-DSA, HQC, SIDH, or UOV / MAYO implementation, a security proof, a real-world cryptanalytic break, or side-channel-hardened code.</p>
+    <div class="pqc-level-bar">
+      <span class="pqc-level-label" id="pqcLevelLabel">Knowledge level</span>
+      <div class="pqc-level-toggle" role="group" aria-labelledby="pqcLevelLabel">
+        <button type="button" data-level-set="intuitive" aria-pressed="false">Intuitive</button>
+        <button type="button" data-level-set="practitioner" aria-pressed="true">Practitioner</button>
+        <button type="button" data-level-set="research" aria-pressed="false">Research</button>
+      </div>
+    </div>
+    <div class="pqc-hybrid-strip" aria-label="Hybrid rollout order">
+      <p><strong>Blend first (Confidentiality / HNDL):</strong> Lab 1 (ML-KEM / FIPS 203) hybrid with X25519; Lab 3 (HQC) as code-based diversity backup.</p>
+      <p><strong>Blend second (Authentication / Code Signing):</strong> Lab 2 (ML-DSA / FIPS 204) hybrid with Ed25519/ECDSA; Lab 5 (UOV/MAYO) as a compact signature research/backup.</p>
+      <p><strong>Why hybrid instead of rip-and-replace:</strong> Lab 4 (SIDH / Castryck-Decru) proves schemes can break after years of review, making crypto-agility and hybrid combiners non-negotiable.</p>
+    </div>
     <div class="pqc-lab-tabs" role="tablist" aria-label="PQC Failure Labs">
       <button type="button" role="tab" id="pqcTab1" aria-controls="pqcLabPanel1" aria-selected="true" tabindex="0">ML-KEM Rounding</button>
       <button type="button" role="tab" id="pqcTab2" aria-controls="pqcLabPanel2" aria-selected="false" tabindex="-1">ML-DSA Rejection</button>
@@ -121,6 +134,17 @@
     <div class="pqc-lab-panel" role="tabpanel" id="pqcLabPanel1" aria-labelledby="pqcTab1" data-lab-panel="lab1" tabindex="0">
       <h3>Lab 1 - ML-KEM (FIPS 203) Compression and Rounding Boundary</h3>
       <p class="pqc-text">Toy modulus q = 64. Two coefficients carry message bits. The green wireframe is the exact nearest-lattice (Voronoi) safe cell. The shaded bins are the compressed implementation grid with step q / 2^d. The red/amber band is the divergence zone where compression error pushes a noisy ciphertext across the decoding boundary. Green dots decrypt correctly; dots that land in the divergence zone flash red.</p>
+      <div class="pqc-predict" data-predict="lab1">
+        <p class="pqc-predict-q" id="pqcPredictQ1"><strong>Predict before you run:</strong> If a lattice grid is tilted sharply or rounding is off by one tick, does simple coordinate rounding still recover the right point?</p>
+        <div class="pqc-predict-opts" role="group" aria-labelledby="pqcPredictQ1">
+          <button type="button" class="pqc-predict-btn" data-predict-choice="a" aria-pressed="false">Yes, noise cancels out</button>
+          <button type="button" class="pqc-predict-btn" data-predict-choice="b" aria-pressed="false" data-predict-correct="1">No, points cross into neighbor cells</button>
+        </div>
+        <p class="pqc-predict-feedback" data-predict-feedback role="status"></p>
+      </div>
+      <p class="pqc-text pqc-level-copy" data-for-level="intuitive"><strong>Intuitive:</strong> Encryption hides a message by adding small random noise around a grid point, then snapping it back during decryption. When the grid is tilted or the rounding rule slips by one notch, the "safe zone" around each point shrinks and noisy messages snap to the wrong point.</p>
+      <p class="pqc-text pqc-level-copy" data-for-level="practitioner"><strong>Practitioner:</strong> Skewed lattice bases and off-by-one <code>Compress_d</code> / <code>Decompress_d</code> rounding (or float division instead of exact integer arithmetic) shrink the Voronoi decoding margin. That drives up the decryption failure rate (DFR) and creates Fujisaki-Okamoto (FO) decapsulation oracles that leak secret-key information.</p>
+      <p class="pqc-text pqc-level-copy" data-for-level="research"><strong>Research:</strong> Contrasts coordinate rounding <code>round(B^-1 y)</code> against Babai nearest-plane decoding on unimodular-sheared <code>Z^2</code> (Lean 4: <code>unimodular_shear2_preserves_det</code>, <code>unimodular_shear2_det_one</code>). Maps exact boundary slivers where naive rounding diverges from the nearest-plane oracle under controlled noise <code>sigma</code>.</p>
       <div class="pqc-lab-grid">
         <canvas class="pqc-lab-canvas" data-lab1-canvas role="img" aria-label="Lab 1 canvas" width="480" height="340"></canvas>
         <div class="pqc-lab-controls">
@@ -141,6 +165,12 @@
             <li><strong>Attack class:</strong> Decryption-failure analysis of compressed ciphertexts (toy model, not a break of ML-KEM).</li>
             <li><strong>Code-review mitigation:</strong> Check the compression bit-depth and rounding constants against FIPS 203, and test boundary coefficients.</li>
           </ul>
+          <ul class="pqc-handoff-lines">
+            <li><strong>Admin gate:</strong> Ship ML-KEM only with integer Compress_d / Decompress_d and a hybrid X25519 + ML-KEM-768 rollout plan.</li>
+            <li><strong>Engineer proof:</strong> open the live ?recipe= link, inject the off-by-one flaw, and confirm the failure rate rises at every bit depth d.</li>
+          </ul>
+          <button type="button" class="pqc-handoff-btn" data-handoff-lab="lab1">Copy Handoff Snippet</button>
+          <p class="pqc-share-status" data-handoff-status role="status"></p>
           <button type="button" class="pqc-share-btn" data-share-recipe="entry-07" data-share-lab="lab1">Share This Failure (?recipe=)</button>
           <p class="pqc-share-status" data-share-status role="status"></p>
         </aside>
@@ -150,6 +180,17 @@
     <div class="pqc-lab-panel" role="tabpanel" id="pqcLabPanel2" aria-labelledby="pqcTab2" data-lab-panel="lab2" tabindex="0" hidden>
       <h3>Lab 2 - ML-DSA (FIPS 204) Rejection-Sampling Leakage</h3>
       <p class="pqc-text">Toy signing step z = y + c s with a hidden secret vector s. Points are drawn in the challenge-aligned view u = c z. The green wireframe is the centered safe box kept by rejection. With Rejection Loop ON, rejected samples are discarded and the cloud stays symmetric around the center. With Rejection Loop OFF, every sample is published and the cloud and its centroid drift arrow move straight toward s.</p>
+      <div class="pqc-predict" data-predict="lab2">
+        <p class="pqc-predict-q" id="pqcPredictQ2"><strong>Predict before you run:</strong> If a signer skips throwing away signatures near the boundary over 200 runs, where does the average signature land?</p>
+        <div class="pqc-predict-opts" role="group" aria-labelledby="pqcPredictQ2">
+          <button type="button" class="pqc-predict-btn" data-predict-choice="a" aria-pressed="false">Stays centered at zero</button>
+          <button type="button" class="pqc-predict-btn" data-predict-choice="b" aria-pressed="false" data-predict-correct="1">Drifts toward the secret key</button>
+        </div>
+        <p class="pqc-predict-feedback" data-predict-feedback role="status"></p>
+      </div>
+      <p class="pqc-text pqc-level-copy" data-for-level="intuitive"><strong>Intuitive:</strong> To sign a message without revealing your secret key, you mix it with a random mask and discard any signature that lands too close to the edge. If you skip that discard step to make signing faster, the leftover signatures quietly pile up in the direction of your secret key.</p>
+      <p class="pqc-text pqc-level-copy" data-for-level="practitioner"><strong>Practitioner:</strong> Fiat-Shamir-with-Aborts requires discarding candidate signatures when <code>||z||_inf &gt;= gamma1 - beta</code> (and checking hint/low-bits bounds). Skipping or relaxing the rejection loop, or using a biased XOF/PRNG nonce <code>y</code>, introduces measurable mean drift that leaks the secret vector <code>s_1</code> across signatures.</p>
+      <p class="pqc-text pqc-level-copy" data-for-level="research"><strong>Research:</strong> Simulates rejection-sampled vs. unrejected masked lattice distributions <code>z = y + c s_1</code>. Quantifies empirical centroid convergence toward the planted secret direction as sample count <code>N</code> grows, contrasting symmetric uniform truncation against biased boundary leakage (toy 2D model; not full FIPS 204 parameter scale).</p>
       <div class="pqc-lab-grid">
         <canvas class="pqc-lab-canvas" data-lab2-canvas role="img" aria-label="Lab 2 canvas" width="480" height="340"></canvas>
         <div class="pqc-lab-controls">
@@ -169,6 +210,12 @@
             <li><strong>Attack class:</strong> Statistical leakage from unrejected Fiat-Shamir-with-aborts samples (toy model).</li>
             <li><strong>Code-review mitigation:</strong> Keep the rejection loop and its bounds checks; review every abort path before release.</li>
           </ul>
+          <ul class="pqc-handoff-lines">
+            <li><strong>Admin gate:</strong> accept an ML-DSA signer only after review confirms the rejection loop and its bounds checks cannot be bypassed.</li>
+            <li><strong>Engineer proof:</strong> open /learn/pqc#demo-lab2, switch Rejection Loop OFF, and confirm the signature centroid drifts toward s.</li>
+          </ul>
+          <button type="button" class="pqc-handoff-btn" data-handoff-lab="lab2">Copy Handoff Snippet</button>
+          <p class="pqc-share-status" data-handoff-status role="status"></p>
           <button type="button" class="pqc-share-btn" data-share-link="/learn/pqc#demo-lab2">Copy Lab Link</button>
           <p class="pqc-share-status" data-share-status role="status"></p>
         </aside>
@@ -177,6 +224,17 @@
     <div class="pqc-lab-panel" role="tabpanel" id="pqcLabPanel3" aria-labelledby="pqcTab3" data-lab-panel="lab3" tabindex="0" hidden>
       <h3>Lab 3 - HQC (Entry 11) Syndrome Decoding Cliff</h3>
       <p class="pqc-text">Toy quasi-cyclic code of length 2n = 30 with the Entry 11 Gallager bit-flipping schedule. Left: the circular bit ring, with injected error bits in red, corrected bits in green, wrong flips in amber, parity-check chords, and amber rings on unsatisfied checks. Right: the seeded decoding failure rate versus injected error weight w, with a glowing cursor at the selected w and the cliff region shaded red.</p>
+      <div class="pqc-predict" data-predict="lab3">
+        <p class="pqc-predict-q" id="pqcPredictQ3"><strong>Predict before you run:</strong> When you increase injected bit errors by just +1 or +2 near the threshold, how does the decoder fail?</p>
+        <div class="pqc-predict-opts" role="group" aria-labelledby="pqcPredictQ3">
+          <button type="button" class="pqc-predict-btn" data-predict-choice="a" aria-pressed="false">Degrades smoothly</button>
+          <button type="button" class="pqc-predict-btn" data-predict-choice="b" aria-pressed="false" data-predict-correct="1">Drops off a sharp cliff</button>
+        </div>
+        <p class="pqc-predict-feedback" data-predict-feedback role="status"></p>
+      </div>
+      <p class="pqc-text pqc-level-copy" data-for-level="intuitive"><strong>Intuitive:</strong> Error-correcting codes act like a dam holding back flipped bits. Below the limit, every message recovers cleanly in a couple of passes. Push past the limit by just one or two extra flipped bits, and the decoder suddenly stalls or loops - and how long it takes can hint at where the errors are.</p>
+      <p class="pqc-text pqc-level-copy" data-for-level="practitioner"><strong>Practitioner:</strong> Quasi-cyclic bit-flipping decoders exhibit a sharp phase transition in decoding failure rate (DFR). Biased fixed-weight error samplers or non-constant-time early exits (<code>while weight(syndrome) &gt; 0</code>) turn rare failures and iteration counts into timing and decryption-failure side channels.</p>
+      <p class="pqc-text pqc-level-copy" data-for-level="research"><strong>Research:</strong> Evaluates GF(2) quasi-cyclic syndrome linearity (<code>H = [rot(h) | I_n]</code>, Lean 4: <code>gf2_syndrome_linear</code>, <code>gf2_dot_xor_linear</code>) under majority-vote Gallager bit-flipping. Tracks exact recovery rate, residual syndrome weight, and iteration-count correlation across error weights <code>w</code>.</p>
       <div class="pqc-lab-grid">
         <div class="pqc-lab-split">
           <canvas class="pqc-lab-canvas" data-lab3-ring role="img" aria-label="Lab 3 bit ring" width="480" height="340"></canvas>
@@ -204,6 +262,12 @@
             <li><strong>Attack class:</strong> Decoding-failure analysis of a toy quasi-cyclic code (not a break of HQC).</li>
             <li><strong>Code-review mitigation:</strong> Check the error weight budget against the decoder's correction radius and measure the failure rate.</li>
           </ul>
+          <ul class="pqc-handoff-lines">
+            <li><strong>Admin gate:</strong> keep HQC as a code-based diversity backup and require a fixed decoder iteration count before approval.</li>
+            <li><strong>Engineer proof:</strong> open the live ?recipe= link, raise w past the cliff, and confirm decoding fails sharply instead of gradually.</li>
+          </ul>
+          <button type="button" class="pqc-handoff-btn" data-handoff-lab="lab3">Copy Handoff Snippet</button>
+          <p class="pqc-share-status" data-handoff-status role="status"></p>
           <button type="button" class="pqc-share-btn" data-share-recipe="entry-11" data-share-lab="lab3">Share This Failure (?recipe=)</button>
           <p class="pqc-share-status" data-share-status role="status"></p>
         </aside>
@@ -213,6 +277,17 @@
     <div class="pqc-lab-panel" role="tabpanel" id="pqcLabPanel4" aria-labelledby="pqcTab4" data-lab-panel="lab4" tabindex="0" hidden>
       <h3>Lab 4 - SIDH / Castryck-Decru Genus-2 Splitting (Entry 13)</h3>
       <p class="pqc-text">Toy picture of the Richelot / Humbert splitting geometry behind the Castryck-Decru attack on SIDH. The green wireframe is the exact split reference: two separate rings E_1 x E_2. The shaded point cloud is the genus-2 double torus for the current candidate. Wrong guesses stay tangled (muted blue). The matching guess pinches the waist to zero and flashes gold as the surface splits into two rings.</p>
+      <div class="pqc-predict" data-predict="lab4">
+        <p class="pqc-predict-q" id="pqcPredictQ4"><strong>Predict before you run:</strong> When extra "compass points" (torsion images) are published alongside the public key, what happens on a correct key-bit guess?</p>
+        <div class="pqc-predict-opts" role="group" aria-labelledby="pqcPredictQ4">
+          <button type="button" class="pqc-predict-btn" data-predict-choice="a" aria-pressed="false">Surface stays tangled</button>
+          <button type="button" class="pqc-predict-btn" data-predict-choice="b" aria-pressed="false" data-predict-correct="1">Surface pinches and splits in two</button>
+        </div>
+        <p class="pqc-predict-feedback" data-predict-feedback role="status"></p>
+      </div>
+      <p class="pqc-text pqc-level-copy" data-for-level="intuitive"><strong>Intuitive:</strong> SIDH tried to hide a secret path through a maze of curves, but it had to publish extra guideposts so two people could meet at the same finish line. Attackers learned how to glue two curves into a double-ring shape that literally snaps in two whenever you guess a piece of the secret path correctly.</p>
+      <p class="pqc-text pqc-level-copy" data-for-level="practitioner"><strong>Practitioner:</strong> Publishing auxiliary torsion-point images enabled the Castryck-Decru genus-2 Richelot splitting attack, breaking SIDH/SIKE in classical polynomial time regardless of prime size. Any isogeny protocol under review must avoid exposing exploitable torsion-image endomorphism structure.</p>
+      <p class="pqc-text pqc-level-copy" data-for-level="research"><strong>Research:</strong> Models genus-2 Richelot isogeny steps and proximity to the Humbert splitting locus (<code>delta -&gt; 0</code>). Contrasts generic irreducible Jacobians against split products <code>E_1 x E_2</code>, illustrating the geometric oracle mechanism behind Castryck-Decru (schematic/toy numerical model; SageMath cross-checked on reference invariants).</p>
       <div class="pqc-lab-grid">
         <canvas class="pqc-lab-canvas" data-lab4-canvas role="img" aria-label="Lab 4 canvas" width="480" height="340"></canvas>
         <div class="pqc-lab-controls">
@@ -233,6 +308,12 @@
             <li><strong>Attack class:</strong> Castryck-Decru style genus-2 splitting distinguisher against SIDH (toy picture).</li>
             <li><strong>Code-review mitigation:</strong> Do not publish auxiliary torsion images that enable the splitting distinguisher; prefer designs without them.</li>
           </ul>
+          <ul class="pqc-handoff-lines">
+            <li><strong>Admin gate:</strong> remove legacy SIDH / SIKE code paths; larger keys do not fix the structural break.</li>
+            <li><strong>Engineer proof:</strong> open the live ?recipe= link, set the matching torsion guess, and confirm the genus-2 surface splits into two rings.</li>
+          </ul>
+          <button type="button" class="pqc-handoff-btn" data-handoff-lab="lab4">Copy Handoff Snippet</button>
+          <p class="pqc-share-status" data-handoff-status role="status"></p>
           <button type="button" class="pqc-share-btn" data-share-recipe="entry-13" data-share-lab="lab4">Share This Failure (?recipe=)</button>
           <p class="pqc-share-status" data-share-status role="status"></p>
         </aside>
@@ -242,6 +323,17 @@
     <div class="pqc-lab-panel" role="tabpanel" id="pqcLabPanel5" aria-labelledby="pqcTab5" data-lab-panel="lab5" tabindex="0" hidden>
       <h3>Lab 5 - UOV / MAYO Oil-Subspace Rank and Polar-Form Leaks (Entry 14)</h3>
       <p class="pqc-text">Toy UOV-style quadratic map. Lean proves that the oil-oil block vanishes (<code>uov_oil_vanishes</code>) and that the polar form is linear in the oil variables (<code>uov_oil_linear_in_oil</code>). Spec-Compliant applies a full invertible whipped mixing, so the vanishing Oil region stays hidden in mixed coordinates. Inject Known Flaw uses weak mixing that exposes the Oil basis, and the vanishing region lines up with a visible axis (red/amber).</p>
+      <div class="pqc-predict" data-predict="lab5">
+        <p class="pqc-predict-q" id="pqcPredictQ5"><strong>Predict before you run:</strong> If an attacker discovers a vector inside the hidden Oil subspace, what does the quadratic public map output on it?</p>
+        <div class="pqc-predict-opts" role="group" aria-labelledby="pqcPredictQ5">
+          <button type="button" class="pqc-predict-btn" data-predict-choice="a" aria-pressed="false">Random noise</button>
+          <button type="button" class="pqc-predict-btn" data-predict-choice="b" aria-pressed="false" data-predict-correct="1">Identically zero</button>
+        </div>
+        <p class="pqc-predict-feedback" data-predict-feedback role="status"></p>
+      </div>
+      <p class="pqc-text pqc-level-copy" data-for-level="intuitive"><strong>Intuitive:</strong> Multivariate signatures hide a secret "flat zone" (the Oil space) inside a tangled quadratic maze. Mixing the coordinates hides that flat zone from outsiders - unless the mixing matrix is weak or unbalanced, letting an attacker spot where the surface flattens to zero and forge signatures.</p>
+      <p class="pqc-text pqc-level-copy" data-for-level="practitioner"><strong>Practitioner:</strong> Unbalanced Oil and Vinegar (UOV) and MAYO rely on a secret linear transformation <code>T</code> hiding the Oil subspace <code>O</code> where the quadratic map vanishes identically. Weak rank in <code>T</code>, bad Vinegar-to-Oil ratios, or reused Vinegar randomness expose <code>O</code> to Kipnis-Shamir and reconciliation key-recovery attacks.</p>
+      <p class="pqc-text pqc-level-copy" data-for-level="research"><strong>Research:</strong> Verifies the exact algebraic trapdoor identities over <code>Int</code> - Oil-space vanishing <code>P(o) = 0</code> and bilinearity of the polar form in Oil coordinates (Lean 4: <code>uov_oil_vanishes</code>, <code>uov_oil_linear_in_oil</code>) - alongside numerical residual tracking under valid vs. rank-deficient mixing.</p>
       <div class="pqc-lab-grid">
         <canvas class="pqc-lab-canvas" data-lab5-canvas role="img" aria-label="Lab 5 canvas" width="480" height="340"></canvas>
         <div class="pqc-lab-controls">
@@ -265,12 +357,44 @@
             <li><strong>Attack class:</strong> Oil-subspace recovery using the polar form (toy model, not a break of UOV or MAYO).</li>
             <li><strong>Code-review mitigation:</strong> Check that the secret mixing transform is invertible and mixes Oil with Vinegar; test the rank of the Oil block.</li>
           </ul>
+          <ul class="pqc-handoff-lines">
+            <li><strong>Admin gate:</strong> treat UOV / MAYO as compact-signature research or backup, and require a full-rank mixing check at key generation.</li>
+            <li><strong>Engineer proof:</strong> open the live ?recipe= link, set mixing whip to 0, and confirm the Oil line lines up with a public axis.</li>
+          </ul>
+          <button type="button" class="pqc-handoff-btn" data-handoff-lab="lab5">Copy Handoff Snippet</button>
+          <p class="pqc-share-status" data-handoff-status role="status"></p>
           <button type="button" class="pqc-share-btn" data-share-recipe="entry-14" data-share-lab="lab5">Share This Failure (?recipe=)</button>
           <p class="pqc-share-status" data-share-status role="status"></p>
         </aside>
       </div>
     </div>
 
+    <section class="pqc-wire" id="wireBudget" aria-labelledby="pqcWireHeading">
+      <h3 id="pqcWireHeading">Hybrid Wire-Budget &amp; MTU Bar</h3>
+      <p class="pqc-wire-note">Exact byte sizes from FIPS 203, FIPS 204, and FIPS 205. ECDSA P-256 uses the 64 B raw public key (x || y, not the 65 B SEC1 uncompressed form) and the 64 B raw signature (r || s). 3-cert TLS chain model = 3 x (public key + signature), counting key and signature fields only. KEM rows show public key + ciphertext instead of a certificate chain. Shaded band: ~1,200-1,460 B single-packet MTU line (QUIC ~1,200 B to TCP/Ethernet 1,460 B MSS); past it, fragmentation and middlebox risk begins.</p>
+      <div class="pqc-wire-metrics" role="group" aria-label="Wire-budget metric">
+        <button type="button" data-wire-metric="pk" aria-pressed="true">Public Key</button>
+        <button type="button" data-wire-metric="payload" aria-pressed="false">Ciphertext / Signature</button>
+        <button type="button" data-wire-metric="chain" aria-pressed="false">3-cert TLS Chain</button>
+      </div>
+      <div class="pqc-wire-bars" data-wire-bars></div>
+      <p class="pqc-wire-scroll-hint">Scroll the table sideways to see every column.</p>
+    <div class="pqc-wire-scroll" tabindex="0" role="region" aria-label="Wire-budget byte sizes table">
+    <table class="pqc-wire-table">
+        <caption>Byte sizes by role (B = bytes)</caption>
+        <thead><tr><th scope="col">Role</th><th scope="col">Scheme</th><th scope="col">Public key</th><th scope="col">Ciphertext / signature</th><th scope="col">3-cert chain or KEM pk + ct</th></tr></thead>
+        <tbody>
+          <tr data-wire-row="kem-classical" data-pk="32" data-payload="32" data-chain="64"><th scope="row">Key exchange, Classical</th><td>X25519</td><td>32 B</td><td>32 B</td><td>64 B (pk + ct)</td></tr>
+          <tr data-wire-row="kem-hybrid" data-pk="1216" data-payload="1120" data-chain="2336"><th scope="row">Key exchange, Hybrid</th><td>X25519 + ML-KEM-768</td><td>1,216 B (32 + 1,184)</td><td>1,120 B (32 + 1,088)</td><td>2,336 B (pk + ct)</td></tr>
+          <tr data-wire-row="kem-pqc" data-pk="1184" data-payload="1088" data-chain="2272"><th scope="row">Key exchange, Pure PQC</th><td>ML-KEM-768 (FIPS 203)</td><td>1,184 B</td><td>1,088 B</td><td>2,272 B (pk + ct)</td></tr>
+          <tr data-wire-row="sig-classical" data-pk="64" data-payload="64" data-chain="384"><th scope="row">Signatures, Classical</th><td>ECDSA P-256 (raw)</td><td>64 B</td><td>64 B</td><td>384 B = 3 x (64 + 64)</td></tr>
+          <tr data-wire-row="sig-hybrid" data-pk="2016" data-payload="3373" data-chain="16167"><th scope="row">Signatures, Hybrid</th><td>ECDSA P-256 + ML-DSA-65</td><td>2,016 B (64 + 1,952)</td><td>3,373 B (64 + 3,309)</td><td>16,167 B = 3 x (2,016 + 3,373)</td></tr>
+          <tr data-wire-row="sig-pqc" data-pk="1952" data-payload="3309" data-chain="15783"><th scope="row">Signatures, Pure PQC</th><td>ML-DSA-65 (FIPS 204)</td><td>1,952 B</td><td>3,309 B</td><td>15,783 B = 3 x (1,952 + 3,309)</td></tr>
+          <tr data-wire-row="sig-slh" data-pk="32" data-payload="7856" data-chain="23664"><th scope="row">Signatures, Pure PQC (hash-based)</th><td>SLH-DSA-SHA2-128s (FIPS 205)</td><td>32 B</td><td>7,856 B</td><td>23,664 B = 3 x (32 + 7,856)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    </section>
     <noscript><p class="research-note">The interactive PQC Failure Labs need JavaScript. They are toy educational models.</p></noscript>
   </section>
 
@@ -308,8 +432,9 @@
     </section>
   </section>
 </main>
-<script type="module" src="/learn/pqc-failure-labs.js?v=62"></script>
-<script type="module" src="/learn/pqc.js?v=62"></script>
-<script type="module" src="/doc-theme.js?v=62"></script>
+<script type="module" src="/learn/pqc-failure-labs.js?v=63"></script>
+<script type="module" src="/learn/pqc.js?v=63"></script>
+<script type="module" src="/doc-theme.js?v=63"></script>
+<script type="module" src="/doc-level.js?v=63"></script>
 </body>
 </html>

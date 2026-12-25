@@ -239,14 +239,29 @@ function cleanResponse(res) {
   }));
 }
 
+const INSTALL_CONCURRENCY = 10;
+
+function precacheWithPool(cache, paths, limit) {
+  let index = 0;
+  function worker() {
+    if (index >= paths.length) return Promise.resolve();
+    const path = paths[index++];
+    return fetch(path, { cache: "no-store" }).then((res) => {
+      if (!res || !res.ok) throw new Error("precache failed for " + path + ": " + (res ? res.status : "no response"));
+      return cleanResponse(res).then((cleaned) => cache.put(path, cleaned));
+    }).then(worker);
+  }
+  const workers = [];
+  const count = Math.min(limit, paths.length);
+  for (let i = 0; i < count; i++) workers.push(worker());
+  return Promise.all(workers);
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => Promise.all(PRECACHE.map((path) =>
-      fetch(path, { cache: "no-store" }).then((res) => {
-        if (!res || !res.ok) throw new Error("precache failed for " + path + ": " + (res ? res.status : "no response"));
-        return cleanResponse(res).then((cleaned) => cache.put(path, cleaned));
-      })
-    ))).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then((cache) => precacheWithPool(cache, PRECACHE, INSTALL_CONCURRENCY))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -327,12 +342,15 @@ self.addEventListener("fetch", (event) => {
             );
           })();
       return lookup.then((hit) => {
-        const fetched = fetch(req).then((res) => cleanResponse(res).then((cleaned) => {
-          if (cleaned && cleaned.ok && cleaned.type === "basic") {
-            cache.put(req, cleaned.clone());
-          }
-          return cleaned;
-        })).catch(() => cleanResponse(hit));
+        const fetched = fetch(req).then((res) => {
+          const cacheable = Boolean(res && res.ok && res.type === "basic");
+          return cleanResponse(res).then((cleaned) => {
+            if (cacheable) {
+              cache.put(req, cleaned.clone());
+            }
+            return cleaned;
+          });
+        }).catch(() => cleanResponse(hit));
         return hit ? cleanResponse(hit) : fetched;
       });
     }))

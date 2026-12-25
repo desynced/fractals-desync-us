@@ -138,14 +138,25 @@
   </section>
   <section class="research-card custom-runner" id="customRunnerSection" aria-labelledby="customRunnerTitle">
     <h2 id="customRunnerTitle">Custom Recipe Runner</h2>
-    <p class="research-note">Run your own parameter recipe for Entry 04 (quaternion Julia 4D SVD Lyapunov, <code>SVD-LYAP-04-v2</code>), Entry 07 (LWE Lattice Horizon, 2D decoding), or Entry 11 (HQC syndrome decoding, GF(2) bit flipping) in a dedicated Web Worker. Parameters are schema-validated before execution: non-finite numbers, wrong types, unknown kernels, and out-of-bounds values are rejected with field errors. Every receipt is tagged <code>origin: "custom-user-recipe"</code> with a <code>CUSTOM-xx-</code> recipe ID, so it is never a frozen <code>EXP-xx-001</code> baseline record. Hard caps apply to samples, steps, and wall-clock time; the worker is terminated on timeout or Cancel. Nothing is stored or sent.</p>
+    <p class="research-note">Run your own parameter recipe for all 14 entries (Entries 01 through 14, including Entry 04 <code>SVD-LYAP-04-v2</code>, Entry 07 LWE 2D decoding, and Entry 11 HQC GF(2) bit flipping) in a dedicated Web Worker. Parameters are schema-validated before execution: non-finite numbers, wrong types, unknown kernels, and out-of-bounds values are rejected with field errors. Every receipt is tagged <code>origin: "custom-user-recipe"</code> with a <code>CUSTOM-xx-</code> recipe ID, so it is never a frozen <code>EXP-xx-001</code> baseline record. Hard caps apply to samples, steps, and wall-clock time; the worker is terminated on timeout or Cancel. Nothing is stored or sent.</p>
     <div class="research-actions custom-runner-panel" id="customRunnerPanel" data-status="IDLE" data-active-workers="0" data-recipe-hash="" data-result-hash="" data-origin="">
       <div class="custom-grid">
         <label class="custom-field"><span>Kernel</span>
           <select id="customKernel">
-            <option value="entry-04">Entry 04: Quaternion Julia 4D SVD Lyapunov</option>
+            <option value="entry-01">Entry 01: Twin-Spiral Kleinian Column (Mobius inversion)</option>
+            <option value="entry-02">Entry 02: Henon-atanh Strange Attractor (2D map)</option>
+            <option value="entry-03">Entry 03: Mandelbox Cathedral (box + sphere fold)</option>
+            <option value="entry-04" selected>Entry 04: Quaternion Julia 4D SVD Lyapunov</option>
+            <option value="entry-05">Entry 05: Apollonian Gasket (Descartes curvature flips)</option>
+            <option value="entry-06">Entry 06: Picard H3 Hyperbolic Folding (PSL(2, Z[i]))</option>
             <option value="entry-07">Entry 07: LWE Lattice Horizon (2D decoding)</option>
+            <option value="entry-08">Entry 08: DDE Silk / Mackey-Glass Delay Dynamics (RK4)</option>
+            <option value="entry-09">Entry 09: Supersingular Isogeny Expander (Phi_2 walk)</option>
+            <option value="entry-10">Entry 10: Fricke-Vogt Trace Map (Markov cubic invariant)</option>
             <option value="entry-11">Entry 11: HQC Syndrome Decoding (GF(2) bit flipping)</option>
+            <option value="entry-12">Entry 12: FRI Low-Degree Proximity (Reed-Solomon folding)</option>
+            <option value="entry-13">Entry 13: Richelot (2,2)-Isogeny Splitting (genus-2 mass)</option>
+            <option value="entry-14">Entry 14: UOV / MAYO Oil-Space Restriction (quadratic map)</option>
           </select>
         </label>
         <label class="custom-field"><span>Label (optional, max 64 chars)</span><input type="text" id="customLabel" maxlength="64" autocomplete="off" spellcheck="false"></label>
@@ -157,6 +168,7 @@
         <button type="button" id="customRunBtn">[ run custom recipe ]</button>
         <button type="button" id="customCancelBtn" disabled>[ cancel ]</button>
         <button type="button" id="customExportRecipeBtn">[ export recipe json ]</button>
+        <button type="button" id="customShareBtn">[ copy share link ]</button>
         <button type="button" id="customResultJsonBtn" disabled>[ download result json ]</button>
         <button type="button" id="customCsvBtn" disabled>[ download csv ]</button>
         <button type="button" id="customReceiptBtn" disabled>[ download receipt ]</button>

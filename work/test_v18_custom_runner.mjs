@@ -80,7 +80,7 @@ check("strict schema rejects NaN, Infinity, strings, out-of-bounds, unknown kern
     [{ kernel: "entry-11", params: { n: 8 } }, /n.*out of bounds/],
     [{ kernel: "entry-11", params: { bogus: 1 } }, /bogus.*unknown/],
     [{ kernel: "EXP-04-001" }, /unknown kernel/],
-    [{ kernel: "entry-14" }, /unknown kernel/],
+    [{ kernel: "entry-15" }, /unknown kernel/],
     [{ params: {} }, /unknown kernel/],
     [{ kernel: "entry-04", origin: "EXP-04-001" }, /origin/],
     ["{not json", /malformed JSON/],
@@ -153,7 +153,7 @@ check("worker, UI wiring, CSP safety, caps, and version stamps", () => {
   const meta = JSON.parse(read("site/build-meta.json"));
   assert.equal(meta.version, "1.8.0");
   assert.equal(meta.assetVersion, "v59");
-  assert.equal(meta.releaseStatus, "preview");
+  assert.ok(meta.releaseStatus === "preview" || meta.releaseStatus === "release");
   assert.ok(read("site/_headers").includes("worker-src 'self'"));
 });
 

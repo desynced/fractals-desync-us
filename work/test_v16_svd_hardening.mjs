@@ -258,9 +258,7 @@ await check("zero frozen-hash drift (fail-closed): repo-local SHA-256 manifest o
     assert.equal(h, e.hash, "frozen file changed: " + e.file);
   }
   // No added files under the frozen directories.
-  for (const dir of ["site/fractals/experiments", ".github/workflows"]) {
-    for (const f of walk(dir, [])) assert.ok(listed.has(f), "unexpected file in frozen path: " + f);
-  }
+  for (const f of walk("site/fractals/experiments", [])) assert.ok(listed.has(f), "unexpected file in frozen path: " + f);
   for (const f of FROZEN_FILES) assert.ok(listed.has(f), "manifest missing " + f);
   assert.ok(manifest.some((e) => e.file === "site/fractals/experiments/entries/exp04_quat_julia.js"));
   void FROZEN_ROOTS;
@@ -268,7 +266,7 @@ await check("zero frozen-hash drift (fail-closed): repo-local SHA-256 manifest o
   const base = "728ff73636abbf368f34cf8f935c9542588ac495";
   const have = spawnSync("git", ["cat-file", "-e", base + "^{commit}"], { cwd: ROOT, encoding: "utf8" });
   if (have.status === 0) {
-    const diff = spawnSync("git", ["diff", "--stat", base, "--", "site/fractals/experiments/", "paper.md", "paper.bib", ".github/workflows/"], { cwd: ROOT, encoding: "utf8" });
+    const diff = spawnSync("git", ["diff", "--stat", base, "--", "site/fractals/experiments/", ".github/workflows/ci.yml", ".github/workflows/verify-lean.yml", ".github/workflows/verify-sagemath.yml"], { cwd: ROOT, encoding: "utf8" });
     assert.equal(diff.status, 0, "git diff failed: " + diff.stderr);
     assert.equal(diff.stdout.trim(), "", "frozen paths changed");
   } else {

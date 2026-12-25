@@ -277,13 +277,13 @@ await check("zero frozen-hash drift (fail-closed): repo-local SHA-256 manifest o
   assert.ok(/15\/15 frozen hashes verified/.test(atlas.stdout), atlas.stdout);
 });
 
-await check("SW precache: desync-v61, svd-lyapunov.js and svd-compare.js?v=59 precached", () => {
+await check("SW precache: desync-v62, svd-lyapunov.js and svd-compare.js?v=60 precached", () => {
   const sw = read("site/sw.js");
-  assert.ok(sw.includes('const CACHE_NAME = "desync-v61";'));
+  assert.ok(sw.includes('const CACHE_NAME = "desync-v62";'));
   assert.ok(sw.includes('"/fractals/research/svd-lyapunov.js"'));
-  assert.ok(sw.includes('"/learn/investigate/entry-04/svd-compare.js?v=59"'));
+  assert.ok(sw.includes('"/learn/investigate/entry-04/svd-compare.js?v=60"'));
   const html = read("site/learn/investigate/entry-04/index.html");
-  assert.ok(html.includes('src="/learn/investigate/entry-04/svd-compare.js?v=59"'));
+  assert.ok(html.includes('src="/learn/investigate/entry-04/svd-compare.js?v=60"'));
   assert.ok(html.includes("Versioned SVD Comparison (v1.4.0 Frozen vs v1.6.0 SVD)"));
   assert.ok(html.includes('id="gdNotebook"'), "notebook section preserved");
   const panel = read("site/learn/investigate/entry-04/svd-compare.js");
@@ -294,8 +294,8 @@ await check("SW precache: desync-v61, svd-lyapunov.js and svd-compare.js?v=59 pr
 
 await check("build stamps: 1.6.0 / v57 / preview / stamped-at-deploy", () => {
   const meta = JSON.parse(read("site/build-meta.json"));
-  assert.equal(meta.version, "1.8.0");
-  assert.equal(meta.assetVersion, "v59");
+  assert.equal(meta.version, "2.0.0");
+  assert.equal(meta.assetVersion, "v60");
   assert.equal(meta.releaseStatus, "preview");
   assert.equal(meta.commit, "stamped-at-deploy");
   const stamp = spawnSync(process.execPath, ["work/stamp_build_meta.mjs", "--check"], { cwd: ROOT, encoding: "utf8" });

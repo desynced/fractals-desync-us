@@ -1,7 +1,7 @@
 /* Viewer module interface for Twin-Spiral Kleinian Column.
  * Every fractal module exports: mount(host, opts) -> { unmount() }, plus presets / defaults / controls.
  */
-import { mount as mountKleinian, DEFAULTS, VIEW_PRESETS } from "./kleinian.js?v=59";
+import { mount as mountKleinian, DEFAULTS, VIEW_PRESETS } from "./kleinian.js?v=60";
 
 export const defaults = DEFAULTS;
 export const presets = { views: VIEW_PRESETS };

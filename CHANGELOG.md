@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.0.0] - 2026-12-25 (preview)
+
+Preview on branch v2.0.0-lean-finding-04-002 (Draft PR; not merged, deployed, or tagged).
+
+### Commit 1: Lean 4 formalization of FINDING-04-002
+
+- Added `lean/FractalsProofs/Finding04002.lean` and exposed 6 principal Entry 04 theorems in `lean/FractalsProofs.lean` (`finding04_sandwich_upper`, `finding04_volSq_eq`, `finding04_sandwich_lower`, `finding04_step2_full_stretch`, `finding04_step3_onset`, `finding04_step3_strict_witness`), audited in `lean/AxiomAudit.lean` with zero `sorry`, zero warnings, plain ASCII, and standard Lean core axioms only (18 principal theorems total).
+- Updated pinned Lean theorem references in `site/verify.html`, `site/learn/investigate/entry-04/index.html`, and `docs/VERIFICATION.md`.
+
+### Commit 2: All-14 Custom Recipe Runner, ?recipe= URL sharing, and Gemini v1.8.0 audit fixes
+
+- Expanded Web Worker Custom Recipe Runner (`site/fractals/research/custom-runner-core.js`, `custom-runner-ui.js`, `site/research.html`) from 3 kernels to all 14 entries (`entry-01` through `entry-14`), preserving strict schema validation, hard caps, worker termination on timeout/Cancel, `origin: "custom-user-recipe"` SHA-256 receipts, and CSV formula neutralization.
+- Added zero-storage `?recipe=` URL sharing (`encodeRecipeToUrlParam`, `decodeRecipeFromUrlParam`, Copy Share Link button) routed through `MAX_RECIPE_BYTES` and `validateCustomRecipe`.
+- Fixed H1-new (Entry 11 bit-flipping oscillation -> 100% weight-1 recovery across both e_0 and e_1), M1-new (`site/sw.js` cacheable check before `cleanResponse` + bounded install concurrency pool of 10), M3-new (UI `file.size > MAX_RECIPE_BYTES` guard before `file.text()` and raw-text validation), L1-new (strict `runnerVersion` validation), and the CI frozen-path check for `.github/workflows/verify-extended.yml`.
+- Added Node parity regression suite `work/test_v20_custom_runner_all14.mjs`.
+
+### Commit 3: JOSS paper.md/paper.bib overhaul, L1 cleanup, and v2.0.0 stamp
+
+- Updated `paper.md` and `paper.bib` from v1.4.0 to v2.0.0 with verified primary literature (Nakane 2002/2005, Benettin et al. 1980, Dieci et al. 1997, NIST FIPS 203/204/205, de Moura & Ullrich 2021) and updated `work/frozen_baseline_manifest.sha256` only for `paper.md` and `paper.bib` (keeping all 15 frozen v1.4.0 experiment hashes and `site/fractals/experiments/` 0-diff).
+- Added root `package.json` with `"engines": { "node": ">=20" }`.
+- Single release stamp: `2.0.0` / `?v=60` / `desync-v62` (`releaseStatus: "preview"`), synced across `site/build-meta.json`, `site/fractals/engine.js`, `site/sw.js`, `CITATION.cff`, `README.md`, `docs/ROADMAP.md`, `docs/VERIFICATION.md`, and `work/stamp_build_meta.mjs`.
+
 ## [1.8.0] - 2026-12-24 (preview)
 
 Preview on branch v1.8.0-hardening-and-custom-runner (Draft PR; not merged, deployed, or tagged).
@@ -22,7 +44,7 @@ Preview on branch v1.8.0-hardening-and-custom-runner (Draft PR; not merged, depl
 - Deterministic SHA-256 `recipeHash` and `resultHash` over canonical sorted-key JSON. Receipts are tagged `origin: "custom-user-recipe"` with recipe IDs `CUSTOM-04-...`, `CUSTOM-07-...`, `CUSTOM-11-...`, never frozen `EXP-*-001` IDs.
 - JSON recipe import (paste or file) and export; result JSON, receipt JSON, and CSV downloads. CSV string cells starting with =, +, -, @, tab, or CR are prefixed with a single quote (formula injection neutralization).
 - Node parity and unit tests in `work/test_v18_custom_runner.mjs`.
-- Asset query strings `?v=59`, service worker cache `desync-v61`, `releaseStatus: "preview"`. `site/fractals/experiments/` unchanged; frozen manifest 30/30; 15/15 frozen v1.4.0 hashes unchanged.
+- Asset query strings `?v=60`, service worker cache `desync-v62`, `releaseStatus: "preview"`. `site/fractals/experiments/` unchanged; frozen manifest 30/30; 15/15 frozen v1.4.0 hashes unchanged.
 
 ## [1.7.0] - 2026-12-24
 

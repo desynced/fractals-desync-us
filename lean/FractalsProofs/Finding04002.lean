@@ -1,7 +1,7 @@
 /-
   FINDING-04-002 Lean 4 formalization: Quaternion Julia finite-step sandwich
   inequality and step-3 onset lemma over exact Int quaternions.
-  Pure Lean 4 core (no Mathlib), zero sorry, zero custom axioms, plain ASCII.
+  Pure Lean 4 core (no Mathlib), complete proofs, standard core axioms only, plain ASCII.
   MIT, Copyright (c) 2026 Joseph Ball.
 -/
 namespace FractalsProofs

@@ -2,19 +2,19 @@
  * cascade. Exact roots-of-unity evaluations and FRI butterfly folds from fri.js.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=57";
-import { createHashState } from "../hash-state.js?v=57";
+import { PANEL_HTML } from "./panel.js?v=58";
+import { createHashState } from "../hash-state.js?v=58";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=57";
+} from "../engine.js?v=58";
 import {
   DOMAIN_SIZES, BLOWUPS, DEFAULT_N, DEFAULT_B, DEFAULT_SEED, DEFAULT_QUERY_SEED,
   DEFAULT_FRAUD_INDEX, DEFAULT_ALPHA_PHASE, DEFAULT_FRAUD_AMP, QUERY_COUNT,
   nFromIndex, bFromIndex, foldRounds, buildInstance, queryPath,
   telemetry, cAbs, complexMean, friCsv,
-} from "./fri.js?v=57";
+} from "./fri.js?v=58";
 
 export const VIEW_PRESETS = [
   { name: "Honest Codeword", nIdx: 1, bIdx: 1, highDegree: false, fraudOn: false, cam: 0, foldFocus: 0 },

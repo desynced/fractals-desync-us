@@ -3,36 +3,36 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Hardware Benchmarks - WebGL2 & CPU Lab | fractals.desync.us</title>
-<meta name="description" content="Reproducible WebGL2 GPU and CPU hardware benchmark lab for fractals.desync.us measuring P50, P95, and P99 frame times, GPU timer queries, and residuals.">
+<title>Hardware Benchmarks for WebGL2 Fractals | fractals.desync.us</title>
+<meta name="description" content="Hardware benchmarks for interactive WebGL2 fractals: reproducible GPU and CPU timing, plus links to proof checks and reproducible research experiments.">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#000000">
 <link rel="canonical" href="https://fractals.desync.us/benchmarks">
 <meta property="og:site_name" content="fractals.desync.us">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Hardware Benchmarks - WebGL2 & CPU Lab | fractals.desync.us">
-<meta property="og:description" content="Reproducible WebGL2 GPU and CPU hardware benchmark lab for fractals.desync.us measuring P50, P95, and P99 frame times, GPU timer queries, and residuals.">
+<meta property="og:title" content="Hardware Benchmarks for WebGL2 Fractals | fractals.desync.us">
+<meta property="og:description" content="Hardware benchmarks for interactive WebGL2 fractals: reproducible GPU and CPU timing, plus links to proof checks and reproducible research experiments.">
 <meta property="og:url" content="https://fractals.desync.us/benchmarks">
 <meta property="og:image" content="https://fractals.desync.us/og/index.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Hardware benchmark lab for fractals.desync.us">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Hardware Benchmarks - WebGL2 & CPU Lab | fractals.desync.us">
-<meta name="twitter:description" content="Reproducible WebGL2 GPU and CPU hardware benchmark lab for fractals.desync.us measuring P50, P95, and P99 frame times, GPU timer queries, and residuals.">
+<meta name="twitter:title" content="Hardware Benchmarks for WebGL2 Fractals | fractals.desync.us">
+<meta name="twitter:description" content="Hardware benchmarks for interactive WebGL2 fractals: reproducible GPU and CPU timing, plus links to proof checks and reproducible research experiments.">
 <meta name="twitter:image" content="https://fractals.desync.us/og/index.png">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=57">
-<link rel="stylesheet" href="/doc-theme.css?v=57">
+<link rel="stylesheet" href="/styles.css?v=58">
+<link rel="stylesheet" href="/doc-theme.css?v=58">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Hardware Benchmarks - WebGL2 & CPU Lab | fractals.desync.us",
   "name": "fractals.desync.us Hardware Benchmarks",
-  "description": "Reproducible WebGL2 GPU and CPU hardware benchmark lab for fractals.desync.us measuring P50, P95, and P99 frame times, GPU timer queries, and residuals.",
+  "description": "Hardware benchmarks for interactive WebGL2 fractals: reproducible GPU and CPU timing, plus links to proof checks and reproducible research experiments.",
   "url": "https://fractals.desync.us/benchmarks",
   "author": { "@type": "Person", "name": "Joseph Ball" },
   "license": "https://opensource.org/licenses/MIT",
@@ -58,6 +58,7 @@
   .bench-card h2 { margin: 18px 0 8px; font-size: 16px; font-weight: normal; }
   .bench-card p, .bench-card li { font-size: 14px; line-height: 1.45; }
   .bench-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; align-items: center; }
+  #benchPreset { max-width: 100%; min-width: 0; }
   .bench-actions button, .bench-actions select {
     font: inherit; color: #0f0; background: #111; border: 1px solid #0f0;
     padding: 6px 10px; cursor: pointer;
@@ -86,27 +87,35 @@
   .status-idle { opacity: .75; }
   .bench-note { opacity: .82; font-size: 12.5px; }
 </style>
+<link rel="stylesheet" href="/silo-nav.css?v=58">
 </head>
 <body class="bench-page">
 <div class="vignette" aria-hidden="true"></div>
-<header class="topbar" id="topbar">
+<header class="topbar silo-topbar" id="topbar">
+  <div class="silo-bar">
   <a class="topbar-home" href="https://desync.us" title="Back to desync.us">desync.us</a>
-  <nav class="topbar-route" aria-label="Breadcrumb">
-    <a href="/">fractals.desync.us</a><span class="sep">/</span><span class="route-here">benchmarks</span>
-  </nav>
-  <div class="topbar-count">
+    <nav class="silo-nav" aria-label="Primary">
+      <a href="/">Explore</a>
+      <a href="/findings">Research</a>
+      <a href="/teach">Learn</a>
+      <a href="/verify" aria-current="page">Verify</a>
+    </nav>
     <div class="theme-toggle" role="group" aria-label="Document theme">
+      <button type="button" data-theme-set="terminal" aria-pressed="false">Terminal</button>
       <button type="button" data-theme-set="slate" aria-pressed="true">Slate</button>
       <button type="button" data-theme-set="paper" aria-pressed="false">Paper</button>
-      <button type="button" data-theme-set="terminal" aria-pressed="false">Terminal</button>
     </div>
   </div>
+  <nav class="silo-subtabs" aria-label="Verify pages">
+    <a href="/verify">Proof &amp; GPU Verify</a>
+    <a href="/labs">Interactive Labs</a>
+    <a href="/benchmarks" aria-current="page">Benchmarks</a>
+  </nav>
 </header>
 <main class="bench-wrap">
   <section class="bench-card">
     <h1>Hardware Benchmarks (WebGL2 GPU + CPU)</h1>
     <p>Deterministic, zero-tracking hardware benchmark lab executing <strong>representative mathematical kernels</strong> (Entries 03, 04, 05, 07, and 10; not full raymarched viewer scenes) on your local CPU and WebGL2 GPU. Uses asynchronous <code>EXT_disjoint_timer_query_webgl2</code> collection across animation frames when available (explicitly reporting valid, disjoint, and unavailable query counts) and falls back to synchronous frame timing when GPU timer queries are unavailable.</p>
-    <p class="bench-nav"><a href="/">index</a> <a href="/findings">/findings</a> <a href="/verify">/verify</a> <a href="/labs">/labs</a> <a href="/teach">/teach</a> <a href="https://github.com/desynced/fractals-desync-us/issues/new?template=mathematical-issue.yml">[ report mathematical issue ]</a></p>
     <p class="bench-note">Build provenance: <span id="buildStamp">loading /build-meta.json ...</span></p>
 
     <div class="bench-actions">
@@ -163,7 +172,7 @@
     </ul>
   </section>
 </main>
-<script type="module" src="/doc-theme.js?v=57"></script>
-<script type="module" src="/benchmarks.js?v=57"></script>
+<script type="module" src="/doc-theme.js?v=58"></script>
+<script type="module" src="/benchmarks.js?v=58"></script>
 </body>
 </html>

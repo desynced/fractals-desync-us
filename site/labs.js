@@ -1,12 +1,12 @@
 /* Printable labs page for fractals.desync.us. Plain ASCII. */
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=57";
-import { INVARIANTS, runAllInvariants } from "/fractals/invariants.js?v=57";
-import { buildBibtex, bibtexOptionsFromMeta, buildLatexBundle, copyTextToClipboard, downloadTextFile, isPinnedCommit } from "/fractals/citation-export.js?v=57";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=58";
+import { INVARIANTS, runAllInvariants } from "/fractals/invariants.js?v=58";
+import { buildBibtex, bibtexOptionsFromMeta, buildLatexBundle, copyTextToClipboard, downloadTextFile, isPinnedCommit } from "/fractals/citation-export.js?v=58";
 
 registerServiceWorker();
 
 let lastResults = null;
-let buildMeta = { assetVersion: "v57", commit: null };
+let buildMeta = { assetVersion: "v58", commit: null };
 
 async function loadBuildMeta() {
   try {
@@ -15,7 +15,7 @@ async function loadBuildMeta() {
       const json = await res.json();
       if (json && typeof json === "object") {
         buildMeta = {
-          assetVersion: json.assetVersion || "v57",
+          assetVersion: json.assetVersion || "v58",
           commit: isPinnedCommit(json.commit) ? json.commit : null,
           releaseStatus: json.releaseStatus === "release" ? "release" : "preview",
           version: json.version || null,
@@ -83,7 +83,7 @@ function currentLabsLatex() {
   INVARIANTS.forEach((inv) => { invById[inv.id] = inv; });
   const enriched = results.map((r) => Object.assign({}, invById[r.id] || {}, r));
   return buildLatexBundle(enriched, {
-    assetVersion: buildMeta.assetVersion || "v57",
+    assetVersion: buildMeta.assetVersion || "v58",
     commit: buildMeta.commit,
   });
 }

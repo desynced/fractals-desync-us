@@ -164,3 +164,7 @@ python3 work/test_experiment_browser.py
 ```
 
 The repository `desynced/fractals-desync-us` is public. Reproducibility of deterministic experiment hashes is conditional on checking out the exact pinned commit (same implementation and PRNG version) for completed computations. Experiment commands apply to branches that contain `site/fractals/experiments/` (currently `v1.4-instrumentation`).
+
+## v1.7.0 four-silo IA preview
+
+v1.7.0 on branch v1.7.0-four-silo-ia is a preview. Asset query strings are ?v=58 and the service worker cache is desync-v60. The 40 Node suites remain the CI set. site/fractals/experiments/ stays unchanged and the 15 frozen v1.4.0 hashes stay byte-identical.

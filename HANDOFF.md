@@ -8,11 +8,11 @@ Public architecture and development notes for the static WebGL2 directory.
 - Static files live in `site/`.
 - Shared viewer modules: `site/fractals/engine.js`, `site/fractals/hash-state.js`, `site/fractals/guided-tour.js`, `site/fractals/tour-engine.js`, `site/fractals/tours-data.js`, `site/fractals/viewer-chrome.js`, `site/fractals/viewer-tools.js`, `site/fractals/snapshots.js`, `site/fractals/math-scope.js`, `site/fractals/invariants.js`, `site/fractals/nearly.js`, `site/fractals/property-sweeps.js`, and `site/fractals/a11y.js`.
 - Headless CLI: `cli/fractals-cli.mjs` with kernels in `cli/kernels.mjs`.
-- Asset version in this tree: `?v=57`.
+- Asset version in this tree: `?v=58`.
 - Classroom pages: `/teach`, `/verify`, and `/labs`. Document themes Slate / Paper / Terminal live in `site/doc-theme.js` and `site/doc-theme.css`, with zero storage and optional `?theme=` query state.
 - Independent Python verifier: `notebooks/verify_reference.py` and `notebooks/verify_reference.ipynb`, also served at `/notebooks/verify_reference.ipynb`.
 - Independent isogeny cross-check: `notebooks/fp2_isogeny_crosscheck.py` and `notebooks/verify_isogenies.sage`.
-- Offline cache: `site/sw.js` with cache name `desync-v59`.
+- Offline cache: `site/sw.js` with cache name `desync-v60`.
 - Runtime floor: Node >= 20. CI runs all 40 Node test suites (`work/test_*.mjs`).
 - Interactive tours: Presenter Mode (`P` while a tour is open), clicker `PageDown` / `PageUp`, Return to Step, and non-blocking Predict -> Manipulate -> Check checkpoints. Tour presentation state never enters recipe JSON or URL hashes.
 - Viewer tools: `[` and `]` jump between entries, named snapshots glide unless reduced motion is on, and `P` toggles the optional performance HUD when no tour is open.

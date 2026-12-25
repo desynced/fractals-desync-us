@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#000000">
-<meta name="description" content="Educator portal for 14 interactive WebGL2 instruments, grouped by academic subject, with demo presets, guided exercises, and copyable Quarto and Beamer slides.">
-<title>Educator Portal: 14 WebGL2 Instruments | fractals.desync.us</title>
+<meta name="description" content="Classroom portal for interactive WebGL2 fractals, guided PQC and dynamical investigations, worksheets, and the Mathematical Failure Atlas.">
+<title>Educator Portal and Guided Investigations | fractals.desync.us</title>
 <link rel="canonical" href="https://fractals.desync.us/teach">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="fractals.desync.us">
-<meta property="og:title" content="Educator Portal: 14 WebGL2 Instruments | fractals.desync.us">
-<meta property="og:description" content="Educator portal for 14 interactive WebGL2 instruments, grouped by academic subject, with demo presets, guided exercises, and copyable Quarto and Beamer slides.">
+<meta property="og:title" content="Educator Portal and Guided Investigations | fractals.desync.us">
+<meta property="og:description" content="Classroom portal for interactive WebGL2 fractals, guided PQC and dynamical investigations, worksheets, and the Mathematical Failure Atlas.">
 <meta property="og:url" content="https://fractals.desync.us/teach">
 <meta property="og:image" content="https://fractals.desync.us/og/index.png">
 <meta property="og:image:secure_url" content="https://fractals.desync.us/og/index.png">
@@ -20,15 +20,15 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="fractals.desync.us index showing 14 interactive fractals in a green terminal frame">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Educator Portal: 14 WebGL2 Instruments | fractals.desync.us">
-<meta name="twitter:description" content="Educator portal for 14 interactive WebGL2 instruments, grouped by academic subject, with demo presets, guided exercises, and copyable Quarto and Beamer slides.">
+<meta name="twitter:title" content="Educator Portal and Guided Investigations | fractals.desync.us">
+<meta name="twitter:description" content="Classroom portal for interactive WebGL2 fractals, guided PQC and dynamical investigations, worksheets, and the Mathematical Failure Atlas.">
 <meta name="twitter:image" content="https://fractals.desync.us/og/index.png">
 <meta name="twitter:image:alt" content="fractals.desync.us index showing 14 interactive fractals in a green terminal frame">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=57">
-<link rel="stylesheet" href="/doc-theme.css?v=57">
+<link rel="stylesheet" href="/styles.css?v=58">
+<link rel="stylesheet" href="/doc-theme.css?v=58">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -73,28 +73,36 @@
   .teach-license { margin-top: 18px; font-size: 13px; opacity: .85; }
   :focus-visible { outline: 2px solid #0f0; outline-offset: 3px; }
 </style>
-<script type="module" src="/doc-theme.js?v=57"></script>
+<script type="module" src="/doc-theme.js?v=58"></script>
+<link rel="stylesheet" href="/silo-nav.css?v=58">
 </head>
 <body class="teach-page">
 <div class="vignette" aria-hidden="true"></div>
-<header class="topbar" id="topbar">
+<header class="topbar silo-topbar" id="topbar">
+  <div class="silo-bar">
   <a class="topbar-home" href="https://desync.us" title="Back to desync.us">desync.us</a>
-  <nav class="topbar-route" aria-label="Breadcrumb">
-    <a href="/">fractals.desync.us</a><span class="sep">/</span><span class="route-here">teach</span>
-  </nav>
-  <div class="topbar-count">
+    <nav class="silo-nav" aria-label="Primary">
+      <a href="/">Explore</a>
+      <a href="/findings">Research</a>
+      <a href="/teach" aria-current="page">Learn</a>
+      <a href="/verify">Verify</a>
+    </nav>
     <div class="theme-toggle" role="group" aria-label="Document theme">
+      <button type="button" data-theme-set="terminal" aria-pressed="false">Terminal</button>
       <button type="button" data-theme-set="slate" aria-pressed="true">Slate</button>
       <button type="button" data-theme-set="paper" aria-pressed="false">Paper</button>
-      <button type="button" data-theme-set="terminal" aria-pressed="false">Terminal</button>
     </div>
   </div>
+  <nav class="silo-subtabs" aria-label="Learn pages">
+    <a href="/teach" aria-current="page">Classroom &amp; Worksheets</a>
+    <a href="/learn/investigate/entry-04/">Entry 04 Investigation</a>
+    <a href="/learn/pqc">PQC Academy</a>
+  </nav>
 </header>
 <main class="teach-wrap">
   <section class="teach-card">
     <h1>teach / educator portal</h1>
     <p>All 14 instruments, grouped by academic subject. Each card has a level, prerequisites, a 5-minute demo preset, a 20-minute exercise, and copyable 1-slide Quarto / Reveal.js and LaTeX Beamer snippets.</p>
-    <p class="teach-nav"><a href="/">index</a> <a href="/findings">/findings</a> <a href="/learn/pqc">/learn/pqc</a> <a href="/learn/investigate/entry-04">/learn/investigate/entry-04</a> <a href="/labs">/labs</a> <a href="/verify">/verify</a> <a href="/benchmarks">/benchmarks</a> <a href="/notebooks/verify_reference.ipynb">verify_reference.ipynb</a> <a href="https://github.com/desynced/fractals-desync-us/issues/new?template=mathematical-issue.yml">[ report mathematical issue ]</a></p>
   </section>
   <section class="teach-card quickstart-card" id="quickstart">
     <h2>Educator Quick-Start</h2>
@@ -654,6 +662,6 @@ format: revealjs
 
   <p class="teach-license">Educational content on this page is licensed CC BY 4.0. Faculty may remix and distribute it with attribution to Joseph Ball. See LICENSE-CONTENT. Viewer code is MIT. See LICENSE.</p>
 </main>
-<script type="module" src="/teach.js?v=57"></script>
+<script type="module" src="/teach.js?v=58"></script>
 </body>
 </html>

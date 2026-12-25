@@ -362,7 +362,7 @@ def run(base_url):
                 assert c["status"] == exp_status and c["badge"] == exp_status, c
                 assert c["href"] and c["href"].startswith("/"), c
                 assert "Scope" in c["text"] and "Backends" in c["text"] and "Budget" in c["text"], c
-            assert page.title().startswith("Research Portal"), page.title()
+            assert page.title().startswith("Research Experiments and Provenance"), page.title()
             page.click("#smokeRunBtn")
             wait_status_settled(page, "#smokePanel")
             smoke_state = page.evaluate("() => ({ status: window.fractalsResearch.getStatus(), rep: window.fractalsResearch.getLastReport(), workers: window.fractalsResearch.getActiveWorkerCount(), attr: document.getElementById('smokePanel').getAttribute('data-result-hash') })")

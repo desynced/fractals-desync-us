@@ -4,14 +4,14 @@
  * and accumulate a local Lyapunov stretch of the surface-tangent Jacobian.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=57";
-import { GLSL_KERNEL_FRICKE_VOGT } from "../glsl-kernels.js?v=57";
-import { createHashState } from "../hash-state.js?v=57";
+import { PANEL_HTML } from "./panel.js?v=58";
+import { GLSL_KERNEL_FRICKE_VOGT } from "../glsl-kernels.js?v=58";
+import { createHashState } from "../hash-state.js?v=58";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_SAFEGUARDED_BISECT, GLSL_DOUBLE_FLOAT, halton2,
-} from "../engine.js?v=57";
+} from "../engine.js?v=58";
 
 export const VIEW_PRESETS = [
   { name: "Cayley Pinch (V = 0)", invC: 0.00, clipR: 2.45, dist: 4.55, yaw: 0.72, pitch: 0.38, target: [0.00, 0.00, 0.00], zoom: 1.00 },

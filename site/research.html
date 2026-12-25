@@ -24,8 +24,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=57">
-<link rel="stylesheet" href="/doc-theme.css?v=57">
+<link rel="stylesheet" href="/styles.css?v=58">
+<link rel="stylesheet" href="/doc-theme.css?v=58">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -45,29 +45,36 @@
   }
 }
 </script>
-<link rel="stylesheet" href="/research.css?v=57">
+<link rel="stylesheet" href="/research.css?v=58">
+<link rel="stylesheet" href="/silo-nav.css?v=58">
 </head>
 <body class="research-page">
 <div class="vignette" aria-hidden="true"></div>
-<header class="topbar" id="topbar">
+<header class="topbar silo-topbar" id="topbar">
+  <div class="silo-bar">
   <a class="topbar-home" href="https://desync.us" title="Back to desync.us">desync.us</a>
-  <nav class="topbar-route" aria-label="Breadcrumb">
-    <a href="/">fractals.desync.us</a><span class="sep">/</span><span class="route-here">research</span>
-  </nav>
-  <div class="topbar-count">
+    <nav class="silo-nav" aria-label="Primary">
+      <a href="/">Explore</a>
+      <a href="/findings" aria-current="page">Research</a>
+      <a href="/teach">Learn</a>
+      <a href="/verify">Verify</a>
+    </nav>
     <div class="theme-toggle" role="group" aria-label="Document theme">
       <button type="button" data-theme-set="terminal" aria-pressed="true">Terminal</button>
       <button type="button" data-theme-set="slate" aria-pressed="false">Slate</button>
       <button type="button" data-theme-set="paper" aria-pressed="false">Paper</button>
     </div>
   </div>
+  <nav class="silo-subtabs" aria-label="Research pages">
+    <a href="/findings">Failure Atlas</a>
+    <a href="/research" aria-current="page">Experiments &amp; Provenance</a>
+  </nav>
 </header>
 <main class="research-wrap">
   <section class="research-card">
     <p class="research-label">Interactive Computational Mathematics Laboratory | Research &amp; Provenance Portal</p>
-    <h1>Research Experiments &amp; Provenance Portal (Mathematical Failure Atlas)</h1>
+    <h1>Research Experiments &amp; Provenance</h1>
     <p>Directly routable research portal for the v1.4 experimental mathematics engine. Status counts and descriptions are populated directly from <code>site/fractals/experiments/registry.js</code>: <strong id="researchCounts">loading registry counts...</strong>. Each card runs its published reference fixture in a background Web Worker and exports JSON, CSV (with hash manifest), and LaTeX/PGFPlots reports.</p>
-    <p class="research-nav"><a href="/">index</a> <a href="/findings">/findings</a> <a href="/verify">/verify</a> <a href="/benchmarks">/benchmarks</a> <a href="/labs">/labs</a> <a href="/teach">/teach</a> <a href="/learn/pqc">/learn/pqc</a> <a href="/learn/investigate/entry-04">/learn/investigate/entry-04</a></p>
     <p class="research-note" id="entry04PilotLink">Guided discovery: <a href="/learn/investigate/entry-04">Entry 04 Guided Discovery Pilot</a> (<code>INV-04-002</code> / <code>FINDING-04-002</code>, methodVersion <code>1.0.0</code>). Claim status: derived proposition awaiting review. Six predict, manipulate, and check stages with an in-memory Research Notebook.</p>
     <p class="research-note">Build provenance: <span id="buildStamp">loading /build-meta.json ...</span></p>
     <p class="research-note">Privacy: all computation stays local in your browser. The site fetches only its own same-origin static files and build metadata (<code>/build-meta.json</code>). The service worker caches site assets for offline use. No cookies, no <code>localStorage</code>, no <code>sessionStorage</code>, and zero experiment telemetry is sent.</p>
@@ -99,14 +106,11 @@
     <p class="research-note" id="researchGridIntro">Every research experiment below is populated from <code>registry.js</code> with its executable backends, planned backends, unit of analysis, limitations, published reference fixture, and separated verification claims.</p>
     <div class="research-grid" id="researchGrid" aria-live="off"></div>
 
-    <section class="atlas-section atlas-dataset-card" id="DATA-ATLAS-001" aria-labelledby="atlasDatasetHeading">
-      <h2 id="atlasDatasetHeading">Dataset Package: DATA-ATLAS-001 v1.0.0 (14-Entry Mathematical Failure Atlas)</h2>
-      <div id="atlasDatasetMount">Loading DATA-ATLAS-001 v1.0.0 package metadata...</div>
-    </section>
+    <p class="research-note silo-crosslink" id="DATA-ATLAS-001">Dataset package <a href="/findings#DATA-ATLAS-001">DATA-ATLAS-001</a> lives on the Failure Atlas at <a href="/findings#DATA-ATLAS-001">/findings#DATA-ATLAS-001</a>.</p>
 
     <section class="atlas-section" id="artifactAnchorSection" aria-labelledby="artifactAnchorHeading">
       <h2 id="artifactAnchorHeading">Frozen Baseline Datasets and Assumptions (anchor targets)</h2>
-      <p class="research-note">Stable fragment targets for the frozen v1.4.0 baseline datasets DATA-01-001 through DATA-14-001 and the cataloged assumptions, used by the canonical artifact URL map in exported InvenioRDM metadata. Dataset files and checksums for DATA-ATLAS-001 are listed above.</p>
+      <p class="research-note">Stable fragment targets for the frozen v1.4.0 baseline datasets DATA-01-001 through DATA-14-001 and the cataloged assumptions, used by the canonical artifact URL map in exported InvenioRDM metadata. Dataset files and checksums for DATA-ATLAS-001 are listed on <a href="/findings#DATA-ATLAS-001">/findings#DATA-ATLAS-001</a>.</p>
       <ul class="research-note artifact-anchor-list">
         <li id="DATA-01-001"><code>DATA-01-001</code>: frozen v1.4.0 baseline fixture for <a href="#EXP-01-001">EXP-01-001</a> (<code>work/fixtures/exp01-reference-recipe.json</code>)</li>
         <li id="DATA-02-001"><code>DATA-02-001</code>: frozen v1.4.0 baseline fixture for <a href="#EXP-02-001">EXP-02-001</a> (<code>work/fixtures/exp02-reference-recipe.json</code>)</li>
@@ -129,14 +133,11 @@
         <li id="ASM-13-001"><code>ASM-13-001</code>: cataloged mathematical assumption (see the related finding on <a href="/findings">/findings</a>)</li>
       </ul>
     </section>
-    <section class="atlas-section" id="atlasGraphSection" aria-labelledby="atlasGraphHeading">
-      <h2 id="atlasGraphHeading">Mathematical Failure Atlas Graph (relationship-graph.json)</h2>
-      <p class="research-note">Live rebuildable projection of <code>site/research-data/relationship-graph.json</code>. Switch between Radial Atlas, Layered Provenance, and Domain Clusters, and click any node or edge to inspect relations and export InvenioRDM metadata.</p>
-      <div id="atlasGraphMount">Loading relationship-graph.json...</div>
-    </section>
+    <p class="research-note silo-crosslink" id="atlasGraphSection">The Mathematical Failure Atlas graph lives on <a href="/findings#atlasGraphSection">/findings#atlasGraphSection</a>.</p>
   </section>
+  <p class="research-note silo-crosslink"><a href="/learn/pqc">PQC Academy</a></p>
 </main>
-<script type="module" src="/doc-theme.js?v=57"></script>
-<script type="module" src="/research.js?v=57"></script>
+<script type="module" src="/doc-theme.js?v=58"></script>
+<script type="module" src="/research.js?v=58"></script>
 </body>
 </html>

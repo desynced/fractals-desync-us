@@ -3,17 +3,17 @@
  * diffusion, Dirac impulses, F_p spine highlighting, and ART / MATH / DEBUG modes.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=57";
-import { createHashState } from "../hash-state.js?v=57";
+import { PANEL_HTML } from "./panel.js?v=58";
+import { createHashState } from "../hash-state.js?v=58";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=57";
+} from "../engine.js?v=58";
 import {
   PRIMES, buildGraph, incomingSlots, walkStep, totalVariation,
   isogenyCsvFromRows,
-} from "./graph.js?v=57";
+} from "./graph.js?v=58";
 
 export const CAMERA_PRESETS = [
   { name: "Constellation", yaw: 0.58, pitch: 0.30, dist: 2.72 },

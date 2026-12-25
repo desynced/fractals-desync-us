@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.7.0] - 2026-12-24
+
+- Concept DOI: 10.5281/zenodo.25496500
+- Version DOI: pending Zenodo archival
+
+Four-silo information architecture and declutter pass on branch v1.7.0-four-silo-ia (Draft PR; not merged, deployed, or tagged).
+
+- Shared static, zero-JS 4-silo top navigation on every non-entry page: Explore (/), Research (/findings), Learn (/teach), and Verify (/verify), with aria-current="page" on the active silo.
+- Slim silo sub-tabs: Research (Failure Atlas, Experiments & Provenance), Learn (Classroom & Worksheets, Entry 04 Investigation, PQC Academy), and Verify (Proof & GPU Verify, Interactive Labs, Benchmarks). There is no /glossary route in this tree; the third Learn page is /learn/pqc.
+- Removed duplicate cross-site link rows from the home toolbar and from /findings, /research, /teach, /labs, /verify, /benchmarks, and /learn/pqc.
+- Standardized the document theme control to one Terminal / Slate / Paper segmented control, including the Explore index, with zero-storage ?theme= behavior preserved.
+- Explore home now opens with one intro line, the track filters, the Grid/Lineage toggle, and a single "Flagship: Mathematical Failure Atlas ->" link before the 14 entry cards. Directory notes remain below the gallery.
+- /findings keeps the canonical DATA-ATLAS-001 dataset block and atlas graph. /research is titled "Research Experiments & Provenance" and links to /findings#DATA-ATLAS-001 instead of repeating those blocks. Stable fragment ids DATA-ATLAS-001 and atlasGraphSection remain on /research as cross-link targets.
+- /labs no longer re-runs the /verify CPU invariant suite; it links to /verify and keeps the four printable labs and the course-alignment table.
+- Mobile fixes: separated overlapping desync.us and fractals.desync.us header links at 390px, wrapped the /verify Lean table in a horizontal scroller, and constrained the /benchmarks preset select so the page does not overflow.
+- Asset query strings bumped to ?v=58. Service worker cache key desync-v60. releaseStatus stays preview.
+- Frozen v1.4.0 baseline preserved: site/fractals/experiments/ unchanged, 15/15 frozen hashes byte-identical. All 23 sitemap URLs unchanged.
+
+
 ## [1.6.0] - 2026-12-24
 
 - Concept DOI: `10.5281/zenodo.25496500`

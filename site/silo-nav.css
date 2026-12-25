@@ -1,0 +1,265 @@
+/* Shared 4-silo navigation for fractals.desync.us. Static HTML/CSS, no JS.
+ * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
+ */
+
+.silo-topbar {
+  position: sticky;
+  top: 0;
+  height: auto;
+  min-height: var(--topbar-h, 44px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0;
+  padding: 6px 16px;
+  z-index: 30;
+}
+
+.silo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  width: 100%;
+  min-width: 0;
+}
+
+.silo-topbar .topbar-home {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.silo-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.silo-nav a,
+.silo-subtabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.silo-nav a[aria-current="page"],
+.silo-subtabs a[aria-current="page"] {
+  border-color: currentColor;
+  font-weight: bold;
+}
+
+.silo-nav a:hover,
+.silo-subtabs a:hover {
+  text-decoration: underline;
+}
+
+.silo-topbar .theme-toggle,
+.silo-topbar .topbar-right {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.silo-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  width: 100%;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(127, 127, 127, 0.45);
+  font-size: 13px;
+}
+
+.silo-crosslink {
+  margin: 10px 0;
+}
+
+/* Index uses a fixed header over a fixed directory panel. */
+body.silo-index .silo-topbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+}
+
+body.silo-index .index {
+  padding-top: calc(var(--silo-header-h, 56px) + 16px);
+}
+
+body.silo-index {
+  --silo-header-h: 52px;
+}
+
+/* Viewer breadcrumb: keep desync.us and fractals.desync.us from colliding. */
+@media (max-width: 640px) {
+  .topbar:not(.silo-topbar) {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: var(--topbar-h, 46px);
+  }
+  .topbar:not(.silo-topbar) .topbar-home {
+    flex: 0 0 auto;
+    position: relative;
+    z-index: 1;
+  }
+  .topbar:not(.silo-topbar) .topbar-route {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    margin-left: auto;
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .topbar:not(.silo-topbar) .topbar-count {
+    flex: 0 0 auto;
+  }
+
+  .silo-topbar {
+    padding: 6px 10px;
+  }
+  .silo-bar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 6px 8px;
+  }
+  .silo-topbar .theme-toggle,
+  .silo-topbar .topbar-right {
+    justify-self: end;
+    margin-left: 0;
+    max-width: 100%;
+  }
+  .silo-nav {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    width: 100%;
+  }
+  .silo-nav a {
+    min-height: 36px;
+    padding: 4px 7px;
+  }
+  body.silo-index {
+    --silo-header-h: 92px;
+  }
+}
+
+@media (max-width: 420px) {
+  .silo-topbar .theme-toggle button {
+    padding: 2px 5px;
+    font-size: 12px;
+  }
+  #benchPreset {
+    max-width: 100%;
+    width: 100%;
+  }
+}
+
+#leanTable,
+#scopeTable {
+  max-width: 100%;
+}
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.scope-sum td,
+.scope-sum th {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Slate theme on the Explore index, matching the portal slate palette. */
+html[data-theme="slate"] body.silo-index {
+  --bg: #1b2028;
+  --fg: #d7dde6;
+  --fg-dim: #b7c0cc;
+  --fg-soft: rgba(215, 221, 230, 0.72);
+  --chrome: #151a21;
+  --frame: 1px solid #4a5564;
+  --glow: none;
+  --glow-strong: none;
+}
+html[data-theme="slate"] body.silo-index {
+  background: var(--bg);
+  color: var(--fg);
+}
+html[data-theme="slate"] body.silo-index .vignette { display: none; }
+html[data-theme="slate"] body.silo-index .topbar {
+  background: var(--chrome);
+  border-bottom-color: #4a5564;
+  color: var(--fg);
+}
+html[data-theme="slate"] body.silo-index .terminal {
+  background: #222833;
+  border: 1px solid #4a5564;
+  box-shadow: none;
+  color: var(--fg);
+}
+html[data-theme="slate"] body.silo-index .terminal-header {
+  background: #151a21;
+  border-bottom-color: #4a5564;
+}
+html[data-theme="slate"] body.silo-index .card,
+html[data-theme="slate"] body.silo-index .dir-path-card {
+  background: #1b2028;
+  border-color: #4a5564;
+  color: var(--fg);
+}
+html[data-theme="slate"] body.silo-index a { color: var(--fg); }
+html[data-theme="slate"] body.silo-index .index-theme-toggle button,
+html[data-theme="slate"] body.silo-index .theme-toggle button,
+html[data-theme="slate"] body.silo-index .dir-pill,
+html[data-theme="slate"] body.silo-index .dir-view,
+html[data-theme="slate"] body.silo-index .dir-tools button {
+  color: #d7dde6;
+  background: #2a3140;
+  border-color: #8ea0b5;
+}
+html[data-theme="slate"] body.silo-index .theme-toggle button[aria-pressed="true"],
+html[data-theme="slate"] body.silo-index .dir-pill[aria-selected="true"],
+html[data-theme="slate"] body.silo-index .dir-view[aria-pressed="true"] {
+  background: #d7dde6;
+  color: #1b2028;
+}
+
+.dir-flagship {
+  margin: 8px 0 12px;
+}
+.dir-flagship a {
+  text-decoration: underline;
+}
+
+/* Sticky silo headers already occupy document flow, so drop the old fixed-header offset. */
+body:has(> header.silo-topbar) .labs-wrap,
+body:has(> header.silo-topbar) .teach-wrap,
+body:has(> header.silo-topbar) .verify-wrap,
+body:has(> header.silo-topbar) .bench-wrap,
+body:has(> header.silo-topbar) .research-wrap {
+  padding-top: 18px;
+}
+
+@media (max-width: 640px) {
+  .silo-topbar .theme-toggle,
+  .silo-topbar .topbar-right {
+    order: 2;
+    grid-column: 2;
+    justify-self: end;
+  }
+  .silo-nav {
+    order: 3;
+  }
+  .silo-topbar .topbar-home { order: 1; }
+}

@@ -217,7 +217,7 @@ await check("route wiring: inline JSON-LD, SW precache, sitemap, and cross-links
   const sw = read("site/sw.js");
   for (const u of [
     "/learn/investigate/entry-04", "/learn/investigate/entry-04/index.html",
-    "/learn/investigate/entry-04/entry-04.js?v=57", "/learn/investigate/entry-04/entry-04.css?v=57",
+    "/learn/investigate/entry-04/entry-04.js?v=58", "/learn/investigate/entry-04/entry-04.css?v=58",
     "/fractals/lessons/lesson-engine.js", "/fractals/lessons/lessons-data.js",
     "/fractals/lessons/entry04-calc.js", "/fractals/research/investigations-data.js",
   ]) assert.ok(sw.includes('"' + u + '"'), "SW PRECACHE missing " + u);

@@ -1,9 +1,9 @@
 /* fractals.desync.us - directory index + SPA router with FLIP transitions. */
-import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=57";
-import { clearHash } from "./fractals/hash-state.js?v=57";
-import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=57";
-import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=57";
-import { registerServiceWorker } from "./fractals/a11y.js?v=57";
+import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=58";
+import { clearHash } from "./fractals/hash-state.js?v=58";
+import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=58";
+import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=58";
+import { registerServiceWorker } from "./fractals/a11y.js?v=58";
 import { FINDINGS } from "./fractals/research/catalog-data.js";
 
 const BIBTEX = [
@@ -12,7 +12,7 @@ const BIBTEX = [
   "  title = {fractals.desync.us},",
   "  year = {2026},",
   "  url = {https://fractals.desync.us},",
-  "  note = {Interactive WebGL2 mathematical directory, version 1.6.0}",
+  "  note = {Interactive WebGL2 mathematical directory, version 1.7.0}",
   "}",
   "",
 ].join("\n");
@@ -54,30 +54,41 @@ function viewFromURL() {
   return new URLSearchParams(location.search).get("view") === "lineage" ? "lineage" : "grid";
 }
 
+function normalizeIndexTheme(mode) {
+  const raw = String(mode || "").toLowerCase();
+  if (raw === "light" || raw === "paper") return "paper";
+  if (raw === "slate") return "slate";
+  return "terminal";
+}
+
 function indexThemeFromURL() {
   const raw = (new URLSearchParams(location.search).get("theme") || "").toLowerCase();
-  return (raw === "light" || raw === "paper") ? "light" : "dark";
+  if (!raw) return "terminal";
+  return normalizeIndexTheme(raw);
 }
 
 function applyIndexTheme(mode, { writeQuery = true } = {}) {
-  const next = (mode === "light" || mode === "paper") ? "light" : "dark";
+  const next = normalizeIndexTheme(mode);
   activeIndexTheme = next;
-  const docTheme = next === "light" ? "paper" : "terminal";
+  const docTheme = next;
   document.documentElement.setAttribute("data-theme", docTheme);
-  document.documentElement.style.colorScheme = next === "light" ? "light" : "dark";
+  document.documentElement.style.colorScheme = next === "paper" ? "light" : "dark";
   const cs = document.querySelector('meta[name="color-scheme"]');
-  if (cs) cs.setAttribute("content", next === "light" ? "light" : "dark");
+  if (cs) cs.setAttribute("content", next === "paper" ? "light" : "dark");
   const tc = document.querySelector('meta[name="theme-color"]');
-  if (tc) tc.setAttribute("content", next === "light" ? "#f7f4ee" : "#050806");
-  document.querySelectorAll("[data-index-theme]").forEach((btn) => {
-    const on = btn.getAttribute("data-index-theme") === next;
+  if (tc) tc.setAttribute("content", next === "paper" ? "#f7f4ee" : (next === "slate" ? "#1b2028" : "#050806"));
+  document.querySelectorAll("[data-index-theme], [data-theme-set]").forEach((btn) => {
+    const key = btn.getAttribute("data-theme-set") || btn.getAttribute("data-index-theme");
+    const on = normalizeIndexTheme(key) === next;
     btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.classList.toggle("active", on);
   });
   preserveIndexThemeOnLinks(next);
   if (writeQuery) {
     try {
       const url = new URL(location.href);
-      if (next === "light") url.searchParams.set("theme", "light");
+      if (next === "paper") url.searchParams.set("theme", "paper");
+      else if (next === "slate") url.searchParams.set("theme", "slate");
       else url.searchParams.delete("theme");
       history.replaceState(history.state, "", url.pathname + url.search + url.hash);
     } catch (_) {}
@@ -115,7 +126,8 @@ function preserveIndexThemeOnLinks(mode) {
       if (url.origin !== location.origin) continue;
       const path = url.pathname.replace(/\/+$/, "") || "/";
       if (!INDEX_THEME_LINK_PATHS[path] && !INDEX_THEME_LINK_PATHS[path + ".html"]) continue;
-      if (mode === "light") url.searchParams.set("theme", "light");
+      if (mode === "paper") url.searchParams.set("theme", "paper");
+      else if (mode === "slate") url.searchParams.set("theme", "slate");
       else url.searchParams.delete("theme");
       a.setAttribute("href", url.pathname + url.search + url.hash);
     } catch (_) {}
@@ -125,9 +137,9 @@ function preserveIndexThemeOnLinks(mode) {
 function bindIndexTheme() {
   applyIndexTheme(indexThemeFromURL(), { writeQuery: false });
   document.addEventListener("click", (e) => {
-    const btn = e.target && e.target.closest ? e.target.closest("[data-index-theme]") : null;
+    const btn = e.target && e.target.closest ? e.target.closest("[data-index-theme], [data-theme-set]") : null;
     if (!btn) return;
-    applyIndexTheme(btn.getAttribute("data-index-theme"), { writeQuery: true });
+    applyIndexTheme(btn.getAttribute("data-theme-set") || btn.getAttribute("data-index-theme"), { writeQuery: true });
   });
 }
 
@@ -486,8 +498,10 @@ function routeFromPath(pathname) {
 
 function setRouteLabel(entry) {
   const sep = $("routeSep"), here = $("routeHere");
-  if (entry) { sep.hidden = false; here.textContent = entry.slug; }
-  else { sep.hidden = true; here.textContent = ""; }
+  if (sep && here) {
+    if (entry) { sep.hidden = false; here.textContent = entry.slug; }
+    else { sep.hidden = true; here.textContent = ""; }
+  }
   document.title = entry ? `${entry.title} / fractals.desync.us` : "fractals.desync.us";
 }
 

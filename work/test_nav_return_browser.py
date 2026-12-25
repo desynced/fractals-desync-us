@@ -11,11 +11,18 @@ Checks, in headless Chromium against local site/:
   C. genus-2 history case: / -> isogeny card -> <- index -> genus-2 card ->
      <- index must land on / and not on the isogeny expander.
   D. Reading hubs: the Explore link points at / and loads the full home page.
-Lean: one browser, DOM clicks, fixed short waits, no screenshot retries.
+Lean: one browser, one page, DOM clicks, waits on DOM state only, no fixed
+sleeps and no screenshot retries.
+Speed: the <- index button is wired only after the viewer compiles its
+WebGL2 shaders, and SwiftShader shader compilation costs seconds per viewer.
+This test checks navigation and the home DOM, not pixels, so an init script
+makes shader compilation and program linking report success immediately.
+The real viewer modules, back-button bindings, and app router still run.
 Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
 """
 import os
 import sys
+import time
 import threading
 import functools
 import http.server
@@ -31,6 +38,23 @@ SLUGS = [
     "genus2-richelot-humbert", "multivariate-quadric-trapdoor",
 ]
 HUBS = ["/findings", "/research", "/teach", "/learn/pqc", "/learn/investigate/entry-04/", "/labs", "/verify", "/benchmarks"]
+
+# Skip the slow SwiftShader shader compile/link work; report success so each
+# viewer finishes mount() and binds its <- index button right away.
+SKIP_SHADER_COMPILE = r'''
+(() => {
+  for (const C of [self.WebGL2RenderingContext, self.WebGLRenderingContext]) {
+    if (!C) continue;
+    const P = C.prototype;
+    P.compileShader = function () {};
+    P.linkProgram = function () {};
+    const gsp = P.getShaderParameter;
+    P.getShaderParameter = function (s, k) { return k === 0x8B81 ? true : gsp.call(this, s, k); };
+    const gpp = P.getProgramParameter;
+    P.getProgramParameter = function (p, k) { return k === 0x8B82 ? true : gpp.call(this, p, k); };
+  }
+})();
+'''
 
 SNAP = """() => {
   const vis = (sel) => {
@@ -50,6 +74,8 @@ SNAP = """() => {
   return out;
 }"""
 
+HOME_READY = "() => location.pathname === '/' && !document.body.classList.contains('in-viewer') && document.querySelectorAll('#dirGroups a.card').length === 14 && !!document.querySelector('.silo-nav')"
+
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
@@ -63,30 +89,38 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return p
 
 
+def wait_home(page):
+    page.wait_for_function(HOME_READY, timeout=20000)
+
+
+def open_url(page, url):
+    page.goto(url, wait_until="domcontentloaded", timeout=30000)
+
+
+def wait_back(page):
+    page.wait_for_selector("#stage .back-btn", state="attached", timeout=20000)
+
+
 def click_back(page):
-    for _ in range(40):
-        if page.evaluate("() => !!document.querySelector('#stage .back-btn')"):
-            break
-        page.wait_for_timeout(250)
-    else:
-        raise AssertionError("back button not found at " + page.url)
+    wait_back(page)
     try:
         page.evaluate("() => { document.querySelector('#stage .back-btn').click(); }")
     except Exception:
         pass  # a history navigation can destroy the execution context
-    for _ in range(24):
-        page.wait_for_timeout(250)
-        try:
-            if not page.evaluate("() => document.body.classList.contains('in-viewer')"):
-                break
-        except Exception:
-            pass
-    page.wait_for_timeout(400)
+    wait_home(page)
+
+
+def click_card(page, slug):
+    sel = 'a.card[href="/%s"]' % slug
+    page.wait_for_selector(sel, state="visible", timeout=20000)
+    page.evaluate("(s) => { document.querySelector(s).click(); }", sel)
+    page.wait_for_function("(s) => location.pathname === '/' + s && !!document.querySelector('#stage .back-btn')", arg=slug, timeout=20000)
 
 
 def main():
     from playwright.sync_api import sync_playwright
 
+    started = time.time()
     httpd = socketserver.TCPServer(("127.0.0.1", 0), functools.partial(Handler, directory=SITE))
     port = httpd.server_address[1]
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
@@ -99,94 +133,76 @@ def main():
             if not os.path.exists(p.chromium.executable_path) and os.path.exists("/usr/bin/google-chrome"):
                 kwargs["executable_path"] = "/usr/bin/google-chrome"
             browser = p.chromium.launch(**kwargs)
+            ctx = browser.new_context(viewport={"width": 1280, "height": 860})
+            ctx.add_init_script(SKIP_SHADER_COMPILE)
+            pg = ctx.new_page()
+            pg.set_default_timeout(20000)
+            pg.on("pageerror", lambda e: errors.append(str(e)))
 
-            def new_page():
-                ctx = browser.new_context(viewport={"width": 1280, "height": 860})
-                pg = ctx.new_page()
-                pg.on("pageerror", lambda e: errors.append(str(e)))
-                return ctx, pg
-
-            ctx, pg = new_page()
-            pg.goto(base + "/", wait_until="load")
-            pg.wait_for_timeout(1200)
+            open_url(pg, base + "/")
+            wait_home(pg)
             home = pg.evaluate(SNAP)
-            ctx.close()
             for sel in ['.silo-nav', '.dir-start-here', '.dir-flagship', '.index-theme-toggle', '.skip-link']:
                 assert home[sel] == 'visible', "baseline home missing " + sel
+            assert home['cards'] == 14, "baseline home card count %r" % home['cards']
 
             def compare(label, snap):
                 diffs = [k for k in home if k != 'path' and snap.get(k) != home[k]]
                 if snap.get('path') != '/' or diffs:
                     failures.append("%s: path=%s diffs=%s" % (label, snap.get('path'), {k: (home[k], snap.get(k)) for k in diffs}))
-                    print("FAIL " + failures[-1])
+                    print("FAIL " + failures[-1], flush=True)
                 else:
-                    print("PASS " + label)
+                    print("PASS " + label, flush=True)
 
             # A: direct viewer load -> <- index
             for slug in SLUGS:
-                ctx, pg = new_page()
-                pg.goto(base + "/" + slug, wait_until="load")
-                pg.wait_for_timeout(1500)
+                open_url(pg, base + "/" + slug)
                 click_back(pg)
                 compare("direct /%s -> <- index shows full home" % slug, pg.evaluate(SNAP))
-                ctx.close()
 
             # B: browser Back
-            ctx, pg = new_page()
-            pg.goto(base + "/", wait_until="load")
-            pg.wait_for_timeout(1000)
-            pg.goto(base + "/supersingular-isogeny-expander", wait_until="load")
-            pg.wait_for_timeout(1500)
-            pg.go_back()
-            pg.wait_for_timeout(1500)
+            open_url(pg, base + "/")
+            wait_home(pg)
+            open_url(pg, base + "/supersingular-isogeny-expander")
+            wait_back(pg)
+            pg.go_back(wait_until="domcontentloaded")
+            wait_home(pg)
             compare("home -> direct isogeny load -> browser Back", pg.evaluate(SNAP))
-            ctx.close()
 
-            ctx, pg = new_page()
-            pg.goto(base + "/", wait_until="load")
-            pg.wait_for_timeout(1000)
-            pg.evaluate("() => { document.querySelector('a.card[href=\"/supersingular-isogeny-expander\"]').click(); }")
-            pg.wait_for_timeout(1800)
-            pg.go_back()
-            pg.wait_for_timeout(1500)
+            open_url(pg, base + "/")
+            wait_home(pg)
+            click_card(pg, "supersingular-isogeny-expander")
+            pg.go_back(wait_until="domcontentloaded")
+            wait_home(pg)
             compare("home -> isogeny card -> browser Back", pg.evaluate(SNAP))
-            ctx.close()
 
             # C: genus-2 history case
-            ctx, pg = new_page()
-            pg.goto(base + "/", wait_until="load")
-            pg.wait_for_timeout(1000)
-            pg.evaluate("() => { document.querySelector('a.card[href=\"/supersingular-isogeny-expander\"]').click(); }")
-            pg.wait_for_timeout(1800)
+            open_url(pg, base + "/")
+            wait_home(pg)
+            click_card(pg, "supersingular-isogeny-expander")
             click_back(pg)
-            pg.evaluate("() => { document.querySelector('a.card[href=\"/genus2-richelot-humbert\"]').click(); }")
-            pg.wait_for_timeout(1800)
+            click_card(pg, "genus2-richelot-humbert")
             click_back(pg)
             compare("home -> isogeny -> <- index -> genus-2 -> <- index lands on home", pg.evaluate(SNAP))
-            ctx.close()
 
-            ctx, pg = new_page()
-            pg.goto(base + "/", wait_until="load")
-            pg.wait_for_timeout(1000)
-            pg.evaluate("() => { document.querySelector('a.card[href=\"/genus2-richelot-humbert\"]').click(); }")
-            pg.wait_for_timeout(1800)
+            open_url(pg, base + "/")
+            wait_home(pg)
+            click_card(pg, "genus2-richelot-humbert")
             click_back(pg)
             compare("home -> genus-2 card -> <- index lands on home", pg.evaluate(SNAP))
-            ctx.close()
 
             # D: hubs
             for hub in HUBS:
-                ctx, pg = new_page()
-                pg.goto(base + hub, wait_until="load")
-                pg.wait_for_timeout(800)
+                open_url(pg, base + hub)
+                pg.wait_for_selector(".silo-nav a", state="attached", timeout=20000)
                 hrefs = pg.evaluate("() => Array.from(document.querySelectorAll('.silo-nav a')).map(a => a.getAttribute('href'))")
                 if not hrefs or hrefs[0] != "/":
                     failures.append("hub %s Explore link is %r" % (hub, hrefs[:1]))
-                    print("FAIL " + failures[-1])
-                pg.goto(base + "/", wait_until="load")
-                pg.wait_for_timeout(1000)
+                    print("FAIL " + failures[-1], flush=True)
+                open_url(pg, base + "/")
+                wait_home(pg)
                 compare("hub %s -> Explore / shows full home" % hub, pg.evaluate(SNAP))
-                ctx.close()
+            ctx.close()
             browser.close()
     finally:
         httpd.shutdown()
@@ -194,10 +210,11 @@ def main():
     if errors:
         print("FAIL page errors: %r" % errors[:5])
         failures.append("page errors")
+    elapsed = time.time() - started
     if failures:
-        print("FAIL test_nav_return_browser: %d failure(s)" % len(failures))
+        print("FAIL test_nav_return_browser: %d failure(s) in %.1fs" % (len(failures), elapsed))
         sys.exit(1)
-    print("PASS test_nav_return_browser: all viewer and hub returns show the full home page")
+    print("PASS test_nav_return_browser: all viewer and hub returns show the full home page (%.1fs)" % elapsed)
 
 
 if __name__ == "__main__":

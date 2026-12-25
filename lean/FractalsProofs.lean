@@ -1,3 +1,5 @@
+import FractalsProofs.Finding04002
+
 /-
   Pure Lean 4 core formal proofs of core algebraic identities for
   fractals.desync.us (Entries 07, 10, 11, and 14).
@@ -233,5 +235,65 @@ theorem uov_oil_linear_in_oil
   have z3 : a12 * v2 * 0 = 0 := Int.mul_zero (a12 * v2)
   have z4 : a13 * v2 * 0 = 0 := Int.mul_zero (a13 * v2)
   omega
+
+
+-- =============================================================================
+-- 5. Entry 04 (FINDING-04-002): Quaternion Julia Finite-Step Sandwich & Onset
+-- =============================================================================
+
+/-- Finite-step sandwich upper bound: for every quaternion orbit q_{k+1} = q_k^2 + c,
+    step n, and tangent vector h, ||J_n h||^2 <= D_n^2 ||h||^2. -/
+theorem finding04_sandwich_upper
+    (c q0 : Finding04002.Quat) (n : Nat) (h : Finding04002.Quat) :
+    Finding04002.Quat.ns (Finding04002.Quat.jac c q0 n h)
+      <= Finding04002.Quat.dsq c q0 n * Finding04002.Quat.ns h :=
+  Finding04002.Quat.sandwich_upper c q0 n h
+
+/-- 3D invariant subspace volume-squared identity: volSq(n) = D_n^4 * E_n^2. -/
+theorem finding04_volSq_eq (c q0 : Finding04002.Quat) (n : Nat) :
+    Finding04002.Quat.volSq c q0 n
+      = Finding04002.Quat.dsq c q0 n * Finding04002.Quat.dsq c q0 n
+        * Finding04002.Quat.esq c q0 n :=
+  Finding04002.Quat.volSq_eq c q0 n
+
+/-- Finite-step sandwich lower bound: there exists a nonzero tangent vector h with
+    D_n^4 * E_n^2 * ||h||^6 <= ||J_n h||^6, i.e., D_n^(2/3) * E_n^(1/3) <= sigma_max(J_n). -/
+theorem finding04_sandwich_lower (c q0 : Finding04002.Quat) (n : Nat) :
+    exists h : Finding04002.Quat,
+      Not (Finding04002.Quat.ns h = 0) /\
+      Finding04002.Quat.dsq c q0 n * Finding04002.Quat.dsq c q0 n
+        * Finding04002.Quat.esq c q0 n
+        * (Finding04002.Quat.ns h * Finding04002.Quat.ns h * Finding04002.Quat.ns h)
+      <= Finding04002.Quat.ns (Finding04002.Quat.jac c q0 n h)
+        * Finding04002.Quat.ns (Finding04002.Quat.jac c q0 n h)
+        * Finding04002.Quat.ns (Finding04002.Quat.jac c q0 n h) :=
+  Finding04002.Quat.sandwich_lower c q0 n
+
+/-- Step-2 exact saturation: h = conj(q0) always achieves full scalar stretch at n = 2. -/
+theorem finding04_step2_full_stretch (c q0 : Finding04002.Quat) :
+    Finding04002.Quat.ns (Finding04002.Quat.jac c q0 2 (Finding04002.Quat.conj q0))
+      = Finding04002.Quat.dsq c q0 2 * Finding04002.Quat.ns (Finding04002.Quat.conj q0) :=
+  Finding04002.Quat.step2_full_stretch c q0
+
+/-- Step-3 onset lemma: if any nonzero tangent h achieves full scalar stretch at n = 3
+    (with dsq(3) > 0), then either Re(q0) = 0 or Im(q0) x Im(c) = 0 (q0 and c commute). -/
+theorem finding04_step3_onset (c q0 h : Finding04002.Quat)
+    (hd : 0 < Finding04002.Quat.dsq c q0 3)
+    (hh : Not (Finding04002.Quat.ns h = 0))
+    (hfull : Finding04002.Quat.ns (Finding04002.Quat.jac c q0 3 h)
+      = Finding04002.Quat.dsq c q0 3 * Finding04002.Quat.ns h) :
+    q0.w = 0 \/ Finding04002.Quat.crossNs q0 c = 0 :=
+  Finding04002.Quat.step3_onset c q0 h hd hh hfull
+
+/-- Explicit step-3 strict inequality witness: for q0 = (1,1,0,0), c = (0,0,1,0),
+    every nonzero tangent vector h satisfies ||J_3 h||^2 < D_3^2 ||h||^2 (R_3 > 1). -/
+theorem finding04_step3_strict_witness :
+    let q0 := Finding04002.Quat.mk 1 1 0 0
+    let c := Finding04002.Quat.mk 0 0 1 0
+    forall h : Finding04002.Quat,
+      Not (Finding04002.Quat.ns h = 0) ->
+      Finding04002.Quat.ns (Finding04002.Quat.jac c q0 3 h)
+        < Finding04002.Quat.dsq c q0 3 * Finding04002.Quat.ns h :=
+  Finding04002.Quat.step3_strict_witness
 
 end FractalsProofs

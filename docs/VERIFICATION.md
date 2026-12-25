@@ -71,8 +71,8 @@ All text is plain ASCII.
 
 ## 2. Lean 4 formal proof scope
 
-- Files: `lean/FractalsProofs.lean`, `lean/AxiomAudit.lean`, `lean/lakefile.toml`, `lean/lean-toolchain` (Lean `leanprover/lean4:v4.14.0`). Pure Lean 4 core, no Mathlib.
-- Scope: 12 principal theorems and 18 theorem declarations in total (16 public, 2 private), covering Entries 07 (unimodular shear determinants over `Int`), 10 (Vieta involution and Fricke polynomial preservation over `Int`), 11 (GF(2) XOR and syndrome linearity over `Bool` / `List Bool`), and 14 (UOV Oil-space vanishing and linearity over `Int`).
+- Files: `lean/FractalsProofs.lean`, `lean/FractalsProofs/Finding04002.lean`, `lean/AxiomAudit.lean`, `lean/lakefile.toml`, `lean/lean-toolchain` (Lean `leanprover/lean4:v4.14.0`). Pure Lean 4 core, no Mathlib.
+- Scope: 18 principal theorems (24 theorem declarations in `lean/FractalsProofs.lean`: 22 public, 2 private, plus supporting lemmas in `lean/FractalsProofs/Finding04002.lean`), covering Entries 04 (FINDING-04-002 quaternion Julia finite-step sandwich upper/lower bounds, 3D volume-squared identity, step-2 saturation, step-3 onset lemma, and explicit step-3 strict witness over `Int` quaternions), 07 (unimodular shear determinants over `Int`), 10 (Vieta involution and Fricke polynomial preservation over `Int`), 11 (GF(2) XOR and syndrome linearity over `Bool` / `List Bool`), and 14 (UOV Oil-space vanishing and linearity over `Int`).
 - `.github/workflows/verify-lean.yml` fails if any `.lean` file contains `sorry`, `admit`, or a custom `axiom`, checks plain ASCII in `lean/`, builds with `lake build` and fails on warnings, and runs the `#print axioms` audit. Every audited theorem must depend only on `propext`, `Quot.sound`, `Classical.choice`, or no axioms.
 - Limits: the proofs establish the stated algebraic identities over their declared domains. They do not prove shader correctness, floating-point behavior, graph completeness, or any cryptographic security claim.
 

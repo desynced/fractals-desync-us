@@ -152,7 +152,7 @@
     <div class="verify-layers" aria-label="Four verification layers overview">
       <div class="verify-layer-card">
         <div class="verify-layer-title">1. Lean 4</div>
-        <p class="verify-layer-desc">12 principal theorems (18 declarations) + axiom audit</p>
+        <p class="verify-layer-desc">18 principal theorems (24 declarations + Finding04002) + axiom audit</p>
         <span class="verify-layer-badge badge-ci">[CI-verified]</span>
       </div>
       <div class="verify-layer-card">
@@ -246,7 +246,7 @@
     </div>
 
     <h2 id="lean-proofs">Formal Lean 4 proofs (pure core, zero sorry)</h2>
-    <p>Machine-checked formal proofs of <strong>12 principal displayed theorems (18 theorem declarations total)</strong> backing Entries 07, 10, 11, and 14 over exact <code>Int</code> and <code>Bool</code> / <code>List Bool</code> domains live in <a data-gh-path="lean/FractalsProofs.lean" href="https://github.com/desynced/fractals-desync-us/blob/main/lean/FractalsProofs.lean"><code>lean/FractalsProofs.lean</code></a> with an explicit <code>#print axioms</code> audit in <a data-gh-path="lean/AxiomAudit.lean" href="https://github.com/desynced/fractals-desync-us/blob/main/lean/AxiomAudit.lean"><code>lean/AxiomAudit.lean</code></a>. They compile with pure Lean 4 core only (no Mathlib download), and GitHub Actions workflow <a href="https://github.com/desynced/fractals-desync-us/actions/workflows/verify-lean.yml"><code>verify-lean.yml</code></a> enforces zero <code>sorry</code>, zero <code>admit</code>, zero custom axioms, and an explicit core-axiom allowlist on every push and pull request. These proofs formally verify the exact algebraic identities below; live WebGL2 rendering remains finite-precision float32.</p>
+    <p>Machine-checked formal proofs of <strong>18 principal displayed theorems (24 theorem declarations in FractalsProofs.lean plus helper module Finding04002.lean)</strong> backing Entries 04, 07, 10, 11, and 14 over exact <code>Int</code> and <code>Bool</code> / <code>List Bool</code> domains live in <a data-gh-path="lean/FractalsProofs.lean" href="https://github.com/desynced/fractals-desync-us/blob/main/lean/FractalsProofs.lean"><code>lean/FractalsProofs.lean</code></a> (importing <a data-gh-path="lean/FractalsProofs/Finding04002.lean" href="https://github.com/desynced/fractals-desync-us/blob/main/lean/FractalsProofs/Finding04002.lean"><code>lean/FractalsProofs/Finding04002.lean</code></a>) with an explicit <code>#print axioms</code> audit in <a data-gh-path="lean/AxiomAudit.lean" href="https://github.com/desynced/fractals-desync-us/blob/main/lean/AxiomAudit.lean"><code>lean/AxiomAudit.lean</code></a>. They compile with pure Lean 4 core only (no Mathlib download), and GitHub Actions workflow <a href="https://github.com/desynced/fractals-desync-us/actions/workflows/verify-lean.yml"><code>verify-lean.yml</code></a> enforces zero <code>sorry</code>, zero <code>admit</code>, zero custom axioms, and an explicit core-axiom allowlist on every push and pull request. These proofs formally verify the exact algebraic identities below; live WebGL2 rendering remains finite-precision float32.</p>
     <div class="table-scroll"><table class="scope-sum" id="leanTable">
       <thead>
         <tr>
@@ -256,6 +256,11 @@
         </tr>
       </thead>
       <tbody>
+        <tr>
+          <td>04</td>
+          <td><code>finding04_sandwich_upper</code>, <code>finding04_volSq_eq</code>, <code>finding04_sandwich_lower</code>, <code>finding04_step2_full_stretch</code>, <code>finding04_step3_onset</code>, <code>finding04_step3_strict_witness</code></td>
+          <td>Over exact <code>Int</code> quaternions for q_{k+1} = q_k^2 + c (FINDING-04-002): ||J_n h||^2 &lt;= D_n^2 ||h||^2 for all h; 3D invariant subspace volume-squared equals D_n^4 E_n^2; there exists nonzero h with D_n^4 E_n^2 ||h||^6 &lt;= ||J_n h||^6; h = conj(q_0) saturates step n = 2; full stretch at step n = 3 forces Re(q_0) = 0 or Im(q_0) x Im(c) = 0; and q_0 = (1,1,0,0), c = (0,0,1,0) gives strict inequality for all nonzero h at step 3.</td>
+        </tr>
         <tr>
           <td>07</td>
           <td><code>unimodular_shear2_det_one</code>, <code>unimodular_shear2_preserves_det</code>, <code>unimodular_shear3_preserves_det</code></td>

@@ -13,6 +13,24 @@
       "commit": "ba2ec9b6cd28ba417e722370ceaef58c1b2487c5",
       "releasedAt": "2026-12-22",
       "archiveUrl": "https://doi.org/10.5281/zenodo.25551215"
+    },
+    "1.4.0": {
+      "versionDoi": "10.5281/zenodo.25588503",
+      "commit": "03da0a9d9917b6a37756d96c52b86de50c026659",
+      "releasedAt": "2026-12-23",
+      "archiveUrl": "https://doi.org/10.5281/zenodo.25588503"
+    },
+    "1.5.0": {
+      "versionDoi": "10.5281/zenodo.25606970",
+      "commit": "d2f3094b8a384e9ddc020af3c63455c3b1a094a4",
+      "releasedAt": "2026-12-24",
+      "archiveUrl": "https://doi.org/10.5281/zenodo.25606970"
+    },
+    "1.7.0": {
+      "versionDoi": "10.5281/zenodo.25618318",
+      "commit": "22439305bf25b21008eba95feaae5bf147a5db2c",
+      "releasedAt": "2026-12-24",
+      "archiveUrl": "https://doi.org/10.5281/zenodo.25618318"
     }
   },
   "note": "Explicit exact-version Zenodo DOI manifest. Only confirmed post-archival versions appear here. Unarchived or preview builds must keep versionDoi: null and fall back to conceptDoi."

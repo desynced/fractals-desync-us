@@ -231,13 +231,22 @@ export function svd4x4(M) {
   const sp = splitPow2(scale);
   const E0 = sp.e;
   // Columns of Ms = M / scale (entries in [-1, 1]), columns carry exponents.
-  const col = [0, 1, 2, 3].map((j) => [0, 1, 2, 3].map((i) => {
-    const x = M[i][j];
-    if (x === 0) return 0;
-    const t = splitPow2(x);
-    return (t.m / sp.m) * pow2(t.e - E0);
-  }));
+  // Each column is scaled by its own largest entry, so a tiny column next to
+  // an O(1) column keeps its direction instead of being flushed to zero when
+  // M_ij / scale underflows (column exponent gap > 53).
   const ex = [0, 0, 0, 0];
+  const col = [0, 1, 2, 3].map((j) => {
+    let cm = 0;
+    for (let i = 0; i < 4; i++) { const a = Math.abs(M[i][j]); if (a > cm) cm = a; }
+    if (cm === 0) return [0, 0, 0, 0];
+    const ct = splitPow2(cm);
+    ex[j] = ct.e - E0;
+    const f = ct.m / sp.m; // in [0.5, 2), finite
+    return [0, 1, 2, 3].map((i) => {
+      const x = M[i][j];
+      return x === 0 ? 0 : (x / cm) * f;
+    });
+  });
   const renorm = (j) => {
     let mx = 0;
     for (let i = 0; i < 4; i++) { const a = Math.abs(col[j][i]); if (a > mx) mx = a; }
@@ -264,7 +273,6 @@ export function svd4x4(M) {
       if (dot === 0) continue;
       const corr = dot / (Math.sqrt(np.sq) * Math.sqrt(nr.sq)); // signed correlation
       if (!(Math.abs(corr) > EPS)) continue; // orthogonal to working precision
-      rotated = true;
       // pBig = index of larger-norm column.
       const pBigger = np.e > nr.e || (np.e === nr.e && np.m >= nr.m);
       const big = pBigger ? p : r, sml = pBigger ? r : p;
@@ -277,12 +285,34 @@ export function svd4x4(M) {
       const gB = corr * rho;
       let cs = 1, sn = 0;
       if (gB !== 0) {
+        rotated = true;
         const zeta = (bB - aB) / (2 * gB);
         const t = (zeta >= 0 ? 1 : -1) / (Math.abs(zeta) + Math.hypot(1, zeta));
         cs = 1 / Math.hypot(1, t);
         sn = cs * t;
       }
       const gap = ex[big] - ex[sml]; // >= 0
+      if (gap > 53) {
+        // Large column exponent gap: rho = |small| / |big| is below 2^-53 (and
+        // underflows to 0 beyond 2^-1074), so gB = corr * rho underflows and the
+        // rotation angle collapses to 0. The Jacobi tangent is then
+        // t = -corr * rho / (1 - rho^2) to relative order rho^2 < 2^-106, and
+        // cs = 1 to the same order. Evaluate the small column in its own units:
+        //   new_small = csm - corr * (|small| / |big|) * 2^gap * big
+        // where (|small| / |big|) * 2^gap = ns.m / nb.m is O(1).
+        // The big column changes by cs * big -/+ sn * small * 2^-gap, and
+        // sn * 2^-gap is O(2^-2gap), far below rounding, so new_big = big.
+        // csm is never multiplied by an underflowed pow2(-gap).
+        rotated = true;
+        let dotSB = 0, dotBB = 0;
+        for (let i = 0; i < 4; i++) { dotSB += col[sml][i] * col[big][i]; dotBB += col[big][i] * col[big][i]; }
+        const kS = -(dotSB / dotBB);
+        const outL = [0, 0, 0, 0];
+        for (let i = 0; i < 4; i++) outL[i] = col[sml][i] + kS * col[big][i];
+        col[sml] = outL;
+        renorm(sml);
+        continue;
+      }
       const cb = col[big], csm = col[sml];
       const fs = pow2(-gap); // small column expressed in big exponent units (0 if gap huge)
       const outB = [0, 0, 0, 0], outS = [0, 0, 0, 0];
@@ -319,11 +349,18 @@ export function svd4x4(M) {
   }
   const norms = [0, 1, 2, 3].map((j) => colNorm(col[j], ex[j]));
   const log2sv = norms.map((n) => (n.m === 0 ? null : Math.log2(n.m) + n.e + E0 + Math.log2(sp.m)));
-  const sv = log2sv.map((l) => (l === null ? 0 : Math.pow(2, l)));
-  const idx = [0, 1, 2, 3].sort((x, y) => sv[y] - sv[x] || ((log2sv[y] === null ? -Infinity : log2sv[y]) - (log2sv[x] === null ? -Infinity : log2sv[x])));
-  const svS = idx.map((i) => sv[i]);
+  // log2SingularValues is the primary scale-safe output. Order by log2 so
+  // singular values above Number.MAX_VALUE (which overflow to Infinity) still
+  // sort correctly. A finite input matrix always has finite log2 values (or
+  // null for an exactly zero column); overflow of sigma itself is reported as
+  // Infinity in singularValues and does not make the result invalid.
+  const key = (i) => (log2sv[i] === null ? -Infinity : log2sv[i]);
+  const idx = [0, 1, 2, 3].sort((x, y) => (key(y) > key(x) ? 1 : key(y) < key(x) ? -1 : 0));
   const lgS = idx.map((i) => log2sv[i]);
-  if (!svS.every(Number.isFinite)) {
+  const svS = lgS.map((l) => (l === null ? 0 : Math.pow(2, l)));
+  const logsOk = lgS.every((l) => l === null || Number.isFinite(l));
+  const svOk = svS.every((v) => Number.isFinite(v) || v === Infinity);
+  if (!logsOk || !svOk || !svS.every((v, i) => v !== Infinity || (lgS[i] !== null && lgS[i] > 1023))) {
     return { status: "NONFINITE_OR_INVALID", singularValues: null, log2SingularValues: lgS, sweeps, converged };
   }
   return { status: converged ? "OK" : "SWEEP_LIMIT", singularValues: svS, log2SingularValues: lgS, sweeps, converged };

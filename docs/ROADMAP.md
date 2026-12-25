@@ -40,9 +40,9 @@ v1.6.0 is shipped: merged to `main` as `156cb6b` (PR #40) and deployed to https:
 - Side-by-side comparison of the frozen v1.4.0 `EXP-04-001` scalar surrogate and `SVD-LYAP-04-v2` on `/learn/investigate/entry-04`, with live checks of the `FINDING-04-002` sandwich bound and the `Q(sqrt(2))` two-cycle witness.
 - Asset query strings `?v=57`, service worker cache `desync-v59`, 40 Node test suites.
 
-## 2. Implemented on branch (not yet merged or deployed): v1.7.0 Four-Silo Information Architecture
+## 2. Shipped: v1.7.0 Four-Silo Information Architecture
 
-v1.7.0 is implemented on the v1.7.0-four-silo-ia branch (Draft PR). It is not merged, released, or deployed. The frozen v1.4.0 baseline and site/fractals/experiments/ are unchanged. All 23 sitemap URLs stay in place.
+v1.7.0 is shipped: merged to main as 2243930 (PR #41), deployed live, and published as GitHub Release v1.7.0 with Zenodo Version DOI 10.5281/zenodo.25618318. The frozen v1.4.0 baseline and site/fractals/experiments/ are unchanged. All 23 sitemap URLs stay in place.
 
 - One static 4-silo top navigation (Explore, Research, Learn, Verify) plus slim silo sub-tabs on the multi-page silos.
 - Explore home decluttered so the 14-entry gallery sits up front, with one flagship link to /findings.
@@ -54,7 +54,7 @@ v1.7.0 is implemented on the v1.7.0-four-silo-ia branch (Draft PR). It is not me
 | Release | Core capability | Planned outcome |
 |---|---|---|
 | v1.6.0 | Phase 1 SVD Lyapunov hardening (shipped) and Phase 2 numerical hardening | Scale-safe one-sided Jacobi SVD under versioned method ID `SVD-LYAP-04-v2` (implemented on `v1.6.0-svd-hardening`), plus planned cubic Hermite DDE history, Weyl residual bound, coupled systems, streaming accumulators, additional Lean 4 theorems, and JOSS publication prep |
-| v1.7.0 | Four-silo information architecture (on branch) | Static Explore / Research / Learn / Verify navigation, decluttered home gallery, and hub deduplication, with all 23 URLs unchanged |
+| v1.7.0 | Four-silo information architecture (shipped) | Static Explore / Research / Learn / Verify navigation, decluttered home gallery, and hub deduplication, with all 23 URLs unchanged |
 | v1.7 | Shared empirical-artifact schema | Zenodo-archived raw data plus deterministic classical analysis hashes supporting STUDY-001 and Q-07 |
 | v1.8 | Scalable reproducible research workflows | Resumable headless execution, artifact manifests, portable run bundles, research notebooks, resource controls |
 | v1.9 | Claims, certificates, and publication readiness | Claim registry, proof and certificate checks, counterexample suite, manuscript-grade datasets |
@@ -63,3 +63,7 @@ v1.7.0 is implemented on the v1.7.0-four-silo-ia branch (Draft PR). It is not me
 Any numerical-hardening change that alters computed values ships under a new versioned method ID, so the frozen v1.4.0 baseline hashes and datasets remain reproducible as archived.
 
 Across all releases, evidence types stay distinct (identity, exact instance, certified enclosure, numerical reference, empirical estimate, schematic, unresolved), and success is measured by useful, reusable evidence rather than feature count. No roadmap item claims cryptographic security.
+
+## v1.8.0 preview: hardening and Custom Recipe Runner
+
+v1.8.0 on branch v1.8.0-hardening-and-custom-runner is a preview Draft PR. It is not merged, deployed, or tagged. Commit 1 applies the v1.7.1 hardening fixes (SVD large column exponent gap and overflow handling, extended check script, /labs under Learn, skip links, breadcrumb, zero-storage theme propagation, DOI manifest sync). Commit 2 adds the Web Worker Custom Recipe Runner on /research for Entry 04, Entry 07, and Entry 11, with schema validation, hard caps and timeout termination, and receipts tagged origin "custom-user-recipe". Asset query strings are ?v=59 and the service worker cache is desync-v61. site/fractals/experiments/ stays unchanged and the 15 frozen v1.4.0 hashes stay byte-identical.

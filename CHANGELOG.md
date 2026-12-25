@@ -1,11 +1,35 @@
 # Changelog
 
+## [1.8.0] - 2026-12-24 (preview)
+
+Preview on branch v1.8.0-hardening-and-custom-runner (Draft PR; not merged, deployed, or tagged).
+
+### v1.7.1 hardening and audit fixes (commit 1)
+
+- H1: `svd4x4` scales each column by its own largest entry, so a tiny column beside an O(1) column is no longer flushed to zero, and column exponent gaps above 53 are orthogonalized in the small column's own units, never multiplying the small column by an underflowed `pow2(-gap)`. Regression matrices: `[[1e200, 1e-150, 0, 0], [1e200, 2e-150, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]` and `[[1e100, 1e-230, 0, 0], [1e100, -1e-230, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]`.
+- H1: `log2SingularValues` is the primary scale-safe output. Finite matrices whose singular values exceed Number.MAX_VALUE (for example 1e308 blocks) keep finite `log2SingularValues` and status OK; `singularValues` reports Infinity for those entries. `rotated = true` moved inside `if (gB !== 0)`.
+- H2: `work/run_extended_checks.sh` runs the frozen baseline manifest, the DATA-ATLAS-001 checksums, all 14 Python cross-checks, and the 3 Entry 04 investigation checks.
+- M2: `/labs` moves from the Verify silo to the Learn silo; Learn subtabs list Classroom & Worksheets, Entry 04 Investigation, PQC Academy, and Interactive Labs; Verify subtabs list Proof & GPU Verify and Benchmarks.
+- M3: Entry 04 BreadcrumbList parent is Learn (`/teach`); skip-to-main-content links on all hub pages; zero-storage `?theme=` propagation across internal hub links, including terminal; fixed-header overlap checked at 360px.
+- iOS Safari service worker fix: `site/sw.js` no longer uses `cache.addAll`. Install fetches each PRECACHE entry, rejects non-OK responses, and stores a rebuilt copy whenever `redirected` is true, because Cloudflare Pages answers `.html` paths with a 308 to the clean route. Fetch handling and the `/build-meta.json` network-first path also rebuild redirected cache hits and network responses before `cache.put` and before responding, so navigations such as `/findings` are never served a `redirected: true` response. Regression test: `work/test_sw_redirects.mjs`.
+- M4: `work/release-dois.json` records v1.4.0 (10.5281/zenodo.25588503), v1.5.0 (10.5281/zenodo.25606970), and v1.7.0 (10.5281/zenodo.25618318). v1.7.0 wording now says it shipped.
+
+### v1.8.0 Custom Recipe Runner (commit 2)
+
+- New Custom Recipe Runner section on `/research` for Entry 04 (quaternion Julia 4D SVD Lyapunov, SVD-LYAP-04-v2), Entry 07 (LWE Lattice Horizon, 2D decoding), and Entry 11 (HQC syndrome decoding, GF(2) bit flipping).
+- Runs in a dedicated module Web Worker (`worker-src 'self'`, no eval). Hard caps on samples, steps, and size; default timeout 5000 ms, maximum 15000 ms; the worker is terminated on timeout (TIMED_OUT) or Cancel (CANCELED).
+- Strict schema validation rejects NaN, Infinity, strings where numbers are expected, out-of-bounds values, unknown kernels, unknown fields, and oversized payloads with field errors.
+- Deterministic SHA-256 `recipeHash` and `resultHash` over canonical sorted-key JSON. Receipts are tagged `origin: "custom-user-recipe"` with recipe IDs `CUSTOM-04-...`, `CUSTOM-07-...`, `CUSTOM-11-...`, never frozen `EXP-*-001` IDs.
+- JSON recipe import (paste or file) and export; result JSON, receipt JSON, and CSV downloads. CSV string cells starting with =, +, -, @, tab, or CR are prefixed with a single quote (formula injection neutralization).
+- Node parity and unit tests in `work/test_v18_custom_runner.mjs`.
+- Asset query strings `?v=59`, service worker cache `desync-v61`, `releaseStatus: "preview"`. `site/fractals/experiments/` unchanged; frozen manifest 30/30; 15/15 frozen v1.4.0 hashes unchanged.
+
 ## [1.7.0] - 2026-12-24
 
 - Concept DOI: 10.5281/zenodo.25496500
 - Version DOI: pending Zenodo archival
 
-Four-silo information architecture and declutter pass on branch v1.7.0-four-silo-ia (Draft PR; not merged, deployed, or tagged).
+Four-silo information architecture and declutter pass. v1.7.0 shipped live to https://fractals.desync.us (merged to main as 2243930, PR #41) and was published as GitHub Release v1.7.0.
 
 - Shared static, zero-JS 4-silo top navigation on every non-entry page: Explore (/), Research (/findings), Learn (/teach), and Verify (/verify), with aria-current="page" on the active silo.
 - Slim silo sub-tabs: Research (Failure Atlas, Experiments & Provenance), Learn (Classroom & Worksheets, Entry 04 Investigation, PQC Academy), and Verify (Proof & GPU Verify, Interactive Labs, Benchmarks). There is no /glossary route in this tree; the third Learn page is /learn/pqc.

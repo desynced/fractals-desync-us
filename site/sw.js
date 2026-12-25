@@ -8,7 +8,7 @@
  * is read only from this build's own CACHE_NAME cache.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-const CACHE_NAME = "desync-v60";
+const CACHE_NAME = "desync-v61";
 const PRECACHE = [
   "/",
   "/index.html",
@@ -19,43 +19,43 @@ const PRECACHE = [
   "/learn/pqc.html",
   "/labs.html",
   "/teach.html",
-  "/styles.css?v=58",
-  "/fractals/viewer-shared.css?v=58",
-  "/app.js?v=58",
-  "/verify.js?v=58",
-  "/benchmarks.js?v=58",
-  "/labs.js?v=58",
-  "/teach.js?v=58",
-  "/fractals/registry.js?v=58",
-  "/fractals/hash-state.js?v=58",
-  "/fractals/engine.js?v=58",
-  "/fractals/guided-tour.js?v=58",
-  "/fractals/tour-engine.js?v=58",
-  "/fractals/tours-data.js?v=58",
-  "/fractals/viewer-chrome.js?v=58",
-  "/fractals/viewer-tools.js?v=58",
-  "/fractals/compare-mode.js?v=58",
-  "/fractals/numerical.js?v=58",
-  "/fractals/recipe.js?v=58",
-  "/fractals/snapshots.js?v=58",
-  "/fractals/math-scope.js?v=58",
-  "/fractals/invariants.js?v=58",
-  "/fractals/glsl-kernels.js?v=58",
-  "/fractals/gpu-verify.js?v=58",
-  "/fractals/benchmarks.js?v=58",
-  "/fractals/citation-export.js?v=58",
+  "/styles.css?v=59",
+  "/fractals/viewer-shared.css?v=59",
+  "/app.js?v=59",
+  "/verify.js?v=59",
+  "/benchmarks.js?v=59",
+  "/labs.js?v=59",
+  "/teach.js?v=59",
+  "/fractals/registry.js?v=59",
+  "/fractals/hash-state.js?v=59",
+  "/fractals/engine.js?v=59",
+  "/fractals/guided-tour.js?v=59",
+  "/fractals/tour-engine.js?v=59",
+  "/fractals/tours-data.js?v=59",
+  "/fractals/viewer-chrome.js?v=59",
+  "/fractals/viewer-tools.js?v=59",
+  "/fractals/compare-mode.js?v=59",
+  "/fractals/numerical.js?v=59",
+  "/fractals/recipe.js?v=59",
+  "/fractals/snapshots.js?v=59",
+  "/fractals/math-scope.js?v=59",
+  "/fractals/invariants.js?v=59",
+  "/fractals/glsl-kernels.js?v=59",
+  "/fractals/gpu-verify.js?v=59",
+  "/fractals/benchmarks.js?v=59",
+  "/fractals/citation-export.js?v=59",
   "/fractals/nearly.js",
   "/fractals/property-sweeps.js",
-  "/fractals/a11y.js?v=58",
-  "/fractals/lineage.js?v=58",
+  "/fractals/a11y.js?v=59",
+  "/fractals/lineage.js?v=59",
   "/notebooks/verify_reference.ipynb",
   "/notebooks/verify_isogenies.sage",
   "/notebooks/verify_isogenies_output.txt",
-  "/doc-theme.js?v=58",
-  "/research.js?v=58",
-  "/research.css?v=58",
-  "/findings.js?v=58",
-  "/findings.css?v=58",
+  "/doc-theme.js?v=59",
+  "/research.js?v=59",
+  "/research.css?v=59",
+  "/findings.js?v=59",
+  "/findings.css?v=59",
   "/fractals/research/artifact-schema.js",
   "/fractals/research/catalog-data.js",
   "/fractals/research/invenio-adapter.js",
@@ -68,17 +68,21 @@ const PRECACHE = [
   "/research-data/data-atlas-001/atlas-v1.0.0.csv",
   "/research-data/data-atlas-001/SHA256SUMS.txt",
   "/research-data/data-atlas-001/zenodo-dataset-metadata.json",
-  "/learn/pqc.js?v=58",
+  "/learn/pqc.js?v=59",
   "/learn/pqc-curriculum.js",
-  "/learn/pqc.css?v=58",
+  "/learn/pqc.css?v=59",
   // v1.5.x Entry 04 Guided Discovery pilot (INV-04-002): directory route plus
   // its index.html, page modules, and the reusable lesson layer.
   "/learn/investigate/entry-04",
   "/learn/investigate/entry-04/index.html",
-  "/learn/investigate/entry-04/entry-04.js?v=58",
-  "/learn/investigate/entry-04/entry-04.css?v=58",
-  "/learn/investigate/entry-04/svd-compare.js?v=58",
+  "/learn/investigate/entry-04/entry-04.js?v=59",
+  "/learn/investigate/entry-04/entry-04.css?v=59",
+  "/learn/investigate/entry-04/svd-compare.js?v=59",
   "/fractals/research/svd-lyapunov.js",
+  "/fractals/research/custom-runner-core.js",
+  "/fractals/research/custom-runner-worker.js",
+  "/fractals/research/custom-runner-worker.js?v=59",
+  "/fractals/research/custom-runner-ui.js?v=59",
   "/fractals/lessons/lesson-engine.js",
   "/fractals/lessons/lessons-data.js",
   "/fractals/lessons/entry04-calc.js",
@@ -108,84 +112,84 @@ const PRECACHE = [
   "/fractals/experiments/entries/exp12_fri.js",
   "/fractals/experiments/entries/exp13_richelot.js",
   "/fractals/experiments/entries/exp14_uov_mayo.js",
-  "/doc-theme.css?v=58",
-  "/silo-nav.css?v=58",
+  "/doc-theme.css?v=59",
+  "/silo-nav.css?v=59",
   // H2: full ES module import graph (bare and versioned module URLs) plus all 14 viewer pages,
   // so cold offline navigation works before any route has been visited online.
   "/apollonian-crystal-tunnel.html",
   "/delay-differential-silk-attractor.html",
   "/doc-theme.js",
-  "/fractals/apollonian-crystal-tunnel/apollonian.js?v=58",
-  "/fractals/apollonian-crystal-tunnel/index.js?v=58",
-  "/fractals/apollonian-crystal-tunnel/panel.js?v=58",
-  "/fractals/apollonian-crystal-tunnel/viewer.css?v=58",
+  "/fractals/apollonian-crystal-tunnel/apollonian.js?v=59",
+  "/fractals/apollonian-crystal-tunnel/index.js?v=59",
+  "/fractals/apollonian-crystal-tunnel/panel.js?v=59",
+  "/fractals/apollonian-crystal-tunnel/viewer.css?v=59",
   "/fractals/benchmarks.js",
   "/fractals/citation-export.js",
-  "/fractals/delay-differential-silk-attractor/index.js?v=58",
-  "/fractals/delay-differential-silk-attractor/panel.js?v=58",
-  "/fractals/delay-differential-silk-attractor/silk.js?v=58",
-  "/fractals/delay-differential-silk-attractor/viewer.css?v=58",
+  "/fractals/delay-differential-silk-attractor/index.js?v=59",
+  "/fractals/delay-differential-silk-attractor/panel.js?v=59",
+  "/fractals/delay-differential-silk-attractor/silk.js?v=59",
+  "/fractals/delay-differential-silk-attractor/viewer.css?v=59",
   "/fractals/engine.js",
-  "/fractals/fri-polynomial-folding/folding.js?v=58",
+  "/fractals/fri-polynomial-folding/folding.js?v=59",
   "/fractals/fri-polynomial-folding/fri.js",
-  "/fractals/fri-polynomial-folding/fri.js?v=58",
-  "/fractals/fri-polynomial-folding/index.js?v=58",
-  "/fractals/fri-polynomial-folding/panel.js?v=58",
-  "/fractals/fri-polynomial-folding/viewer.css?v=58",
-  "/fractals/fricke-vogt-quasicrystal-cavity/cavity.js?v=58",
-  "/fractals/fricke-vogt-quasicrystal-cavity/index.js?v=58",
-  "/fractals/fricke-vogt-quasicrystal-cavity/panel.js?v=58",
-  "/fractals/fricke-vogt-quasicrystal-cavity/viewer.css?v=58",
-  "/fractals/genus2-richelot-humbert/humbert.js?v=58",
-  "/fractals/genus2-richelot-humbert/index.js?v=58",
-  "/fractals/genus2-richelot-humbert/panel.js?v=58",
+  "/fractals/fri-polynomial-folding/fri.js?v=59",
+  "/fractals/fri-polynomial-folding/index.js?v=59",
+  "/fractals/fri-polynomial-folding/panel.js?v=59",
+  "/fractals/fri-polynomial-folding/viewer.css?v=59",
+  "/fractals/fricke-vogt-quasicrystal-cavity/cavity.js?v=59",
+  "/fractals/fricke-vogt-quasicrystal-cavity/index.js?v=59",
+  "/fractals/fricke-vogt-quasicrystal-cavity/panel.js?v=59",
+  "/fractals/fricke-vogt-quasicrystal-cavity/viewer.css?v=59",
+  "/fractals/genus2-richelot-humbert/humbert.js?v=59",
+  "/fractals/genus2-richelot-humbert/index.js?v=59",
+  "/fractals/genus2-richelot-humbert/panel.js?v=59",
   "/fractals/genus2-richelot-humbert/richelot.js",
-  "/fractals/genus2-richelot-humbert/richelot.js?v=58",
-  "/fractals/genus2-richelot-humbert/viewer.css?v=58",
-  "/fractals/henon-atanh-bifolium-totem/henon.js?v=58",
-  "/fractals/henon-atanh-bifolium-totem/index.js?v=58",
-  "/fractals/henon-atanh-bifolium-totem/panel.js?v=58",
-  "/fractals/henon-atanh-bifolium-totem/viewer.css?v=58",
+  "/fractals/genus2-richelot-humbert/richelot.js?v=59",
+  "/fractals/genus2-richelot-humbert/viewer.css?v=59",
+  "/fractals/henon-atanh-bifolium-totem/henon.js?v=59",
+  "/fractals/henon-atanh-bifolium-totem/index.js?v=59",
+  "/fractals/henon-atanh-bifolium-totem/panel.js?v=59",
+  "/fractals/henon-atanh-bifolium-totem/viewer.css?v=59",
   "/fractals/hqc-syndrome-decoding/code.js",
-  "/fractals/hqc-syndrome-decoding/code.js?v=58",
-  "/fractals/hqc-syndrome-decoding/index.js?v=58",
-  "/fractals/hqc-syndrome-decoding/panel.js?v=58",
-  "/fractals/hqc-syndrome-decoding/syndrome.js?v=58",
-  "/fractals/hqc-syndrome-decoding/viewer.css?v=58",
-  "/fractals/hyperbolic-modular-honeycomb/honeycomb.js?v=58",
-  "/fractals/hyperbolic-modular-honeycomb/index.js?v=58",
-  "/fractals/hyperbolic-modular-honeycomb/panel.js?v=58",
-  "/fractals/hyperbolic-modular-honeycomb/viewer.css?v=58",
-  "/fractals/lwe-lattice-horizon/index.js?v=58",
-  "/fractals/lwe-lattice-horizon/lwe.js?v=58",
-  "/fractals/lwe-lattice-horizon/panel.js?v=58",
-  "/fractals/lwe-lattice-horizon/viewer.css?v=58",
-  "/fractals/mandelbox-cathedral/index.js?v=58",
-  "/fractals/mandelbox-cathedral/mandelbox.js?v=58",
-  "/fractals/mandelbox-cathedral/panel.js?v=58",
-  "/fractals/mandelbox-cathedral/viewer.css?v=58",
-  "/fractals/multivariate-quadric-trapdoor/index.js?v=58",
+  "/fractals/hqc-syndrome-decoding/code.js?v=59",
+  "/fractals/hqc-syndrome-decoding/index.js?v=59",
+  "/fractals/hqc-syndrome-decoding/panel.js?v=59",
+  "/fractals/hqc-syndrome-decoding/syndrome.js?v=59",
+  "/fractals/hqc-syndrome-decoding/viewer.css?v=59",
+  "/fractals/hyperbolic-modular-honeycomb/honeycomb.js?v=59",
+  "/fractals/hyperbolic-modular-honeycomb/index.js?v=59",
+  "/fractals/hyperbolic-modular-honeycomb/panel.js?v=59",
+  "/fractals/hyperbolic-modular-honeycomb/viewer.css?v=59",
+  "/fractals/lwe-lattice-horizon/index.js?v=59",
+  "/fractals/lwe-lattice-horizon/lwe.js?v=59",
+  "/fractals/lwe-lattice-horizon/panel.js?v=59",
+  "/fractals/lwe-lattice-horizon/viewer.css?v=59",
+  "/fractals/mandelbox-cathedral/index.js?v=59",
+  "/fractals/mandelbox-cathedral/mandelbox.js?v=59",
+  "/fractals/mandelbox-cathedral/panel.js?v=59",
+  "/fractals/mandelbox-cathedral/viewer.css?v=59",
+  "/fractals/multivariate-quadric-trapdoor/index.js?v=59",
   "/fractals/multivariate-quadric-trapdoor/math.js",
-  "/fractals/multivariate-quadric-trapdoor/math.js?v=58",
-  "/fractals/multivariate-quadric-trapdoor/panel.js?v=58",
-  "/fractals/multivariate-quadric-trapdoor/quadric.js?v=58",
-  "/fractals/multivariate-quadric-trapdoor/viewer.css?v=58",
+  "/fractals/multivariate-quadric-trapdoor/math.js?v=59",
+  "/fractals/multivariate-quadric-trapdoor/panel.js?v=59",
+  "/fractals/multivariate-quadric-trapdoor/quadric.js?v=59",
+  "/fractals/multivariate-quadric-trapdoor/viewer.css?v=59",
   "/fractals/numerical.js",
-  "/fractals/quaternion-julia-4d/index.js?v=58",
-  "/fractals/quaternion-julia-4d/panel.js?v=58",
-  "/fractals/quaternion-julia-4d/quaternion.js?v=58",
-  "/fractals/quaternion-julia-4d/viewer.css?v=58",
+  "/fractals/quaternion-julia-4d/index.js?v=59",
+  "/fractals/quaternion-julia-4d/panel.js?v=59",
+  "/fractals/quaternion-julia-4d/quaternion.js?v=59",
+  "/fractals/quaternion-julia-4d/viewer.css?v=59",
   "/fractals/registry.js",
-  "/fractals/supersingular-isogeny-expander/expander.js?v=58",
+  "/fractals/supersingular-isogeny-expander/expander.js?v=59",
   "/fractals/supersingular-isogeny-expander/graph.js",
-  "/fractals/supersingular-isogeny-expander/graph.js?v=58",
-  "/fractals/supersingular-isogeny-expander/index.js?v=58",
-  "/fractals/supersingular-isogeny-expander/panel.js?v=58",
-  "/fractals/supersingular-isogeny-expander/viewer.css?v=58",
-  "/fractals/twin-spiral-kleinian-column/index.js?v=58",
-  "/fractals/twin-spiral-kleinian-column/kleinian.js?v=58",
-  "/fractals/twin-spiral-kleinian-column/panel.js?v=58",
-  "/fractals/twin-spiral-kleinian-column/viewer.css?v=58",
+  "/fractals/supersingular-isogeny-expander/graph.js?v=59",
+  "/fractals/supersingular-isogeny-expander/index.js?v=59",
+  "/fractals/supersingular-isogeny-expander/panel.js?v=59",
+  "/fractals/supersingular-isogeny-expander/viewer.css?v=59",
+  "/fractals/twin-spiral-kleinian-column/index.js?v=59",
+  "/fractals/twin-spiral-kleinian-column/kleinian.js?v=59",
+  "/fractals/twin-spiral-kleinian-column/panel.js?v=59",
+  "/fractals/twin-spiral-kleinian-column/viewer.css?v=59",
   "/fri-polynomial-folding.html",
   "/fricke-vogt-quasicrystal-cavity.html",
   "/genus2-richelot-humbert.html",
@@ -220,9 +224,29 @@ const PRECACHE = [
   "/og/index.png",
 ];
 
+/* iOS Safari rejects a navigation response whose redirected flag is true
+ * ("Response served by service worker has redirections"). Cloudflare Pages
+ * answers every .html path with a 308 to its clean route, so cache.addAll and
+ * plain fetch results can carry redirected === true. Rebuild such responses
+ * from their bytes so the flag is cleared before caching or serving. The
+ * rebuilt Response can be cloned for cache.put and returned independently. */
+function cleanResponse(res) {
+  if (!res || !res.redirected) return Promise.resolve(res);
+  return res.arrayBuffer().then((buf) => new Response(buf, {
+    status: res.status,
+    statusText: res.statusText,
+    headers: new Headers(res.headers),
+  }));
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => Promise.all(PRECACHE.map((path) =>
+      fetch(path, { cache: "no-store" }).then((res) => {
+        if (!res || !res.ok) throw new Error("precache failed for " + path + ": " + (res ? res.status : "no response"));
+        return cleanResponse(res).then((cleaned) => cache.put(path, cleaned));
+      })
+    ))).then(() => self.skipWaiting())
   );
 });
 
@@ -274,11 +298,11 @@ function fetchWithTimeout(req, ms) {
 function buildMetaNetworkFirst(req, cache) {
   return fetchWithTimeout(req, BUILD_META_TIMEOUT_MS).then((res) => {
     if (res && res.ok && res.type === "basic") {
-      const copy = res.clone();
-      return cache.put(BUILD_META_PATH, copy).then(() => res, () => res);
+      return cleanResponse(res).then((cleaned) =>
+        cache.put(BUILD_META_PATH, cleaned.clone()).then(() => cleaned, () => cleaned));
     }
-    return cache.match(BUILD_META_PATH).then((hit) => hit || res);
-  }).catch(() => cache.match(BUILD_META_PATH).then((hit) => hit || Response.error()));
+    return cache.match(BUILD_META_PATH).then((hit) => cleanResponse(hit || res));
+  }).catch(() => cache.match(BUILD_META_PATH).then((hit) => hit ? cleanResponse(hit) : Response.error()));
 }
 
 self.addEventListener("fetch", (event) => {
@@ -303,13 +327,13 @@ self.addEventListener("fetch", (event) => {
             );
           })();
       return lookup.then((hit) => {
-        const fetched = fetch(req).then((res) => {
-          if (res && res.ok && res.type === "basic") {
-            cache.put(req, res.clone());
+        const fetched = fetch(req).then((res) => cleanResponse(res).then((cleaned) => {
+          if (cleaned && cleaned.ok && cleaned.type === "basic") {
+            cache.put(req, cleaned.clone());
           }
-          return res;
-        }).catch(() => hit);
-        return hit || fetched;
+          return cleaned;
+        })).catch(() => cleanResponse(hit));
+        return hit ? cleanResponse(hit) : fetched;
       });
     }))
   );

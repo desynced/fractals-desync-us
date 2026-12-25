@@ -263,3 +263,20 @@ body:has(> header.silo-topbar) .research-wrap {
   }
   .silo-topbar .topbar-home { order: 1; }
 }
+
+/* Skip link: visually hidden until focused by keyboard. */
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -48px;
+  z-index: 100;
+  padding: 6px 10px;
+  background: #000;
+  color: #0f0;
+  border: 1px solid currentColor;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  top: 8px;
+}

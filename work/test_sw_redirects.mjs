@@ -1,0 +1,165 @@
+#!/usr/bin/env node
+/* Regression test: site/sw.js never caches or serves a Response with
+ * redirected === true (iOS Safari rejects navigation responses served by a
+ * service worker when they carry redirections). Simulates Cloudflare Pages,
+ * which answers every .html path with a 308 to its clean route.
+ * Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
+ */
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const src = fs.readFileSync(path.join(ROOT, "site/sw.js"), "utf8");
+
+let passed = 0;
+async function check(name, fn) {
+  await fn();
+  passed += 1;
+  console.log("ok   " + name);
+}
+
+// Minimal Response stand-in with a redirected flag (Node's Response.redirected is always false).
+class FakeResponse {
+  constructor(body, init = {}, redirected = false, url = "") {
+    if (body instanceof ArrayBuffer) body = new TextDecoder().decode(body);
+    else if (ArrayBuffer.isView(body)) body = new TextDecoder().decode(body);
+    this._body = body == null ? "" : String(body);
+    this.status = init.status === undefined ? 200 : init.status;
+    this.statusText = init.statusText || "";
+    this.headers = new Headers(init.headers || {});
+    this.redirected = redirected;
+    this.type = "basic";
+    this.ok = this.status >= 200 && this.status < 300;
+    this.url = url;
+    this._used = false;
+  }
+  clone() {
+    if (this._used) throw new TypeError("body already consumed");
+    return new FakeResponse(this._body, { status: this.status, statusText: this.statusText, headers: this.headers }, this.redirected, this.url);
+  }
+  async arrayBuffer() {
+    if (this._used) throw new TypeError("body already consumed");
+    this._used = true;
+    return new TextEncoder().encode(this._body).buffer;
+  }
+  async text() { return new TextDecoder().decode(await this.arrayBuffer()); }
+}
+FakeResponse.error = () => { const r = new FakeResponse("", { status: 0 }); r.type = "error"; r.ok = false; return r; };
+
+function makeEnv() {
+  const listeners = {};
+  const stores = new Map();
+  const keyOf = (k) => (typeof k === "string" ? new URL(k, "https://fractals.desync.us").pathname + new URL(k, "https://fractals.desync.us").search : new URL(k.url).pathname + new URL(k.url).search);
+  const caches = {
+    open: async (name) => {
+      if (!stores.has(name)) stores.set(name, new Map());
+      const m = stores.get(name);
+      return {
+        put: async (k, res) => { m.set(keyOf(k), res); },
+        match: async (k) => { const hit = m.get(keyOf(k)); return hit ? hit.clone() : undefined; },
+        addAll: async (paths) => { for (const p of paths) { const res = await netFetch(p); if (!res.ok) throw new Error("addAll " + p); m.set(keyOf(p), res); } },
+      };
+    },
+    keys: async () => [...stores.keys()],
+    delete: async (k) => stores.delete(k),
+  };
+  const fetches = [];
+  // Cloudflare Pages model: .html paths 308 to the clean route; fetch follows and
+  // returns the final 200 with redirected === true.
+  async function netFetch(req) {
+    const raw = typeof req === "string" ? req : req.url;
+    const url = new URL(raw, "https://fractals.desync.us");
+    fetches.push(url.pathname);
+    const redirected = url.pathname.endsWith(".html") && url.pathname !== "/index.html" ? true : url.pathname === "/learn/investigate/entry-04";
+    return new FakeResponse("body of " + url.pathname, { status: 200, headers: { "content-type": "text/html" } }, redirected, url.pathname);
+  }
+  const self = {
+    location: new URL("https://fractals.desync.us/sw.js"),
+    addEventListener: (type, fn) => { listeners[type] = fn; },
+    skipWaiting: async () => {},
+    clients: { claim: async () => {} },
+  };
+  const ctx = vm.createContext({ self, caches, fetch: netFetch, Response: FakeResponse, Headers, URL, AbortController, setTimeout, clearTimeout, Promise, Error, TypeError });
+  vm.runInContext(src, ctx);
+  return { listeners, stores, fetches };
+}
+
+async function install(env) {
+  let p;
+  env.listeners.install({ waitUntil: (x) => { p = x; } });
+  await p;
+}
+
+async function navigate(env, pathname, mode = "navigate") {
+  let p;
+  const req = { method: "GET", url: "https://fractals.desync.us" + pathname, mode };
+  env.listeners.fetch({ request: req, respondWith: (x) => { p = x; } });
+  return p ? await p : null;
+}
+
+const cacheName = (src.match(/const CACHE_NAME = "([^"]+)"/) || [])[1];
+
+await check("install precaches every entry without redirected === true", async () => {
+  const env = makeEnv();
+  await install(env);
+  const store = env.stores.get(cacheName);
+  assert.ok(store && store.size > 50, "precached entries " + (store && store.size));
+  const bad = [...store.entries()].filter(([, res]) => res.redirected).map(([k]) => k);
+  assert.deepEqual(bad, [], "redirected responses cached during install");
+  assert.ok(store.has("/findings.html"), "findings.html precached");
+  assert.equal(await store.get("/findings.html").clone().text(), "body of /findings.html", "body preserved");
+  assert.equal(store.get("/findings.html").headers.get("content-type"), "text/html", "headers preserved");
+});
+
+await check("clean-route navigation served from precached .html fallback is not redirected", async () => {
+  const env = makeEnv();
+  await install(env);
+  for (const route of ["/findings", "/research", "/teach", "/labs", "/verify", "/benchmarks", "/learn/pqc", "/learn/investigate/entry-04/", "/quaternion-julia-4d"]) {
+    const res = await navigate(env, route);
+    assert.ok(res, "response for " + route);
+    assert.equal(res.redirected, false, route + " served redirected response");
+    assert.equal(res.status, 200);
+  }
+});
+
+await check("navigation to a .html path whose network response is redirected is cleaned before serving and caching", async () => {
+  const env = makeEnv();
+  await install(env);
+  const res = await navigate(env, "/findings.html?fresh=1");
+  assert.equal(res.redirected, false);
+  assert.equal(await res.clone().text(), "body of /findings.html", "served body readable (no double-consumed stream)");
+  await new Promise((r) => setTimeout(r, 10));
+  const store = env.stores.get(cacheName);
+  const bad = [...store.entries()].filter(([, r]) => r.redirected).map(([k]) => k);
+  assert.deepEqual(bad, [], "redirected responses cached during fetch");
+  const again = await navigate(env, "/findings.html?fresh=1");
+  assert.equal(again.redirected, false, "cached hit served redirected");
+});
+
+await check("build-meta network-first path never serves or caches redirected responses", async () => {
+  const env = makeEnv();
+  await install(env);
+  const res = await navigate(env, "/build-meta.json", "cors");
+  assert.ok(res && res.redirected === false);
+});
+
+await check("legacy redirected cache entries are cleaned when served", async () => {
+  const env = makeEnv();
+  await install(env);
+  const store = env.stores.get(cacheName);
+  store.set("/findings.html", new FakeResponse("legacy", { status: 200 }, true));
+  const res = await navigate(env, "/findings");
+  assert.equal(res.redirected, false, "legacy redirected cache hit served as-is");
+  assert.equal(await res.text(), "legacy");
+});
+
+await check("sw.js source no longer uses cache.addAll", () => {
+  assert.ok(!/cache\.addAll\(/.test(src));
+  assert.ok(src.includes("function cleanResponse(res)"));
+});
+
+console.log("PASS test_sw_redirects: " + passed + " checks");

@@ -3,11 +3,13 @@
  * and embed=1 presentation mode. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { getActiveHashState } from "./hash-state.js?v=60";
-import { scopeFor } from "./math-scope.js?v=60";
-import { mountGuidedTour } from "./guided-tour.js?v=60";
-import { tourPresentationKeys } from "./tour-engine.js?v=60";
-import { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION, buildRecipeObject } from "./recipe.js?v=60";
+import { getActiveHashState } from "./hash-state.js?v=61";
+import { scopeFor } from "./math-scope.js?v=61";
+import { mountGuidedTour } from "./guided-tour.js?v=61";
+import { tourPresentationKeys } from "./tour-engine.js?v=61";
+import { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION, buildRecipeObject } from "./recipe.js?v=61";
+import { bySlug } from "./registry.js";
+import { encodeRecipeToUrlParam } from "./research/custom-runner-core.js";
 
 export { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION };
 export const RECIPE_VERSION = "v45";
@@ -442,6 +444,36 @@ function mountNumericEntry(host, slug, signal) {
   }
 }
 
+/* v2.1.0: close the loop between each viewer and the Custom Recipe Runner
+ * (/research#customRunnerSection) and the Failure Atlas (/findings). */
+function mountRunnerAndAtlasLinks(host, slug) {
+  const entry = bySlug(slug || currentSlug());
+  if (!entry || !entry.index) return;
+  const anchor = host.querySelector("#recipeBtn") || host.querySelector("#linkBtn") || host.querySelector("#shareBtn") || host.querySelector(".copy-link");
+  if (!anchor || host.querySelector("#customRunnerLink")) return;
+  const kernel = "entry-" + entry.index;
+  let href = "/research?recipe=";
+  try {
+    href += encodeURIComponent(encodeRecipeToUrlParam({ kernel: kernel })) + "#customRunnerSection";
+  } catch (_) {
+    href = "/research#customRunnerSection";
+  }
+  const runner = document.createElement("a");
+  runner.id = "customRunnerLink";
+  runner.className = "btn viewer-loop-link";
+  runner.href = href;
+  runner.textContent = "[ Open in Custom Runner ]";
+  runner.setAttribute("aria-label", "Open Entry " + entry.index + " default recipe in the Custom Recipe Runner");
+  const atlas = document.createElement("a");
+  atlas.id = "failureAtlasLink";
+  atlas.className = "btn viewer-loop-link";
+  atlas.href = "/findings#DATA-ATLAS-001";
+  atlas.textContent = "[ Failure Atlas Entry " + entry.index + " ]";
+  atlas.setAttribute("aria-label", "Open the Failure Atlas dataset for Entry " + entry.index);
+  anchor.insertAdjacentElement("afterend", runner);
+  runner.insertAdjacentElement("afterend", atlas);
+}
+
 function mountCopyRecipe(host, slug, signal) {
   const copyBtn = host.querySelector("#linkBtn") || host.querySelector("#shareBtn") || host.querySelector(".copy-link");
   if (!copyBtn) return;
@@ -636,6 +668,7 @@ export function mountAcademicChrome(host, opts) {
   mountMathScope(host, slug, signal);
   mountNumericEntry(host, slug, signal);
   mountCopyRecipe(host, slug, signal);
+  mountRunnerAndAtlasLinks(host, slug);
   mountCopyEmbed(host, slug, signal);
   mountQuantExport(host, slug, signal);
   mountEmbedChrome(host, signal);

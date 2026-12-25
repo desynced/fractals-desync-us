@@ -882,7 +882,7 @@ export function mixingReport(g, lazy, maxSteps) {
   return { start, series, mono, hit, end: series[series.length - 1] };
 }
 
-export const LAB_BUILD = "v1.8.0 / ?v=60";
+export const LAB_BUILD = "v1.8.0 / ?v=61";
 
 /* Deterministic CPU walk samples: exactly one row per iteration t = 0..k. */
 export function walkSeries(g, lazy, impulse, steps) {

@@ -3,19 +3,19 @@
  * message-passing chords, and a central Hamming error ball.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=60";
-import { createHashState } from "../hash-state.js?v=60";
+import { PANEL_HTML } from "./panel.js?v=61";
+import { createHashState } from "../hash-state.js?v=61";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=60";
+} from "../engine.js?v=61";
 import {
   BLOCK_LENGTHS, TAP_WEIGHT, DEFAULT_N, DEFAULT_T, DEFAULT_SEED, CHAOS_SEED, EDGE_SEED,
   nFromIndex, blockIndex, buildCode, randomError, createDecoder, stepDecoder,
   flipErrorBit, setAlpha, setDecoderKind, resetDecoderMessages, telemetry,
   hammingWeight, xorWeight,
-} from "./code.js?v=60";
+} from "./code.js?v=61";
 
 export const VIEW_PRESETS = [
   { name: "Clean Decode (t=6)", t: 6, decoder: 0, seed: DEFAULT_SEED, cam: 0 },

@@ -1,9 +1,19 @@
 /* Printable labs page for fractals.desync.us. Plain ASCII. */
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=60";
-import { INVARIANTS, runAllInvariants } from "/fractals/invariants.js?v=60";
-import { buildBibtex, bibtexOptionsFromMeta, buildLatexBundle, copyTextToClipboard, downloadTextFile, isPinnedCommit } from "/fractals/citation-export.js?v=60";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=61";
+import { INVARIANTS, runAllInvariants } from "/fractals/invariants.js?v=61";
+import { buildBibtex, bibtexOptionsFromMeta, buildLatexBundle, copyTextToClipboard, downloadTextFile, isPinnedCommit } from "/fractals/citation-export.js?v=61";
 
 registerServiceWorker();
+
+/* v2.1.0: /labs?recipe=<param> forwards to the Custom Recipe Runner on
+ * /research, which validates and loads the shared recipe. The parameter is
+ * passed through unchanged and length-capped before forwarding. */
+(function forwardSharedRecipe() {
+  if (typeof window === "undefined" || !window.location) return;
+  const param = new URLSearchParams(window.location.search).get("recipe");
+  if (param === null || param === "" || param.length > 32768) return;
+  window.location.replace("/research?recipe=" + encodeURIComponent(param) + "#customRunnerSection");
+})();
 
 let lastResults = null;
 let buildMeta = { assetVersion: "v58", commit: null };

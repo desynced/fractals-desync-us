@@ -8,9 +8,178 @@ import {
   CUSTOM_KERNELS, DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS, validateCustomRecipe, exportRecipeJson, CUSTOM_ORIGIN,
 } from "./custom-runner-core.js";
 
-const WORKER_URL = "/fractals/research/custom-runner-worker.js?v=60";
+const WORKER_URL = "/fractals/research/custom-runner-worker.js?v=61";
 
 const $ = (id) => document.getElementById(id);
+
+/* v2.1.0 one-click Safe vs. Broken preset chips, 2-3 per kernel. */
+const CUSTOM_PRESETS = Object.freeze({
+  "entry-01": [
+    { label: "Default Radius (All Bounded)", regime: "safe", params: { radius: 1.1, shift: 0.45 } },
+    { label: "Small Radius (Weak Inversion)", regime: "safe", params: { radius: 0.4, shift: 0.45 } },
+    { label: "Large Radius, Zero Shift", regime: "broken", params: { radius: 2.5, shift: 0 } },
+  ],
+  "entry-02": [
+    { label: "Low a (All Bounded)", regime: "safe", params: { a: 0.2, b: 0.3 } },
+    { label: "Classic a = 1.4", regime: "safe", params: { a: 1.4, b: 0.3 } },
+    { label: "High a, b (All Escape)", regime: "broken", params: { a: 2.0, b: 0.8 } },
+  ],
+  "entry-03": [
+    { label: "Classic Scale 2 (Mostly Trapped)", regime: "safe", params: { scale: 2.0, minRadius: 0.5 } },
+    { label: "Negative Scale", regime: "safe", params: { scale: -1.5, minRadius: 0.5 } },
+    { label: "Scale 4 (All Escape)", regime: "broken", params: { scale: 4, minRadius: 0.1 } },
+  ],
+  "entry-04": [
+    { label: "Classic Probe", regime: "safe", params: { q0: [-0.17, 0.16, 0.41, 0], c: [-0.2, 0.6, 0.2, 0] } },
+    { label: "Sharp 2-Cycle", regime: "broken", params: { q0: [-0.5, 1.2071067811865475, 1.345607733249115, 0], c: [2.517766952966369, 2.414213562373095, 0, 0] } },
+    { label: "Step-3 Exception (Pure Imag)", regime: "broken", params: { q0: [-0.5, 0.5, 0, 0], c: [-0.5, 0.5, 0.5, 0] } },
+  ],
+  "entry-05": [
+    { label: "Default Depth 10", regime: "safe", params: { depth: 10 } },
+    { label: "Deep 32", regime: "safe", params: { depth: 32 } },
+    { label: "Lopsided Curvatures, Deep 32", regime: "broken", params: { k1: 10, k2: 0.5, k3: 10, depth: 32 } },
+  ],
+  "entry-06": [
+    { label: "Default Height 0.6", regime: "safe", params: { height: 0.6 } },
+    { label: "Low Height 0.1 (More Folds)", regime: "broken", params: { height: 0.1 } },
+    { label: "High Height 4 (No Folds)", regime: "safe", params: { height: 4 } },
+  ],
+  "entry-07": [
+    { label: "Low Skew (Both Pass)", regime: "safe", params: { skew: 0, sigma: 0.1, samples: 256 } },
+    { label: "High Skew (Rounding Fails, Babai Passes)", regime: "broken", params: { skew: 6, sigma: 0.3, samples: 256 } },
+    { label: "High Noise (Both Fail)", regime: "broken", params: { skew: 6, sigma: 1, samples: 256 } },
+  ],
+  "entry-08": [
+    { label: "Default Delay", regime: "safe", params: { beta: 2, gamma: 1, tau: 10 } },
+    { label: "Short Delay", regime: "safe", params: { beta: 0.5, gamma: 1, tau: 4 } },
+    { label: "Long Delay, Strong Feedback", regime: "broken", params: { beta: 4, gamma: 0.2, tau: 32 } },
+  ],
+  "entry-09": [
+    { label: "Default Walk", regime: "safe", params: { p: 47, steps: 16 } },
+    { label: "Small Graph, Short Walk", regime: "safe", params: { p: 11, steps: 4 } },
+    { label: "Large Graph, Long Walk", regime: "broken", params: { p: 199, steps: 64 } },
+  ],
+  "entry-10": [
+    { label: "Origin (Invariant Fixed)", regime: "safe", params: { x: 0, y: 0, z: 0 } },
+    { label: "Default Trace", regime: "safe", params: { x: 1.2, y: 0.8, z: 0.5 } },
+    { label: "Large Coordinates (Drift Grows)", regime: "broken", params: { x: 5, y: 5, z: -5 } },
+  ],
+  "entry-11": [
+    { label: "Weight 1 (100% Recovery)", regime: "safe", params: { errorWeight: 1, samples: 128 } },
+    { label: "Weight 2 (Partial Recovery)", regime: "safe", params: { errorWeight: 2, samples: 128 } },
+    { label: "Weight 3 (Decoding Cliff)", regime: "broken", params: { errorWeight: 3, samples: 128 } },
+  ],
+  "entry-12": [
+    { label: "No Corruptions (All Consistent)", regime: "safe", params: { corruptions: 0 } },
+    { label: "1 Corruption (Checks Fail)", regime: "broken", params: { corruptions: 1 } },
+    { label: "8 Corruptions", regime: "broken", params: { corruptions: 8 } },
+  ],
+  "entry-13": [
+    { label: "Delta 0", regime: "safe", params: { delta: 0 } },
+    { label: "Default Delta 0.15", regime: "safe", params: { delta: 0.15 } },
+    { label: "Large Delta 2", regime: "broken", params: { delta: 2 } },
+  ],
+  "entry-14": [
+    { label: "Default Whip 0.5", regime: "safe", params: { whip: 0.5 } },
+    { label: "Whip 0", regime: "safe", params: { whip: 0 } },
+    { label: "Whip 1, Oil Dim 12", regime: "broken", params: { whip: 1, oilDim: 12 } },
+  ],
+});
+
+function renderPresetChips() {
+  const host = $("customPresets");
+  if (!host) return;
+  host.replaceChildren();
+  const kernel = $("customKernel").value;
+  const list = CUSTOM_PRESETS[kernel] || [];
+  for (const preset of list) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "custom-preset-chip";
+    btn.setAttribute("data-regime", preset.regime);
+    btn.setAttribute("data-preset", preset.label);
+    btn.textContent = preset.label;
+    btn.addEventListener("click", () => {
+      fillForm({ kernel, params: preset.params, label: preset.label.slice(0, 64) });
+      renderPresetChips();
+      runRecipe();
+    });
+    host.appendChild(btn);
+  }
+}
+
+function kpiValue(v) {
+  if (v === null || v === undefined) return "-";
+  if (typeof v === "number") return Number.isFinite(v) ? String(Math.round(v * 1e6) / 1e6) : "non-finite";
+  if (typeof v === "boolean") return v ? "yes" : "no";
+  return String(v);
+}
+
+function renderKpiAndPreview(run) {
+  const kpi = $("customKpi");
+  const preview = $("customPreview");
+  if (!kpi || !preview) return;
+  kpi.replaceChildren();
+  preview.replaceChildren();
+  const summary = run && run.result && run.result.summary ? run.result.summary : {};
+  const keys = Object.keys(summary).slice(0, 4);
+  for (const k of keys) {
+    const item = document.createElement("div");
+    item.className = "custom-kpi-item";
+    const label = document.createElement("span");
+    label.className = "custom-kpi-label";
+    label.textContent = k;
+    const value = document.createElement("span");
+    value.className = "custom-kpi-value";
+    value.textContent = kpiValue(summary[k]);
+    item.appendChild(label);
+    item.appendChild(value);
+    kpi.appendChild(item);
+  }
+  kpi.hidden = keys.length === 0;
+  const rows = run && run.result && Array.isArray(run.result.rows) ? run.result.rows.slice(0, 5) : [];
+  if (rows.length) {
+    const cols = [];
+    for (const row of rows) for (const k of Object.keys(row)) if (cols.indexOf(k) < 0) cols.push(k);
+    const use = cols.slice(0, 6);
+    const table = document.createElement("table");
+    const caption = document.createElement("caption");
+    caption.textContent = "Preview: first " + rows.length + " sample rows";
+    table.appendChild(caption);
+    const thead = document.createElement("thead");
+    const hr = document.createElement("tr");
+    for (const c of use) {
+      const th = document.createElement("th");
+      th.scope = "col";
+      th.textContent = c;
+      hr.appendChild(th);
+    }
+    thead.appendChild(hr);
+    table.appendChild(thead);
+    const tbody = document.createElement("tbody");
+    for (const row of rows) {
+      const tr = document.createElement("tr");
+      for (const c of use) {
+        const td = document.createElement("td");
+        const v = row[c];
+        td.textContent = Array.isArray(v) ? v.map(kpiValue).join(", ") : kpiValue(v);
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+    preview.appendChild(table);
+  }
+  preview.hidden = rows.length === 0;
+}
+
+function clearKpiAndPreview() {
+  const kpi = $("customKpi");
+  const preview = $("customPreview");
+  if (kpi) { kpi.replaceChildren(); kpi.hidden = true; }
+  if (preview) { preview.replaceChildren(); preview.hidden = true; }
+}
+
 
 let activeWorker = null;
 let activeTimer = null;
@@ -121,6 +290,7 @@ function showReceipt(run) {
 }
 
 function clearReceipt() {
+  clearKpiAndPreview();
   for (const id of ["customOrigin", "customRecipeId", "customRecipeHash", "customResultHash", "customSummary"]) $(id).textContent = "-";
   const p = $("customRunnerPanel");
   p.setAttribute("data-recipe-hash", "");
@@ -197,6 +367,7 @@ function runRecipe() {
     }
     lastRun = msg;
     showReceipt(msg);
+    renderKpiAndPreview(msg);
     setDownloads(true);
     $("customProgress").value = 1;
     setStatus("OK", "OK: " + msg.receipt.recipeId + " (" + CUSTOM_ORIGIN + ")");
@@ -258,8 +429,10 @@ function loadRecipeFromUrl() {
 
 export function mountCustomRunner() {
   if (!$("customRunnerPanel")) return;
-  $("customKernel").addEventListener("change", () => { renderParamInputs(); });
+  $("customKernel").addEventListener("change", () => { renderParamInputs(); renderPresetChips(); });
   renderParamInputs();
+  renderPresetChips();
+  $("customKernel").addEventListener("change", renderPresetChips);
   $("customRunBtn").addEventListener("click", runRecipe);
   $("customCancelBtn").addEventListener("click", cancelRun);
   $("customExportRecipeBtn").addEventListener("click", () => {
@@ -283,12 +456,20 @@ export function mountCustomRunner() {
       }
       showErrors([]);
       const url = buildShareUrl(v.recipe);
+      let note = shareBtn.parentNode.querySelector(".custom-share-copied");
+      if (!note) {
+        note = document.createElement("span");
+        note.className = "custom-share-copied";
+        note.setAttribute("role", "status");
+        shareBtn.insertAdjacentElement("afterend", note);
+      }
       if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
         navigator.clipboard.writeText(url).then(
-          () => setStatus("IDLE", "Share link copied (" + url.length + " chars, zero storage)"),
-          () => setStatus("IDLE", "Share link ready: " + url)
+          () => { note.textContent = "Copied!"; setStatus("IDLE", "Share link copied (" + url.length + " chars, zero storage)"); },
+          () => { note.textContent = "Copy failed; link ready"; setStatus("IDLE", "Share link ready: " + url); }
         );
       } else {
+        note.textContent = "Share link ready";
         setStatus("IDLE", "Share link ready: " + url);
       }
     });

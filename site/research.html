@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="terminal" data-default-theme="terminal">
+<html lang="en" data-theme="slate" data-default-theme="slate">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -24,8 +24,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=60">
-<link rel="stylesheet" href="/doc-theme.css?v=60">
+<link rel="stylesheet" href="/styles.css?v=61">
+<link rel="stylesheet" href="/doc-theme.css?v=61">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -45,8 +45,8 @@
   }
 }
 </script>
-<link rel="stylesheet" href="/research.css?v=60">
-<link rel="stylesheet" href="/silo-nav.css?v=60">
+<link rel="stylesheet" href="/research.css?v=61">
+<link rel="stylesheet" href="/silo-nav.css?v=61">
 </head>
 <body class="research-page">
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -61,8 +61,8 @@
       <a href="/verify">Verify</a>
     </nav>
     <div class="theme-toggle" role="group" aria-label="Document theme">
-      <button type="button" data-theme-set="terminal" aria-pressed="true">Terminal</button>
-      <button type="button" data-theme-set="slate" aria-pressed="false">Slate</button>
+      <button type="button" data-theme-set="terminal" aria-pressed="false">Terminal</button>
+      <button type="button" data-theme-set="slate" aria-pressed="true">Slate</button>
       <button type="button" data-theme-set="paper" aria-pressed="false">Paper</button>
     </div>
   </div>
@@ -162,6 +162,7 @@
         <label class="custom-field"><span>Label (optional, max 64 chars)</span><input type="text" id="customLabel" maxlength="64" autocomplete="off" spellcheck="false"></label>
         <label class="custom-field"><span>Timeout ms (default 5000, max 15000)</span><input type="text" id="customTimeout" value="5000" inputmode="numeric" autocomplete="off"></label>
       </div>
+      <div class="custom-presets" id="customPresets" role="group" aria-label="Safe vs. Broken presets"></div>
       <div class="custom-grid" id="customParams"></div>
       <ul class="custom-errors" id="customErrors" role="alert" hidden></ul>
       <div class="custom-buttons">
@@ -175,6 +176,8 @@
       </div>
       <p class="research-note">Status: <output id="customStatus" for="customRunBtn">Idle</output></p>
       <progress id="customProgress" max="1" value="0" aria-label="Custom recipe progress"></progress>
+      <div class="custom-kpi" id="customKpi" aria-live="polite" hidden></div>
+      <div class="custom-preview" id="customPreview" hidden></div>
       <dl class="custom-receipt" id="customReceipt">
         <dt>origin</dt><dd><span class="custom-origin-badge" id="customOrigin">-</span></dd>
         <dt>recipeId</dt><dd><code id="customRecipeId">-</code></dd>
@@ -191,8 +194,8 @@
   </section>
   <p class="research-note silo-crosslink"><a href="/learn/pqc">PQC Academy</a></p>
 </main>
-<script type="module" src="/doc-theme.js?v=60"></script>
-<script type="module" src="/research.js?v=60"></script>
-<script type="module" src="/fractals/research/custom-runner-ui.js?v=60"></script>
+<script type="module" src="/doc-theme.js?v=61"></script>
+<script type="module" src="/research.js?v=61"></script>
+<script type="module" src="/fractals/research/custom-runner-ui.js?v=61"></script>
 </body>
 </html>

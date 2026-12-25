@@ -1,5 +1,39 @@
 # Changelog
 
+## [2.1.0] - 2026-12-25 (preview)
+
+Preview on branch v2.1.0-pqc-failure-labs (Draft PR; not merged, deployed, or tagged).
+
+### Commit 1: JOSS housekeeping and PQC Failure Labs 1 and 2
+
+- `work/release-dois.json` records v2.0.0 (`10.5281/zenodo.25632520`, commit `117aba739b88621337d2257e6c77b165c0b550ee`).
+- `paper.md` adds an inline `(Figure \ref{fig:overview})` reference in Software description. Only the `paper.md` hash changes in `work/frozen_baseline_manifest.sha256`.
+- Lab 1, ML-KEM (FIPS 203) compression and rounding boundary: toy q = 64 model with exact Voronoi safe cell wireframe, compressed implementation grid, red/amber divergence band, raining noisy ciphertext dots, live decryption-failure percentage, Compression Bit-Depth (d) slider, Off-by-One Bug toggle, and an Entry 07 `?recipe=` link.
+- Lab 2, ML-DSA (FIPS 204) rejection-sampling leakage: centered safe box, hidden secret s, live signature cloud, centroid drift arrow, Rejection Loop ON/OFF toggle, and Signature Count (N = 10..500) slider.
+- `/labs?recipe=<param>` forwards to `/research?recipe=<param>#customRunnerSection`, where the Custom Recipe Runner validates and loads the shared recipe.
+
+### Commit 2: PQC Failure Labs 3 and 4 and Booth Mode
+
+- Lab 3, HQC (Entry 11) syndrome decoding cliff: circular bit ring of 2n = 30 bits with error sparks, parity-check chords, Gallager bit-flipper step playback, and a live error weight versus decoding failure rate waterfall curve with a glowing cursor. Includes an Entry 11 `?recipe=` link.
+- Lab 4, SIDH / Castryck-Decru genus-2 splitting (Entry 13): projected morphing genus-2 double torus. Wrong guesses stay tangled in muted blue; the matching guess pinches the waist and flashes gold into two split rings E_1 x E_2. Includes an Entry 13 `?recipe=` link.
+- Booth Mode at `/learn/pqc#demo`: accessible tablist across all 4 labs, links to the Failure Atlas and the Custom Recipe Runner, and a compact layout so the lab is above the fold at 360px and 1440px. Handles page load and `hashchange`.
+- New `work/test_v21_pqc_labs.mjs`.
+
+### Commit 3: UX and workflow upgrades, and v2.1.0 stamp
+
+- Each of the 14 viewers gets "Open in Custom Runner" (the entry default recipe encoded as `?recipe=` for `/research#customRunnerSection`) and "Failure Atlas Entry" (`/findings#DATA-ATLAS-001`). Lab 1, 3, and 4 recipe links point directly at `/research?recipe=...#customRunnerSection`.
+- Custom Recipe Runner preset chips: 2-3 one-click Safe vs. Broken presets per kernel, directly above the parameter form. A chip fills the form and runs the worker.
+- KPI strip of up to 4 summary metrics and a compact preview table of the first 5 sample rows, above the raw summary JSON and SHA-256 hashes. The share button shows inline "Copied!" feedback.
+- Default themes: terminal on `/` and the 14 viewers; slate on `/findings`, `/research`, `/teach`, `/learn/pqc`, `/learn/investigate/entry-04`, `/labs`, `/verify`, and `/benchmarks`. `?theme=` propagation and paper mode stay available.
+- Compact Start Here row on `/`: PQC & Security, Flagship Proof (Entry 04), Verify & Proofs.
+- Booth Mode at `/learn/pqc#demo` upgraded to the 5-Lab PQC Flaw & Mitigation Simulator. Tabs: ML-KEM Rounding, ML-DSA Rejection, HQC Cliff, SIDH Splitting, UOV/MAYO Oil.
+- Lab 5, UOV / MAYO Oil-subspace rank and polar-form leaks (Entry 14): Spec-Compliant full invertible whipped mixing versus Inject Known Flaw weak mixing that exposes the Oil basis. The vanishing region on the Oil line follows the Lean theorems `uov_oil_vanishes` and `uov_oil_linear_in_oil`. Includes an Entry 14 `?recipe=` link to the Custom Recipe Runner.
+- Unified 3-column layout on all 5 labs: segmented Spec-Compliant / Inject Known Flaw switch and sliders on the left, live Canvas 2D divergence visual in the center, and an Auditor's Checklist on the right (What broke, Attack class, Code-review mitigation) with a Share This Failure (?recipe=) button and inline Copied! feedback. Three columns on desktop; stacked on narrower screens with the visual first in Booth Mode so the lab stays above the fold.
+- The Start Here PQC & Security button on `/` points to `/learn/pqc#demo`.
+- `work/test_v21_pqc_labs.mjs` expanded to all 5 lab models, including Lab 5 and the Entry 14 `?recipe=` round-trip.
+- Single stamp `2.1.0` / `?v=61` / `desync-v63` (`releaseStatus: "preview"`). The service worker keeps `cleanResponse` and the install concurrency pool of 10.
+- All lab parameters are toy educational values. No real-world cryptanalytic break or side-channel-hardened implementation is claimed.
+
 ## [2.0.0] - 2026-12-25 (preview)
 
 Preview on branch v2.0.0-lean-finding-04-002 (Draft PR; not merged, deployed, or tagged).

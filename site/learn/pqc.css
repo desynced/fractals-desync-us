@@ -80,3 +80,246 @@
 .pqc-framing {
   margin-top: 20px;
 }
+
+/* v2.1.0 Interactive PQC Failure Labs. */
+.pqc-labs {
+  scroll-margin-top: 64px;
+  margin-bottom: 18px;
+}
+.pqc-key-oracle { color: #39ff6a; }
+.pqc-key-impl { color: #7fb3ff; }
+.pqc-key-div { color: #ffb000; }
+.pqc-lab-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+.pqc-lab-tabs [role="tab"] {
+  font: inherit;
+  font-size: 13px;
+  min-height: 44px;
+  padding: 6px 10px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.4));
+  cursor: pointer;
+}
+.pqc-lab-tabs [role="tab"][aria-selected="true"] {
+  background: rgba(0, 255, 0, 0.16);
+  border-color: #39ff6a;
+  text-decoration: underline;
+}
+.pqc-lab-panel h3 {
+  font-size: 16px;
+  font-weight: normal;
+  margin: 6px 0 8px;
+}
+.pqc-lab-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.pqc-lab-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 480 / 340;
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.35));
+  background: #050505;
+}
+.pqc-lab-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+.pqc-lab-controls input[type="range"] {
+  width: 100%;
+  min-height: 32px;
+}
+.pqc-lab-controls button {
+  font: inherit;
+  min-height: 44px;
+  padding: 6px 10px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.4));
+  cursor: pointer;
+}
+.pqc-lab-controls button[aria-pressed="false"] {
+  border-color: #ffb000;
+}
+.pqc-lab-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.pqc-lab-stats {
+  margin: 4px 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.pqc-lab-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+@media (max-width: 760px) {
+  .pqc-lab-grid,
+  .pqc-lab-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.pqc-lab-buttons {
+  display: flex;
+  gap: 8px;
+}
+.pqc-lab-buttons button {
+  flex: 1;
+}
+.pqc-booth-links {
+  margin-top: 0;
+}
+/* Booth Mode (/learn/pqc#demo): compact header and intro so the lab is above the fold. */
+body.pqc-booth .silo-subtabs {
+  display: none;
+}
+body.pqc-booth .pqc-labs .pqc-text {
+  font-size: 12.5px;
+  margin-bottom: 6px;
+}
+body.pqc-booth .pqc-labs {
+  margin-top: 0;
+}
+@media (max-width: 760px) {
+  body.pqc-booth .pqc-labs .pqc-text:first-of-type {
+    display: none;
+  }
+  body.pqc-booth .pqc-lab-panel > .pqc-text {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  body.pqc-booth .pqc-labs > .pqc-text,
+  body.pqc-booth .pqc-labs > h2 {
+    display: none;
+  }
+  body.pqc-booth .pqc-lab-tabs {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 4px;
+    margin: 6px 0;
+  }
+  body.pqc-booth .pqc-lab-tabs [role="tab"] {
+    font-size: 12px;
+    min-height: 38px;
+    padding: 4px 6px;
+  }
+  body.pqc-booth .pqc-booth-links {
+    font-size: 11.5px;
+  }
+  body.pqc-booth .pqc-lab-panel h3 {
+    font-size: 14px;
+    margin: 2px 0 6px;
+  }
+}
+
+/* v2.1.0 3-column Flaw & Mitigation layout. */
+.pqc-lab-grid {
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.7fr) minmax(0, 1fr);
+}
+.pqc-lab-controls { order: 1; }
+.pqc-lab-grid > canvas,
+.pqc-lab-grid > .pqc-lab-split { order: 2; }
+.pqc-audit { order: 3; }
+.pqc-seg {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px;
+}
+.pqc-seg-btn {
+  font-size: 12px !important;
+  padding: 6px 4px !important;
+  min-height: 44px;
+}
+.pqc-seg-btn[aria-pressed="true"] {
+  background: rgba(57, 255, 106, 0.18);
+  border-color: #39ff6a;
+}
+.pqc-seg-btn[data-seg-flaw][aria-pressed="true"] {
+  background: rgba(255, 59, 59, 0.2);
+  border-color: #ff3b3b;
+}
+.pqc-audit {
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.35));
+  padding: 8px 10px;
+  font-size: 12.5px;
+}
+.pqc-audit h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: normal;
+}
+.pqc-audit ul {
+  margin: 0 0 8px;
+  padding-left: 16px;
+}
+.pqc-audit li {
+  margin: 0 0 6px;
+  line-height: 1.4;
+}
+.pqc-share-btn {
+  font: inherit;
+  font-size: 12.5px;
+  min-height: 44px;
+  width: 100%;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.4));
+  cursor: pointer;
+}
+.pqc-share-status {
+  margin: 4px 0 0;
+  min-height: 1.2em;
+  font-size: 12.5px;
+}
+.pqc-lab-split {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 1100px) {
+  .pqc-lab-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+@media (max-width: 1099px) {
+  .pqc-lab-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pqc-lab-controls { order: 1; }
+  .pqc-lab-grid > canvas,
+  .pqc-lab-grid > .pqc-lab-split { order: 2; }
+  .pqc-audit { order: 3; }
+}
+
+/* Booth Mode on stacked widths: show the live visual before the controls so the lab is above the fold. */
+@media (max-width: 1099px) {
+  body.pqc-booth .pqc-lab-grid > canvas,
+  body.pqc-booth .pqc-lab-grid > .pqc-lab-split { order: 1; }
+  body.pqc-booth .pqc-lab-controls { order: 2; }
+  body.pqc-booth .pqc-audit { order: 3; }
+  body.pqc-booth .pqc-lab-panel > .pqc-text { display: none; }
+  body.pqc-booth .pqc-lab-canvas {
+    aspect-ratio: auto;
+    height: 260px;
+  }
+  body.pqc-booth .pqc-lab-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  body.pqc-booth .pqc-booth-links { display: none; }
+  body.pqc-booth .pqc-lab-canvas { height: 210px; }
+}

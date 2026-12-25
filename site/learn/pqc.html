@@ -24,11 +24,11 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=61">
-<link rel="stylesheet" href="/doc-theme.css?v=61">
-<link rel="stylesheet" href="/research.css?v=61">
-<link rel="stylesheet" href="/findings.css?v=61">
-<link rel="stylesheet" href="/learn/pqc.css?v=61">
+<link rel="stylesheet" href="/styles.css?v=62">
+<link rel="stylesheet" href="/doc-theme.css?v=62">
+<link rel="stylesheet" href="/research.css?v=62">
+<link rel="stylesheet" href="/findings.css?v=62">
+<link rel="stylesheet" href="/learn/pqc.css?v=62">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -77,7 +77,7 @@
   ]
 }
 </script>
-<link rel="stylesheet" href="/silo-nav.css?v=61">
+<link rel="stylesheet" href="/silo-nav.css?v=62">
 </head>
 <body class="research-page pqc-academy-page">
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -141,7 +141,7 @@
             <li><strong>Attack class:</strong> Decryption-failure analysis of compressed ciphertexts (toy model, not a break of ML-KEM).</li>
             <li><strong>Code-review mitigation:</strong> Check the compression bit-depth and rounding constants against FIPS 203, and test boundary coefficients.</li>
           </ul>
-          <button type="button" class="pqc-share-btn" data-share-recipe="entry-07">Share This Failure (?recipe=)</button>
+          <button type="button" class="pqc-share-btn" data-share-recipe="entry-07" data-share-lab="lab1">Share This Failure (?recipe=)</button>
           <p class="pqc-share-status" data-share-status role="status"></p>
         </aside>
       </div>
@@ -169,7 +169,7 @@
             <li><strong>Attack class:</strong> Statistical leakage from unrejected Fiat-Shamir-with-aborts samples (toy model).</li>
             <li><strong>Code-review mitigation:</strong> Keep the rejection loop and its bounds checks; review every abort path before release.</li>
           </ul>
-          <button type="button" class="pqc-share-btn" data-share-link="/learn/pqc#demo">Share This Failure (?recipe=)</button>
+          <button type="button" class="pqc-share-btn" data-share-link="/learn/pqc#demo-lab2">Copy Lab Link</button>
           <p class="pqc-share-status" data-share-status role="status"></p>
         </aside>
       </div>
@@ -204,7 +204,7 @@
             <li><strong>Attack class:</strong> Decoding-failure analysis of a toy quasi-cyclic code (not a break of HQC).</li>
             <li><strong>Code-review mitigation:</strong> Check the error weight budget against the decoder's correction radius and measure the failure rate.</li>
           </ul>
-          <button type="button" class="pqc-share-btn" data-share-recipe="entry-11">Share This Failure (?recipe=)</button>
+          <button type="button" class="pqc-share-btn" data-share-recipe="entry-11" data-share-lab="lab3">Share This Failure (?recipe=)</button>
           <p class="pqc-share-status" data-share-status role="status"></p>
         </aside>
       </div>
@@ -233,7 +233,7 @@
             <li><strong>Attack class:</strong> Castryck-Decru style genus-2 splitting distinguisher against SIDH (toy picture).</li>
             <li><strong>Code-review mitigation:</strong> Do not publish auxiliary torsion images that enable the splitting distinguisher; prefer designs without them.</li>
           </ul>
-          <button type="button" class="pqc-share-btn" data-share-recipe="entry-13">Share This Failure (?recipe=)</button>
+          <button type="button" class="pqc-share-btn" data-share-recipe="entry-13" data-share-lab="lab4">Share This Failure (?recipe=)</button>
           <p class="pqc-share-status" data-share-status role="status"></p>
         </aside>
       </div>
@@ -243,6 +243,7 @@
       <h3>Lab 5 - UOV / MAYO Oil-Subspace Rank and Polar-Form Leaks (Entry 14)</h3>
       <p class="pqc-text">Toy UOV-style quadratic map. Lean proves that the oil-oil block vanishes (<code>uov_oil_vanishes</code>) and that the polar form is linear in the oil variables (<code>uov_oil_linear_in_oil</code>). Spec-Compliant applies a full invertible whipped mixing, so the vanishing Oil region stays hidden in mixed coordinates. Inject Known Flaw uses weak mixing that exposes the Oil basis, and the vanishing region lines up with a visible axis (red/amber).</p>
       <div class="pqc-lab-grid">
+        <canvas class="pqc-lab-canvas" data-lab5-canvas role="img" aria-label="Lab 5 canvas" width="480" height="340"></canvas>
         <div class="pqc-lab-controls">
           <div class="pqc-seg" role="group" aria-label="Spec-compliant or injected flaw">
             <button type="button" class="pqc-seg-btn" data-seg-spec="5" aria-pressed="true">[ Spec-Compliant ]</button>
@@ -257,7 +258,6 @@
           <p class="pqc-lab-stats" id="pqcLab5Stats" data-lab5-stats aria-live="polite"></p>
           <p class="pqc-links"><a data-recipe-link="entry-14" href="/research#customRunnerSection">[ open matching Entry 14 recipe in the Custom Recipe Runner ]</a></p>
         </div>
-        <canvas class="pqc-lab-canvas" data-lab5-canvas role="img" aria-label="Lab 5 canvas" width="480" height="340"></canvas>
         <aside class="pqc-audit" aria-label="Auditor's Checklist">
           <h4>Auditor's Checklist</h4>
           <ul>
@@ -265,7 +265,7 @@
             <li><strong>Attack class:</strong> Oil-subspace recovery using the polar form (toy model, not a break of UOV or MAYO).</li>
             <li><strong>Code-review mitigation:</strong> Check that the secret mixing transform is invertible and mixes Oil with Vinegar; test the rank of the Oil block.</li>
           </ul>
-          <button type="button" class="pqc-share-btn" data-share-recipe="entry-14">Share This Failure (?recipe=)</button>
+          <button type="button" class="pqc-share-btn" data-share-recipe="entry-14" data-share-lab="lab5">Share This Failure (?recipe=)</button>
           <p class="pqc-share-status" data-share-status role="status"></p>
         </aside>
       </div>
@@ -308,8 +308,8 @@
     </section>
   </section>
 </main>
-<script type="module" src="/learn/pqc-failure-labs.js?v=61"></script>
-<script type="module" src="/learn/pqc.js?v=61"></script>
-<script type="module" src="/doc-theme.js?v=61"></script>
+<script type="module" src="/learn/pqc-failure-labs.js?v=62"></script>
+<script type="module" src="/learn/pqc.js?v=62"></script>
+<script type="module" src="/doc-theme.js?v=62"></script>
 </body>
 </html>

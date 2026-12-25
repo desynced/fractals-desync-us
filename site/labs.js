@@ -1,7 +1,7 @@
 /* Printable labs page for fractals.desync.us. Plain ASCII. */
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=61";
-import { INVARIANTS, runAllInvariants } from "/fractals/invariants.js?v=61";
-import { buildBibtex, bibtexOptionsFromMeta, buildLatexBundle, copyTextToClipboard, downloadTextFile, isPinnedCommit } from "/fractals/citation-export.js?v=61";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=62";
+import { INVARIANTS, runAllInvariants } from "/fractals/invariants.js?v=62";
+import { buildBibtex, bibtexOptionsFromMeta, buildLatexBundle, copyTextToClipboard, downloadTextFile, isPinnedCommit } from "/fractals/citation-export.js?v=62";
 
 registerServiceWorker();
 

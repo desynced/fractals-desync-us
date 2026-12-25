@@ -6,7 +6,15 @@ Companion documents: [ARCHITECTURE.md](ARCHITECTURE.md), [VERIFICATION.md](VERIF
 
 All text is plain ASCII.
 
-## 0. Current Draft PR: v2.1.0 (preview, ?v=61, desync-v63)
+## 0. Current Draft PR: v2.1.1 (preview, ?v=62, desync-v64)
+
+- Gemini audit fixes for the v2.1.0 PQC Failure Labs: Lab 5 Oil-block entry reads the Oil y^2 block, Lab 1 draws no implementation safe box when the planted coefficient fails and reports the exact safe range [-15, 15], lab share links carry the live slider and flaw state, Lab 2 shares a #demo-lab2 link, #demo-lab1 .. #demo-lab5 open a tab directly, and the Labs 3-5 sliders keep the Spec-Compliant / Inject Known Flaw switch in sync.
+- Navigation fixes: all 14 viewer pages carried an older copy of the index shell, so returning to / from a directly opened viewer showed the index without the silo nav, Start Here row, flagship link, theme toggle, and PQC Academy link. The viewer shells now match site/index.html. The genus-2 viewer bound its <- index button twice, so one click ran history.back() twice and landed on an earlier page; the duplicate handler is removed.
+- work/frozen_baseline_manifest.sha256 records the .github/workflows/ci.yml digest after the CI timeout bump from 15 to 20 minutes.
+- Single stamp 2.1.1 / ?v=62 / desync-v64, releaseStatus preview while on the Draft PR.
+
+## v2.1.0 (merged and deployed, no tag)
+
 
 - Interactive PQC Failure Labs on `/learn/pqc#demo`: Lab 1 ML-KEM compression and rounding boundary, Lab 2 ML-DSA rejection-sampling leakage, Lab 3 HQC syndrome decoding cliff, Lab 4 SIDH / Castryck-Decru genus-2 splitting, and Lab 5 UOV / MAYO Oil-subspace rank and polar-form leaks (Entry 14). All five are toy educational models with a shared visual grammar (exact oracle wireframe, implementation cloud, red/amber divergence zone).
 - Booth Mode at `/learn/pqc#demo` is a 5-Lab PQC Flaw & Mitigation Simulator with a 3-column layout (segmented Spec-Compliant / Inject Known Flaw switch, live divergence visual, Auditor's Checklist with Share This Failure (?recipe=)) and an accessible tab switcher and links to the Failure Atlas and the Custom Recipe Runner. Lab links open the Custom Recipe Runner at `/research?recipe=...#customRunnerSection`; `/labs?recipe=...` forwards there.

@@ -27,22 +27,22 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=61">
-<link rel="stylesheet" href="/fractals/twin-spiral-kleinian-column/viewer.css?v=61">
-<link rel="stylesheet" href="/fractals/henon-atanh-bifolium-totem/viewer.css?v=61">
-<link rel="stylesheet" href="/fractals/mandelbox-cathedral/viewer.css?v=61">
-<link rel="stylesheet" href="/fractals/quaternion-julia-4d/viewer.css?v=61">
-<link rel="stylesheet" href="/fractals/apollonian-crystal-tunnel/viewer.css?v=61">
-<link rel="stylesheet" href="/fractals/hyperbolic-modular-honeycomb/viewer.css?v=61">
-<link rel="stylesheet" href="/fractals/lwe-lattice-horizon/viewer.css?v=61">
-<link rel="stylesheet" href="/fractals/delay-differential-silk-attractor/viewer.css?v=61">
-<link rel="stylesheet" href="/fractals/supersingular-isogeny-expander/viewer.css?v=61">
-<link rel="stylesheet" href="/fractals/fricke-vogt-quasicrystal-cavity/viewer.css?v=61">
-<link rel="stylesheet" href="/fractals/hqc-syndrome-decoding/viewer.css?v=61">
-<link rel="stylesheet" href="/fractals/fri-polynomial-folding/viewer.css?v=61">
-<link rel="stylesheet" href="/fractals/genus2-richelot-humbert/viewer.css?v=61">
-<link rel="stylesheet" href="/fractals/multivariate-quadric-trapdoor/viewer.css?v=61">
-<link rel="stylesheet" href="/fractals/viewer-shared.css?v=61">
+<link rel="stylesheet" href="/styles.css?v=62">
+<link rel="stylesheet" href="/fractals/twin-spiral-kleinian-column/viewer.css?v=62">
+<link rel="stylesheet" href="/fractals/henon-atanh-bifolium-totem/viewer.css?v=62">
+<link rel="stylesheet" href="/fractals/mandelbox-cathedral/viewer.css?v=62">
+<link rel="stylesheet" href="/fractals/quaternion-julia-4d/viewer.css?v=62">
+<link rel="stylesheet" href="/fractals/apollonian-crystal-tunnel/viewer.css?v=62">
+<link rel="stylesheet" href="/fractals/hyperbolic-modular-honeycomb/viewer.css?v=62">
+<link rel="stylesheet" href="/fractals/lwe-lattice-horizon/viewer.css?v=62">
+<link rel="stylesheet" href="/fractals/delay-differential-silk-attractor/viewer.css?v=62">
+<link rel="stylesheet" href="/fractals/supersingular-isogeny-expander/viewer.css?v=62">
+<link rel="stylesheet" href="/fractals/fricke-vogt-quasicrystal-cavity/viewer.css?v=62">
+<link rel="stylesheet" href="/fractals/hqc-syndrome-decoding/viewer.css?v=62">
+<link rel="stylesheet" href="/fractals/fri-polynomial-folding/viewer.css?v=62">
+<link rel="stylesheet" href="/fractals/genus2-richelot-humbert/viewer.css?v=62">
+<link rel="stylesheet" href="/fractals/multivariate-quadric-trapdoor/viewer.css?v=62">
+<link rel="stylesheet" href="/fractals/viewer-shared.css?v=62">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -64,39 +64,44 @@
   "learningResourceType": "Interactive simulation"
 }
 </script>
+<link rel="stylesheet" href="/silo-nav.css?v=62">
 </head>
-<body>
+<body class="silo-index">
+<a class="skip-link" href="#index">Skip to main content</a>
 <div class="vignette" aria-hidden="true"></div>
 
-<header class="topbar" id="topbar">
+<header class="topbar silo-topbar" id="topbar">
+  <div class="silo-bar">
   <a class="topbar-home" href="https://desync.us" title="Back to desync.us">desync.us</a>
-  <nav class="topbar-route" aria-label="Breadcrumb">
-    <a href="/" data-link id="routeHome">fractals.desync.us</a><span class="sep" id="routeSep" hidden>/</span><span class="route-here" id="routeHere"></span>
-  </nav>
-  <span class="topbar-count" id="topbarCount"></span>
+    <nav class="silo-nav" aria-label="Primary">
+      <a href="/" aria-current="page">Explore</a>
+      <a href="/findings">Research</a>
+      <a href="/teach">Learn</a>
+      <a href="/verify">Verify</a>
+    </nav>
+    <div class="topbar-right">
+      <span class="topbar-count" id="topbarCount"></span>
+    <div class="theme-toggle index-theme-toggle" role="group" aria-label="Document theme">
+      <button type="button" data-theme-set="terminal" aria-pressed="true">Terminal</button>
+      <button type="button" data-theme-set="slate" aria-pressed="false">Slate</button>
+      <button type="button" data-theme-set="paper" aria-pressed="false">Paper</button>
+    </div>
+    </div>
+  </div>
 </header>
 
 <main class="index" id="index" aria-label="Fractal directory">
   <section class="terminal" aria-labelledby="dirTitle">
-    <div class="terminal-header"><h1 class="terminal-title" id="dirTitle">fractals.desync.us</h1></div>
+    <div class="terminal-header"><h1 class="terminal-title" id="dirTitle">fractals.desync.us - Interactive Computational Mathematics Laboratory</h1></div>
     <div class="terminal-content">
       <div class="dir-intro">
-        <p class="dir-line"><span class="prompt">&gt;</span> index of interactive fractals by Joseph Ball</p>
-        <details class="dir-progress-toggle">
-          <summary>[ directory notes ]</summary>
-        <div class="dir-progress">
-          <p>The directory climbs cleanly in dimension and math from 01 through 14, then groups into two tracks: Geometry &amp; Dynamics, and Post-Quantum &amp; ZK.</p>
-          <p>01-02 stay on the 2D complex plane: twin Julia spiral compositions, then iterated complex maps with branch cuts and domain warps.</p>
-          <p>03-04 step into 3D Euclidean folding (Mandelbox), then 4D hypercomplex quaternion slices.</p>
-          <p>05-06 move from conformal 3D sphere inversions (Apollonian) into non-Euclidean hyperbolic H3 reflections (Picard modular honeycomb).</p>
-          <p>07-09 leave classic fractals for post-quantum and dynamical systems: LWE lattices with Fourier duality (07) paired with supersingular 2-isogeny Ramanujan expanders (09), plus continuous chaotic phase-space flows (Delay-Differential Silk Attractor, 08).</p>
-          <p>10 returns to an algebraic cubic: the Fricke-Vogt invariant surface of the KKT Fibonacci trace map, with Cayley pinch topology and quasicrystal Cantor-set bands.</p>
-          <p>11 opens a coding-theory instrument: a real GF(2) quasi-cyclic HQC-style syndrome decoder on a 3D Tanner ring, with min-sum belief propagation and bit-flipping across the clean-rhythm vs structured-noise phase boundary.</p>
-          <p>12 climbs a ZK-STARK instrument: the algebraic FRI polynomial folding identity evaluated numerically in IEEE-754 complex arithmetic on a complex roots-of-unity Reed-Solomon codeword, with antipodal butterflies collapsing an honest low-degree oracle to a constant apex and a single-leaf evaluation corruption splintering that deterministic apex check.</p>
-          <p>13 opens a genus-2 isogeny instrument: the exact superspecial Richelot (2,2)-lattice over F_p^2, with Jacobian arches piercing a schematic translucent Humbert H_1 membrane and gold splitting bridges that drop walk mass onto elliptic products E_1 x E_2.</p>
-          <p>14 opens a multivariate quadratic trapdoor: a real-valued R^3 / R^4 slice of a UOV / MAYO public key, with tangled intersecting quadric sheets, a secret twist T, and a gold isotropic Oil plane whose Oil-Oil block vanishes, distinct from production finite-field F_q signing.</p>
-        </div>
-        </details>
+        <p class="dir-line"><span class="prompt">&gt;</span> 14 interactive WebGL2 instruments spanning geometry, dynamics, and post-quantum math.</p>
+        <nav class="dir-start-here" aria-label="Start here">
+          <span class="dir-start-label">Start Here:</span>
+          <a href="/learn/pqc#demo">PQC &amp; Security</a>
+          <a href="/learn/investigate/entry-04/">Flagship Proof (Entry 04)</a>
+          <a href="/verify">Verify &amp; Proofs</a>
+        </nav>
         <p class="dir-meta" id="dirMeta"></p>
         <div class="dir-toolbar">
           <div class="dir-filters" id="dirFilters" role="tablist" aria-label="Directory tracks">
@@ -112,13 +117,10 @@
             <span class="dir-view-bracket" aria-hidden="true">]</span>
           </div>
           <div class="dir-tools">
-            <a href="/verify">/verify</a>
-            <a href="/labs">/labs</a>
-            <a href="/teach">/teach</a>
-            <a href="/benchmarks">/benchmarks</a>
             <button type="button" id="citeBtn">[ cite ]</button>
           </div>
         </div>
+        <p class="dir-flagship"><a href="/findings">Flagship: Mathematical Failure Atlas -&gt;</a></p>
       </div>
       <div class="dir-groups" id="dirGroups"></div>
       <div class="dir-lineage" id="dirLineage" hidden>
@@ -126,7 +128,23 @@
         <div class="lineage-scroll" id="lineageScroll"></div>
         <div class="lineage-legend" id="lineageLegend">Hover or focus a node to read why connected entries relate.</div>
       </div>
+        <details class="dir-progress-toggle">
+          <summary>[ directory notes ]</summary>
+        <div class="dir-progress">
+          <p>The directory climbs cleanly in dimension and math from 01 through 14, then groups into two tracks: Geometry &amp; Dynamics, and Post-Quantum &amp; ZK.</p>
+          <p>01-02 stay on the 2D complex plane: twin Julia spiral compositions, then iterated complex maps with branch cuts and domain warps.</p>
+          <p>03-04 step into 3D Euclidean folding (Mandelbox), then 4D hypercomplex quaternion slices.</p>
+          <p>05-06 move from conformal 3D sphere inversions (Apollonian) into non-Euclidean hyperbolic H3 reflections (Picard modular honeycomb).</p>
+          <p>07-09 leave classic fractals for post-quantum and dynamical systems: LWE lattices with Fourier duality (07) paired with supersingular 2-isogeny Ramanujan expanders (09), plus continuous chaotic phase-space flows (Delay-Differential Silk Attractor, 08).</p>
+          <p>10 returns to an algebraic cubic: the Fricke-Vogt invariant surface of the KKT Fibonacci trace map, with Cayley pinch topology and quasicrystal Cantor-set bands.</p>
+          <p>11 opens a coding-theory instrument: a real GF(2) quasi-cyclic HQC-style syndrome decoder on a 3D Tanner ring, with min-sum belief propagation and bit-flipping across the clean-rhythm vs structured-noise phase boundary.</p>
+          <p>12 climbs a ZK-STARK instrument: exact FRI polynomial folding of a complex roots-of-unity Reed-Solomon codeword, with antipodal butterflies collapsing an honest low-degree oracle to a constant apex and a single-leaf evaluation corruption splintering that deterministic apex check.</p>
+          <p>13 opens a genus-2 isogeny instrument: the exact superspecial Richelot (2,2)-lattice over F_p^2, with Jacobian arches piercing a schematic translucent Humbert H_1 membrane and gold splitting bridges that drop walk mass onto elliptic products E_1 x E_2.</p>
+          <p>14 opens a multivariate quadratic trapdoor: a real-valued R^3 / R^4 slice of a UOV / MAYO public key, with tangled intersecting quadric sheets, a secret twist T, and a gold isotropic Oil plane whose Oil-Oil block vanishes, distinct from production finite-field F_q signing.</p>
+        </div>
+        </details>
       <p class="dir-foot" id="dirFoot"><span class="keys">up / down</span> or <span class="keys">j k</span> to move / <span class="keys">Enter</span> to open / 14 live WebGL2 pieces | ART / MATH / DEBUG modes | zero tracking</p>
+      <p class="dir-foot"><a href="/learn/pqc">PQC Academy</a></p>
       <p class="dir-foot" id="dirPrivacy">Privacy: 100% client-side execution with zero tracking or accounts reduces privacy friction for classroom and lecture use. This local execution does not automatically waive every university's institutional review.</p>
     </div>
   </section>
@@ -136,7 +154,7 @@
 <div class="flip" id="flip" aria-hidden="true" hidden><img alt="" draggable="false"></div>
 
 <noscript><p class="noscript">This directory needs JavaScript and WebGL2 to render the fractals.</p></noscript>
-<script type="module" src="/app.js?v=61"></script>
+<script type="module" src="/app.js?v=62"></script>
 </body>
 </html>
 

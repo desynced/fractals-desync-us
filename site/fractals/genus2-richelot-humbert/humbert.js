@@ -3,17 +3,17 @@
  * elliptic-product nodes on H_1 and gold splitting bridges.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=61";
-import { createHashState } from "../hash-state.js?v=61";
+import { PANEL_HTML } from "./panel.js?v=62";
+import { createHashState } from "../hash-state.js?v=62";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=61";
+} from "../engine.js?v=62";
 import {
   PRIMES, buildGraph, walkInit, walkStep, massSum, splitMass,
   firstJacobian, firstProduct, humbertHeight,
-} from "./richelot.js?v=61";
+} from "./richelot.js?v=62";
 
 export const VIEW_PRESETS = [
   { name: "Humbert Wall Overview", prime: 1, cam: 0, opacity: 0.52, wall: true, splitHi: true, impulse: "jac" },
@@ -1122,7 +1122,6 @@ ${PANEL_HTML}
       $("collapseBtn").setAttribute("aria-expanded", collapsed ? "false" : "true");
       $("collapseBtn").querySelector(".chev").textContent = collapsed ? "[+]" : "[-]";
     });
-    on($("backBtn") || host.querySelector(".back-btn"), "click", () => { if (opts.onBack) opts.onBack(); });
   }
 
   async function saveHiRes() {

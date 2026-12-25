@@ -1,4 +1,4 @@
-/* v2.1.0 Interactive PQC Failure Labs controller (/learn/pqc).
+/* v2.1.1 Interactive PQC Failure Labs controller (/learn/pqc).
  * Canvas 2D renderers for the toy models in pqc-failure-labs-model.js.
  * Safe DOM APIs only: createElement, textContent, replaceChildren.
  * Zero storage: no localStorage, sessionStorage, or cookies. No network
@@ -34,11 +34,63 @@ export const LAB_RECIPES = Object.freeze({
 /* Live share-link format of the Custom Recipe Runner on /research:
  * /research?recipe=<base64url canonical JSON>#customRunnerSection.
  * /labs?recipe=<same param> forwards to that URL (see labs.js). */
-export function recipeShareHref(kernel, viaLabs) {
-  const param = encodeRecipeToUrlParam(LAB_RECIPES[kernel]);
+export function recipeShareHref(kernel, viaLabs, recipe) {
+  const param = encodeRecipeToUrlParam(recipe || LAB_RECIPES[kernel]);
   const q = "?recipe=" + encodeURIComponent(param);
   return viaLabs ? "/labs" + q : "/research" + q + "#customRunnerSection";
 }
+
+/* Live share recipes: map the lab's current slider and flaw state onto the
+ * matching Custom Recipe Runner kernel so a shared link reproduces the state
+ * on screen. Toy educational parameters only. */
+function baseRecipe(kernel) {
+  const r = LAB_RECIPES[kernel];
+  return { kernel: r.kernel, label: r.label, params: Object.assign({}, r.params) };
+}
+function clampNum(v, lo, hi, dflt) {
+  const n = Math.round(Number(v));
+  if (!Number.isFinite(n)) return dflt;
+  return Math.min(hi, Math.max(lo, n));
+}
+export function liveLabRecipe(lab, state) {
+  const st = state || {};
+  if (lab === "lab1") {
+    // Entry 07 has no compression bit-depth: coarser d maps to larger skew,
+    // and the off-by-one flaw maps to higher noise sigma.
+    const d = clampNum(st.d, 2, 6, 4);
+    const r = baseRecipe("entry-07");
+    r.params.skew = (6 - d) * 4;
+    r.params.sigma = st.offByOne ? 1 : 0.3;
+    r.label = ("PQC Failure Lab 1: d=" + d + (st.offByOne ? ", off-by-one flaw" : ", spec")).slice(0, 64);
+    return r;
+  }
+  if (lab === "lab3") {
+    const w = clampNum(st.w, 1, 8, 2);
+    const r = baseRecipe("entry-11");
+    r.params.errorWeight = Math.min(6, w);
+    r.label = ("PQC Failure Lab 3: w=" + w + (w >= 4 ? " (decoding cliff)" : "")).slice(0, 64);
+    return r;
+  }
+  if (lab === "lab4") {
+    const g = clampNum(st.guess, 0, 100, 20);
+    const mismatch = Math.abs(g - Model.LAB4_SECRET_GUESS);
+    const r = baseRecipe("entry-13");
+    r.params.delta = Math.round(Math.min(2, (mismatch / 62) * 2) * 100) / 100;
+    r.label = ("PQC Failure Lab 4: guess=" + g + (mismatch === 0 ? " (matching, split)" : "")).slice(0, 64);
+    return r;
+  }
+  if (lab === "lab5") {
+    const mix = clampNum(st.mix, 0, 100, 100);
+    const whip = st.flaw ? 0 : mix / 100;
+    const r = baseRecipe("entry-14");
+    r.params.whip = whip;
+    r.label = ("PQC Failure Lab 5: whip=" + whip.toFixed(2) + (whip === 0 ? " (exposed Oil)" : "")).slice(0, 64);
+    return r;
+  }
+  return null;
+}
+
+const liveShareState = {};
 
 function el(tag, attrs, text) {
   const node = document.createElement(tag);
@@ -160,16 +212,18 @@ function createLab1(panel) {
     ctx.stroke();
 
     // Exact oracle: crisp wireframe Voronoi cell of the planted message.
-    const lo = cloud.m1 * q / 2 - q / 4;
-    const hi = cloud.m1 * q / 2 + q / 4;
-    const lo2 = cloud.m2 * q / 2 - q / 4;
-    const hi2 = cloud.m2 * q / 2 + q / 4;
+    // Safe coefficients are planted + exactLo .. planted + exactHi (inclusive),
+    // so the box spans from the lower coefficient to one past the upper one.
+    const b1 = Model.lab1Boundaries(cloud.d, cloud.offByOne);
+    const lo = cloud.m1 * q / 2 + b1.exactLo;
+    const hi = cloud.m1 * q / 2 + b1.exactHi + 1;
+    const lo2 = cloud.m2 * q / 2 + b1.exactLo;
+    const hi2 = cloud.m2 * q / 2 + b1.exactHi + 1;
     ctx.strokeStyle = COLORS.oracle;
     ctx.lineWidth = 2;
     ctx.strokeRect(X(lo), Y(hi2), X(hi) - X(lo), Y(lo2) - Y(hi2));
 
     // Divergence zone: exact-safe area that the compressed path decodes differently.
-    const b1 = Model.lab1Boundaries(cloud.d, cloud.offByOne);
     const implLo1 = cloud.m1 * q / 2 + b1.implLo - 0.5;
     const implHi1 = cloud.m1 * q / 2 + b1.implHi + 0.5;
     const implLo2 = cloud.m2 * q / 2 + b1.implLo - 0.5;
@@ -180,13 +234,19 @@ function createLab1(panel) {
     ctx.clip();
     ctx.fillStyle = "rgba(255, 59, 59, 0.28)";
     ctx.fillRect(X(lo), Y(hi2), X(hi) - X(lo), Y(lo2) - Y(hi2));
-    ctx.clearRect(X(Math.max(lo, implLo1)), Y(Math.min(hi2, implHi2)), X(Math.min(hi, implHi1)) - X(Math.max(lo, implLo1)), Y(Math.max(lo2, implLo2)) - Y(Math.min(hi2, implHi2)));
+    // When the planted coefficient itself fails, the implementation safe range
+    // is empty: keep the whole exact cell shaded and draw no dashed safe box.
+    if (!b1.implEmpty) {
+      ctx.clearRect(X(Math.max(lo, implLo1)), Y(Math.min(hi2, implHi2)), X(Math.min(hi, implHi1)) - X(Math.max(lo, implLo1)), Y(Math.max(lo2, implLo2)) - Y(Math.min(hi2, implHi2)));
+    }
     ctx.restore();
-    ctx.strokeStyle = COLORS.divergence;
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([5, 4]);
-    ctx.strokeRect(X(implLo1), Y(implHi2), X(implHi1) - X(implLo1), Y(implLo2) - Y(implHi2));
-    ctx.setLineDash([]);
+    if (!b1.implEmpty) {
+      ctx.strokeStyle = COLORS.divergence;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.strokeRect(X(implLo1), Y(implHi2), X(implHi1) - X(implLo1), Y(implLo2) - Y(implHi2));
+      ctx.setLineDash([]);
+    }
 
     // Live noisy ciphertext dots raining down.
     const n = Math.min(shown, cloud.count);
@@ -237,6 +297,7 @@ function createLab1(panel) {
   let flashFrames = 0;
 
   dInput.addEventListener("input", () => { recompute(); flashFrames = 20; draw(); });
+  liveShareState.lab1 = () => ({ d: Number(dInput.value), offByOne: bug.checked });
   bindSegment(panel, 1, (flaw) => { bug.checked = flaw; recompute(); flashFrames = 20; draw(); });
   recompute();
   return { draw, tick, id: "lab1" };
@@ -563,12 +624,17 @@ function createLab3(panel) {
     draw();
   }
 
+  liveShareState.lab3 = () => ({ w: Number(wInput.value) });
   bindSegment(panel, 3, (flaw) => {
     wInput.value = flaw ? "4" : "1";
     recompute();
     draw();
   });
-  wInput.addEventListener("input", () => { recompute(); draw(); });
+  wInput.addEventListener("input", () => {
+    recompute();
+    if (panel.pqcSetSegment) panel.pqcSetSegment(Number(wInput.value) >= 4);
+    draw();
+  });
   stepBtn.addEventListener("click", () => {
     playing = false;
     playBtn.textContent = "Play";
@@ -695,21 +761,37 @@ function createLab4(panel) {
     draw();
   }
 
+  liveShareState.lab4 = () => ({ guess: Number(gInput.value) });
   bindSegment(panel, 4, (flaw) => {
     gInput.value = flaw ? String(Model.LAB4_SECRET_GUESS) : "20";
     draw();
   });
-  gInput.addEventListener("input", draw);
+  gInput.addEventListener("input", () => {
+    if (panel.pqcSetSegment) panel.pqcSetSegment(Number(gInput.value) === Model.LAB4_SECRET_GUESS);
+    draw();
+  });
   return { draw, tick, id: "lab4" };
 }
 
 
 /* Booth Mode: /learn/pqc#demo jumps straight to the interactive labs and
  * switches to a compact header layout so the lab sits above the fold. */
+/* Booth deep links: #demo opens the labs on tab 1; #demo-lab1 .. #demo-lab5
+ * open the matching tab directly. Handled on load and on hashchange. */
+function demoLabFromHash() {
+  const m = /^#demo(?:-lab([1-5]))?$/.exec(window.location.hash || "");
+  if (!m) return { on: false, lab: 0 };
+  return { on: true, lab: m[1] ? Number(m[1]) : 0 };
+}
+
+let selectLabTab = null;
+
 function applyBoothMode() {
-  const on = window.location.hash === "#demo";
+  const target = demoLabFromHash();
+  const on = target.on;
   document.body.classList.toggle("pqc-booth", on);
   const demo = document.getElementById("demo");
+  if (on && target.lab && selectLabTab) selectLabTab(target.lab - 1);
   if (on && demo) {
     requestAnimationFrame(() => demo.scrollIntoView({ block: "start", behavior: "auto" }));
   }
@@ -786,12 +868,11 @@ function createLab5(panel) {
     canvas.setAttribute("aria-label", "Lab 5 canvas. " + st.regime + ".");
   }
 
+  liveShareState.lab5 = () => ({ flaw, mix: Number(mixInput.value) });
   bindSegment(panel, 5, (f) => { flaw = f; draw(); });
   mixInput.addEventListener("input", () => {
-    if (flaw && Number(mixInput.value) > 0) {
-      flaw = false;
-      if (panel.pqcSetSegment) panel.pqcSetSegment(false);
-    }
+    flaw = Number(mixInput.value) === 0;
+    if (panel.pqcSetSegment) panel.pqcSetSegment(flaw);
     draw();
   });
   nInput.addEventListener("input", draw);
@@ -806,8 +887,12 @@ function wireShareButtons(root) {
     btn.addEventListener("click", () => {
       const status = btn.parentNode.querySelector("[data-share-status]");
       const kernel = btn.getAttribute("data-share-recipe");
+      const lab = btn.getAttribute("data-share-lab");
       let path = btn.getAttribute("data-share-link") || "/learn/pqc#demo";
-      if (kernel) path = recipeShareHref(kernel, false);
+      if (kernel) {
+        const live = lab && liveShareState[lab] ? liveLabRecipe(lab, liveShareState[lab]()) : null;
+        path = recipeShareHref(kernel, false, live);
+      }
       const url = window.location.origin + path;
       const done = (msg) => { if (status) status.textContent = msg; };
       if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
@@ -872,6 +957,7 @@ export function mountPqcFailureLabs() {
   window.addEventListener("resize", () => labs.forEach((l) => l.draw()));
   window.addEventListener("pagehide", () => { if (raf) cancelAnimationFrame(raf); });
 
+  selectLabTab = (i) => selectTab(i, false);
   applyBoothMode();
   window.addEventListener("hashchange", applyBoothMode);
 

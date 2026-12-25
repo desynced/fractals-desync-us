@@ -173,3 +173,56 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.pqc-lab-buttons {
+  display: flex;
+  gap: 8px;
+}
+.pqc-lab-buttons button {
+  flex: 1;
+}
+.pqc-booth-links {
+  margin-top: 0;
+}
+/* Booth Mode (/learn/pqc#demo): compact header and intro so the lab is above the fold. */
+body.pqc-booth .silo-subtabs {
+  display: none;
+}
+body.pqc-booth .pqc-labs .pqc-text {
+  font-size: 12.5px;
+  margin-bottom: 6px;
+}
+body.pqc-booth .pqc-labs {
+  margin-top: 0;
+}
+@media (max-width: 760px) {
+  body.pqc-booth .pqc-labs .pqc-text:first-of-type {
+    display: none;
+  }
+  body.pqc-booth .pqc-lab-panel > .pqc-text {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  body.pqc-booth .pqc-labs > .pqc-text,
+  body.pqc-booth .pqc-labs > h2 {
+    display: none;
+  }
+  body.pqc-booth .pqc-lab-tabs {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 4px;
+    margin: 6px 0;
+  }
+  body.pqc-booth .pqc-lab-tabs [role="tab"] {
+    font-size: 12px;
+    min-height: 38px;
+    padding: 4px 6px;
+  }
+  body.pqc-booth .pqc-booth-links {
+    font-size: 11.5px;
+  }
+  body.pqc-booth .pqc-lab-panel h3 {
+    font-size: 14px;
+    margin: 2px 0 6px;
+  }
+}

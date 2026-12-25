@@ -185,3 +185,177 @@ export function lab2SignatureCloud(opts) {
     towardSecret,
   };
 }
+
+/* ------------------------------------------------------------------ */
+/* Lab 3: HQC (Entry 11) syndrome decoding cliff.                       */
+/* Toy quasi-cyclic code of length 2n, same parity-check polynomial and */
+/* Gallager bit-flipping schedule as the Entry 11 Custom Recipe Runner: */
+/* flip e_0 bits whose unsatisfied-check count exceeds half the degree; */
+/* only when none do, flip the residual e_1 syndrome bits.             */
+/* ------------------------------------------------------------------ */
+
+export const LAB3_N = 15;
+export const LAB3_W_MIN = 1;
+export const LAB3_W_MAX = 8;
+export const LAB3_MAX_ITER = 10;
+
+function gf2Rot(h, shift, n) {
+  const out = new Array(n);
+  for (let i = 0; i < n; i++) out[i] = h[(i - shift + n) % n];
+  return out;
+}
+
+export function lab3ParityPoly(n) {
+  const h = new Array(n).fill(0);
+  const positions = n >= 21 ? [0, 1, 4, 9, 15] : [0, 1, 4];
+  for (const q of positions) h[q % n] = 1;
+  return h;
+}
+
+export function lab3Syndrome(h, e, n) {
+  const s = new Array(n).fill(0);
+  for (let j = 0; j < n; j++) {
+    if (e[j]) {
+      const r = gf2Rot(h, j, n);
+      for (let i = 0; i < n; i++) s[i] ^= r[i];
+    }
+    s[j] ^= e[n + j];
+  }
+  return s;
+}
+
+function bitWeight(v) {
+  let w = 0;
+  for (const x of v) w += x;
+  return w;
+}
+
+function placeErrors(rng, len, w) {
+  const e = new Array(len).fill(0);
+  let placed = 0;
+  while (placed < w) {
+    const j = rng.nextInt(len);
+    if (!e[j]) {
+      e[j] = 1;
+      placed++;
+    }
+  }
+  return e;
+}
+
+/* Decodes one error vector and records every iteration for playback. */
+export function lab3DecodeTrace(e, n, maxIterations) {
+  const h = lab3ParityPoly(n);
+  const syn = lab3Syndrome(h, e, n);
+  const est = new Array(2 * n).fill(0);
+  let cur = syn.slice();
+  const frames = [{ iteration: 0, estimate: est.slice(), syndrome: cur.slice(), flipped: [], syndromeWeight: bitWeight(cur) }];
+  let iters = 0;
+  const seen = new Set();
+  let cycle = false;
+  while (bitWeight(cur) > 0 && iters < maxIterations) {
+    iters++;
+    const flip = [];
+    for (let j = 0; j < n; j++) {
+      const r = gf2Rot(h, j, n);
+      let unsat = 0;
+      let deg = 0;
+      for (let i = 0; i < n; i++) {
+        if (r[i]) {
+          deg++;
+          unsat += cur[i];
+        }
+      }
+      if (unsat * 2 > deg) flip.push(j);
+    }
+    if (flip.length === 0) {
+      for (let i = 0; i < n; i++) if (cur[i]) flip.push(n + i);
+    }
+    if (flip.length === 0) break;
+    for (const j of flip) est[j] ^= 1;
+    cur = lab3Syndrome(h, est, n);
+    for (let i = 0; i < n; i++) cur[i] ^= syn[i];
+    const key = est.join("");
+    if (seen.has(key)) cycle = true;
+    seen.add(key);
+    frames.push({ iteration: iters, estimate: est.slice(), syndrome: cur.slice(), flipped: flip.slice(), syndromeWeight: bitWeight(cur) });
+  }
+  const recovered = bitWeight(cur) === 0 && est.every((x, i) => x === e[i]);
+  return { frames, iterations: iters, recovered, cycle, error: e.slice() };
+}
+
+export function lab3SampleError(w, seed, sampleIndex, n) {
+  const nn = n || LAB3_N;
+  const rng = createPrng(seed, 2103 + sampleIndex);
+  return placeErrors(rng, 2 * nn, w);
+}
+
+export function lab3FailureCurve(opts) {
+  const o = opts || {};
+  const n = LAB3_N;
+  const samples = clampInt(o.samples, 1, 400, 60);
+  const seed = clampInt(o.seed, 0, 4294967295, 7);
+  const curve = [];
+  for (let w = LAB3_W_MIN; w <= LAB3_W_MAX; w++) {
+    let fail = 0;
+    for (let s = 0; s < samples; s++) {
+      const e = lab3SampleError(w, seed, s, n);
+      if (!lab3DecodeTrace(e, n, LAB3_MAX_ITER).recovered) fail++;
+    }
+    curve.push({ w, failures: fail, samples, failureRate: fail / samples });
+  }
+  return { n, codeLength: 2 * n, samples, seed, curve };
+}
+
+export function lab3Demo(opts) {
+  const o = opts || {};
+  const w = clampInt(o.w, LAB3_W_MIN, LAB3_W_MAX, 2);
+  const seed = clampInt(o.seed, 0, 4294967295, 7);
+  const n = LAB3_N;
+  const e = lab3SampleError(w, seed, 0, n);
+  const trace = lab3DecodeTrace(e, n, LAB3_MAX_ITER);
+  return { w, seed, n, codeLength: 2 * n, h: lab3ParityPoly(n), error: e, trace };
+}
+
+/* ------------------------------------------------------------------ */
+/* Lab 4: SIDH / Castryck-Decru genus-2 splitting (Entry 13).           */
+/* Toy picture of a genus-2 curve degenerating to a product of two      */
+/* elliptic curves E_1 x E_2 when the candidate torsion coupling        */
+/* matches the hidden coupling. Wrong guesses leave the two halves     */
+/* joined by a neck (muted blue); the matching guess pinches the waist */
+/* to zero (gold split). The Entry 13 toy measures splitting through a */
+/* Gram-determinant delta; here the neck width plays that role.        */
+/* ------------------------------------------------------------------ */
+
+export const LAB4_GUESS_MIN = 0;
+export const LAB4_GUESS_MAX = 100;
+export const LAB4_SECRET_GUESS = 62;
+export const LAB4_SPLIT_TOLERANCE = 0;
+
+export function lab4State(guess) {
+  const g = clampInt(guess, LAB4_GUESS_MIN, LAB4_GUESS_MAX, 20);
+  const mismatch = Math.abs(g - LAB4_SECRET_GUESS);
+  const coupling = mismatch / Math.max(LAB4_SECRET_GUESS, LAB4_GUESS_MAX - LAB4_SECRET_GUESS);
+  const split = mismatch <= LAB4_SPLIT_TOLERANCE;
+  // Neck half-width in normalized units: 0 exactly at the match.
+  const neck = split ? 0 : 0.12 + 0.88 * Math.pow(coupling, 0.8);
+  return {
+    guess: g,
+    secretGuess: LAB4_SECRET_GUESS,
+    mismatch,
+    coupling,
+    neck,
+    split,
+    regime: split ? "split: genus-2 curve degenerates to E_1 x E_2" : "tangled: irreducible genus-2 curve",
+  };
+}
+
+export function lab4Curve(steps) {
+  const n = clampInt(steps, 2, 200, 101);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const g = Math.round(LAB4_GUESS_MIN + ((LAB4_GUESS_MAX - LAB4_GUESS_MIN) * i) / (n - 1));
+    out.push(lab4State(g));
+  }
+  return out;
+}

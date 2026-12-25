@@ -112,7 +112,10 @@
     <div class="pqc-lab-tabs" role="tablist" aria-label="PQC Failure Labs">
       <button type="button" role="tab" id="pqcTab1" aria-controls="pqcLabPanel1" aria-selected="true" tabindex="0">Lab 1: ML-KEM Rounding</button>
       <button type="button" role="tab" id="pqcTab2" aria-controls="pqcLabPanel2" aria-selected="false" tabindex="-1">Lab 2: ML-DSA Rejection</button>
+      <button type="button" role="tab" id="pqcTab3" aria-controls="pqcLabPanel3" aria-selected="false" tabindex="-1">Lab 3: HQC Decoding Cliff</button>
+      <button type="button" role="tab" id="pqcTab4" aria-controls="pqcLabPanel4" aria-selected="false" tabindex="-1">Lab 4: Genus-2 Splitting</button>
     </div>
+    <p class="pqc-links pqc-booth-links"><a href="/learn/pqc#demo">[ Booth Mode: 60-second demo ]</a> <a href="/findings">[ Failure Atlas: /findings ]</a> <a href="/research#customRunnerSection">[ Custom Recipe Runner: /research ]</a> <a href="/labs">[ Interactive Labs: /labs ]</a></p>
 
     <div class="pqc-lab-panel" role="tabpanel" id="pqcLabPanel1" aria-labelledby="pqcTab1" data-lab-panel="lab1" tabindex="0">
       <h3>Lab 1 - ML-KEM (FIPS 203) Compression and Rounding Boundary</h3>
@@ -144,6 +147,43 @@
         </div>
       </div>
     </div>
+    <div class="pqc-lab-panel" role="tabpanel" id="pqcLabPanel3" aria-labelledby="pqcTab3" data-lab-panel="lab3" tabindex="0" hidden>
+      <h3>Lab 3 - HQC (Entry 11) Syndrome Decoding Cliff</h3>
+      <p class="pqc-text">Toy quasi-cyclic code of length 2n = 30 with the Entry 11 Gallager bit-flipping schedule. Left: the circular bit ring, with injected error bits in red, corrected bits in green, wrong flips in amber, parity-check chords, and amber rings on unsatisfied checks. Right: the seeded decoding failure rate versus injected error weight w, with a glowing cursor at the selected w and the cliff region shaded red.</p>
+      <div class="pqc-lab-grid">
+        <div class="pqc-lab-split">
+          <canvas class="pqc-lab-canvas" data-lab3-ring role="img" aria-label="Lab 3 bit ring" width="480" height="340"></canvas>
+          <canvas class="pqc-lab-canvas" data-lab3-curve role="img" aria-label="Lab 3 failure curve" width="480" height="340"></canvas>
+        </div>
+        <div class="pqc-lab-controls">
+          <label for="pqcLab3W">Injected Error Weight (w)</label>
+          <input type="range" id="pqcLab3W" data-lab3-w min="1" max="8" step="1" value="2" aria-describedby="pqcLab3Stats">
+          <output for="pqcLab3W" data-lab3-w-out>2</output>
+          <div class="pqc-lab-buttons">
+            <button type="button" data-lab3-step>Step</button>
+            <button type="button" data-lab3-play>Pause</button>
+          </div>
+          <p class="pqc-lab-stats" id="pqcLab3Stats" data-lab3-stats aria-live="polite"></p>
+          <p class="pqc-links"><a data-recipe-link="entry-11" href="/research#customRunnerSection">[ open matching Entry 11 recipe in the Custom Recipe Runner ]</a></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="pqc-lab-panel" role="tabpanel" id="pqcLabPanel4" aria-labelledby="pqcTab4" data-lab-panel="lab4" tabindex="0" hidden>
+      <h3>Lab 4 - SIDH / Castryck-Decru Genus-2 Splitting (Entry 13)</h3>
+      <p class="pqc-text">Toy picture of the Richelot / Humbert splitting geometry behind the Castryck-Decru attack on SIDH. The green wireframe is the exact split reference: two separate rings E_1 x E_2. The shaded point cloud is the genus-2 double torus for the current candidate. Wrong guesses stay tangled (muted blue). The matching guess pinches the waist to zero and flashes gold as the surface splits into two rings.</p>
+      <div class="pqc-lab-grid">
+        <canvas class="pqc-lab-canvas" data-lab4-canvas role="img" aria-label="Lab 4 canvas" width="480" height="340"></canvas>
+        <div class="pqc-lab-controls">
+          <label for="pqcLab4Guess">Candidate Key Guess / Torsion Coupling</label>
+          <input type="range" id="pqcLab4Guess" data-lab4-guess min="0" max="100" step="1" value="20" aria-describedby="pqcLab4Stats">
+          <output for="pqcLab4Guess" data-lab4-guess-out>20</output>
+          <p class="pqc-lab-stats" id="pqcLab4Stats" data-lab4-stats aria-live="polite"></p>
+          <p class="pqc-links"><a data-recipe-link="entry-13" href="/research#customRunnerSection">[ open matching Entry 13 recipe in the Custom Recipe Runner ]</a></p>
+        </div>
+      </div>
+    </div>
+
     <noscript><p class="research-note">The interactive PQC Failure Labs need JavaScript. They are toy educational models.</p></noscript>
   </section>
 

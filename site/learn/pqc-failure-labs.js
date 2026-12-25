@@ -361,6 +361,337 @@ function createLab2(panel) {
   return { draw, tick, id: "lab2" };
 }
 
+/* ----------------------------- Lab 3 ----------------------------- */
+
+function createLab3(panel) {
+  const ring = panel.querySelector("[data-lab3-ring]");
+  const curveCanvas = panel.querySelector("[data-lab3-curve]");
+  const wInput = panel.querySelector("[data-lab3-w]");
+  const wOut = panel.querySelector("[data-lab3-w-out]");
+  const stepBtn = panel.querySelector("[data-lab3-step]");
+  const playBtn = panel.querySelector("[data-lab3-play]");
+  const stats = panel.querySelector("[data-lab3-stats]");
+  const link = panel.querySelector("[data-recipe-link]");
+  if (link) link.href = recipeShareHref("entry-11", true);
+  let demo = null;
+  let curve = null;
+  let frame = 0;
+  let playing = false;
+  let lastTick = 0;
+  let key = "";
+
+  function recompute() {
+    key = wInput.value;
+    demo = Model.lab3Demo({ w: Number(wInput.value), seed: 7 });
+    if (!curve) curve = Model.lab3FailureCurve({ samples: 60, seed: 7 });
+    frame = reducedMotion() ? demo.trace.frames.length - 1 : 0;
+    playing = !reducedMotion();
+    wOut.textContent = String(demo.w);
+    playBtn.textContent = playing ? "Pause" : "Play";
+  }
+
+  function drawRing() {
+    const { ctx, w, h } = setupCanvas(ring);
+    const n = demo.n;
+    const len = demo.codeLength;
+    const cx = w / 2;
+    const cy = h / 2;
+    const R = Math.min(w, h) / 2 - 22;
+    const fr = demo.trace.frames[Math.min(frame, demo.trace.frames.length - 1)];
+    const pos = (j) => {
+      const a = -Math.PI / 2 + (2 * Math.PI * j) / len;
+      return [cx + R * Math.cos(a), cy + R * Math.sin(a)];
+    };
+    // Parity-check chords: support of h rotated for each check row.
+    ctx.strokeStyle = "rgba(127, 179, 255, 0.28)";
+    ctx.lineWidth = 1;
+    for (let i = 0; i < n; i++) {
+      const taps = [];
+      for (let j = 0; j < n; j++) if (demo.h[(j - i + n) % n]) taps.push(j);
+      for (let a = 0; a < taps.length; a++) {
+        for (let b = a + 1; b < taps.length; b++) {
+          const p = pos(taps[a]);
+          const q = pos(taps[b]);
+          ctx.beginPath();
+          ctx.moveTo(p[0], p[1]);
+          ctx.lineTo(q[0], q[1]);
+          ctx.stroke();
+        }
+      }
+      if (fr.syndrome[i]) {
+        const p = pos(n + i);
+        ctx.strokeStyle = "rgba(255, 176, 0, 0.7)";
+        ctx.beginPath();
+        ctx.arc(p[0], p[1], 9, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(127, 179, 255, 0.28)";
+      }
+    }
+    // Exact oracle reference ring: crisp wireframe.
+    ctx.strokeStyle = COLORS.oracle;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R + 13, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cy, R - 13, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let j = 0; j < len; j++) {
+      const p = pos(j);
+      const err = demo.error[j] === 1;
+      const est = fr.estimate[j] === 1;
+      const flippedNow = fr.flipped.indexOf(j) >= 0;
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], err ? 6 : 4, 0, Math.PI * 2);
+      if (err && est) ctx.fillStyle = COLORS.ok;
+      else if (err && !est) ctx.fillStyle = COLORS.fail;
+      else if (!err && est) ctx.fillStyle = COLORS.divergence;
+      else ctx.fillStyle = "#1d3a55";
+      ctx.fill();
+      if (flippedNow) {
+        ctx.strokeStyle = COLORS.gold;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(p[0], p[1], 9, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "11px monospace";
+    ctx.fillText("step " + fr.iteration + " / " + demo.trace.iterations, 8, 14);
+    ctx.fillText("syndrome wt " + fr.syndromeWeight, 8, 28);
+    ring.setAttribute("aria-label", "Lab 3 bit ring, 2n = " + len + " bits, step " + fr.iteration + ", syndrome weight " + fr.syndromeWeight + ".");
+  }
+
+  function drawCurve() {
+    const { ctx, w, h } = setupCanvas(curveCanvas);
+    const padL = 36;
+    const padB = 26;
+    const padT = 14;
+    const padR = 12;
+    const X = (wt) => padL + ((wt - Model.LAB3_W_MIN) / (Model.LAB3_W_MAX - Model.LAB3_W_MIN)) * (w - padL - padR);
+    const Y = (r) => padT + (1 - r) * (h - padT - padB);
+    ctx.strokeStyle = COLORS.oracle;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(X(Model.LAB3_W_MIN), Y(1));
+    ctx.lineTo(X(Model.LAB3_W_MIN), Y(0));
+    ctx.lineTo(X(Model.LAB3_W_MAX), Y(0));
+    ctx.stroke();
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "10px monospace";
+    ctx.fillText("100%", 4, Y(1) + 4);
+    ctx.fillText("0%", 12, Y(0) + 4);
+    ctx.fillText("error weight w ->", padL, h - 8);
+    // Divergence zone: shaded band where failure rate exceeds 50%.
+    const cliff = curve.curve.find((c) => c.failureRate >= 0.5);
+    if (cliff) {
+      ctx.fillStyle = "rgba(255, 59, 59, 0.16)";
+      ctx.fillRect(X(cliff.w - 0.5), Y(1), X(Model.LAB3_W_MAX) - X(cliff.w - 0.5), Y(0) - Y(1));
+    }
+    // Waterfall curve (implementation path).
+    ctx.strokeStyle = COLORS.cloud;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    curve.curve.forEach((c, i) => {
+      if (i === 0) ctx.moveTo(X(c.w), Y(c.failureRate));
+      else {
+        ctx.lineTo(X(c.w), Y(curve.curve[i - 1].failureRate));
+        ctx.lineTo(X(c.w), Y(c.failureRate));
+      }
+    });
+    ctx.stroke();
+    for (const c of curve.curve) {
+      ctx.fillStyle = c.failureRate >= 0.5 ? COLORS.fail : COLORS.cloud;
+      ctx.fillRect(X(c.w) - 2.5, Y(c.failureRate) - 2.5, 5, 5);
+      ctx.fillStyle = COLORS.text;
+      ctx.fillText(String(c.w), X(c.w) - 3, Y(0) + 12);
+    }
+    // Glowing cursor at selected w.
+    const sel = curve.curve.find((c) => c.w === demo.w);
+    if (sel) {
+      ctx.save();
+      ctx.shadowColor = COLORS.gold;
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = COLORS.gold;
+      ctx.beginPath();
+      ctx.arc(X(sel.w), Y(sel.failureRate), 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = "rgba(255, 210, 74, 0.5)";
+      ctx.beginPath();
+      ctx.moveTo(X(sel.w), Y(0));
+      ctx.lineTo(X(sel.w), Y(sel.failureRate));
+      ctx.stroke();
+    }
+    curveCanvas.setAttribute("aria-label", "Lab 3 failure curve. At error weight " + demo.w + ", decoding failure rate " + (sel ? pct(sel.failureRate) : "n/a") + ".");
+  }
+
+  function draw() {
+    if (!demo || key !== wInput.value) recompute();
+    drawRing();
+    drawCurve();
+    const sel = curve.curve.find((c) => c.w === demo.w);
+    const last = demo.trace.frames[demo.trace.frames.length - 1];
+    const outcome = demo.trace.recovered ? "calm recovery: decoded exactly" : (demo.trace.cycle ? "trapped: decoder revisits an earlier estimate" : "failed: syndrome not cleared within " + Model.LAB3_MAX_ITER + " iterations");
+    stats.textContent = "Toy code length 2n = " + demo.codeLength + ", injected error weight w = " + demo.w +
+      ". Playback step " + Math.min(frame, demo.trace.frames.length - 1) + " of " + last.iteration +
+      ". This sample: " + outcome + ". Seeded failure rate at w = " + demo.w + ": " + pct(sel.failureRate) +
+      " of " + sel.samples + " samples.";
+  }
+
+  function tick(now) {
+    if (panel.hidden || !playing || !demo) return;
+    if (now - lastTick < 700) return;
+    lastTick = now;
+    if (frame < demo.trace.frames.length - 1) frame++;
+    else frame = 0;
+    draw();
+  }
+
+  wInput.addEventListener("input", () => { recompute(); draw(); });
+  stepBtn.addEventListener("click", () => {
+    playing = false;
+    playBtn.textContent = "Play";
+    frame = frame < demo.trace.frames.length - 1 ? frame + 1 : 0;
+    draw();
+  });
+  playBtn.addEventListener("click", () => {
+    playing = !playing;
+    playBtn.textContent = playing ? "Pause" : "Play";
+  });
+  recompute();
+  return { draw, tick, id: "lab3" };
+}
+
+/* ----------------------------- Lab 4 ----------------------------- */
+
+function createLab4(panel) {
+  const canvas = panel.querySelector("canvas");
+  const gInput = panel.querySelector("[data-lab4-guess]");
+  const gOut = panel.querySelector("[data-lab4-guess-out]");
+  const stats = panel.querySelector("[data-lab4-stats]");
+  const link = panel.querySelector("[data-recipe-link]");
+  if (link) link.href = recipeShareHref("entry-13", true);
+  let angle = 0.6;
+
+  // Genus-2 double torus as an implicit surface in the projection:
+  // sample a grid of (x, y) and keep points inside the outer outline and
+  // outside the two holes. The waist half-height shrinks with the neck.
+  function inside(x, y, neck) {
+    const a = 1.9;
+    const b = 0.95;
+    const outer = (x * x) / (a * a) + (y * y) / (b * b);
+    if (outer > 1) return false;
+    // waist pinch: narrow the body near x = 0
+    const waist = 0.18 + 0.82 * neck;
+    const pinch = 1 - (1 - waist) * Math.exp(-(x * x) / 0.10);
+    if (Math.abs(y) > b * pinch * Math.sqrt(Math.max(0, 1 - (x * x) / (a * a))) + 1e-9) return false;
+    const holeL = ((x + 0.95) * (x + 0.95)) / 0.30 + (y * y) / 0.16;
+    const holeR = ((x - 0.95) * (x - 0.95)) / 0.30 + (y * y) / 0.16;
+    if (holeL < 1 || holeR < 1) return false;
+    return true;
+  }
+
+  function draw() {
+    const st = Model.lab4State(Number(gInput.value));
+    gOut.textContent = String(st.guess);
+    const { ctx, w, h } = setupCanvas(canvas);
+    const scale = Math.min(w / 4.4, h / 2.6);
+    const cx = w / 2;
+    const cy = h / 2;
+    const rot = Math.sin(angle) * 0.35;
+    const tilt = 0.62;
+    const P = (x, y, z) => {
+      const xr = x * Math.cos(rot) - y * Math.sin(rot);
+      const yr = x * Math.sin(rot) + y * Math.cos(rot);
+      return [cx + xr * scale, cy + (yr * tilt - z * 0.8) * scale];
+    };
+    // Shaded implementation surface: point cloud of the morphing surface.
+    const neck = st.split ? 0 : st.neck;
+    const steps = 70;
+    for (let i = 0; i <= steps; i++) {
+      for (let j = 0; j <= steps / 2; j++) {
+        const x = -2.1 + (4.2 * i) / steps;
+        const y = -1.1 + (2.2 * j) / (steps / 2);
+        if (!inside(x, y, neck)) continue;
+        const z = 0.42 * Math.sqrt(Math.max(0, 1 - (x * x) / 3.8 - (y * y) / 0.95));
+        for (const zz of [z, -z]) {
+          const p = P(x, y, zz);
+          ctx.fillStyle = st.split ? "rgba(255, 210, 74, 0.75)" : "rgba(80, 110, 190, 0.55)";
+          ctx.fillRect(p[0], p[1], 1.8, 1.8);
+        }
+      }
+    }
+    // Exact oracle: crisp wireframe of the split reference (two separate rings).
+    ctx.strokeStyle = COLORS.oracle;
+    ctx.lineWidth = 1.5;
+    for (const sgn of [-1, 1]) {
+      ctx.beginPath();
+      for (let k = 0; k <= 80; k++) {
+        const t = (2 * Math.PI * k) / 80;
+        const x = sgn * 0.95 + 0.78 * Math.cos(t);
+        const y = 0.62 * Math.sin(t);
+        const p = P(x, y, 0);
+        if (k === 0) ctx.moveTo(p[0], p[1]);
+        else ctx.lineTo(p[0], p[1]);
+      }
+      ctx.stroke();
+    }
+    // Divergence / split marker at the waist.
+    const waistPt = P(0, 0, 0);
+    if (st.split) {
+      ctx.save();
+      ctx.shadowColor = COLORS.gold;
+      ctx.shadowBlur = 18;
+      ctx.strokeStyle = COLORS.gold;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(waistPt[0], waistPt[1], 16, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = COLORS.gold;
+      ctx.font = "12px monospace";
+      ctx.fillText("E_1 x E_2", waistPt[0] - 26, waistPt[1] - 24);
+    } else {
+      ctx.strokeStyle = st.mismatch <= 3 ? COLORS.divergence : "rgba(255, 176, 0, 0.55)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(waistPt[0], waistPt[1] - 0.5 * scale);
+      ctx.lineTo(waistPt[0], waistPt[1] + 0.5 * scale);
+      ctx.stroke();
+    }
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "11px monospace";
+    ctx.fillText(st.split ? "matching guess: split" : "wrong guess: tangled", 8, 14);
+    stats.textContent = "Toy candidate key guess " + st.guess + " (hidden matching coupling at " + st.secretGuess +
+      "). Mismatch |guess - match| = " + st.mismatch + ". Neck width (toy splitting delta) = " + fmt(st.neck) +
+      ". State: " + st.regime + ".";
+    canvas.setAttribute("aria-label", "Lab 4 canvas. Candidate guess " + st.guess + ". " + st.regime + ".");
+  }
+
+  function tick() {
+    if (panel.hidden || reducedMotion()) return;
+    angle += 0.012;
+    draw();
+  }
+
+  gInput.addEventListener("input", draw);
+  return { draw, tick, id: "lab4" };
+}
+
+
+/* Booth Mode: /learn/pqc#demo jumps straight to the interactive labs and
+ * switches to a compact header layout so the lab sits above the fold. */
+function applyBoothMode() {
+  const on = window.location.hash === "#demo";
+  document.body.classList.toggle("pqc-booth", on);
+  const demo = document.getElementById("demo");
+  if (on && demo) {
+    requestAnimationFrame(() => demo.scrollIntoView({ block: "start", behavior: "auto" }));
+  }
+}
+
 /* ----------------------------- mount ----------------------------- */
 
 export function mountPqcFailureLabs() {
@@ -373,6 +704,8 @@ export function mountPqcFailureLabs() {
     const kind = p.getAttribute("data-lab-panel");
     if (kind === "lab1") labs.push(createLab1(p));
     else if (kind === "lab2") labs.push(createLab2(p));
+    else if (kind === "lab3") labs.push(createLab3(p));
+    else if (kind === "lab4") labs.push(createLab4(p));
   }
 
   function selectTab(idx, focus) {
@@ -404,13 +737,16 @@ export function mountPqcFailureLabs() {
   if (tabs.length) selectTab(Math.max(0, tabs.findIndex((t) => t.getAttribute("aria-selected") === "true")), false);
 
   let raf = 0;
-  function loop() {
-    labs.forEach((l) => l.tick());
+  function loop(now) {
+    labs.forEach((l) => l.tick(now || 0));
     raf = requestAnimationFrame(loop);
   }
   if (typeof requestAnimationFrame === "function") raf = requestAnimationFrame(loop);
   window.addEventListener("resize", () => labs.forEach((l) => l.draw()));
   window.addEventListener("pagehide", () => { if (raf) cancelAnimationFrame(raf); });
+
+  applyBoothMode();
+  window.addEventListener("hashchange", applyBoothMode);
 
   window.fractalsPqcFailureLabs = {
     selectTab: (i) => selectTab(i, false),

@@ -359,3 +359,82 @@ export function lab4Curve(steps) {
   }
   return out;
 }
+
+/* ------------------------------------------------------------------ */
+/* Lab 5: UOV / MAYO oil-subspace rank and polar-form leaks (Entry 14). */
+/* Toy quadratic in secret coordinates (v, o):                         */
+/*   Q(v, o) = a v^2 + b v o        (no o^2 term)                      */
+/* so Q(0, o) = 0 on the Oil line, matching uov_oil_vanishes, and the  */
+/* polar form B((v,o),(0,p)) is linear in the oil variable p, matching */
+/* uov_oil_linear_in_oil. The secret invertible mixing T(whip) rotates  */
+/* secret coordinates into public coordinates. At whip = 1 the Oil     */
+/* line is hidden at an angle; as whip -> 0 the mixing degenerates and */
+/* the Oil line lines up with the public x axis (exposed basis).       */
+/* ------------------------------------------------------------------ */
+
+export const LAB5_A = 1.0;
+export const LAB5_B = 0.8;
+export const LAB5_MAX_ANGLE = 0.9;
+
+export function lab5SecretQ(v, o) {
+  return LAB5_A * v * v + LAB5_B * v * o;
+}
+
+/* Secret -> public rotation by angle theta. */
+export function lab5PublicQ(x, y, theta) {
+  const c = Math.cos(theta);
+  const s = Math.sin(theta);
+  const v = c * x + s * y;
+  const o = -s * x + c * y;
+  return lab5SecretQ(v, o);
+}
+
+/* Coefficient of x^2 in public coordinates: the public-axis Oil-block
+ * entry. Zero exactly when the Oil line is exposed along x. */
+export function lab5OilBlockEntry(theta) {
+  return lab5PublicQ(1, 0, theta);
+}
+
+export function lab5State(opts) {
+  const o = opts || {};
+  const flaw = o.flaw === true;
+  const mix = clampInt(o.mix, 0, 100, flaw ? 0 : 100);
+  const samples = clampInt(o.samples, 20, 400, 160);
+  const seed = clampInt(o.seed, 0, 4294967295, 7);
+  const whip = flaw ? 0 : mix / 100;
+  const theta = LAB5_MAX_ANGLE * whip;
+  const oilBlock = lab5OilBlockEntry(theta);
+  // The Oil line is exposed when it is aligned with a public axis (theta = 0).
+  const exposed = Math.abs(theta) < 1e-9;
+  // Oil line direction in public coordinates: secret (0, 1) mapped by T.
+  const dir = [-Math.sin(theta), Math.cos(theta)];
+  // The leak reported here is alignment of the Oil line with public axes.
+  const rng = createPrng(seed, 2105);
+  const points = [];
+  for (let i = 0; i < samples; i++) {
+    const v = (rng.nextFloat() * 2 - 1) * 0.9;
+    const oo = (rng.nextFloat() * 2 - 1) * 1.4;
+    const onOil = Math.abs(v) < 0.08;
+    const c = Math.cos(theta);
+    const s = Math.sin(theta);
+    const x = c * v - s * oo;
+    const y = s * v + c * oo;
+    points.push({ x, y, q: lab5SecretQ(v, oo), onOil });
+  }
+  let maxOilResidual = 0;
+  for (let k = -5; k <= 5; k++) {
+    const t = k / 5;
+    maxOilResidual = Math.max(maxOilResidual, Math.abs(lab5SecretQ(0, t)));
+  }
+  return {
+    flaw, mix, whip, theta, samples, seed, points,
+    oilBlock,
+    exposed,
+    oilDirection: dir,
+    oilAngleDeg: (Math.atan2(dir[0], dir[1]) * 180) / Math.PI,
+    maxOilResidual,
+    regime: exposed
+      ? "exposed: Oil basis aligned with public axis"
+      : "hidden: Oil line mixed by invertible transform",
+  };
+}

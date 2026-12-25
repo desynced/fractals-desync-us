@@ -174,4 +174,4 @@ v1.7.0 on branch v1.7.0-four-silo-ia is a preview. Asset query strings are ?v=58
 - `bash work/run_extended_checks.sh`: frozen baseline manifest (30/30), DATA-ATLAS-001 SHA256SUMS, 14 Python cross-checks, 3 Entry 04 investigation checks.
 - `node work/test_v16_svd_hardening.mjs`: includes the three H1 adversarial SVD matrices.
 - `node work/test_v18_custom_runner.mjs` and `node work/test_v20_custom_runner_all14.mjs`: deterministic receipts across all 14 entries (`entry-01` through `entry-14`), schema rejection, `runnerVersion` validation, Entry 11 weight-1 recovery, zero-storage `?recipe=` URL sharing, origin tagging, JSON round-trip, and CSV formula neutralization.
-- Asset query strings ?v=60, service worker cache desync-v62, releaseStatus preview.
+- Asset query strings ?v=61, service worker cache desync-v63, releaseStatus preview. v2.1.0 adds `node work/test_v21_pqc_labs.mjs` for the four PQC Failure Lab models and the Entry 07, 11, and 13 `?recipe=` links.

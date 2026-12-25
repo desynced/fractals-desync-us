@@ -226,3 +226,100 @@ body.pqc-booth .pqc-labs {
     margin: 2px 0 6px;
   }
 }
+
+/* v2.1.0 3-column Flaw & Mitigation layout. */
+.pqc-lab-grid {
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.7fr) minmax(0, 1fr);
+}
+.pqc-lab-controls { order: 1; }
+.pqc-lab-grid > canvas,
+.pqc-lab-grid > .pqc-lab-split { order: 2; }
+.pqc-audit { order: 3; }
+.pqc-seg {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px;
+}
+.pqc-seg-btn {
+  font-size: 12px !important;
+  padding: 6px 4px !important;
+  min-height: 44px;
+}
+.pqc-seg-btn[aria-pressed="true"] {
+  background: rgba(57, 255, 106, 0.18);
+  border-color: #39ff6a;
+}
+.pqc-seg-btn[data-seg-flaw][aria-pressed="true"] {
+  background: rgba(255, 59, 59, 0.2);
+  border-color: #ff3b3b;
+}
+.pqc-audit {
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.35));
+  padding: 8px 10px;
+  font-size: 12.5px;
+}
+.pqc-audit h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: normal;
+}
+.pqc-audit ul {
+  margin: 0 0 8px;
+  padding-left: 16px;
+}
+.pqc-audit li {
+  margin: 0 0 6px;
+  line-height: 1.4;
+}
+.pqc-share-btn {
+  font: inherit;
+  font-size: 12.5px;
+  min-height: 44px;
+  width: 100%;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.4));
+  cursor: pointer;
+}
+.pqc-share-status {
+  margin: 4px 0 0;
+  min-height: 1.2em;
+  font-size: 12.5px;
+}
+.pqc-lab-split {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 1100px) {
+  .pqc-lab-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+@media (max-width: 1099px) {
+  .pqc-lab-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pqc-lab-controls { order: 1; }
+  .pqc-lab-grid > canvas,
+  .pqc-lab-grid > .pqc-lab-split { order: 2; }
+  .pqc-audit { order: 3; }
+}
+
+/* Booth Mode on stacked widths: show the live visual before the controls so the lab is above the fold. */
+@media (max-width: 1099px) {
+  body.pqc-booth .pqc-lab-grid > canvas,
+  body.pqc-booth .pqc-lab-grid > .pqc-lab-split { order: 1; }
+  body.pqc-booth .pqc-lab-controls { order: 2; }
+  body.pqc-booth .pqc-audit { order: 3; }
+  body.pqc-booth .pqc-lab-panel > .pqc-text { display: none; }
+  body.pqc-booth .pqc-lab-canvas {
+    aspect-ratio: auto;
+    height: 260px;
+  }
+  body.pqc-booth .pqc-lab-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  body.pqc-booth .pqc-booth-links { display: none; }
+  body.pqc-booth .pqc-lab-canvas { height: 210px; }
+}

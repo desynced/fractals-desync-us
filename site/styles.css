@@ -620,3 +620,24 @@ html[data-theme="paper"] .stage { background: #000; color: #0f0; }
     white-space: nowrap;
   }
 }
+
+/* v2.1.0 compact Start Here triage row on the directory. */
+.dir-start-here {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 4px;
+  font-size: 12.5px;
+  overflow-x: auto;
+}
+.dir-start-here a {
+  border: 1px solid currentColor;
+  padding: 4px 8px;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.dir-start-label {
+  white-space: nowrap;
+  opacity: .85;
+}

@@ -408,3 +408,62 @@ html[data-theme="paper"] .atlas-node-assumption .atlas-node-dot { stroke: #9d174
 @media (max-width: 480px) {
   .custom-runner .custom-receipt { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* v2.1.0 Custom Recipe Runner preset chips, KPI strip, and preview. */
+.custom-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.custom-preset-chip {
+  font: inherit;
+  font-size: 12.5px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.4));
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.custom-preset-chip[data-regime="broken"] {
+  border-color: #ffb000;
+}
+.custom-kpi {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 6px;
+  margin: 10px 0 6px;
+}
+.custom-kpi-item {
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.35));
+  padding: 6px 8px;
+}
+.custom-kpi-label {
+  display: block;
+  font-size: 11.5px;
+  opacity: .8;
+}
+.custom-kpi-value {
+  display: block;
+  font-size: 16px;
+}
+.custom-preview {
+  overflow-x: auto;
+  margin: 4px 0 8px;
+}
+.custom-preview table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+}
+.custom-preview th,
+.custom-preview td {
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.25));
+  padding: 3px 6px;
+  text-align: left;
+}
+.custom-share-copied {
+  margin-left: 6px;
+  font-size: 12.5px;
+}

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="terminal" data-default-theme="terminal">
+<html lang="en" data-theme="slate" data-default-theme="slate">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -24,11 +24,11 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=60">
-<link rel="stylesheet" href="/doc-theme.css?v=60">
-<link rel="stylesheet" href="/research.css?v=60">
-<link rel="stylesheet" href="/findings.css?v=60">
-<link rel="stylesheet" href="/learn/pqc.css?v=60">
+<link rel="stylesheet" href="/styles.css?v=61">
+<link rel="stylesheet" href="/doc-theme.css?v=61">
+<link rel="stylesheet" href="/research.css?v=61">
+<link rel="stylesheet" href="/findings.css?v=61">
+<link rel="stylesheet" href="/learn/pqc.css?v=61">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -77,7 +77,7 @@
   ]
 }
 </script>
-<link rel="stylesheet" href="/silo-nav.css?v=60">
+<link rel="stylesheet" href="/silo-nav.css?v=61">
 </head>
 <body class="research-page pqc-academy-page">
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -92,8 +92,8 @@
       <a href="/verify">Verify</a>
     </nav>
     <div class="theme-toggle" role="group" aria-label="Document theme">
-      <button type="button" data-theme-set="terminal" aria-pressed="true">Terminal</button>
-      <button type="button" data-theme-set="slate" aria-pressed="false">Slate</button>
+      <button type="button" data-theme-set="terminal" aria-pressed="false">Terminal</button>
+      <button type="button" data-theme-set="slate" aria-pressed="true">Slate</button>
       <button type="button" data-theme-set="paper" aria-pressed="false">Paper</button>
     </div>
   </div>
@@ -107,13 +107,14 @@
 <main id="main" class="research-wrap">
   <section class="research-card pqc-labs" id="demo" aria-labelledby="pqcLabsHeading">
     <p class="research-label">Interactive PQC Failure Labs | toy educational models</p>
-    <h2 id="pqcLabsHeading">PQC Failure Labs: where an implementation path leaves the exact oracle</h2>
-    <p class="pqc-text">Four toy models of post-quantum failure modes. Visual grammar: the <strong class="pqc-key-oracle">Exact Oracle</strong> is a crisp green wireframe, the <strong class="pqc-key-impl">Implementation / Buggy Path</strong> is a shaded surface or live particle cloud, and the <strong class="pqc-key-div">Divergence Zone</strong> is a high-contrast red/amber highlight. All parameters are reduced toy values for teaching. Nothing here is an ML-KEM, ML-DSA, HQC, or SIDH implementation, a security proof, a real-world cryptanalytic break, or side-channel-hardened code.</p>
+    <h2 id="pqcLabsHeading">PQC Flaw &amp; Mitigation Simulator: where an implementation path leaves the exact oracle</h2>
+    <p class="pqc-text">Five toy models of post-quantum failure modes. Visual grammar: the <strong class="pqc-key-oracle">Exact Oracle</strong> is a crisp green wireframe, the <strong class="pqc-key-impl">Implementation / Buggy Path</strong> is a shaded surface or live particle cloud, and the <strong class="pqc-key-div">Divergence Zone</strong> is a high-contrast red/amber highlight. All parameters are reduced toy values for teaching. Nothing here is an ML-KEM, ML-DSA, HQC, SIDH, or UOV / MAYO implementation, a security proof, a real-world cryptanalytic break, or side-channel-hardened code.</p>
     <div class="pqc-lab-tabs" role="tablist" aria-label="PQC Failure Labs">
-      <button type="button" role="tab" id="pqcTab1" aria-controls="pqcLabPanel1" aria-selected="true" tabindex="0">Lab 1: ML-KEM Rounding</button>
-      <button type="button" role="tab" id="pqcTab2" aria-controls="pqcLabPanel2" aria-selected="false" tabindex="-1">Lab 2: ML-DSA Rejection</button>
-      <button type="button" role="tab" id="pqcTab3" aria-controls="pqcLabPanel3" aria-selected="false" tabindex="-1">Lab 3: HQC Decoding Cliff</button>
-      <button type="button" role="tab" id="pqcTab4" aria-controls="pqcLabPanel4" aria-selected="false" tabindex="-1">Lab 4: Genus-2 Splitting</button>
+      <button type="button" role="tab" id="pqcTab1" aria-controls="pqcLabPanel1" aria-selected="true" tabindex="0">ML-KEM Rounding</button>
+      <button type="button" role="tab" id="pqcTab2" aria-controls="pqcLabPanel2" aria-selected="false" tabindex="-1">ML-DSA Rejection</button>
+      <button type="button" role="tab" id="pqcTab3" aria-controls="pqcLabPanel3" aria-selected="false" tabindex="-1">HQC Cliff</button>
+      <button type="button" role="tab" id="pqcTab4" aria-controls="pqcLabPanel4" aria-selected="false" tabindex="-1">SIDH Splitting</button>
+      <button type="button" role="tab" id="pqcTab5" aria-controls="pqcLabPanel5" aria-selected="false" tabindex="-1">UOV/MAYO Oil</button>
     </div>
     <p class="pqc-links pqc-booth-links"><a href="/learn/pqc#demo">[ Booth Mode: 60-second demo ]</a> <a href="/findings">[ Failure Atlas: /findings ]</a> <a href="/research#customRunnerSection">[ Custom Recipe Runner: /research ]</a> <a href="/labs">[ Interactive Labs: /labs ]</a></p>
 
@@ -123,13 +124,26 @@
       <div class="pqc-lab-grid">
         <canvas class="pqc-lab-canvas" data-lab1-canvas role="img" aria-label="Lab 1 canvas" width="480" height="340"></canvas>
         <div class="pqc-lab-controls">
+          <div class="pqc-seg" role="group" aria-label="Spec-compliant or injected flaw">
+            <button type="button" class="pqc-seg-btn" data-seg-spec="1" aria-pressed="true">[ Spec-Compliant ]</button>
+            <button type="button" class="pqc-seg-btn" data-seg-flaw="1" aria-pressed="false">[ Inject Known Flaw ]</button>
+          </div>
           <label for="pqcLab1D">Compression Bit-Depth (d)</label>
           <input type="range" id="pqcLab1D" data-lab1-d min="2" max="6" step="1" value="4" aria-describedby="pqcLab1Stats">
           <output for="pqcLab1D" data-lab1-d-out>4</output>
-          <label class="pqc-lab-check" for="pqcLab1Bug"><input type="checkbox" id="pqcLab1Bug" data-lab1-bug aria-pressed="false"> Off-by-One Bug</label>
           <p class="pqc-lab-stats" id="pqcLab1Stats" data-lab1-stats aria-live="polite"></p>
           <p class="pqc-links"><a data-recipe-link="entry-07" href="/research#customRunnerSection">[ open matching Entry 07 recipe in the Custom Recipe Runner ]</a></p>
         </div>
+<aside class="pqc-audit" aria-label="Auditor's Checklist">
+          <h4>Auditor's Checklist</h4>
+          <ul>
+            <li><strong>What broke:</strong> Compression rounding pushes noisy ciphertexts across the decoding boundary; an off-by-one in Compress shifts the boundary further.</li>
+            <li><strong>Attack class:</strong> Decryption-failure analysis of compressed ciphertexts (toy model, not a break of ML-KEM).</li>
+            <li><strong>Code-review mitigation:</strong> Check the compression bit-depth and rounding constants against FIPS 203, and test boundary coefficients.</li>
+          </ul>
+          <button type="button" class="pqc-share-btn" data-share-recipe="entry-07">Share This Failure (?recipe=)</button>
+          <p class="pqc-share-status" data-share-status role="status"></p>
+        </aside>
       </div>
     </div>
 
@@ -139,12 +153,25 @@
       <div class="pqc-lab-grid">
         <canvas class="pqc-lab-canvas" data-lab2-canvas role="img" aria-label="Lab 2 canvas" width="480" height="340"></canvas>
         <div class="pqc-lab-controls">
-          <button type="button" data-lab2-rejection aria-pressed="true">Rejection Loop: ON</button>
-          <label for="pqcLab2N">Signature Count (N = 10..500)</label>
+          <div class="pqc-seg" role="group" aria-label="Spec-compliant or injected flaw">
+            <button type="button" class="pqc-seg-btn" data-seg-spec="2" aria-pressed="true">[ Spec-Compliant ]</button>
+            <button type="button" class="pqc-seg-btn" data-seg-flaw="2" aria-pressed="false">[ Inject Known Flaw ]</button>
+          </div>
+                    <label for="pqcLab2N">Signature Count (N = 10..500)</label>
           <input type="range" id="pqcLab2N" data-lab2-n min="10" max="500" step="10" value="200" aria-describedby="pqcLab2Stats">
           <output for="pqcLab2N" data-lab2-n-out>200</output>
           <p class="pqc-lab-stats" id="pqcLab2Stats" data-lab2-stats aria-live="polite"></p>
         </div>
+<aside class="pqc-audit" aria-label="Auditor's Checklist">
+          <h4>Auditor's Checklist</h4>
+          <ul>
+            <li><strong>What broke:</strong> Skipping the rejection loop leaves a signature cloud whose centroid drifts toward the hidden secret s.</li>
+            <li><strong>Attack class:</strong> Statistical leakage from unrejected Fiat-Shamir-with-aborts samples (toy model).</li>
+            <li><strong>Code-review mitigation:</strong> Keep the rejection loop and its bounds checks; review every abort path before release.</li>
+          </ul>
+          <button type="button" class="pqc-share-btn" data-share-link="/learn/pqc#demo">Share This Failure (?recipe=)</button>
+          <p class="pqc-share-status" data-share-status role="status"></p>
+        </aside>
       </div>
     </div>
     <div class="pqc-lab-panel" role="tabpanel" id="pqcLabPanel3" aria-labelledby="pqcTab3" data-lab-panel="lab3" tabindex="0" hidden>
@@ -156,6 +183,10 @@
           <canvas class="pqc-lab-canvas" data-lab3-curve role="img" aria-label="Lab 3 failure curve" width="480" height="340"></canvas>
         </div>
         <div class="pqc-lab-controls">
+          <div class="pqc-seg" role="group" aria-label="Spec-compliant or injected flaw">
+            <button type="button" class="pqc-seg-btn" data-seg-spec="3" aria-pressed="true">[ Spec-Compliant ]</button>
+            <button type="button" class="pqc-seg-btn" data-seg-flaw="3" aria-pressed="false">[ Inject Known Flaw ]</button>
+          </div>
           <label for="pqcLab3W">Injected Error Weight (w)</label>
           <input type="range" id="pqcLab3W" data-lab3-w min="1" max="8" step="1" value="2" aria-describedby="pqcLab3Stats">
           <output for="pqcLab3W" data-lab3-w-out>2</output>
@@ -166,6 +197,16 @@
           <p class="pqc-lab-stats" id="pqcLab3Stats" data-lab3-stats aria-live="polite"></p>
           <p class="pqc-links"><a data-recipe-link="entry-11" href="/research#customRunnerSection">[ open matching Entry 11 recipe in the Custom Recipe Runner ]</a></p>
         </div>
+<aside class="pqc-audit" aria-label="Auditor's Checklist">
+          <h4>Auditor's Checklist</h4>
+          <ul>
+            <li><strong>What broke:</strong> Above the decoding cliff, the bit-flip decoder stops recovering the injected error.</li>
+            <li><strong>Attack class:</strong> Decoding-failure analysis of a toy quasi-cyclic code (not a break of HQC).</li>
+            <li><strong>Code-review mitigation:</strong> Check the error weight budget against the decoder's correction radius and measure the failure rate.</li>
+          </ul>
+          <button type="button" class="pqc-share-btn" data-share-recipe="entry-11">Share This Failure (?recipe=)</button>
+          <p class="pqc-share-status" data-share-status role="status"></p>
+        </aside>
       </div>
     </div>
 
@@ -175,12 +216,58 @@
       <div class="pqc-lab-grid">
         <canvas class="pqc-lab-canvas" data-lab4-canvas role="img" aria-label="Lab 4 canvas" width="480" height="340"></canvas>
         <div class="pqc-lab-controls">
+          <div class="pqc-seg" role="group" aria-label="Spec-compliant or injected flaw">
+            <button type="button" class="pqc-seg-btn" data-seg-spec="4" aria-pressed="true">[ Spec-Compliant ]</button>
+            <button type="button" class="pqc-seg-btn" data-seg-flaw="4" aria-pressed="false">[ Inject Known Flaw ]</button>
+          </div>
           <label for="pqcLab4Guess">Candidate Key Guess / Torsion Coupling</label>
           <input type="range" id="pqcLab4Guess" data-lab4-guess min="0" max="100" step="1" value="20" aria-describedby="pqcLab4Stats">
           <output for="pqcLab4Guess" data-lab4-guess-out>20</output>
           <p class="pqc-lab-stats" id="pqcLab4Stats" data-lab4-stats aria-live="polite"></p>
           <p class="pqc-links"><a data-recipe-link="entry-13" href="/research#customRunnerSection">[ open matching Entry 13 recipe in the Custom Recipe Runner ]</a></p>
         </div>
+<aside class="pqc-audit" aria-label="Auditor's Checklist">
+          <h4>Auditor's Checklist</h4>
+          <ul>
+            <li><strong>What broke:</strong> A matching torsion guess makes the genus-2 curve split into a product of elliptic curves.</li>
+            <li><strong>Attack class:</strong> Castryck-Decru style genus-2 splitting distinguisher against SIDH (toy picture).</li>
+            <li><strong>Code-review mitigation:</strong> Do not publish auxiliary torsion images that enable the splitting distinguisher; prefer designs without them.</li>
+          </ul>
+          <button type="button" class="pqc-share-btn" data-share-recipe="entry-13">Share This Failure (?recipe=)</button>
+          <p class="pqc-share-status" data-share-status role="status"></p>
+        </aside>
+      </div>
+    </div>
+
+    <div class="pqc-lab-panel" role="tabpanel" id="pqcLabPanel5" aria-labelledby="pqcTab5" data-lab-panel="lab5" tabindex="0" hidden>
+      <h3>Lab 5 - UOV / MAYO Oil-Subspace Rank and Polar-Form Leaks (Entry 14)</h3>
+      <p class="pqc-text">Toy UOV-style quadratic map. Lean proves that the oil-oil block vanishes (<code>uov_oil_vanishes</code>) and that the polar form is linear in the oil variables (<code>uov_oil_linear_in_oil</code>). Spec-Compliant applies a full invertible whipped mixing, so the vanishing Oil region stays hidden in mixed coordinates. Inject Known Flaw uses weak mixing that exposes the Oil basis, and the vanishing region lines up with a visible axis (red/amber).</p>
+      <div class="pqc-lab-grid">
+        <div class="pqc-lab-controls">
+          <div class="pqc-seg" role="group" aria-label="Spec-compliant or injected flaw">
+            <button type="button" class="pqc-seg-btn" data-seg-spec="5" aria-pressed="true">[ Spec-Compliant ]</button>
+            <button type="button" class="pqc-seg-btn" data-seg-flaw="5" aria-pressed="false">[ Inject Known Flaw ]</button>
+          </div>
+          <label for="pqcLab5Mix">Mixing Strength (whip)</label>
+          <input type="range" id="pqcLab5Mix" data-lab5-mix min="0" max="100" step="1" value="100" aria-describedby="pqcLab5Stats">
+          <output for="pqcLab5Mix" data-lab5-mix-out>100</output>
+          <label for="pqcLab5Samples">Sample Count</label>
+          <input type="range" id="pqcLab5Samples" data-lab5-samples min="20" max="400" step="10" value="160" aria-describedby="pqcLab5Stats">
+          <output for="pqcLab5Samples" data-lab5-samples-out>160</output>
+          <p class="pqc-lab-stats" id="pqcLab5Stats" data-lab5-stats aria-live="polite"></p>
+          <p class="pqc-links"><a data-recipe-link="entry-14" href="/research#customRunnerSection">[ open matching Entry 14 recipe in the Custom Recipe Runner ]</a></p>
+        </div>
+        <canvas class="pqc-lab-canvas" data-lab5-canvas role="img" aria-label="Lab 5 canvas" width="480" height="340"></canvas>
+        <aside class="pqc-audit" aria-label="Auditor's Checklist">
+          <h4>Auditor's Checklist</h4>
+          <ul>
+            <li><strong>What broke:</strong> Weak or non-invertible mixing leaves the Oil subspace aligned with public coordinates, so the vanishing region becomes visible.</li>
+            <li><strong>Attack class:</strong> Oil-subspace recovery using the polar form (toy model, not a break of UOV or MAYO).</li>
+            <li><strong>Code-review mitigation:</strong> Check that the secret mixing transform is invertible and mixes Oil with Vinegar; test the rank of the Oil block.</li>
+          </ul>
+          <button type="button" class="pqc-share-btn" data-share-recipe="entry-14">Share This Failure (?recipe=)</button>
+          <p class="pqc-share-status" data-share-status role="status"></p>
+        </aside>
       </div>
     </div>
 
@@ -221,8 +308,8 @@
     </section>
   </section>
 </main>
-<script type="module" src="/learn/pqc-failure-labs.js?v=60"></script>
-<script type="module" src="/learn/pqc.js?v=60"></script>
-<script type="module" src="/doc-theme.js?v=60"></script>
+<script type="module" src="/learn/pqc-failure-labs.js?v=61"></script>
+<script type="module" src="/learn/pqc.js?v=61"></script>
+<script type="module" src="/doc-theme.js?v=61"></script>
 </body>
 </html>

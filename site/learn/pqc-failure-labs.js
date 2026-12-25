@@ -28,6 +28,7 @@ export const LAB_RECIPES = Object.freeze({
   "entry-07": Object.freeze({ kernel: "entry-07", label: "PQC Failure Lab 1: LWE decoding toy", params: Object.freeze({ skew: 6, sigma: 0.3, samples: 64, seed: 7 }) }),
   "entry-11": Object.freeze({ kernel: "entry-11", label: "PQC Failure Lab 3: HQC bit flipping toy", params: Object.freeze({ n: 15, errorWeight: 2, maxIterations: 10, samples: 64, seed: 7 }) }),
   "entry-13": Object.freeze({ kernel: "entry-13", label: "PQC Failure Lab 4: Richelot splitting toy", params: Object.freeze({ delta: 0.15, steps: 8, samples: 32, seed: 7 }) }),
+  "entry-14": Object.freeze({ kernel: "entry-14", label: "PQC Failure Lab 5: UOV oil subspace toy", params: Object.freeze({ vinegarDim: 4, oilDim: 4, whip: 0.5, samples: 32, seed: 7 }) }),
 });
 
 /* Live share-link format of the Custom Recipe Runner on /research:
@@ -82,16 +83,32 @@ function fmt(x, digits) {
   return Number(x).toFixed(digits === undefined ? 3 : digits);
 }
 
+
+/* Segmented switch [ Spec-Compliant ] vs [ Inject Known Flaw ]. */
+function bindSegment(panel, n, onChange) {
+  const spec = panel.querySelector('[data-seg-spec="' + n + '"]');
+  const flaw = panel.querySelector('[data-seg-flaw="' + n + '"]');
+  if (!spec || !flaw) return;
+  function set(isFlaw, fire) {
+    spec.setAttribute("aria-pressed", isFlaw ? "false" : "true");
+    flaw.setAttribute("aria-pressed", isFlaw ? "true" : "false");
+    if (fire) onChange(isFlaw);
+  }
+  spec.addEventListener("click", () => set(false, true));
+  flaw.addEventListener("click", () => set(true, true));
+  panel.pqcSetSegment = (isFlaw) => set(isFlaw, false);
+}
+
 /* ----------------------------- Lab 1 ----------------------------- */
 
 function createLab1(panel) {
   const canvas = panel.querySelector("canvas");
   const dInput = panel.querySelector("[data-lab1-d]");
   const dOut = panel.querySelector("[data-lab1-d-out]");
-  const bug = panel.querySelector("[data-lab1-bug]");
+  const bug = { checked: false };
   const stats = panel.querySelector("[data-lab1-stats]");
   const link = panel.querySelector("[data-recipe-link]");
-  if (link) link.href = recipeShareHref("entry-07", true);
+  if (link) link.href = recipeShareHref("entry-07", false);
   let shown = 0;
   let cloud = null;
   let key = "";
@@ -105,7 +122,6 @@ function createLab1(panel) {
     cloud = Model.lab1SampleCloud({ d: Number(dInput.value), offByOne: bug.checked, count: 360, seed: 7 });
     shown = reducedMotion() ? cloud.count : 0;
     dOut.textContent = String(cloud.d);
-    bug.setAttribute("aria-pressed", bug.checked ? "true" : "false");
   }
 
   function draw() {
@@ -221,7 +237,7 @@ function createLab1(panel) {
   let flashFrames = 0;
 
   dInput.addEventListener("input", () => { recompute(); flashFrames = 20; draw(); });
-  bug.addEventListener("change", () => { recompute(); flashFrames = 20; draw(); });
+  bindSegment(panel, 1, (flaw) => { bug.checked = flaw; recompute(); flashFrames = 20; draw(); });
   recompute();
   return { draw, tick, id: "lab1" };
 }
@@ -230,7 +246,7 @@ function createLab1(panel) {
 
 function createLab2(panel) {
   const canvas = panel.querySelector("canvas");
-  const toggle = panel.querySelector("[data-lab2-rejection]");
+
   const nInput = panel.querySelector("[data-lab2-n]");
   const nOut = panel.querySelector("[data-lab2-n-out]");
   const stats = panel.querySelector("[data-lab2-stats]");
@@ -248,8 +264,6 @@ function createLab2(panel) {
     cloud = Model.lab2SignatureCloud({ rejection, n: Number(nInput.value), seed: 7 });
     shown = reducedMotion() ? cloud.points.length : 0;
     nOut.textContent = String(cloud.n);
-    toggle.setAttribute("aria-pressed", rejection ? "true" : "false");
-    toggle.textContent = "Rejection Loop: " + (rejection ? "ON" : "OFF");
   }
 
   function draw() {
@@ -355,7 +369,7 @@ function createLab2(panel) {
     }
   }
 
-  toggle.addEventListener("click", () => { rejection = !rejection; recompute(); draw(); });
+  bindSegment(panel, 2, (flaw) => { rejection = !flaw; recompute(); draw(); });
   nInput.addEventListener("input", () => { recompute(); draw(); });
   recompute();
   return { draw, tick, id: "lab2" };
@@ -372,7 +386,7 @@ function createLab3(panel) {
   const playBtn = panel.querySelector("[data-lab3-play]");
   const stats = panel.querySelector("[data-lab3-stats]");
   const link = panel.querySelector("[data-recipe-link]");
-  if (link) link.href = recipeShareHref("entry-11", true);
+  if (link) link.href = recipeShareHref("entry-11", false);
   let demo = null;
   let curve = null;
   let frame = 0;
@@ -549,6 +563,11 @@ function createLab3(panel) {
     draw();
   }
 
+  bindSegment(panel, 3, (flaw) => {
+    wInput.value = flaw ? "4" : "1";
+    recompute();
+    draw();
+  });
   wInput.addEventListener("input", () => { recompute(); draw(); });
   stepBtn.addEventListener("click", () => {
     playing = false;
@@ -572,7 +591,7 @@ function createLab4(panel) {
   const gOut = panel.querySelector("[data-lab4-guess-out]");
   const stats = panel.querySelector("[data-lab4-stats]");
   const link = panel.querySelector("[data-recipe-link]");
-  if (link) link.href = recipeShareHref("entry-13", true);
+  if (link) link.href = recipeShareHref("entry-13", false);
   let angle = 0.6;
 
   // Genus-2 double torus as an implicit surface in the projection:
@@ -676,6 +695,10 @@ function createLab4(panel) {
     draw();
   }
 
+  bindSegment(panel, 4, (flaw) => {
+    gInput.value = flaw ? String(Model.LAB4_SECRET_GUESS) : "20";
+    draw();
+  });
   gInput.addEventListener("input", draw);
   return { draw, tick, id: "lab4" };
 }
@@ -692,11 +715,114 @@ function applyBoothMode() {
   }
 }
 
+
+/* ----------------------------- Lab 5 ----------------------------- */
+
+function createLab5(panel) {
+  const canvas = panel.querySelector("canvas");
+  const mixInput = panel.querySelector("[data-lab5-mix]");
+  const mixOut = panel.querySelector("[data-lab5-mix-out]");
+  const nInput = panel.querySelector("[data-lab5-samples]");
+  const nOut = panel.querySelector("[data-lab5-samples-out]");
+  const stats = panel.querySelector("[data-lab5-stats]");
+  const link = panel.querySelector("[data-recipe-link]");
+  if (link) link.href = recipeShareHref("entry-14", false);
+  let flaw = false;
+
+  function draw() {
+    const st = Model.lab5State({ flaw, mix: Number(mixInput.value), samples: Number(nInput.value), seed: 7 });
+    mixOut.textContent = String(st.mix);
+    nOut.textContent = String(st.samples);
+    const { ctx, w, h } = setupCanvas(canvas);
+    const cx = w / 2;
+    const cy = h / 2;
+    const scale = Math.min(w, h) / 3.4;
+    const X = (x) => cx + x * scale;
+    const Y = (y) => cy - y * scale;
+    // Public axes: crisp wireframe reference.
+    ctx.strokeStyle = COLORS.oracle;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(X(-1.6), Y(0));
+    ctx.lineTo(X(1.6), Y(0));
+    ctx.moveTo(X(0), Y(-1.6));
+    ctx.lineTo(X(0), Y(1.6));
+    ctx.stroke();
+    // Implementation cloud: shaded sample points colored by |Q|.
+    for (const p of st.points) {
+      const a = Math.min(1, Math.abs(p.q) / 1.2);
+      ctx.fillStyle = "rgba(127, 179, 255, " + (0.25 + 0.6 * a).toFixed(3) + ")";
+      ctx.fillRect(X(p.x) - 1.8, Y(p.y) - 1.8, 3.6, 3.6);
+    }
+    // Oil line (vanishing region). Exposed -> red/amber divergence; hidden -> muted.
+    const d = st.oilDirection;
+    ctx.lineWidth = st.exposed ? 4 : 2;
+    ctx.strokeStyle = st.exposed ? COLORS.fail : "rgba(255, 210, 74, 0.8)";
+    if (st.exposed) {
+      ctx.save();
+      ctx.shadowColor = COLORS.divergence;
+      ctx.shadowBlur = 12;
+    }
+    ctx.beginPath();
+    ctx.moveTo(X(-1.6 * d[0]), Y(-1.6 * d[1]));
+    ctx.lineTo(X(1.6 * d[0]), Y(1.6 * d[1]));
+    ctx.stroke();
+    if (st.exposed) ctx.restore();
+    // Exact oracle marker: the hidden Oil line reference is drawn dashed green.
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = COLORS.oracle;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(X(-1.5 * d[0]), Y(-1.5 * d[1]));
+    ctx.lineTo(X(1.5 * d[0]), Y(1.5 * d[1]));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "11px monospace";
+    ctx.fillText(st.exposed ? "Oil basis exposed" : "Oil line hidden", 8, 14);
+    stats.textContent = "Toy UOV map Q = v^2 + 0.8 v o. Mode: " + (st.flaw ? "Inject Known Flaw" : "Spec-Compliant") +
+      ". Mixing whip = " + st.whip.toFixed(2) + ", Oil line angle from public y axis = " + st.oilAngleDeg.toFixed(1) +
+      " deg. Max |Q| on the Oil line = " + st.maxOilResidual.toFixed(3) + " (uov_oil_vanishes). State: " + st.regime + ".";
+    canvas.setAttribute("aria-label", "Lab 5 canvas. " + st.regime + ".");
+  }
+
+  bindSegment(panel, 5, (f) => { flaw = f; draw(); });
+  mixInput.addEventListener("input", () => {
+    if (flaw && Number(mixInput.value) > 0) {
+      flaw = false;
+      if (panel.pqcSetSegment) panel.pqcSetSegment(false);
+    }
+    draw();
+  });
+  nInput.addEventListener("input", draw);
+  return { draw, tick: () => {}, id: "lab5" };
+}
+
 /* ----------------------------- mount ----------------------------- */
+
+
+function wireShareButtons(root) {
+  root.querySelectorAll(".pqc-share-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const status = btn.parentNode.querySelector("[data-share-status]");
+      const kernel = btn.getAttribute("data-share-recipe");
+      let path = btn.getAttribute("data-share-link") || "/learn/pqc#demo";
+      if (kernel) path = recipeShareHref(kernel, false);
+      const url = window.location.origin + path;
+      const done = (msg) => { if (status) status.textContent = msg; };
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(url).then(() => done("Copied!"), () => done("Share link: " + url));
+      } else {
+        done("Share link: " + url);
+      }
+    });
+  });
+}
 
 export function mountPqcFailureLabs() {
   const root = document.getElementById("demo");
   if (!root) return null;
+  wireShareButtons(root);
   const panels = Array.from(root.querySelectorAll("[data-lab-panel]"));
   const tabs = Array.from(root.querySelectorAll('[role="tab"]'));
   const labs = [];
@@ -706,6 +832,7 @@ export function mountPqcFailureLabs() {
     else if (kind === "lab2") labs.push(createLab2(p));
     else if (kind === "lab3") labs.push(createLab3(p));
     else if (kind === "lab4") labs.push(createLab4(p));
+    else if (kind === "lab5") labs.push(createLab5(p));
   }
 
   function selectTab(idx, focus) {

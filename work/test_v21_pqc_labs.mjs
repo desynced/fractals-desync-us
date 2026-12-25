@@ -1,6 +1,6 @@
 /* v2.1.0 PQC Failure Labs regression suite.
- * Unit and math checks for the four toy lab models, deterministic seeded
- * checks, finite outputs, regime checks, and Entry 07/11/13 ?recipe= URL
+ * Unit and math checks for the five toy lab models, deterministic seeded
+ * checks, finite outputs, regime checks, and Entry 07/11/13/14 ?recipe= URL
  * validation. Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
 import assert from "node:assert/strict";
@@ -134,9 +134,10 @@ const RECIPES = {
   "entry-07": { kernel: "entry-07", label: "PQC Failure Lab 1: LWE decoding toy", params: { skew: 6, sigma: 0.3, samples: 64, seed: 7 } },
   "entry-11": { kernel: "entry-11", label: "PQC Failure Lab 3: HQC bit flipping toy", params: { n: 15, errorWeight: 2, maxIterations: 10, samples: 64, seed: 7 } },
   "entry-13": { kernel: "entry-13", label: "PQC Failure Lab 4: Richelot splitting toy", params: { delta: 0.15, steps: 8, samples: 32, seed: 7 } },
+  "entry-14": { kernel: "entry-14", label: "PQC Failure Lab 5: UOV oil subspace toy", params: { vinegarDim: 4, oilDim: 4, whip: 0.5, samples: 32, seed: 7 } },
 };
 
-check("Entry 07/11/13 ?recipe= links use the live encoding and decode cleanly", () => {
+check("Entry 07/11/13/14 ?recipe= links use the live encoding and decode cleanly", () => {
   const ui = readFileSync(join(ROOT, "site/learn/pqc-failure-labs.js"), "utf8");
   for (const k of Object.keys(RECIPES)) {
     const param = encodeRecipeToUrlParam(RECIPES[k]);
@@ -156,16 +157,91 @@ check("Entry 07/11/13 ?recipe= links use the live encoding and decode cleanly", 
     assert.equal(r1.receipt.resultHash, r2.receipt.resultHash);
     assert.ok(ui.includes('"' + k + '"'), "UI missing recipe for " + k);
   }
-  assert.ok(ui.includes('"/labs" + q') || ui.includes('"/labs"'), "UI should build /labs?recipe links");
+  assert.ok(ui.includes('"/research" + q + "#customRunnerSection"'), "UI should build /research?recipe links");
   const labs = readFileSync(join(ROOT, "site/labs.js"), "utf8");
   assert.ok(labs.includes('"/research?recipe="'), "labs.js should forward ?recipe= to /research");
+});
+
+
+check("lab 5 deterministic, finite, and Oil line vanishes", () => {
+  const a = M.lab5State({ flaw: false, mix: 100, samples: 160, seed: 7 });
+  const b = M.lab5State({ flaw: false, mix: 100, samples: 160, seed: 7 });
+  assert.deepEqual(a, b);
+  finiteDeep(a, "lab5");
+  finiteDeep(M.lab5State({ flaw: true, mix: 100, samples: 400, seed: 3 }), "lab5flaw");
+  assert.equal(a.maxOilResidual, 0, "Q must vanish on the Oil line (uov_oil_vanishes)");
+  for (let o = -2; o <= 2; o += 0.5) assert.equal(M.lab5SecretQ(0, o), 0);
+  // Polar form is linear in the Oil variable: Q(v, o1) - Q(v, o2) scales with o1 - o2.
+  const v = 0.37;
+  const d1 = M.lab5SecretQ(v, 1.2) - M.lab5SecretQ(v, 0.2);
+  const d2 = M.lab5SecretQ(v, 2.2) - M.lab5SecretQ(v, 0.2);
+  assert.ok(Math.abs(d2 - 2 * d1) < 1e-12, "polar form not linear in Oil");
+});
+
+check("lab 5 spec mixing hides the Oil line; injected flaw exposes it", () => {
+  const spec = M.lab5State({ flaw: false, mix: 100, samples: 80, seed: 7 });
+  assert.equal(spec.exposed, false);
+  assert.ok(Math.abs(spec.theta) > 0.5);
+  assert.match(spec.regime, /^hidden/);
+  const flaw = M.lab5State({ flaw: true, mix: 100, samples: 80, seed: 7 });
+  assert.equal(flaw.exposed, true);
+  assert.equal(flaw.whip, 0);
+  assert.equal(flaw.theta, 0);
+  assert.match(flaw.regime, /^exposed/);
+  const weak = M.lab5State({ flaw: false, mix: 0, samples: 80, seed: 7 });
+  assert.equal(weak.exposed, true, "zero mixing should expose the Oil basis");
+  let prev = -1;
+  for (const mix of [0, 25, 50, 75, 100]) {
+    const s = M.lab5State({ flaw: false, mix, samples: 40, seed: 7 });
+    assert.ok(s.theta >= prev);
+    prev = s.theta;
+    if (mix > 0) assert.equal(s.exposed, false);
+  }
+});
+
+check("lab 5 Entry 14 ?recipe= round-trip through the research runner URL", () => {
+  const recipe = RECIPES["entry-14"];
+  const param = encodeRecipeToUrlParam(recipe);
+  const url = new URL("https://fractals.desync.us/research?recipe=" + encodeURIComponent(param) + "#customRunnerSection");
+  assert.equal(url.hash, "#customRunnerSection");
+  const dec = decodeRecipeFromUrlParam(url.searchParams.get("recipe"));
+  assert.equal(dec.ok, true);
+  assert.equal(dec.recipe.kernel, "entry-14");
+  assert.deepEqual(dec.recipe, validateCustomRecipe(recipe).recipe);
+  const again = encodeRecipeToUrlParam(dec.recipe);
+  assert.equal(again, param);
+  const run = runCustomRecipe(dec.recipe);
+  assert.ok(run && run.receipt && run.receipt.recipeHash);
+  const ui = readFileSync(join(ROOT, "site/learn/pqc-failure-labs.js"), "utf8");
+  assert.ok(ui.includes('"entry-14"'));
+  const html = readFileSync(join(ROOT, "site/learn/pqc.html"), "utf8");
+  assert.ok(html.includes('data-recipe-link="entry-14"'));
+  assert.ok(html.includes('data-share-recipe="entry-14"'));
+  assert.ok(html.includes("UOV/MAYO Oil"));
+});
+
+check("five-lab layout: segmented switches, auditor checklists, start-here demo link", () => {
+  const html = readFileSync(join(ROOT, "site/learn/pqc.html"), "utf8");
+  for (let i = 1; i <= 5; i++) {
+    assert.ok(html.includes('data-seg-spec="' + i + '"'), "missing spec segment " + i);
+    assert.ok(html.includes('data-seg-flaw="' + i + '"'), "missing flaw segment " + i);
+  }
+  assert.equal(html.split("<h4>Auditor's Checklist</h4>").length - 1, 5);
+  assert.equal((html.match(/Share This Failure/g) || []).length, 5);
+  for (const label of ["ML-KEM Rounding", "ML-DSA Rejection", "HQC Cliff", "SIDH Splitting", "UOV/MAYO Oil"]) {
+    assert.ok(html.includes(label), "missing tab " + label);
+  }
+  const css = readFileSync(join(ROOT, "site/learn/pqc.css"), "utf8");
+  assert.ok(css.includes("minmax(0, 0.9fr) minmax(0, 1.7fr) minmax(0, 1fr)"));
+  const index = readFileSync(join(ROOT, "site/index.html"), "utf8");
+  assert.ok(index.includes('href="/learn/pqc#demo">PQC'), "Start Here PQC button should point at /learn/pqc#demo");
 });
 
 check("page wiring: booth target, tabs, CSP-safe DOM, zero storage", () => {
   const html = readFileSync(join(ROOT, "site/learn/pqc.html"), "utf8");
   assert.ok(html.includes('id="demo"'));
-  assert.equal((html.match(/role="tab"/g) || []).length, 4);
-  assert.equal((html.match(/role="tabpanel"/g) || []).length, 4);
+  assert.equal((html.match(/role="tab"/g) || []).length, 5);
+  assert.equal((html.match(/role="tabpanel"/g) || []).length, 5);
   assert.ok(html.includes('role="tablist"'));
   const files = ["site/learn/pqc.html", "site/learn/pqc-failure-labs.js", "site/learn/pqc-failure-labs-model.js", "site/learn/pqc.css", "site/labs.js"];
   for (const f of files) {
@@ -178,10 +254,10 @@ check("page wiring: booth target, tabs, CSP-safe DOM, zero storage", () => {
   const scripts = html.match(/<script\b[^>]*>/g) || [];
   for (const s of scripts) assert.ok(/src=|application\/ld\+json/.test(s), "inline script: " + s);
   const sw = readFileSync(join(ROOT, "site/sw.js"), "utf8");
-  assert.ok(sw.includes("/learn/pqc-failure-labs.js?v=60"));
+  assert.ok(sw.includes("/learn/pqc-failure-labs.js?v=61"));
   assert.ok(sw.includes("/learn/pqc-failure-labs-model.js"));
   assert.ok(sw.includes("const INSTALL_CONCURRENCY = 10;"));
-  assert.ok(sw.includes('const CACHE_NAME = "desync-v62";') || sw.includes('const CACHE_NAME = "desync-v63";'));
+  assert.ok(sw.includes('const CACHE_NAME = "desync-v63";') || sw.includes('const CACHE_NAME = "desync-v63";'));
 });
 
 console.log("PASS test_v21_pqc_labs: " + passed + " checks");

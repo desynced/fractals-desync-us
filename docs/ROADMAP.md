@@ -6,7 +6,21 @@ Companion documents: [ARCHITECTURE.md](ARCHITECTURE.md), [VERIFICATION.md](VERIF
 
 All text is plain ASCII.
 
-## 0. Current Draft PR: v2.0.0 (preview, ?v=60, desync-v62)
+## 0. Current Draft PR: v2.1.0 (preview, ?v=61, desync-v63)
+
+- Interactive PQC Failure Labs on `/learn/pqc#demo`: Lab 1 ML-KEM compression and rounding boundary, Lab 2 ML-DSA rejection-sampling leakage, Lab 3 HQC syndrome decoding cliff, Lab 4 SIDH / Castryck-Decru genus-2 splitting, and Lab 5 UOV / MAYO Oil-subspace rank and polar-form leaks (Entry 14). All five are toy educational models with a shared visual grammar (exact oracle wireframe, implementation cloud, red/amber divergence zone).
+- Booth Mode at `/learn/pqc#demo` is a 5-Lab PQC Flaw & Mitigation Simulator with a 3-column layout (segmented Spec-Compliant / Inject Known Flaw switch, live divergence visual, Auditor's Checklist with Share This Failure (?recipe=)) and an accessible tab switcher and links to the Failure Atlas and the Custom Recipe Runner. Lab links open the Custom Recipe Runner at `/research?recipe=...#customRunnerSection`; `/labs?recipe=...` forwards there.
+- Each of the 14 viewers links to "Open in Custom Runner" (default recipe via `?recipe=`) and "Failure Atlas Entry".
+- Custom Recipe Runner: one-click preset chips per kernel, a KPI strip and 5-row preview above the raw summary JSON and hashes, and inline "Copied!" feedback on the share button.
+- Default themes: terminal on `/` and the 14 viewers; slate on the reading and portal hubs. `?theme=` propagation and paper mode are unchanged.
+- Compact Start Here row on `/`; PQC & Security points to `/learn/pqc#demo`.
+- `work/test_v21_pqc_labs.mjs` checks all five lab models, including the Entry 14 `?recipe=` round-trip, seeded determinism, finite outputs, and regime changes.
+- JOSS housekeeping: `work/release-dois.json` records v2.0.0 (`10.5281/zenodo.25632520`), and `paper.md` gains an inline Figure reference.
+- Single stamp `2.1.0` / `?v=61` / `desync-v63`, `releaseStatus: "preview"` while on the Draft PR.
+
+## v2.0.0 (released)
+
+- Lean 4 formalization of FINDING-04-002, 14-entry Custom Recipe Runner, JOSS paper overhaul. Version DOI `10.5281/zenodo.25632520`.
 
 - Lean 4 formalization of FINDING-04-002 (`lean/FractalsProofs/Finding04002.lean` + 6 principal theorems in `lean/FractalsProofs.lean`, zero sorry, core axioms only).
 - 14-entry Web Worker Custom Recipe Runner (`entry-01` through `entry-14`) with zero-storage `?recipe=` URL sharing and Gemini v1.8.0 re-audit fixes (H1-new, M1-new, M3-new, L1-new).
@@ -72,4 +86,4 @@ Across all releases, evidence types stay distinct (identity, exact instance, cer
 
 ## v1.8.0 preview: hardening and Custom Recipe Runner
 
-v1.8.0 on branch v1.8.0-hardening-and-custom-runner is a preview Draft PR. It is not merged, deployed, or tagged. Commit 1 applies the v1.7.1 hardening fixes (SVD large column exponent gap and overflow handling, extended check script, /labs under Learn, skip links, breadcrumb, zero-storage theme propagation, DOI manifest sync). Commit 2 adds the Web Worker Custom Recipe Runner on /research for Entry 04, Entry 07, and Entry 11, with schema validation, hard caps and timeout termination, and receipts tagged origin "custom-user-recipe". Asset query strings are ?v=60 and the service worker cache is desync-v62. site/fractals/experiments/ stays unchanged and the 15 frozen v1.4.0 hashes stay byte-identical.
+v1.8.0 on branch v1.8.0-hardening-and-custom-runner is a preview Draft PR. It is not merged, deployed, or tagged. Commit 1 applies the v1.7.1 hardening fixes (SVD large column exponent gap and overflow handling, extended check script, /labs under Learn, skip links, breadcrumb, zero-storage theme propagation, DOI manifest sync). Commit 2 adds the Web Worker Custom Recipe Runner on /research for Entry 04, Entry 07, and Entry 11, with schema validation, hard caps and timeout termination, and receipts tagged origin "custom-user-recipe". Asset query strings are ?v=61 and the service worker cache is desync-v63. site/fractals/experiments/ stays unchanged and the 15 frozen v1.4.0 hashes stay byte-identical.

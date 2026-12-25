@@ -5,12 +5,12 @@
  * Zero storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { fractals } from "./registry.js?v=60";
-import { getActiveHashState } from "./hash-state.js?v=60";
-import { snapshotsFor } from "./snapshots.js?v=60";
-import { assessParameterReliability, unitForParam } from "./numerical.js?v=60";
-import { buildRecipeObject, parseRecipeJson, applyRecipeToState } from "./recipe.js?v=60";
-import { mountCompareMode } from "./compare-mode.js?v=60";
+import { fractals } from "./registry.js?v=61";
+import { getActiveHashState } from "./hash-state.js?v=61";
+import { snapshotsFor } from "./snapshots.js?v=61";
+import { assessParameterReliability, unitForParam } from "./numerical.js?v=61";
+import { buildRecipeObject, parseRecipeJson, applyRecipeToState } from "./recipe.js?v=61";
+import { mountCompareMode } from "./compare-mode.js?v=61";
 import { mountExperimentDrawer } from "./experiments/drawer.js";
 
 function prefersReducedMotion() {

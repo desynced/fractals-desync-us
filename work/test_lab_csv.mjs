@@ -53,7 +53,7 @@ function bodyRows(csv) {
   });
   check(csv.indexOf("automorphism-weighted stationary distribution pi") >= 0,
     "Entry 09 CSV notes automorphism-weighted pi");
-  check(csv.indexOf("# version v1.8.0 / ?v=60") >= 0, "Entry 09 CSV stamps v1.4.0 / ?v=60");
+  check(csv.indexOf("# version v1.8.0 / ?v=61") >= 0, "Entry 09 CSV stamps v1.4.0 / ?v=61");
   check(headerLine(csv) === "t,TV", "Entry 09 CSV header is t,TV");
   const rows = bodyRows(csv);
   check(rows.length === steps + 1, "Entry 09 CSV has t=0..k rows, got " + rows.length);
@@ -96,7 +96,7 @@ function bodyRows(csv) {
   check(csv.indexOf("# domain " + fraud.N) >= 0, "Entry 12 CSV header domain");
   check(csv.indexOf("# degree " + fraud.D) >= 0, "Entry 12 CSV header degree");
   check(csv.indexOf("# blowup " + fraud.B) >= 0, "Entry 12 CSV header blowup");
-  check(csv.indexOf("# version v1.8.0 / ?v=60") >= 0, "Entry 12 CSV header version");
+  check(csv.indexOf("# version v1.8.0 / ?v=61") >= 0, "Entry 12 CSV header version");
   check(csv.indexOf("# alpha_phase " + fraud.alphaPhase) >= 0, "Entry 12 CSV header alpha_phase");
   check(csv.indexOf("# query_seed " + fraud.querySeed) >= 0, "Entry 12 CSV header query_seed");
   check(csv.indexOf("# queries " + fraud.queries.join(",")) >= 0, "Entry 12 CSV header queries");
@@ -155,7 +155,7 @@ function bodyRows(csv) {
   check(csvA.indexOf("M_OO_public") >= 0, "Entry 14 CSV includes public M_OO column");
   check(csvA.indexOf("schematic_oil_width") >= 0, "Entry 14 CSV includes schematic Oil width");
   check(csvA.indexOf("dim_O") >= 0, "Entry 14 CSV includes integer dim(O)");
-  check(csvA.indexOf("# version v1.8.0 / ?v=60") >= 0, "Entry 14 CSV stamps version");
+  check(csvA.indexOf("# version v1.8.0 / ?v=61") >= 0, "Entry 14 CSV stamps version");
   const rows = bodyRows(csvA);
   check(rows.length === 1, "Entry 14 CSV is a deterministic snapshot row");
   const cols = rows[0].split(",");

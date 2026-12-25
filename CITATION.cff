@@ -9,7 +9,7 @@ authors:
 url: "https://fractals.desync.us"
 repository-code: "https://github.com/desynced/fractals-desync-us"
 date-released: "2026-12-24"
-version: "1.5.1"
+version: "1.6.0"
 doi: "10.5281/zenodo.25496500"
 license: MIT
 abstract: "Interactive WebGL2 computational mathematics and cryptography laboratory spanning 14 instruments across geometry, dynamics, post-quantum lattices, coding, isogenies, and multivariate trapdoors, with reproducible numerical experiments, Lean 4 formal proofs, SageMath/NumPy/SymPy cross-validation, production CPU/GLSL GPU differential verification, and classroom labs. Code is licensed under MIT (LICENSE); educational worksheets and documentation content are licensed under CC BY 4.0 (LICENSE-CONTENT)."

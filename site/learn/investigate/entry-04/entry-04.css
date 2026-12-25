@@ -3,6 +3,17 @@
  * themes via doc-theme.css variables. Plain ASCII.
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
+html {
+  height: auto;
+  min-height: 100%;
+  overflow-y: auto;
+}
+body.gd-body {
+  height: auto;
+  min-height: 100%;
+  overflow-y: visible;
+  overflow-x: hidden;
+}
 .gd-body {
   margin: 0;
   background: var(--bg, #050806);
@@ -152,4 +163,20 @@ html[data-theme="paper"] .gd-marker { fill: #b8860b; stroke: #f7f4ee; }
   .gd-main { padding: 10px; }
   .gd-evidence-list { grid-template-columns: 1fr; }
   .gd-evidence-list dd { margin-bottom: 4px; }
+}
+.gd-svd {
+  border: 1px solid var(--line, rgba(0, 255, 0, 0.35));
+  padding: 12px 14px;
+  margin: 14px 0;
+}
+.gd-svd h3 { font-size: 15px; margin: 12px 0 4px; }
+.svd-status { font-weight: bold; }
+
+.gd-svd .gd-table {
+  width: 100%;
+}
+.gd-svd .gd-table th,
+.gd-svd .gd-table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

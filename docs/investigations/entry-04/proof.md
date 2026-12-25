@@ -100,6 +100,33 @@ diagnostic need not remain accurate at large depth. Numerical tests of
 the constructed orbit stop at step eight. Larger multiples are a direct
 algebraic consequence of periodicity, not long floating-point runs.
 
+### Prior art for the two-cycle family
+
+The general quaternionic two-cycle family used here is due to Shizuo Nakane,
+"Dynamics of a family of quadratic maps in the quaternion space",
+Academic Reports, Faculty of Engineering, Tokyo Institute of Polytechnics
+25(1), 1-5 (2002), https://www.t-kougei.ac.jp/research/pdf/vol1-25-01.pdf
+(see p. 4, the calculation before Lemma 4.4, for the explicit non-slice
+period-two family and its existence condition; a longer article with the
+same title appeared in Internat. J. Bifur. Chaos 15(8), 2535-2543 (2005),
+https://doi.org/10.1142/S0218127405013460). Nakane also treats the real
+derivative matrix, the invariant planes, and transverse multipliers of
+periodic points outside the complex slice (Lemmas 2.1, 3.1, 4.1, 4.2, 4.5).
+
+In the notation of that construction, c = s + b with b imaginary and
+b nonzero gives q+ and q- with real part -1/2 and imaginary parts
+b/2 +/- a, where a is perpendicular to b and
+|a|^2 = 3/4 + s - |b|^2/4. Substituting b = u i, a = v j/2, and
+s = (u^2 + v^2 - 3)/4 gives exactly the pair and parameter in Section 2
+and the one-parameter family in Section 3. The family itself is therefore
+not claimed as new. The candidate contributions of this note are narrower:
+the sandwich bound for the finite-time maximum stretch, the third-step
+strictness criterion, the saturation R_(8m) = (17 + 12 sqrt(2))^m on the
+constructed orbit, and the fixed-depth non-unimodality certificate. A
+comprehensive prior-art search, including the full text of the 2005
+article, remains open. All statements stay classified as a derived
+proposition awaiting review.
+
 ## 3. A one-parameter experiment
 
 Fix X as above. Set u = sqrt(X) cos(theta/2), v = sqrt(X) sin(theta/2).

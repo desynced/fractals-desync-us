@@ -28,6 +28,10 @@ export const INVESTIGATIONS = Object.freeze([
       "INV-04-002 uses the EXP-04-001 instrument code and its 24 seeded probe inputs with custom depths. It is a separate investigation with its own method identity and does not reuse any EXP-04-001 recipe or report hash.",
     findingIds: Object.freeze(["FINDING-04-002"]),
     proofPath: "docs/investigations/entry-04/proof.md",
+    priorArt: Object.freeze([
+      "Shizuo Nakane, Dynamics of a family of quadratic maps in the quaternion space, Academic Reports, Faculty of Engineering, Tokyo Institute of Polytechnics 25(1), 1-5 (2002): general quaternionic two-cycle family (p. 4, before Lemma 4.4), real derivative and invariant planes. The two-cycle family used in Entry 04 is this known family; it is not claimed as new.",
+      "Shizuo Nakane, Dynamics of a family of quadratic maps in the quaternion space, Internat. J. Bifur. Chaos 15(8), 2535-2543 (2005), doi 10.1142/S0218127405013460: longer article with the same title; full-text check still outstanding.",
+    ]),
     verificationScripts: Object.freeze([
       "work/investigations/entry-04/generate_pilot.mjs",
       "work/investigations/entry-04/verify.py",
@@ -66,6 +70,7 @@ export const INVESTIGATION_FINDINGS = Object.freeze([
       numericalCheck: "Float64 instrument evaluation and constrained exact-cycle Float64 derivative products (tolerance-based)",
       highPrecisionCheck: "optional mpmath 115-digit direct SVD cross-check",
       peerReviewStatus: "external review and prior-art search open",
+      priorArtNote: "The underlying quaternionic two-cycle family is due to Nakane (2002). Candidate contributions are the finite-time stretch bound, the third-step criterion, the saturation at multiples of eight, and the 40-step non-unimodality certificate; all remain a derived proposition awaiting review.",
       newTheoremClaim: false,
     }),
     limitations: Object.freeze([

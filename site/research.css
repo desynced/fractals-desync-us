@@ -13,6 +13,7 @@ body.research-page { overflow: auto; }
 .research-card h1 { margin: 0 0 10px; font-size: 20px; font-weight: normal; }
 .research-card h2 { margin: 18px 0 8px; font-size: 16px; font-weight: normal; }
 .research-card p, .research-card li { font-size: 14px; line-height: 1.45; }
+.research-card code { overflow-wrap: anywhere; }
 .research-nav { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 0; }
 .research-note { opacity: .82; font-size: 12.5px; }
 .research-label { opacity: .75; font-size: 12px; }
@@ -36,8 +37,34 @@ body.research-page { overflow: auto; }
 .research-badge-running { color: #fff; }
 .research-badge-idle { opacity: .75; }
 .research-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
   gap: 10px; margin: 12px 0;
+}
+/* Experiment cards: keep long SHA-256 resultHash values, file paths, and
+   claim identifiers wrapped inside the card at every viewport width. */
+.research-grid > *,
+.research-exp,
+.research-exp dl,
+.research-exp dt,
+.research-exp dd,
+.research-live-box,
+.research-claims,
+.research-claim-row,
+.research-claim-val {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.research-exp code,
+.research-exp dd,
+.research-exp [data-exp-hash],
+.research-live-box code {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+.research-exp [data-exp-hash] {
+  display: inline-block;
+  max-width: 100%;
 }
 .research-exp {
   border: 1px solid var(--line, rgba(0, 255, 0, 0.35));
@@ -46,7 +73,7 @@ body.research-page { overflow: auto; }
 .research-exp-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .research-exp-id { font-size: 13px; }
 .research-exp-title { margin: 6px 0; font-size: 14px; font-weight: normal; }
-.research-exp-meta { display: grid; grid-template-columns: max-content 1fr; gap: 2px 8px; margin: 0; font-size: 12px; }
+.research-exp-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 8px; margin: 0; font-size: 12px; }
 .research-exp-meta dt { opacity: .7; }
 .research-exp-meta dd { margin: 0; overflow-wrap: anywhere; }
 @media (pointer: coarse), (max-width: 720px) {
@@ -329,4 +356,39 @@ html[data-theme="paper"] .atlas-node-assumption .atlas-node-dot { stroke: #9d174
 }
 .atlas-dataset-meta {
   word-break: break-all;
+}
+
+/* Mobile header layout (320-760px): prevent breadcrumb, home, and theme toggle overlap */
+@media (max-width: 760px) {
+  body.research-page .topbar {
+    position: sticky;
+    top: 0;
+    height: auto;
+    min-height: var(--topbar-h, 44px);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+    padding: 8px 12px;
+  }
+  body.research-page .topbar-home,
+  body.research-page .topbar-count {
+    flex: 0 1 auto;
+  }
+  body.research-page .topbar-route {
+    max-width: 100%;
+    order: 3;
+    flex: 1 0 100%;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    font-size: 13px;
+  }
+  body.research-page .research-wrap {
+    padding: 14px 10px 32px;
+  }
+  body.research-page .research-card {
+    padding: 14px 12px 18px;
+  }
 }

@@ -57,9 +57,9 @@ Then open `http://127.0.0.1:8000/`. Do not open `index.html` as a `file://` URL.
 python3 -m http.server 8000 --directory site
 ```
 
-Open `http://127.0.0.1:8000/`. Asset URLs use `?v=56` (service worker cache `desync-v58`).
+Open `http://127.0.0.1:8000/`. Asset URLs use `?v=57` (service worker cache `desync-v59`).
 
-Runtime floor: Node >= 20 for the headless CLI and the 39 Node test suites (`work/test_*.mjs`). Python 3 is used for the reference verifiers and bundle checks.
+Runtime floor: Node >= 20 for the headless CLI and the 40 Node test suites (`work/test_*.mjs`). Python 3 is used for the reference verifiers and bundle checks.
 
 Headless CLI (no graphics):
 
@@ -89,5 +89,8 @@ python3 notebooks/fp2_isogeny_crosscheck.py
 See `CITATION.cff`.
 
 - Concept DOI (all versions): `10.5281/zenodo.25496500` (https://doi.org/10.5281/zenodo.25496500)
-- v1.0.0 Version DOI: `10.5281/zenodo.25496501` (https://zenodo.org/records/25496501)
+- v1.0.0 Version DOI: `10.5281/zenodo.25496501` (https://doi.org/10.5281/zenodo.25496501)
 - v1.1.0 Version DOI: `10.5281/zenodo.25500353` (https://doi.org/10.5281/zenodo.25500353)
+- v1.3.0 Version DOI: `10.5281/zenodo.25550548` (https://doi.org/10.5281/zenodo.25550548)
+- v1.3.1 Version DOI: `10.5281/zenodo.25551215` (https://doi.org/10.5281/zenodo.25551215)
+- v1.5.0 Version DOI: `10.5281/zenodo.25606970` (https://doi.org/10.5281/zenodo.25606970)

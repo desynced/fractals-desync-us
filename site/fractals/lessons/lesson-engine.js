@@ -65,19 +65,14 @@ export function createLessonEngine(lesson, hooks) {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
     const t = e.target;
     const tag = t && t.tagName ? t.tagName.toLowerCase() : "";
-    if (tag === "textarea" || tag === "select" || (tag === "input" && t.type !== "button")) return;
-    if (NEXT_KEYS.indexOf(e.key) !== -1 || e.key === " " && tag !== "button") {
+    if (tag === "textarea" || tag === "select" || tag === "button" || tag === "input") return;
+    if (t && typeof t.closest === "function" && t.closest("[data-svd-compare], #svdCompare, .gd-svd, .svd-compare, button, input, select, textarea, table")) return;
+    if (e.key === "ArrowRight") {
       e.preventDefault();
       go(index + 1);
-    } else if (PREV_KEYS.indexOf(e.key) !== -1) {
+    } else if (e.key === "ArrowLeft") {
       e.preventDefault();
       go(index - 1);
-    } else if (e.key === "Home") {
-      e.preventDefault();
-      go(0);
-    } else if (e.key === "End") {
-      e.preventDefault();
-      go(stages.length - 1);
     }
   }
 

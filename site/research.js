@@ -9,6 +9,9 @@
  */
 
 import { listResearchExperiments, SMOKE_EXPERIMENT, createDefaultRecipe } from "./fractals/experiments/registry.js";
+import { registerServiceWorker } from "/fractals/a11y.js?v=57";
+
+registerServiceWorker();
 import { createExperimentWorkerClient, buildSyntheticIncompleteReport, snapshotRecipeForDispatch } from "./fractals/experiments/worker.js";
 import { exportReportJson, exportReportCsv, exportReportLatex } from "./fractals/experiments/export.js";
 import { formatExperimentResultSummary, formatVerificationClaims } from "./fractals/experiments/format.js";

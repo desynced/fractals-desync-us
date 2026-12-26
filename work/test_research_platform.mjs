@@ -462,7 +462,7 @@ await check("/learn/pqc academy: honest framing text, page wiring, and SW precac
     assert.ok(curSrc.includes(phrase), "honest framing missing phrase: " + phrase);
     assert.ok(html.includes(phrase), "pqc.html noscript/static framing missing phrase: " + phrase);
   }
-  assert.ok(html.includes('src="/learn/pqc.js?v=66"'));
+  assert.ok(html.includes('src="/learn/pqc.js?v=67"'));
   assert.ok(html.includes('id="pqcStages"'));
   const js = fs.readFileSync(path.join(ROOT, "site", "learn", "pqc.js"), "utf8");
   assert.ok(js.includes("[ Run Stage Reproduction ]"));
@@ -475,9 +475,9 @@ await check("/learn/pqc academy: honest framing text, page wiring, and SW precac
   const sw = fs.readFileSync(path.join(ROOT, "site", "sw.js"), "utf8");
   for (const u of [
     "/learn/pqc.html",
-    "/learn/pqc.js?v=66",
+    "/learn/pqc.js?v=67",
     "/learn/pqc-curriculum.js",
-    "/learn/pqc.css?v=66",
+    "/learn/pqc.css?v=67",
     "/research-data/data-atlas-001/atlas-v1.0.0.json",
     "/research-data/data-atlas-001/atlas-v1.0.0.csv",
     "/research-data/data-atlas-001/SHA256SUMS.txt",

@@ -42,8 +42,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=66">
-<link rel="stylesheet" href="/doc-theme.css?v=66">
+<link rel="stylesheet" href="/styles.css?v=67">
+<link rel="stylesheet" href="/doc-theme.css?v=67">
 <style>
   .spot-scroll-hint { display: none; }
   body.labs-page { overflow: auto; }
@@ -90,7 +90,7 @@
   }
   @media (max-width: 760px) { .spot-scroll-hint { display: block; font-size: 12px; margin: 6px 0 2px; } }
 </style>
-<link rel="stylesheet" href="/silo-nav.css?v=66">
+<link rel="stylesheet" href="/silo-nav.css?v=67">
 <style>
   /* v2.3.0 PQC Audit Prep Kit */
   .audit-kit h3 { font-size: 16px; margin: 18px 0 6px; font-weight: normal; }
@@ -131,7 +131,78 @@
     body[data-print-only="cheatHqc"] .cheat-sheet:not(#cheatHqc) { display: none !important; }
   }
 </style>
-<link rel="stylesheet" href="/hub-console.css?v=66">
+<style>
+  /* v2.5.0 Interactive PQC Decryption Workbench */
+  .decrypt-workbench { max-width: 100%; overflow-wrap: break-word; }
+  .decrypt-workbench .dw-guardrail { font-size: 13px; margin: 4px 0 10px; }
+  .decrypt-workbench .dw-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .decrypt-workbench .dw-tab, .decrypt-workbench .dw-btn { font: inherit; font-size: 13px; color: inherit; background: transparent; border: 1px solid currentColor; padding: 6px 9px; cursor: pointer; max-width: 100%; white-space: normal; text-align: left; }
+  .decrypt-workbench .dw-tab[aria-selected="true"] { outline: 2px solid currentColor; outline-offset: -3px; font-weight: bold; }
+  .decrypt-workbench .dw-btn:disabled { opacity: .5; cursor: default; }
+  .decrypt-workbench .dw-strip { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; border: 1px dashed currentColor; padding: 8px; margin: 8px 0; }
+  .decrypt-workbench .dw-strip-label { font-size: 12px; opacity: .85; flex: 1 1 100%; }
+  .decrypt-workbench .dw-slot { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
+  .decrypt-workbench .dw-slot-char { font-size: 15px; white-space: pre; }
+  .decrypt-workbench .dw-slot-done .dw-slot-char { font-weight: bold; }
+  .decrypt-workbench .dw-slot-bits { display: inline-flex; gap: 1px; }
+  .decrypt-workbench .dw-bit { display: inline-block; min-width: 11px; text-align: center; font-size: 10.5px; border: 1px solid currentColor; opacity: .7; }
+  .decrypt-workbench .dw-bit-known { opacity: 1; }
+  .decrypt-workbench .dw-controls, .decrypt-workbench .dw-steps, .decrypt-workbench .dw-builder, .decrypt-workbench .dw-solution { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0; }
+  .decrypt-workbench .dw-field { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; max-width: 100%; min-width: 0; }
+  .decrypt-workbench .dw-input { font: inherit; font-size: 13px; color: inherit; background: transparent; border: 1px solid currentColor; padding: 4px 6px; max-width: 100%; min-width: 0; }
+  .decrypt-workbench .dw-seed { width: 110px; }
+  .decrypt-workbench #dwPlaintextInput, .decrypt-workbench #dwSolutionInput { width: 120px; }
+  .decrypt-workbench .dw-link { flex: 1 1 100%; width: 100%; box-sizing: border-box; }
+  .decrypt-workbench .dw-range { width: 180px; max-width: 100%; }
+  .decrypt-workbench .dw-out { min-width: 40px; font-size: 13px; }
+  .decrypt-workbench .dw-readout { font-size: 13px; margin: 6px 0; }
+  .decrypt-workbench .dw-note { font-size: 12.5px; margin: 4px 0; }
+  .decrypt-workbench .dw-h3 { font-size: 14px; font-weight: normal; text-decoration: underline; margin: 10px 0 4px; }
+  .decrypt-workbench .dw-plot { display: block; width: 100%; max-width: 640px; height: auto; margin: 6px 0; }
+  .decrypt-workbench .dw-axis, .decrypt-workbench .dw-tick, .decrypt-workbench .dw-marker-line { stroke: currentColor; stroke-width: 1.5; }
+  .decrypt-workbench .dw-region-0 { fill: currentColor; opacity: .12; }
+  .decrypt-workbench .dw-region-1 { fill: currentColor; opacity: .3; }
+  .decrypt-workbench .dw-marker { fill: #ffbf3f; stroke: currentColor; stroke-width: 1; }
+  .decrypt-workbench .dw-tick-label, .decrypt-workbench .dw-marker-label { fill: currentColor; font-size: 13px; font-family: inherit; }
+  .decrypt-workbench .dw-marker-label { font-weight: bold; }
+  .decrypt-workbench .dw-marker-line { stroke-dasharray: 3 3; opacity: .8; }
+  .decrypt-workbench .dw-nowrap { white-space: nowrap; }
+  .decrypt-workbench .dw-legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; margin: -2px 0 8px; font-size: 12.5px; max-width: 640px; }
+  .decrypt-workbench .dw-legend-regions { flex: 1 1 100%; opacity: .9; }
+  .decrypt-workbench .dw-legend-w { font-weight: bold; }
+  .decrypt-workbench .dw-legend-w::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ffbf3f; margin-right: 5px; }
+  html[data-theme="paper"] .decrypt-workbench .dw-legend-w::before { background: #b36b00; }
+  .decrypt-workbench .dw-tiles { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+  .decrypt-workbench .dw-tile { font: inherit; font-size: 14px; width: 34px; height: 34px; color: inherit; background: transparent; border: 1px solid currentColor; cursor: pointer; padding: 0; }
+  .decrypt-workbench .dw-tile-msg { border-style: double; border-width: 3px; }
+  .decrypt-workbench .dw-tile.dw-tile-flipped { background: #00ff00; color: #000; outline: 2px solid #ffbf3f; outline-offset: 1px; }
+  .decrypt-workbench .dw-pre { font-size: 12px; line-height: 1.4; border: 1px solid currentColor; padding: 6px 8px; margin: 4px 0 8px; overflow-x: auto; max-width: 100%; white-space: pre; }
+  .decrypt-workbench .dw-aug { font-size: 12.5px; }
+  .decrypt-workbench .dw-ol { margin: 4px 0 8px; padding-left: 22px; }
+  .decrypt-workbench .dw-ol li { font-size: 12.5px; line-height: 1.45; }
+  .decrypt-workbench .dw-slots-row { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 6px 0; }
+  .decrypt-workbench .dw-slots-row .dw-slot { font-size: 14px; }
+  .decrypt-workbench .dw-bars { display: flex; flex-direction: column; gap: 3px; margin: 6px 0; max-width: 560px; }
+  .decrypt-workbench .dw-bar-row { display: grid; grid-template-columns: minmax(70px, 120px) minmax(0, 1fr) 36px; align-items: center; gap: 6px; font-size: 12px; }
+  .decrypt-workbench .dw-bar-label { overflow-wrap: anywhere; }
+  .decrypt-workbench .dw-bar-track { display: block; height: 12px; border: 1px solid currentColor; }
+  .decrypt-workbench .dw-bar-fill { display: block; height: 100%; background: currentColor; opacity: .55; }
+  .decrypt-workbench .dw-bar-fill.dw-bar-min { opacity: 1; }
+  .decrypt-workbench .dw-matrix-title { font-size: 12.5px; margin: 6px 0 0; }
+  .decrypt-workbench code { overflow-wrap: anywhere; }
+  html[data-theme="paper"] .decrypt-workbench .dw-input { background: #fff; color: #111; }
+  html[data-theme="paper"] .decrypt-workbench .dw-marker { fill: #b36b00; }
+  html[data-theme="paper"] .decrypt-workbench .dw-tile.dw-tile-flipped { background: #1c1c1c; color: #fff; outline-color: #b36b00; }
+  html[data-theme="slate"] .decrypt-workbench .dw-tile.dw-tile-flipped { background: #d7dde6; color: #0f141b; }
+  @media (max-width: 420px) {
+    .decrypt-workbench .dw-tab, .decrypt-workbench .dw-btn { font-size: 12.5px; padding: 6px 7px; }
+    .decrypt-workbench .dw-tile { width: 30px; height: 30px; }
+  }
+  @media print {
+    body[data-print-only] #decryptWorkbench, body[data-print-only] .decrypt-workbench { display: none !important; }
+  }
+</style>
+<link rel="stylesheet" href="/hub-console.css?v=67">
 </head>
 <body class="labs-page">
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -195,7 +266,7 @@
       <p>Estimated completion time: 15-25 minutes</p>
       <p>Prerequisites: Finite fields, elliptic curves over F_p^2, random walks, and total variation distance.</p>
       <p>Learning objective: After this lab you should be able to read TV(t) against the mixing threshold t_0.01 = min { t >= 0 : TV(t) <= 0.01 }, compare two supersingular graphs, and distinguish a computational observation from a general mathematical law.</p>
-      <p>Version: v1.8.0 (?v=66)</p>
+      <p>Version: v1.8.0 (?v=67)</p>
     </div>
     <p>Load preset: <a href="/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=0">/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=0</a></p>
     <p>Mixing threshold used in this lab: t_0.01 = min { t >= 0 : TV(t) <= 0.01 }. Record the first step t at which TV(t) falls to 0.01 or below. The telemetry bar shows step t and TV(t). Keep Auto-Impulse Loop off so the walk is not reset after mixing.</p>
@@ -224,7 +295,7 @@
       <p>Estimated completion time: 15-25 minutes</p>
       <p>Prerequisites: Linear codes over GF(2), parity-check matrices, Hamming weight, and iterative decoding.</p>
       <p>Learning objective: After this lab you should be able to hold code parameters and seed constant while sweeping error weight w across the decoding cliff, then repeat across multiple seeds and compute an empirical decoding success rate.</p>
-      <p>Version: v1.8.0 (?v=66)</p>
+      <p>Version: v1.8.0 (?v=67)</p>
     </div>
     <p>Controlled experimental design: hold the teaching code parameters and seed constant, and sweep error weight w (the viewer control t) across the cliff. Then repeat the same sweep for additional seeds.</p>
     <p>Fixed-seed sweep, seed sd=3: <a href="/hqc-syndrome-decoding#t=6&amp;sd=3&amp;dec=0">#t=6&amp;sd=3&amp;dec=0</a>, <a href="/hqc-syndrome-decoding#t=10&amp;sd=3&amp;dec=0">#t=10&amp;sd=3&amp;dec=0</a>, <a href="/hqc-syndrome-decoding#t=14&amp;sd=3&amp;dec=0">#t=14&amp;sd=3&amp;dec=0</a>, <a href="/hqc-syndrome-decoding#t=18&amp;sd=3&amp;dec=0">#t=18&amp;sd=3&amp;dec=0</a>.</p>
@@ -252,7 +323,7 @@
       <p>Estimated completion time: 15-25 minutes</p>
       <p>Prerequisites: Polynomials, even/odd decomposition, roots of unity, and a first look at interactive oracle proofs.</p>
       <p>Learning objective: After this lab you should be able to trace FRI discrepancy across folding rounds, explain degree halving on an honest fold, and state why detecting one fraudulent proof does not by itself establish protocol soundness.</p>
-      <p>Version: v1.8.0 (?v=66)</p>
+      <p>Version: v1.8.0 (?v=67)</p>
     </div>
     <p>Load preset: <a href="/fri-polynomial-folding#v=1&amp;fr=1&amp;hd=0">/fri-polynomial-folding#v=1&amp;fr=1&amp;hd=0</a></p>
     <p>Discrepancy need not decrease monotonically across folding rounds. Record the CSV values round by round rather than assuming a strictly decreasing sequence. Layer discrepancy is an oracle-reference teaching diagnostic: a real FRI verifier does not hold the honest polynomial to compute that residual.</p>
@@ -281,7 +352,7 @@
       <p>Estimated completion time: 15-25 minutes</p>
       <p>Prerequisites: Quadratic forms, symmetric matrices, linear changes of coordinates, and the Oil / Vinegar split.</p>
       <p>Learning objective: After this lab you should be able to distinguish the fixed coordinate block M_OO in standard coordinates from the transformed hidden isotropic subspace U under the secret linear map S, and explain why a public twist hides the Oil-Oil collapse.</p>
-      <p>Version: v1.8.0 (?v=66)</p>
+      <p>Version: v1.8.0 (?v=67)</p>
     </div>
     <p>Load preset: <a href="/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0">/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0</a></p>
     <p>Keep two objects distinct: the fixed coordinate block M_OO in standard coordinates, and the transformed hidden isotropic subspace U under the secret linear map S.</p>
@@ -431,12 +502,18 @@
     </section>
   </section>
 
+  <section class="labs-card decrypt-workbench" id="decryptWorkbench" aria-labelledby="decryptWorkbenchTitle">
+    <h2 id="decryptWorkbenchTitle">Interactive PQC Decryption Workbench</h2>
+    <noscript><p>The Interactive PQC Decryption Workbench needs JavaScript. Reduced-parameter toy model; never a break of spec-compliant NIST PQC.</p></noscript>
+  </section>
+
   <p class="labs-license">These worksheets are licensed CC BY 4.0. Faculty may remix and distribute them with attribution to Joseph Ball. See LICENSE-CONTENT. Viewer code is MIT. See LICENSE.</p>
 </main>
-<script type="module" src="/doc-theme.js?v=66"></script>
-<script type="module" src="/labs.js?v=66"></script>
-<script type="module" src="/labs-audit-kit.js?v=66"></script>
-<script type="module" src="/doc-level.js?v=66"></script>
-<script type="module" src="/hub-console.js?v=66"></script>
+<script type="module" src="/doc-theme.js?v=67"></script>
+<script type="module" src="/labs.js?v=67"></script>
+<script type="module" src="/labs-audit-kit.js?v=67"></script>
+<script type="module" src="/labs-decrypt.js?v=67"></script>
+<script type="module" src="/doc-level.js?v=67"></script>
+<script type="module" src="/hub-console.js?v=67"></script>
 </body>
 </html>

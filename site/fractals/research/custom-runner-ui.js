@@ -8,7 +8,7 @@ import {
   CUSTOM_KERNELS, DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS, validateCustomRecipe, exportRecipeJson, CUSTOM_ORIGIN,
 } from "./custom-runner-core.js";
 
-const WORKER_URL = "/fractals/research/custom-runner-worker.js?v=66";
+const WORKER_URL = "/fractals/research/custom-runner-worker.js?v=67";
 
 const $ = (id) => document.getElementById(id);
 

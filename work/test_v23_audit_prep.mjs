@@ -134,8 +134,8 @@ await check("offline bundle writes SHA256SUMS.txt and AIRGAPPED-README.txt", asy
 await check("/research compare, takeaway, and clean-by-default export wiring", () => {
   const html = read("site/research.html");
   assert.ok(html.includes('id="recipeDiffSection"'));
-  assert.ok(html.includes("custom-runner-compare.js?v=66"));
-  assert.ok(html.includes('src="/doc-level.js?v=66"'));
+  assert.ok(html.includes("custom-runner-compare.js?v=67"));
+  assert.ok(html.includes('src="/doc-level.js?v=67"'));
   const js = read("site/fractals/research/custom-runner-compare.js");
   for (const s of ["recipeA", "recipeB", "decodeRecipeFromUrlParam", "Delta Recovery", "Delta Max Residual", "Delta Stretch Ratio", "recipeDiffCopyBtn", "Include receipt stamp in bottom margin", "buildTakeaway", "intuitive", "research"]) {
     assert.ok(js.includes(s), "compare js missing " + s);
@@ -166,7 +166,7 @@ await check("/verify Trust-Boundary Card", () => {
   assert.ok(html.includes('id="trustBoundaryCard"'));
   assert.ok(html.includes('data-trust-theorem="gf2"') && html.includes('data-trust-theorem="uov"'));
   assert.ok(html.includes("Outside the proof") && html.includes("<h3>Proved</h3>"));
-  assert.ok(html.includes("verify-trust.js?v=66"));
+  assert.ok(html.includes("verify-trust.js?v=67"));
   const js = read("site/verify-trust.js");
   for (const s of ["gf2_syndrome_linear", "uov_oil_vanishes", "Constant-time execution", "Memory safety", "PRNG entropy", "Float32 rendering"]) assert.ok(js.includes(s), s);
   const lean = read("lean/FractalsProofs.lean");
@@ -200,7 +200,7 @@ await check("/labs audit prep kit: cheat sheets, spot-the-bug cards, boundary ve
   assert.equal((html.match(/<details class="instructor-key">/g) || []).length >= 5, true);
   assert.ok(html.includes('id="boundaryVectors"') && html.includes("Complementary to NIST ACVP"));
   assert.ok(html.includes("not a replacement for official ACVP validation"));
-  assert.ok(html.includes("labs-audit-kit.js?v=66"));
+  assert.ok(html.includes("labs-audit-kit.js?v=67"));
 });
 
 await check("boundary vector generator is deterministic with a verifiable SHA-256 receipt", async () => {
@@ -224,15 +224,15 @@ await check("boundary vector generator is deterministic with a verifiable SHA-25
   assert.ok(uov.vectors.some((v) => !v.invertible), "includes rank-deficient mixing");
 });
 
-await check("SW precaches new v2.3.0 files; single 2.3.0 / v66 / desync-v68 stamp", () => {
+await check("SW precaches new v2.3.0 files; single 2.3.0 / v66 / desync-v69 stamp", () => {
   const sw = read("site/sw.js");
   for (const f of ["custom-runner-compare.js", "verify-trust.js", "labs-audit-kit.js"]) assert.ok(sw.includes(f), "precached " + f);
-  assert.ok(sw.includes('const CACHE_NAME = "desync-v68";'));
+  assert.ok(sw.includes('const CACHE_NAME = "desync-v69";'));
   const meta = JSON.parse(read("site/build-meta.json"));
-  assert.equal(meta.version, "2.4.1");
-  assert.equal(meta.assetVersion, "v66");
+  assert.equal(meta.version, "2.5.0");
+  assert.equal(meta.assetVersion, "v67");
   assert.equal(meta.releaseStatus, "preview");
-  assert.ok(read("work/test_deployed_acceptance.py").includes('assetVersion") == "v66"'));
+  assert.ok(read("work/test_deployed_acceptance.py").includes('assetVersion") == "v67"'));
   assert.ok(read("CHANGELOG.md").includes("## [2.3.0]"));
 });
 

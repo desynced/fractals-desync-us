@@ -1,9 +1,9 @@
 /* fractals.desync.us - directory index + SPA router with FLIP transitions. */
-import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=66";
-import { clearHash } from "./fractals/hash-state.js?v=66";
-import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=66";
-import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=66";
-import { registerServiceWorker } from "./fractals/a11y.js?v=66";
+import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=67";
+import { clearHash } from "./fractals/hash-state.js?v=67";
+import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=67";
+import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=67";
+import { registerServiceWorker } from "./fractals/a11y.js?v=67";
 import { FINDINGS } from "./fractals/research/catalog-data.js";
 
 const BIBTEX = [
@@ -12,7 +12,7 @@ const BIBTEX = [
   "  title = {fractals.desync.us},",
   "  year = {2026},",
   "  url = {https://fractals.desync.us},",
-  "  note = {Interactive WebGL2 mathematical directory, version 2.4.1}",
+  "  note = {Interactive WebGL2 mathematical directory, version 2.5.0}",
   "}",
   "",
 ].join("\n");
@@ -583,7 +583,7 @@ function ensureIndexConsole() {
   if (path !== "/" && path !== "/index.html") return;
   if (document.body.classList.contains("in-viewer")) return;
   indexConsoleStarted = true;
-  Promise.all([import("./doc-level.js?v=66"), import("./hub-console.js?v=66")])
+  Promise.all([import("./doc-level.js?v=67"), import("./hub-console.js?v=67")])
     .then(([lvl, hub]) => {
       hub.mountHubConsole("/");
       lvl.applyLevel(lvl.readLevelFromUrl(), { writeQuery: lvl.isLevelExplicitInUrl() });

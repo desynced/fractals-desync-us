@@ -6,7 +6,13 @@ Companion documents: [ARCHITECTURE.md](ARCHITECTURE.md), [VERIFICATION.md](VERIF
 
 All text is plain ASCII.
 
-## 0. Current Draft PR: v2.1.1 (preview, ?v=62, desync-v64)
+## 0. Current Draft PR: v2.2.0 (preview, ?v=63, desync-v65)
+
+- /learn/pqc knowledge-level toggle (?level=intuitive|practitioner|research, default practitioner) with pure-CSS [data-for-level] copy and 1-click Predict-Before-Run checks on all 5 PQC Failure Labs.
+- /learn/pqc admin-engineer handoff: 3-line Hybrid Rollout strip, Hybrid Wire-Budget and MTU bar with exact FIPS 203/204/205 byte sizes, and Admin gate / Engineer proof lines plus Copy Handoff Snippet on each lab checklist.
+- Single stamp 2.2.0 / ?v=63 / desync-v65, releaseStatus preview while on the Draft PR.
+
+## v2.1.1 (merged and deployed, no tag)
 
 - Gemini audit fixes for the v2.1.0 PQC Failure Labs: Lab 5 Oil-block entry reads the Oil y^2 block, Lab 1 draws no implementation safe box when the planted coefficient fails and reports the exact safe range [-15, 15], lab share links carry the live slider and flaw state, Lab 2 shares a #demo-lab2 link, #demo-lab1 .. #demo-lab5 open a tab directly, and the Labs 3-5 sliders keep the Spec-Compliant / Inject Known Flaw switch in sync.
 - Navigation fixes: all 14 viewer pages carried an older copy of the index shell, so returning to / from a directly opened viewer showed the index without the silo nav, Start Here row, flagship link, theme toggle, and PQC Academy link. The viewer shells now match site/index.html. The genus-2 viewer bound its <- index button twice, so one click ran history.back() twice and landed on an earlier page; the duplicate handler is removed.

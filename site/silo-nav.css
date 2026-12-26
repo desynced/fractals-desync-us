@@ -280,3 +280,36 @@ body:has(> header.silo-topbar) .research-wrap {
 .skip-link:focus-visible {
   top: 8px;
 }
+
+/* v2.2.0: on narrow index screens, "14 indexed" no longer fits beside
+ * "<- desync.us" and the theme toggle, so it wraps onto two lines and crowds
+ * the back link. Give the count its own right-aligned row under the theme
+ * toggle, and push the directory panel below the taller fixed header. */
+@media (max-width: 420px) {
+  body.silo-index .silo-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "home theme"
+      "count count"
+      "nav nav";
+  }
+  body.silo-index .topbar-right { display: contents; }
+  body.silo-index .silo-topbar .topbar-home { grid-area: home; }
+  body.silo-index .silo-topbar .index-theme-toggle {
+    grid-area: theme;
+    justify-self: end;
+    margin-left: 0;
+  }
+  body.silo-index .topbar-count {
+    grid-area: count;
+    justify-self: end;
+    white-space: nowrap;
+  }
+  body.silo-index .silo-nav { grid-area: nav; }
+  body.silo-index { --silo-header-h: 112px; }
+}
+
+/* Below ~324px the silo nav wraps "Verify" onto a second line. */
+@media (max-width: 323px) {
+  body.silo-index { --silo-header-h: 152px; }
+}

@@ -904,10 +904,179 @@ function wireShareButtons(root) {
   });
 }
 
+
+/* ----------------------------- v2.2.0 additions ----------------------------- */
+
+/* Predict-Before-Run micro-checks: one click gives instant inline feedback.
+ * Never disables or blocks any lab control. */
+function wirePredictChecks(root) {
+  root.querySelectorAll("[data-predict]").forEach((box) => {
+    const feedback = box.querySelector("[data-predict-feedback]");
+    const buttons = Array.from(box.querySelectorAll("[data-predict-choice]"));
+    buttons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        buttons.forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
+        const ok = btn.getAttribute("data-predict-correct") === "1";
+        box.setAttribute("data-predict-result", ok ? "correct" : "incorrect");
+        if (feedback) {
+          feedback.textContent = ok
+            ? "Correct. Now run the lab and compare with what you see."
+            : "Not quite. Run the lab with Inject Known Flaw and check again.";
+        }
+      });
+    });
+  });
+}
+
+export const HANDOFF = Object.freeze({
+  lab1: Object.freeze({
+    title: "Lab 1 - ML-KEM (FIPS 203) Compression and Rounding Boundary",
+    failure: "Compression rounding pushes noisy ciphertexts across the decoding boundary; an off-by-one in Compress shifts the boundary further.",
+    admin: "Ship ML-KEM only with integer Compress_d / Decompress_d and a hybrid X25519 + ML-KEM-768 rollout plan.",
+    proof: "Open the live ?recipe= link, inject the off-by-one flaw, and confirm the failure rate rises at every bit depth d.",
+    rollback: "Keep the X25519 share in the X25519 + ML-KEM-768 hybrid combiner so traffic stays protected by X25519 if ML-KEM needs to be replaced.",
+    kernel: "entry-07",
+  }),
+  lab2: Object.freeze({
+    title: "Lab 2 - ML-DSA (FIPS 204) Rejection-Sampling Leakage",
+    failure: "Skipping the rejection loop leaves a signature cloud whose centroid drifts toward the hidden secret s.",
+    admin: "Accept an ML-DSA signer only after review confirms the rejection loop and its bounds checks cannot be bypassed.",
+    proof: "Open /learn/pqc#demo-lab2, switch Rejection Loop OFF, and confirm the signature centroid drifts toward s.",
+    rollback: "Keep Ed25519 or ECDSA beside ML-DSA in the hybrid signature so verification can fall back to the classical signature.",
+    kernel: null,
+  }),
+  lab3: Object.freeze({
+    title: "Lab 3 - HQC (Entry 11) Syndrome Decoding Cliff",
+    failure: "Above the decoding cliff, the bit-flip decoder stops recovering the injected error.",
+    admin: "Keep HQC as a code-based diversity backup and require a fixed decoder iteration count before approval.",
+    proof: "Open the live ?recipe= link, raise w past the cliff, and confirm decoding fails sharply instead of gradually.",
+    rollback: "Keep HQC as the code-based diversity backup beside the X25519 + ML-KEM hybrid, not as a rip-and-replace of it.",
+    kernel: "entry-11",
+  }),
+  lab4: Object.freeze({
+    title: "Lab 4 - SIDH / Castryck-Decru Genus-2 Splitting (Entry 13)",
+    failure: "A matching torsion guess makes the genus-2 curve split into a product of elliptic curves.",
+    admin: "Remove legacy SIDH / SIKE code paths; larger keys do not fix the structural break.",
+    proof: "Open the live ?recipe= link, set the matching torsion guess, and confirm the genus-2 surface splits into two rings.",
+    rollback: "SIDH is retired; keep crypto-agility and hybrid combiners so a scheme that breaks after review can be swapped out.",
+    kernel: "entry-13",
+  }),
+  lab5: Object.freeze({
+    title: "Lab 5 - UOV / MAYO Oil-Subspace Rank and Polar-Form Leaks (Entry 14)",
+    failure: "Weak or non-invertible mixing leaves the Oil subspace aligned with public coordinates, so the vanishing region becomes visible.",
+    admin: "Treat UOV / MAYO as compact-signature research or backup, and require a full-rank mixing check at key generation.",
+    proof: "Open the live ?recipe= link, set mixing whip to 0, and confirm the Oil line lines up with a public axis.",
+    rollback: "Keep UOV / MAYO as compact-signature research or backup beside the Ed25519/ECDSA + ML-DSA hybrid.",
+    kernel: "entry-14",
+  }),
+});
+
+function lab2StateText() {
+  if (typeof document === "undefined") return "current Lab 2 state";
+  const panel = document.querySelector('[data-lab-panel="lab2"]');
+  const flawBtn = panel ? panel.querySelector('[data-seg-flaw="2"]') : null;
+  const n = panel ? panel.querySelector("[data-lab2-n]") : null;
+  const flaw = flawBtn && flawBtn.getAttribute("aria-pressed") === "true";
+  return "Rejection Loop " + (flaw ? "OFF (Inject Known Flaw)" : "ON (Spec-Compliant)") + ", N = " + (n ? n.value : "200");
+}
+
+/* Plain-ASCII Markdown handoff block. Engineer Proof carries the live
+ * ?recipe= link (Labs 1, 3, 4, 5) or the #demo-lab2 link (Lab 2), reflecting
+ * the current slider and mode state exactly like the share button. */
+export function buildHandoffSnippet(lab, origin) {
+  const h = HANDOFF[lab];
+  if (!h) return "";
+  const base = origin || (typeof window !== "undefined" ? window.location.origin : "https://fractals.desync.us");
+  let link;
+  let state = "";
+  if (h.kernel) {
+    const live = liveShareState[lab] ? liveLabRecipe(lab, liveShareState[lab]()) : null;
+    link = base + recipeShareHref(h.kernel, false, live);
+    if (live) state = " (live state: " + live.label + ")";
+  } else {
+    link = base + "/learn/pqc#demo-lab2";
+    state = " (live state: " + lab2StateText() + ")";
+  }
+  return [
+    "## PQC Handoff: " + h.title,
+    "",
+    "- Failure Mode: " + h.failure,
+    "- Admin Gate: " + h.admin,
+    "- Engineer Proof: " + h.proof + state + " Link: " + link,
+    "- Hybrid Rollback: " + h.rollback,
+    "",
+  ].join("\n");
+}
+
+function wireHandoffButtons(root) {
+  root.querySelectorAll("[data-handoff-lab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const status = btn.parentNode.querySelector("[data-handoff-status]");
+      const text = buildHandoffSnippet(btn.getAttribute("data-handoff-lab"));
+      const done = (msg) => { if (status) status.textContent = msg; };
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(text).then(() => done("Copied!"), () => done("Handoff snippet: " + text));
+      } else {
+        done("Handoff snippet: " + text);
+      }
+    });
+  });
+}
+
+/* Hybrid Wire-Budget bars. Values come from the static table data attributes. */
+export const WIRE_MTU_LOW = 1200;
+export const WIRE_MTU_HIGH = 1460;
+
+function renderWireBars(section, metric) {
+  const host = section.querySelector("[data-wire-bars]");
+  if (!host) return;
+  const rows = Array.from(section.querySelectorAll("[data-wire-row]"));
+  const vals = rows.map((r) => Number(r.getAttribute("data-" + metric)) || 0);
+  const scale = Math.max(WIRE_MTU_HIGH * 1.1, ...vals);
+  const frag = document.createDocumentFragment();
+  rows.forEach((r, i) => {
+    const v = vals[i];
+    const row = el("div", { className: "pqc-wire-row", "data-wire-bar-row": r.getAttribute("data-wire-row") });
+    const label = el("span", { className: "pqc-wire-label" }, r.querySelector("td") ? r.querySelector("td").textContent : "");
+    const track = el("span", { className: "pqc-wire-track" });
+    const fill = el("span", { className: "pqc-wire-fill" + (v > WIRE_MTU_HIGH ? " pqc-wire-over" : "") });
+    fill.style.width = ((v / scale) * 100).toFixed(2) + "%";
+    track.appendChild(fill);
+    const band = el("span", { className: "pqc-wire-mtu", "aria-hidden": "true" });
+    if (i === 0) band.appendChild(el("span", { className: "pqc-wire-mtu-label" }, "MTU"));
+    band.style.left = ((WIRE_MTU_LOW / scale) * 100).toFixed(2) + "%";
+    band.style.width = (((WIRE_MTU_HIGH - WIRE_MTU_LOW) / scale) * 100).toFixed(2) + "%";
+    track.appendChild(band);
+    const val = el("span", { className: "pqc-wire-val" }, v.toLocaleString("en-US") + " B" + (v > WIRE_MTU_HIGH ? " (over MTU)" : ""));
+    row.appendChild(label);
+    row.appendChild(track);
+    row.appendChild(val);
+    frag.appendChild(row);
+  });
+  const legend = el("p", { className: "pqc-wire-legend" }, "Shaded band (MTU) = ~1,200-1,460 B single-packet MTU line. Scale max " + Math.round(scale).toLocaleString("en-US") + " B.");
+  frag.appendChild(legend);
+  host.replaceChildren(frag);
+  host.setAttribute("data-wire-metric-shown", metric);
+}
+
+function wireBudget(section) {
+  if (!section) return;
+  const buttons = Array.from(section.querySelectorAll("[data-wire-metric]"));
+  function show(metric) {
+    buttons.forEach((b) => b.setAttribute("aria-pressed", b.getAttribute("data-wire-metric") === metric ? "true" : "false"));
+    renderWireBars(section, metric);
+  }
+  buttons.forEach((b) => b.addEventListener("click", () => show(b.getAttribute("data-wire-metric"))));
+  show("pk");
+}
+
 export function mountPqcFailureLabs() {
   const root = document.getElementById("demo");
   if (!root) return null;
   wireShareButtons(root);
+  wireHandoffButtons(root);
+  wirePredictChecks(root);
+  wireBudget(document.getElementById("wireBudget"));
   const panels = Array.from(root.querySelectorAll("[data-lab-panel]"));
   const tabs = Array.from(root.querySelectorAll('[role="tab"]'));
   const labs = [];

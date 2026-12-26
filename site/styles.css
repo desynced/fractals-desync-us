@@ -641,3 +641,20 @@ html[data-theme="paper"] .stage { background: #000; color: #0f0; }
   white-space: nowrap;
   opacity: .85;
 }
+
+/* v2.2.0: on narrow screens the nowrap Start Here row clipped
+ * "Flagship Proof (Entry 04)" at the right edge. Wrap the buttons onto
+ * full-width rows under the label instead. */
+@media (max-width: 600px) {
+  .dir-start-here {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    row-gap: 6px;
+  }
+  .dir-start-here .dir-start-label { flex: 1 0 100%; }
+  .dir-start-here a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+  }
+}

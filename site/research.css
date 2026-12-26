@@ -395,6 +395,13 @@ html[data-theme="paper"] .atlas-node-assumption .atlas-node-dot { stroke: #9d174
 
 /* v1.8.0 Custom Recipe Runner on /research. */
 .custom-runner .custom-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px 14px; margin: 10px 0; }
+/* v2.4.0 mobile nit: the runner panel is a flex row, so let each grid span the full panel and keep Timeout beside Kernel. */
+.custom-runner .custom-grid { flex: 1 1 100%; width: 100%; min-width: 0; box-sizing: border-box; }
+/* Keep Kernel, Label, and Timeout on one row from tablet widths up; stack them on narrow screens. */
+#customRunnerPanel > .custom-grid:first-of-type { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; }
+@media (max-width: 700px) {
+  #customRunnerPanel > .custom-grid:first-of-type { grid-template-columns: minmax(0, 1fr); }
+}
 .custom-runner .custom-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; }
 .custom-runner input[type="text"], .custom-runner select, .custom-runner textarea { width: 100%; max-width: 100%; box-sizing: border-box; font: inherit; color: inherit; background: transparent; border: 1px solid currentColor; padding: 6px 8px; min-height: 32px; }
 .custom-runner textarea { resize: vertical; }

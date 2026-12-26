@@ -485,7 +485,7 @@ export function mountCustomRunner() {
     file.text().then((t) => { $("customRecipeJson").value = t; importRecipeText(t); });
   });
   $("customResultJsonBtn").addEventListener("click", () => { if (lastRun) download(lastRun.receipt.recipeId + "-result.json", JSON.stringify(lastRun.result, null, 2) + "\n", "application/json"); });
-  $("customReceiptBtn").addEventListener("click", () => { if (lastRun) download(lastRun.receipt.recipeId + "-receipt.json", JSON.stringify(lastRun.receipt, null, 2) + "\n", "application/json"); });
+  $("customReceiptBtn").addEventListener("click", () => { if (lastRun) download(lastRun.receipt.recipeId + "-receipt.json", JSON.stringify(Object.assign({}, lastRun.receipt, { recipe: lastRun.recipe }), null, 2) + "\n", "application/json"); });
   $("customCsvBtn").addEventListener("click", () => { if (lastRun) download(lastRun.receipt.recipeId + "-result.csv", lastRun.csv, "text/csv"); });
   setDownloads(false);
   $("customExportRecipeBtn").disabled = false;

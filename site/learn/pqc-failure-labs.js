@@ -151,6 +151,16 @@ function bindSegment(panel, n, onChange) {
   panel.pqcSetSegment = (isFlaw) => set(isFlaw, false);
 }
 
+/* v2.3.0 L1: keep the inline [data-recipe-link] href in sync with the live
+ * slider and flaw state, exactly like the Share and Handoff buttons. */
+function syncInlineRecipeLink(panel, lab) {
+  const link = panel.querySelector("[data-recipe-link]");
+  if (!link || !liveShareState[lab]) return;
+  const kernel = link.getAttribute("data-recipe-link");
+  link.setAttribute("href", recipeShareHref(kernel, false, liveLabRecipe(lab, liveShareState[lab]())));
+}
+
+
 /* ----------------------------- Lab 1 ----------------------------- */
 
 function createLab1(panel) {
@@ -280,6 +290,7 @@ function createLab1(panel) {
       ". Decryption failures (compressed path disagrees with exact oracle): " + liveFail + " / " + n +
       " = " + pct(liveRate) + ". Full seeded sample: " + pct(cloud.failureRate) + " of " + cloud.count + ".";
     canvas.setAttribute("aria-label", "Lab 1 canvas. Compression bit depth " + cloud.d + ". Decryption failure rate " + pct(cloud.failureRate) + ".");
+    syncInlineRecipeLink(panel, "lab1");
   }
 
   function tick() {
@@ -421,6 +432,7 @@ function createLab2(panel) {
         ". Acceptance rate: " + pct(cloud.acceptanceRate) + ".";
     }
     canvas.setAttribute("aria-label", "Lab 2 canvas. Rejection loop " + (cloud.rejection ? "on" : "off") + ". Centroid drift " + fmt(cloud.drift) + ".");
+    syncInlineRecipeLink(panel, "lab2");
   }
 
   function tick() {
@@ -613,6 +625,7 @@ function createLab3(panel) {
       ". Playback step " + Math.min(frame, demo.trace.frames.length - 1) + " of " + last.iteration +
       ". This sample: " + outcome + ". Seeded failure rate at w = " + demo.w + ": " + pct(sel.failureRate) +
       " of " + sel.samples + " samples.";
+    syncInlineRecipeLink(panel, "lab3");
   }
 
   function tick(now) {
@@ -753,6 +766,7 @@ function createLab4(panel) {
       "). Mismatch |guess - match| = " + st.mismatch + ". Neck width (toy splitting delta) = " + fmt(st.neck) +
       ". State: " + st.regime + ".";
     canvas.setAttribute("aria-label", "Lab 4 canvas. Candidate guess " + st.guess + ". " + st.regime + ".");
+    syncInlineRecipeLink(panel, "lab4");
   }
 
   function tick() {
@@ -866,6 +880,7 @@ function createLab5(panel) {
       ". Mixing whip = " + st.whip.toFixed(2) + ", Oil line angle from public y axis = " + st.oilAngleDeg.toFixed(1) +
       " deg. Max |Q| on the Oil line = " + st.maxOilResidual.toFixed(3) + " (uov_oil_vanishes). State: " + st.regime + ".";
     canvas.setAttribute("aria-label", "Lab 5 canvas. " + st.regime + ".");
+    syncInlineRecipeLink(panel, "lab5");
   }
 
   liveShareState.lab5 = () => ({ flaw, mix: Number(mixInput.value) });
@@ -933,7 +948,7 @@ export const HANDOFF = Object.freeze({
     title: "Lab 1 - ML-KEM (FIPS 203) Compression and Rounding Boundary",
     failure: "Compression rounding pushes noisy ciphertexts across the decoding boundary; an off-by-one in Compress shifts the boundary further.",
     admin: "Ship ML-KEM only with integer Compress_d / Decompress_d and a hybrid X25519 + ML-KEM-768 rollout plan.",
-    proof: "Open the live ?recipe= link, inject the off-by-one flaw, and confirm the failure rate rises at every bit depth d.",
+    proof: "On /learn/pqc, click Inject Known Flaw in Lab 1 and confirm the failure rate rises at every bit depth d. Then open the live ?recipe= link on /research to reproduce that state and verify the Entry 07 SHA-256 receipt.",
     rollback: "Keep the X25519 share in the X25519 + ML-KEM-768 hybrid combiner so traffic stays protected by X25519 if ML-KEM needs to be replaced.",
     kernel: "entry-07",
   }),
@@ -957,7 +972,7 @@ export const HANDOFF = Object.freeze({
     title: "Lab 4 - SIDH / Castryck-Decru Genus-2 Splitting (Entry 13)",
     failure: "A matching torsion guess makes the genus-2 curve split into a product of elliptic curves.",
     admin: "Remove legacy SIDH / SIKE code paths; larger keys do not fix the structural break.",
-    proof: "Open the live ?recipe= link, set the matching torsion guess, and confirm the genus-2 surface splits into two rings.",
+    proof: "On /learn/pqc, click Inject Known Flaw in Lab 4 (or set the matching torsion guess) and confirm the genus-2 surface splits into two rings. Then open the live ?recipe= link on /research to reproduce that state and verify the Entry 13 SHA-256 receipt.",
     rollback: "SIDH is retired; keep crypto-agility and hybrid combiners so a scheme that breaks after review can be swapped out.",
     kernel: "entry-13",
   }),
@@ -1047,7 +1062,7 @@ function renderWireBars(section, metric) {
     band.style.left = ((WIRE_MTU_LOW / scale) * 100).toFixed(2) + "%";
     band.style.width = (((WIRE_MTU_HIGH - WIRE_MTU_LOW) / scale) * 100).toFixed(2) + "%";
     track.appendChild(band);
-    const val = el("span", { className: "pqc-wire-val" }, v.toLocaleString("en-US") + " B" + (v > WIRE_MTU_HIGH ? " (over MTU)" : ""));
+    const val = el("span", { className: "pqc-wire-val" }, v.toLocaleString("en-US") + " B" + (v > WIRE_MTU_HIGH ? " (over MTU)" : (v >= WIRE_MTU_LOW ? " (in MTU band)" : "")));
     row.appendChild(label);
     row.appendChild(track);
     row.appendChild(val);

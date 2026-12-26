@@ -151,6 +151,71 @@ function bindSegment(panel, n, onChange) {
   panel.pqcSetSegment = (isFlaw) => set(isFlaw, false);
 }
 
+/* v2.3.0 L1: keep the inline [data-recipe-link] href in sync with the live
+ * slider and flaw state, exactly like the Share and Handoff buttons. */
+function syncInlineRecipeLink(panel, lab) {
+  const link = panel.querySelector("[data-recipe-link]");
+  if (!link || !liveShareState[lab]) return;
+  const kernel = link.getAttribute("data-recipe-link");
+  link.setAttribute("href", recipeShareHref(kernel, false, liveLabRecipe(lab, liveShareState[lab]())));
+}
+
+
+/* v2.3.0: Constant-Time vs. Leaky Execution Trace Overlay (Labs 1, 2, 3).
+ * Deterministic toy timing model: flat bars for the constant-time spec path,
+ * secret-dependent spikes or early exits when Inject Known Flaw is active. */
+function traceModel(lab, flaw, panel) {
+  const bars = [];
+  if (!flaw) {
+    for (let i = 0; i < 16; i++) bars.push(6);
+    return { bars, mode: "constant" };
+  }
+  if (lab === "lab1") {
+    // Variable-time fallback / branch on the failing coefficient.
+    const pat = [6, 6, 9, 6, 12, 6, 6, 10, 6, 13, 6, 8, 6, 11, 6, 6];
+    return { bars: pat, mode: "leaky" };
+  }
+  if (lab === "lab2") {
+    // Rejection loop skipped: every attempt exits after one pass, but the
+    // attempt count no longer hides which candidates were near the boundary.
+    const pat = [4, 11, 4, 4, 12, 4, 9, 4, 4, 13, 4, 10, 4, 4, 12, 4];
+    return { bars: pat, mode: "leaky" };
+  }
+  // lab3: early-exit syndrome loop; exit iteration depends on error weight.
+  const wInput = panel.querySelector("[data-lab3-w]");
+  const w = wInput ? Math.max(1, Math.min(8, Number(wInput.value) || 1)) : 4;
+  for (let i = 0; i < 16; i++) bars.push(i < Math.max(2, 12 - w) ? 6 : 2);
+  return { bars, mode: "leaky" };
+}
+
+function updateTraceOverlay(panel, lab) {
+  const box = panel.querySelector('[data-trace-overlay="' + lab + '"]');
+  if (!box) return;
+  const n = lab.slice(3);
+  const flawBtn = panel.querySelector('[data-seg-flaw="' + n + '"]');
+  const flaw = !!(flawBtn && flawBtn.getAttribute("aria-pressed") === "true");
+  const m = traceModel(lab, flaw, panel);
+  const host = box.querySelector("[data-trace-bars]");
+  const frag = document.createDocumentFragment();
+  m.bars.forEach((h, i) => {
+    const b = el("span", { className: "pqc-trace-bar" + (m.mode === "leaky" && h !== 6 ? " pqc-trace-spike" : "") });
+    b.style.height = (h * 4) + "px";
+    b.setAttribute("data-step", String(i + 1));
+    frag.appendChild(b);
+  });
+  host.replaceChildren(frag);
+  box.setAttribute("data-trace-mode", m.mode);
+  const note = box.querySelector("[data-trace-note]");
+  if (note) {
+    note.textContent = m.mode === "constant"
+      ? "Spec-Compliant: flat, constant-time trace. Every step takes the same toy time, independent of the secret."
+      : (lab === "lab3"
+        ? "Inject Known Flaw: leaky trace. The decoder exits early once the syndrome clears or stalls, so the step count depends on the secret error."
+        : "Inject Known Flaw: leaky trace. Secret-dependent branches add spikes, so the toy timing reveals information about the secret.");
+  }
+  box.setAttribute("aria-label", note ? note.textContent : "");
+}
+
 /* ----------------------------- Lab 1 ----------------------------- */
 
 function createLab1(panel) {
@@ -280,6 +345,8 @@ function createLab1(panel) {
       ". Decryption failures (compressed path disagrees with exact oracle): " + liveFail + " / " + n +
       " = " + pct(liveRate) + ". Full seeded sample: " + pct(cloud.failureRate) + " of " + cloud.count + ".";
     canvas.setAttribute("aria-label", "Lab 1 canvas. Compression bit depth " + cloud.d + ". Decryption failure rate " + pct(cloud.failureRate) + ".");
+    syncInlineRecipeLink(panel, "lab1");
+    updateTraceOverlay(panel, "lab1");
   }
 
   function tick() {
@@ -421,6 +488,8 @@ function createLab2(panel) {
         ". Acceptance rate: " + pct(cloud.acceptanceRate) + ".";
     }
     canvas.setAttribute("aria-label", "Lab 2 canvas. Rejection loop " + (cloud.rejection ? "on" : "off") + ". Centroid drift " + fmt(cloud.drift) + ".");
+    syncInlineRecipeLink(panel, "lab2");
+    updateTraceOverlay(panel, "lab2");
   }
 
   function tick() {
@@ -613,6 +682,8 @@ function createLab3(panel) {
       ". Playback step " + Math.min(frame, demo.trace.frames.length - 1) + " of " + last.iteration +
       ". This sample: " + outcome + ". Seeded failure rate at w = " + demo.w + ": " + pct(sel.failureRate) +
       " of " + sel.samples + " samples.";
+    syncInlineRecipeLink(panel, "lab3");
+    updateTraceOverlay(panel, "lab3");
   }
 
   function tick(now) {
@@ -753,6 +824,7 @@ function createLab4(panel) {
       "). Mismatch |guess - match| = " + st.mismatch + ". Neck width (toy splitting delta) = " + fmt(st.neck) +
       ". State: " + st.regime + ".";
     canvas.setAttribute("aria-label", "Lab 4 canvas. Candidate guess " + st.guess + ". " + st.regime + ".");
+    syncInlineRecipeLink(panel, "lab4");
   }
 
   function tick() {
@@ -866,6 +938,7 @@ function createLab5(panel) {
       ". Mixing whip = " + st.whip.toFixed(2) + ", Oil line angle from public y axis = " + st.oilAngleDeg.toFixed(1) +
       " deg. Max |Q| on the Oil line = " + st.maxOilResidual.toFixed(3) + " (uov_oil_vanishes). State: " + st.regime + ".";
     canvas.setAttribute("aria-label", "Lab 5 canvas. " + st.regime + ".");
+    syncInlineRecipeLink(panel, "lab5");
   }
 
   liveShareState.lab5 = () => ({ flaw, mix: Number(mixInput.value) });
@@ -933,7 +1006,7 @@ export const HANDOFF = Object.freeze({
     title: "Lab 1 - ML-KEM (FIPS 203) Compression and Rounding Boundary",
     failure: "Compression rounding pushes noisy ciphertexts across the decoding boundary; an off-by-one in Compress shifts the boundary further.",
     admin: "Ship ML-KEM only with integer Compress_d / Decompress_d and a hybrid X25519 + ML-KEM-768 rollout plan.",
-    proof: "Open the live ?recipe= link, inject the off-by-one flaw, and confirm the failure rate rises at every bit depth d.",
+    proof: "On /learn/pqc, click Inject Known Flaw in Lab 1 and confirm the failure rate rises at every bit depth d. Then open the live ?recipe= link on /research to reproduce that state and verify the Entry 07 SHA-256 receipt.",
     rollback: "Keep the X25519 share in the X25519 + ML-KEM-768 hybrid combiner so traffic stays protected by X25519 if ML-KEM needs to be replaced.",
     kernel: "entry-07",
   }),
@@ -957,7 +1030,7 @@ export const HANDOFF = Object.freeze({
     title: "Lab 4 - SIDH / Castryck-Decru Genus-2 Splitting (Entry 13)",
     failure: "A matching torsion guess makes the genus-2 curve split into a product of elliptic curves.",
     admin: "Remove legacy SIDH / SIKE code paths; larger keys do not fix the structural break.",
-    proof: "Open the live ?recipe= link, set the matching torsion guess, and confirm the genus-2 surface splits into two rings.",
+    proof: "On /learn/pqc, click Inject Known Flaw in Lab 4 (or set the matching torsion guess) and confirm the genus-2 surface splits into two rings. Then open the live ?recipe= link on /research to reproduce that state and verify the Entry 13 SHA-256 receipt.",
     rollback: "SIDH is retired; keep crypto-agility and hybrid combiners so a scheme that breaks after review can be swapped out.",
     kernel: "entry-13",
   }),
@@ -1047,7 +1120,7 @@ function renderWireBars(section, metric) {
     band.style.left = ((WIRE_MTU_LOW / scale) * 100).toFixed(2) + "%";
     band.style.width = (((WIRE_MTU_HIGH - WIRE_MTU_LOW) / scale) * 100).toFixed(2) + "%";
     track.appendChild(band);
-    const val = el("span", { className: "pqc-wire-val" }, v.toLocaleString("en-US") + " B" + (v > WIRE_MTU_HIGH ? " (over MTU)" : ""));
+    const val = el("span", { className: "pqc-wire-val" }, v.toLocaleString("en-US") + " B" + (v > WIRE_MTU_HIGH ? " (over MTU)" : (v >= WIRE_MTU_LOW ? " (in MTU band)" : "")));
     row.appendChild(label);
     row.appendChild(track);
     row.appendChild(val);

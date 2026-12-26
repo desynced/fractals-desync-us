@@ -125,6 +125,70 @@ check(bad.status !== 0, "unknown entry exits non-zero");
 }
 
 
+function verifyReceipt(path) {
+  return run(["verify-receipt", path]);
+}
+
+// v2.3.0: verify-receipt re-runs a Custom Recipe Runner receipt.
+{
+  const { mkdtempSync, writeFileSync, rmSync } = await import("fs");
+  const { tmpdir } = await import("os");
+  const core = await import("../site/fractals/research/custom-runner-core.js");
+  const tmp = mkdtempSync(join(tmpdir(), "fractals-cli-receipt-"));
+  try {
+    const receiptRun = core.runCustomRecipe({ kernel: "entry-11", params: { errorWeight: 2 } });
+    check(receiptRun.ok, "custom recipe entry-11 runs for receipt test");
+    const good = join(tmp, "good-receipt.json");
+    writeFileSync(good, JSON.stringify(Object.assign({}, receiptRun.receipt, { recipe: receiptRun.recipe }), null, 2) + "\n");
+    const okRun = verifyReceipt(good);
+    check(okRun.status === 0, "verify-receipt exits 0 on a matching receipt");
+    check(okRun.stdout.includes("PASS verify-receipt"), "verify-receipt prints PASS on match");
+    const alias = run(["--verify-receipt", good]);
+    check(alias.status === 0 && alias.stdout.includes("PASS verify-receipt"), "--verify-receipt alias exits 0 on match");
+
+    const wrapped = join(tmp, "wrapped.json");
+    writeFileSync(wrapped, JSON.stringify({ receipt: receiptRun.receipt, result: receiptRun.result }));
+    check(verifyReceipt(wrapped).status === 0, "verify-receipt accepts { receipt, result } wrapper");
+
+    const tampered = Object.assign({}, receiptRun.receipt, { recipe: receiptRun.recipe });
+    tampered.resultHash = (tampered.resultHash[0] === "0" ? "1" : "0") + tampered.resultHash.slice(1);
+    const bad = join(tmp, "tampered-receipt.json");
+    writeFileSync(bad, JSON.stringify(tampered));
+    const badRun = verifyReceipt(bad);
+    check(badRun.status !== 0, "verify-receipt exits non-zero on a tampered resultHash");
+    check(badRun.stdout.includes("FAIL verify-receipt") && badRun.stdout.includes("resultHash  MISMATCH"), "tampered receipt reports resultHash MISMATCH");
+
+    const tamperedRecipe = Object.assign({}, receiptRun.receipt, { recipe: { kernel: "entry-11", params: { errorWeight: 3 } } });
+    const bad2 = join(tmp, "tampered-recipe.json");
+    writeFileSync(bad2, JSON.stringify(tamperedRecipe));
+    check(verifyReceipt(bad2).status !== 0, "verify-receipt exits non-zero when the embedded recipe was changed");
+
+    const noRecipe = join(tmp, "no-recipe.json");
+    writeFileSync(noRecipe, JSON.stringify(receiptRun.receipt));
+    const nr = verifyReceipt(noRecipe);
+    check(nr.status !== 0 && nr.stdout.includes("invalid schema"), "receipt without its recipe is rejected as invalid schema");
+
+    const notJson = join(tmp, "bad.json");
+    writeFileSync(notJson, "{not json");
+    const nj = verifyReceipt(notJson);
+    check(nj.status !== 0 && nj.stdout.includes("invalid schema"), "non-JSON receipt is rejected as invalid schema");
+
+    const arr = join(tmp, "arr.json");
+    writeFileSync(arr, "[1,2]");
+    check(verifyReceipt(arr).status !== 0, "array receipt is rejected");
+
+    const badRecipe = join(tmp, "badrecipe.json");
+    writeFileSync(badRecipe, JSON.stringify(Object.assign({}, receiptRun.receipt, { recipe: { kernel: "entry-99" } })));
+    const br = verifyReceipt(badRecipe);
+    check(br.status !== 0 && br.stdout.includes("invalid schema"), "unknown kernel in embedded recipe is invalid schema");
+
+    check(verifyReceipt(join(tmp, "missing.json")).status !== 0, "missing receipt file exits non-zero");
+    check(run(["verify-receipt"]).status !== 0, "verify-receipt without a path exits non-zero");
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 if (fail) {
   console.log("FAILED", fail);
   process.exit(1);

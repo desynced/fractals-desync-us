@@ -24,11 +24,11 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=63">
-<link rel="stylesheet" href="/doc-theme.css?v=63">
-<link rel="stylesheet" href="/research.css?v=63">
-<link rel="stylesheet" href="/findings.css?v=63">
-<link rel="stylesheet" href="/learn/pqc.css?v=63">
+<link rel="stylesheet" href="/styles.css?v=64">
+<link rel="stylesheet" href="/doc-theme.css?v=64">
+<link rel="stylesheet" href="/research.css?v=64">
+<link rel="stylesheet" href="/findings.css?v=64">
+<link rel="stylesheet" href="/learn/pqc.css?v=64">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -77,7 +77,7 @@
   ]
 }
 </script>
-<link rel="stylesheet" href="/silo-nav.css?v=63">
+<link rel="stylesheet" href="/silo-nav.css?v=64">
 </head>
 <body class="research-page pqc-academy-page">
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -167,7 +167,7 @@
           </ul>
           <ul class="pqc-handoff-lines">
             <li><strong>Admin gate:</strong> Ship ML-KEM only with integer Compress_d / Decompress_d and a hybrid X25519 + ML-KEM-768 rollout plan.</li>
-            <li><strong>Engineer proof:</strong> open the live ?recipe= link, inject the off-by-one flaw, and confirm the failure rate rises at every bit depth d.</li>
+            <li><strong>Engineer proof:</strong> On /learn/pqc, click Inject Known Flaw in Lab 1 and confirm the failure rate rises at every bit depth d. Then open the live ?recipe= link on /research to reproduce that state and verify the Entry 07 SHA-256 receipt.</li>
           </ul>
           <button type="button" class="pqc-handoff-btn" data-handoff-lab="lab1">Copy Handoff Snippet</button>
           <p class="pqc-share-status" data-handoff-status role="status"></p>
@@ -175,6 +175,12 @@
           <p class="pqc-share-status" data-share-status role="status"></p>
         </aside>
       </div>
+      <div class="pqc-trace" data-trace-overlay="lab1" data-trace-mode="constant">
+        <p class="pqc-trace-title"><strong>Execution trace overlay:</strong> ML-KEM decapsulation path <span class="pqc-trace-tag">deterministic toy timing model, not a measurement</span></p>
+        <div class="pqc-trace-bars" data-trace-bars aria-hidden="true"></div>
+        <p class="pqc-trace-note" data-trace-note role="status"></p>
+      </div>
+
     </div>
 
     <div class="pqc-lab-panel" role="tabpanel" id="pqcLabPanel2" aria-labelledby="pqcTab2" data-lab-panel="lab2" tabindex="0" hidden>
@@ -220,7 +226,14 @@
           <p class="pqc-share-status" data-share-status role="status"></p>
         </aside>
       </div>
+      <div class="pqc-trace" data-trace-overlay="lab2" data-trace-mode="constant">
+        <p class="pqc-trace-title"><strong>Execution trace overlay:</strong> ML-DSA signing rejection loop <span class="pqc-trace-tag">deterministic toy timing model, not a measurement</span></p>
+        <div class="pqc-trace-bars" data-trace-bars aria-hidden="true"></div>
+        <p class="pqc-trace-note" data-trace-note role="status"></p>
+      </div>
+
     </div>
+
     <div class="pqc-lab-panel" role="tabpanel" id="pqcLabPanel3" aria-labelledby="pqcTab3" data-lab-panel="lab3" tabindex="0" hidden>
       <h3>Lab 3 - HQC (Entry 11) Syndrome Decoding Cliff</h3>
       <p class="pqc-text">Toy quasi-cyclic code of length 2n = 30 with the Entry 11 Gallager bit-flipping schedule. Left: the circular bit ring, with injected error bits in red, corrected bits in green, wrong flips in amber, parity-check chords, and amber rings on unsatisfied checks. Right: the seeded decoding failure rate versus injected error weight w, with a glowing cursor at the selected w and the cliff region shaded red.</p>
@@ -272,6 +285,12 @@
           <p class="pqc-share-status" data-share-status role="status"></p>
         </aside>
       </div>
+      <div class="pqc-trace" data-trace-overlay="lab3" data-trace-mode="constant">
+        <p class="pqc-trace-title"><strong>Execution trace overlay:</strong> HQC syndrome decoding loop <span class="pqc-trace-tag">deterministic toy timing model, not a measurement</span></p>
+        <div class="pqc-trace-bars" data-trace-bars aria-hidden="true"></div>
+        <p class="pqc-trace-note" data-trace-note role="status"></p>
+      </div>
+
     </div>
 
     <div class="pqc-lab-panel" role="tabpanel" id="pqcLabPanel4" aria-labelledby="pqcTab4" data-lab-panel="lab4" tabindex="0" hidden>
@@ -310,7 +329,7 @@
           </ul>
           <ul class="pqc-handoff-lines">
             <li><strong>Admin gate:</strong> remove legacy SIDH / SIKE code paths; larger keys do not fix the structural break.</li>
-            <li><strong>Engineer proof:</strong> open the live ?recipe= link, set the matching torsion guess, and confirm the genus-2 surface splits into two rings.</li>
+            <li><strong>Engineer proof:</strong> On /learn/pqc, click Inject Known Flaw in Lab 4 (or set the matching torsion guess) and confirm the genus-2 surface splits into two rings. Then open the live ?recipe= link on /research to reproduce that state and verify the Entry 13 SHA-256 receipt.</li>
           </ul>
           <button type="button" class="pqc-handoff-btn" data-handoff-lab="lab4">Copy Handoff Snippet</button>
           <p class="pqc-share-status" data-handoff-status role="status"></p>
@@ -395,6 +414,35 @@
       </table>
     </div>
     </section>
+    <section class="pqc-failclasses" id="failureClasses" aria-labelledby="pqcFailHeading">
+      <h3 id="pqcFailHeading">Known PQC Failure Classes</h3>
+      <p class="pqc-trace-note">Each failure class links to its lab tab, the matching directory entry, and the Lean 4 theorem that covers the related exact invariant, when one exists.</p>
+      <p class="pqc-fail-hint">Scroll the table sideways to see every column.</p>
+      <div class="pqc-fail-scroll" tabindex="0" role="region" aria-label="Known PQC failure classes table">
+      <table class="pqc-fail-table">
+        <caption>Failure class to lab, entry, and Lean 4 theorem</caption>
+        <thead><tr><th scope="col">Failure class</th><th scope="col">Lab tab</th><th scope="col">Entry</th><th scope="col">Lean 4 theorem</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">ML-KEM compression rounding / off-by-one Compress_d</th><td><a href="/learn/pqc#demo-lab1">Lab 1</a></td><td><a href="/lwe-lattice-horizon">Entry 07</a></td><td><code>unimodular_shear2_preserves_det</code></td></tr>
+          <tr><th scope="row">ML-DSA skipped rejection sampling</th><td><a href="/learn/pqc#demo-lab2">Lab 2</a></td><td><a href="/lwe-lattice-horizon">Entry 07</a></td><td>none yet (toy signature cloud only)</td></tr>
+          <tr><th scope="row">HQC decoding cliff / early-exit syndrome loop</th><td><a href="/learn/pqc#demo-lab3">Lab 3</a></td><td><a href="/hqc-syndrome-decoding">Entry 11</a></td><td><code>gf2_syndrome_linear</code></td></tr>
+          <tr><th scope="row">SIDH torsion exposure / genus-2 splitting</th><td><a href="/learn/pqc#demo-lab4">Lab 4</a></td><td><a href="/genus2-richelot-humbert">Entry 13</a></td><td>none yet (geometric toy model)</td></tr>
+          <tr><th scope="row">UOV / MAYO non-invertible mixing, Oil subspace leak</th><td><a href="/learn/pqc#demo-lab5">Lab 5</a></td><td><a href="/multivariate-quadric-trapdoor">Entry 14</a></td><td><code>uov_oil_vanishes</code></td></tr>
+        </tbody>
+      </table>
+      </div>
+    </section>
+    <section class="pqc-terms" id="termCards" aria-labelledby="pqcTermsHeading">
+      <h3 id="pqcTermsHeading">Key Terms</h3>
+      <div class="pqc-term-list">
+        <details class="pqc-term"><summary>Voronoi cell</summary><p>The safe zone of all points closer to one lattice point than to any other, so decoding snaps anything inside it back to that point.</p></details>
+        <details class="pqc-term"><summary>Syndrome</summary><p>A short checksum H * e of the received word that depends only on the error, which the decoder uses to find and flip the wrong bits.</p></details>
+        <details class="pqc-term"><summary>Implicit rejection</summary><p>When decapsulation fails, ML-KEM returns a pseudorandom key derived from a secret seed instead of an error, so failures reveal nothing directly.</p></details>
+        <details class="pqc-term"><summary>Jacobian</summary><p>The matrix of partial derivatives that describes how a map stretches tiny changes near a point, used to measure local stretch in the Lyapunov checks.</p></details>
+        <details class="pqc-term"><summary>Oil subspace</summary><p>The hidden subspace on which the UOV central quadratic maps vanish, which the secret mixing hides from the public key.</p></details>
+        <details class="pqc-term"><summary>Barrett reduction</summary><p>A fast way to compute a remainder modulo q using multiplication and shifts instead of a slow division, which must be checked for off-by-one errors.</p></details>
+      </div>
+    </section>
     <noscript><p class="research-note">The interactive PQC Failure Labs need JavaScript. They are toy educational models.</p></noscript>
   </section>
 
@@ -432,9 +480,9 @@
     </section>
   </section>
 </main>
-<script type="module" src="/learn/pqc-failure-labs.js?v=63"></script>
-<script type="module" src="/learn/pqc.js?v=63"></script>
-<script type="module" src="/doc-theme.js?v=63"></script>
-<script type="module" src="/doc-level.js?v=63"></script>
+<script type="module" src="/learn/pqc-failure-labs.js?v=64"></script>
+<script type="module" src="/learn/pqc.js?v=64"></script>
+<script type="module" src="/doc-theme.js?v=64"></script>
+<script type="module" src="/doc-level.js?v=64"></script>
 </body>
 </html>

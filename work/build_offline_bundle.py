@@ -6,6 +6,7 @@ Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import re
 import sys
@@ -141,6 +142,35 @@ figures (LICENSE-CONTENT).
 """
 
 
+AIRGAPPED_README = """fractals.desync.us air-gapped launch notes
+=========================================
+
+1. Verify the archive before unzipping (run in the folder that holds
+   offline-bundle.zip and SHA256SUMS.txt):
+
+     sha256sum -c SHA256SUMS.txt
+
+   Expected output: offline-bundle.zip: OK
+
+2. Unzip and serve. Either launcher works:
+
+     unzip offline-bundle.zip -d fractals-offline
+     cd fractals-offline
+     python3 -m http.server 8000 --bind 127.0.0.1
+
+   or, for clean routes such as /learn/pqc and /research:
+
+     python3 serve.py 8000
+
+3. Open http://127.0.0.1:8000/ in a WebGL2 browser.
+
+Note: python3 -m http.server serves files by their exact names, so use the
+.html suffix for pages (for example /learn/pqc.html). serve.py also resolves
+the clean routes used on the live site.
+
+Do not open index.html as a file:// URL. Zero telemetry, no third-party requests.
+"""
+
 def iter_site_files():
     for dirpath, dirnames, filenames in os.walk(SITE):
         dirnames[:] = [d for d in dirnames if d not in (".git", "__pycache__")]
@@ -163,6 +193,7 @@ def build(dest):
     count = 0
     with zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("README-OFFLINE.txt", README_OFFLINE)
+        zf.writestr("AIRGAPPED-README.txt", AIRGAPPED_README)
         zi = zipfile.ZipInfo("serve.py")
         zi.external_attr = 0o755 << 16
         zf.writestr(zi, SERVE_PY)
@@ -221,6 +252,12 @@ def check_zip(dest):
             "doc-theme.js",
             "notebooks/verify_isogenies.sage",
         ]
+        if "AIRGAPPED-README.txt" not in names:
+            raise SystemExit("offline bundle missing: AIRGAPPED-README.txt")
+        air = zf.read("AIRGAPPED-README.txt").decode("utf-8")
+        for needle in ("sha256sum -c SHA256SUMS.txt", "python3 -m http.server"):
+            if needle not in air:
+                raise SystemExit("AIRGAPPED-README.txt missing: " + needle)
         missing = [n for n in needed if n not in names]
         if missing:
             raise SystemExit("offline bundle missing: " + ", ".join(missing))
@@ -241,6 +278,35 @@ def check_zip(dest):
         return len(names)
 
 
+def write_checksums(dest):
+    """Write SHA256SUMS.txt and AIRGAPPED-README.txt beside the zip."""
+    folder = os.path.dirname(dest)
+    name = os.path.basename(dest)
+    h = hashlib.sha256()
+    with open(dest, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    sums = os.path.join(folder, "SHA256SUMS.txt")
+    with open(sums, "w", encoding="ascii", newline="\n") as fh:
+        fh.write(h.hexdigest() + "  " + name + "\n")
+    readme = os.path.join(folder, "AIRGAPPED-README.txt")
+    with open(readme, "w", encoding="ascii", newline="\n") as fh:
+        fh.write(AIRGAPPED_README)
+    return sums, readme
+
+
+def check_checksums(dest, sums):
+    with open(sums, "r", encoding="ascii") as fh:
+        line = fh.read().strip()
+    digest, _, name = line.partition("  ")
+    h = hashlib.sha256()
+    with open(dest, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    if name != os.path.basename(dest) or digest != h.hexdigest():
+        raise SystemExit("SHA256SUMS.txt does not match " + dest)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Build the air-gapped classroom bundle")
     parser.add_argument("--check", action="store_true", help="build, verify, then delete the zip")
@@ -249,9 +315,14 @@ def main():
     dest = os.path.abspath(args.out)
     count = build(dest)
     n = check_zip(dest)
+    sums, readme = write_checksums(dest)
+    check_checksums(dest, sums)
     print("bundled %d site files, %d zip members -> %s" % (count, n, dest))
+    print("wrote %s and %s" % (sums, readme))
     if args.check:
         os.remove(dest)
+        os.remove(sums)
+        os.remove(readme)
         print("check ok (removed temporary zip)")
 
 

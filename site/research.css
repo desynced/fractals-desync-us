@@ -467,3 +467,17 @@ html[data-theme="paper"] .atlas-node-assumption .atlas-node-dot { stroke: #9d174
   margin-left: 6px;
   font-size: 12.5px;
 }
+
+/* v2.3.0: Compare Two Recipes, takeaway, and SVG/PNG export controls. */
+.custom-takeaway { margin: 10px 0; padding: 8px 10px; border-left: 3px solid currentColor; font-size: 14px; line-height: 1.45; }
+.custom-export { margin: 10px 0; }
+.custom-stamp-opt { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+.custom-stamp-opt input { width: 16px; height: 16px; margin: 0; }
+.custom-diff-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; margin: 10px 0; }
+.custom-diff-col { min-width: 0; overflow-x: auto; }
+.custom-diff-col h3 { margin: 0 0 6px; font-size: 15px; font-weight: normal; }
+.custom-diff-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0; }
+.custom-diff-table caption { text-align: left; font-size: 13px; margin-bottom: 4px; }
+.custom-diff-table th, .custom-diff-table td { border: 1px solid currentColor; padding: 4px 6px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+#recipeDiffDeltas { display: block; overflow-x: auto; max-width: 100%; }
+.custom-copy-note { align-self: center; font-size: 13px; }

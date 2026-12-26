@@ -24,8 +24,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=63">
-<link rel="stylesheet" href="/doc-theme.css?v=63">
+<link rel="stylesheet" href="/styles.css?v=64">
+<link rel="stylesheet" href="/doc-theme.css?v=64">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -45,8 +45,8 @@
   }
 }
 </script>
-<link rel="stylesheet" href="/research.css?v=63">
-<link rel="stylesheet" href="/silo-nav.css?v=63">
+<link rel="stylesheet" href="/research.css?v=64">
+<link rel="stylesheet" href="/silo-nav.css?v=64">
 </head>
 <body class="research-page">
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -192,10 +192,18 @@
       </div>
     </div>
   </section>
+  <section class="research-card custom-runner" id="recipeDiffSection" aria-labelledby="recipeDiffTitle" data-diff-status="IDLE">
+    <h2 id="recipeDiffTitle">Compare Two Recipes</h2>
+    <p class="research-note">Side-by-side diff of two Custom Recipe Runner recipes from one URL: <code>/research?recipeA=...&amp;recipeB=...</code>. Both recipes use the same size caps and schema validation as <code>?recipe=</code>, run deterministically, and show explicit deltas (B minus A) such as Delta Recovery, Delta Max Residual, and Delta Stretch Ratio. Nothing is stored or sent.</p>
+    <p class="research-note" id="recipeDiffStatus" role="status"></p>
+    <div id="recipeDiffBody"></div>
+  </section>
   <p class="research-note silo-crosslink"><a href="/learn/pqc">PQC Academy</a></p>
 </main>
-<script type="module" src="/doc-theme.js?v=63"></script>
-<script type="module" src="/research.js?v=63"></script>
-<script type="module" src="/fractals/research/custom-runner-ui.js?v=63"></script>
+<script type="module" src="/doc-theme.js?v=64"></script>
+<script type="module" src="/research.js?v=64"></script>
+<script type="module" src="/fractals/research/custom-runner-ui.js?v=64"></script>
+<script type="module" src="/fractals/research/custom-runner-compare.js?v=64"></script>
+<script type="module" src="/doc-level.js?v=64"></script>
 </body>
 </html>

@@ -6,11 +6,11 @@ Companion documents: [ARCHITECTURE.md](ARCHITECTURE.md), [VERIFICATION.md](VERIF
 
 All text is plain ASCII.
 
-## 0. Current Draft PR: v2.2.0 (preview, ?v=63, desync-v65)
+## 0. Current Draft PR: v2.3.0 (preview, ?v=64, desync-v66)
 
 - /learn/pqc knowledge-level toggle (?level=intuitive|practitioner|research, default practitioner) with pure-CSS [data-for-level] copy and 1-click Predict-Before-Run checks on all 5 PQC Failure Labs.
 - /learn/pqc admin-engineer handoff: 3-line Hybrid Rollout strip, Hybrid Wire-Budget and MTU bar with exact FIPS 203/204/205 byte sizes, and Admin gate / Engineer proof lines plus Copy Handoff Snippet on each lab checklist.
-- Single stamp 2.2.0 / ?v=63 / desync-v65, releaseStatus preview while on the Draft PR.
+- Single stamp 2.3.0 / ?v=64 / desync-v66, releaseStatus preview while on the Draft PR.
 
 ## v2.1.1 (merged and deployed, no tag)
 

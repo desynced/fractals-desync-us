@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.4.1] - 2026-12-26
+
+### Fixed
+
+- L1: printing cheat sheets on /labs hides the hub opener and knowledge-level toggle bar.
+- L2: clicking Generate vectors on /labs opens the enclosing drawer to show the JSON and SHA-256 receipt.
+- L3: CLI verify-receipt checks the file size before reading and rejects oversized or unreadable files with exit code 2.
+- Added regression checks for all three fixes. Single stamp: 2.4.1 / ?v=66 / desync-v68.
+
 ## [2.4.0] - 2026-12-25 (preview)
 
 Preview on branch v2.4.0-hub-console (Draft PR; not merged, deployed, or tagged).

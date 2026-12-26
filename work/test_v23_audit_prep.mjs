@@ -60,6 +60,59 @@ await check("CLI verify-receipt: match, alias, tampered hash, invalid schema", a
   assert.ok(read("site/fractals/research/custom-runner-ui.js").includes("recipe: lastRun.recipe"), "downloaded receipt embeds recipe");
 });
 
+await check("v2.4.1 L3: CLI verify-receipt rejects oversized files before reading", async () => {
+  const core = await import("../site/fractals/research/custom-runner-core.js");
+  const os = await import("os");
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "v241-receipt-"));
+  const cli = path.join(ROOT, "cli/fractals-cli.mjs");
+  try {
+    const cap = core.MAX_RECIPE_BYTES * 64;
+    const big = path.join(tmp, "oversized.json");
+    const log = path.join(tmp, "reads.log");
+    const preload = path.join(tmp, "trace-reads.cjs");
+    fs.writeFileSync(preload, [
+      'const fs = require("fs");',
+      'const original = fs.readFileSync;',
+      'fs.readFileSync = function(file, ...args) {',
+      '  if (typeof file === "string" && file === process.env.RECEIPT_TRACE_FILE) fs.appendFileSync(process.env.RECEIPT_TRACE_LOG, "read\\n");',
+      '  return original.call(this, file, ...args);',
+      '};',
+      'require("module").syncBuiltinESMExports();',
+      ''
+    ].join("\n"));
+    const call = (command, file) => {
+      fs.writeFileSync(log, "");
+      const res = spawnSync(process.execPath, ["--require", preload, cli, command, file], {
+        encoding: "utf8",
+        env: Object.assign({}, process.env, { RECEIPT_TRACE_FILE: file, RECEIPT_TRACE_LOG: log }),
+        timeout: 20000,
+      });
+      return { res, reads: fs.readFileSync(log, "utf8") };
+    };
+    fs.writeFileSync(big, "");
+    fs.truncateSync(big, cap + 1);
+    for (const command of ["verify-receipt", "--verify-receipt"]) {
+      const { res, reads } = call(command, big);
+      assert.equal(res.status, 2, res.stdout + res.stderr);
+      assert.ok(res.stdout.includes("FAIL verify-receipt: file exceeds size cap"), res.stdout + res.stderr);
+      assert.equal(reads, "", "oversized receipt must not be read");
+    }
+    const missing = call("verify-receipt", path.join(tmp, "missing.json"));
+    assert.equal(missing.res.status, 2);
+    assert.ok(missing.res.stdout.includes("FAIL verify-receipt: cannot read"));
+    assert.equal(missing.res.stderr, "");
+    assert.equal(missing.reads, "");
+
+    const run = core.runCustomRecipe({ kernel: "entry-14", params: { whip: 0 } });
+    const json = JSON.stringify(Object.assign({}, run.receipt, { recipe: run.recipe }));
+    const exact = path.join(tmp, "exact.json");
+    fs.writeFileSync(exact, json + " ".repeat(cap - Buffer.byteLength(json)));
+    const boundary = call("verify-receipt", exact);
+    assert.equal(boundary.res.status, 0, boundary.res.stdout + boundary.res.stderr);
+    assert.equal(boundary.reads, "read\n", "read tracing detects a receipt read at the cap");
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
 await check("offline bundle writes SHA256SUMS.txt and AIRGAPPED-README.txt", async () => {
   const os = await import("os");
   const crypto = await import("crypto");
@@ -81,8 +134,8 @@ await check("offline bundle writes SHA256SUMS.txt and AIRGAPPED-README.txt", asy
 await check("/research compare, takeaway, and clean-by-default export wiring", () => {
   const html = read("site/research.html");
   assert.ok(html.includes('id="recipeDiffSection"'));
-  assert.ok(html.includes("custom-runner-compare.js?v=65"));
-  assert.ok(html.includes('src="/doc-level.js?v=65"'));
+  assert.ok(html.includes("custom-runner-compare.js?v=66"));
+  assert.ok(html.includes('src="/doc-level.js?v=66"'));
   const js = read("site/fractals/research/custom-runner-compare.js");
   for (const s of ["recipeA", "recipeB", "decodeRecipeFromUrlParam", "Delta Recovery", "Delta Max Residual", "Delta Stretch Ratio", "recipeDiffCopyBtn", "Include receipt stamp in bottom margin", "buildTakeaway", "intuitive", "research"]) {
     assert.ok(js.includes(s), "compare js missing " + s);
@@ -113,7 +166,7 @@ await check("/verify Trust-Boundary Card", () => {
   assert.ok(html.includes('id="trustBoundaryCard"'));
   assert.ok(html.includes('data-trust-theorem="gf2"') && html.includes('data-trust-theorem="uov"'));
   assert.ok(html.includes("Outside the proof") && html.includes("<h3>Proved</h3>"));
-  assert.ok(html.includes("verify-trust.js?v=65"));
+  assert.ok(html.includes("verify-trust.js?v=66"));
   const js = read("site/verify-trust.js");
   for (const s of ["gf2_syndrome_linear", "uov_oil_vanishes", "Constant-time execution", "Memory safety", "PRNG entropy", "Float32 rendering"]) assert.ok(js.includes(s), s);
   const lean = read("lean/FractalsProofs.lean");
@@ -147,7 +200,7 @@ await check("/labs audit prep kit: cheat sheets, spot-the-bug cards, boundary ve
   assert.equal((html.match(/<details class="instructor-key">/g) || []).length >= 5, true);
   assert.ok(html.includes('id="boundaryVectors"') && html.includes("Complementary to NIST ACVP"));
   assert.ok(html.includes("not a replacement for official ACVP validation"));
-  assert.ok(html.includes("labs-audit-kit.js?v=65"));
+  assert.ok(html.includes("labs-audit-kit.js?v=66"));
 });
 
 await check("boundary vector generator is deterministic with a verifiable SHA-256 receipt", async () => {
@@ -171,15 +224,15 @@ await check("boundary vector generator is deterministic with a verifiable SHA-25
   assert.ok(uov.vectors.some((v) => !v.invertible), "includes rank-deficient mixing");
 });
 
-await check("SW precaches new v2.3.0 files; single 2.3.0 / v65 / desync-v67 stamp", () => {
+await check("SW precaches new v2.3.0 files; single 2.3.0 / v66 / desync-v68 stamp", () => {
   const sw = read("site/sw.js");
   for (const f of ["custom-runner-compare.js", "verify-trust.js", "labs-audit-kit.js"]) assert.ok(sw.includes(f), "precached " + f);
-  assert.ok(sw.includes('const CACHE_NAME = "desync-v67";'));
+  assert.ok(sw.includes('const CACHE_NAME = "desync-v68";'));
   const meta = JSON.parse(read("site/build-meta.json"));
-  assert.equal(meta.version, "2.4.0");
-  assert.equal(meta.assetVersion, "v65");
+  assert.equal(meta.version, "2.4.1");
+  assert.equal(meta.assetVersion, "v66");
   assert.equal(meta.releaseStatus, "preview");
-  assert.ok(read("work/test_deployed_acceptance.py").includes('assetVersion") == "v65"'));
+  assert.ok(read("work/test_deployed_acceptance.py").includes('assetVersion") == "v66"'));
   assert.ok(read("CHANGELOG.md").includes("## [2.3.0]"));
 });
 

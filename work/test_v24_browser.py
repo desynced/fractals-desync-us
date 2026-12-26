@@ -158,6 +158,40 @@ def main():
                 ok(not errs, "booth no errors at %d %s: %s" % (w, lv, errs[:3]))
                 ctx.close()
 
+        # v2.4.1 L1/L2: labs print chrome and generated vector disclosure.
+        ctx, pg, errs = open_page("/labs?level=practitioner")
+        ok(pg.evaluate("document.documentElement.getAttribute('data-level')") == "practitioner", "labs practitioner level applied")
+        state = """() => {
+          const out = document.getElementById('bvOutput');
+          const d = out.closest('details.advanced-drawer');
+          return {exists: !!d, open: !!d && d.open};
+        }"""
+        initial = pg.evaluate(state)
+        ok(initial["exists"] and not initial["open"], "labs vector drawer starts closed at practitioner level")
+        pg.fill("#bvSeed", "19")
+        pg.fill("#bvCount", "3")
+        pg.click("#bvGenerateBtn")
+        pg.wait_for_function("() => document.getElementById('bvOutput').closest('details.advanced-drawer').open", timeout=5000)
+        generated = pg.evaluate("() => JSON.parse(document.getElementById('bvOutput').textContent)")
+        ok(pg.locator("#bvOutput").is_visible(), "Generate vectors displays JSON at practitioner level")
+        ok(generated["seed"] == 19 and generated["count"] == 3 and len(generated["vectors"]) == 3, "displayed JSON contains the newly generated vectors")
+        ok(pg.locator("#bvReceipt").is_visible() and pg.locator("#bvReceipt").inner_text().strip() == generated["sha256"], "generated SHA-256 receipt is displayed")
+
+        for selector in [".hub-opener", ".hub-level-bar"]:
+            ok(pg.locator(selector).first.is_visible(), "%s visible on screen" % selector)
+        pg.evaluate("() => { window.print = () => {}; }")
+        for selector in ["[data-print-sheet]", "#cheatPrintAllBtn"]:
+            pg.emulate_media(media="screen")
+            pg.locator(selector).first.evaluate("(el) => el.click()")
+            pg.emulate_media(media="print")
+            for target in [".hub-opener", ".hub-level-bar"]:
+                displays = pg.locator(target).evaluate_all("(els) => els.map(el => getComputedStyle(el).display)")
+                ok(len(displays) > 0 and all(v == "none" for v in displays), "%s hides %s in print mode: %s" % (selector, target, displays))
+            ok(pg.locator(".cheat-sheet:visible").count() > 0, "%s leaves cheat sheets printable" % selector)
+        pg.emulate_media(media="screen")
+        ok(not errs, "labs v2.4.1 no page/console errors: %s" % errs[:3])
+        ctx.close()
+
         browser.close()
     httpd.shutdown()
     if FAILS:

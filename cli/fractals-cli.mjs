@@ -6,6 +6,7 @@
 
 import { spawnSync } from "child_process";
 import { readFileSync, writeFileSync } from "fs";
+import { statSync } from "node:fs";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
 import { INVARIANTS, runAllInvariants, runInvariant } from "../site/fractals/invariants.js";
@@ -475,6 +476,9 @@ function isReceiptObject(v) { return v !== null && typeof v === "object" && !Arr
 function cmdVerifyReceipt(file) {
   const fail = (msg, code) => { process.stdout.write("FAIL verify-receipt: " + msg + "\n"); return code; };
   if (!file) return fail("missing <receipt.json> path", 2);
+  let size;
+  try { size = statSync(file).size; } catch (err) { return fail("cannot read " + file + ": " + err.message, 2); }
+  if (size > MAX_RECIPE_BYTES * 64) return fail("file exceeds size cap", 2);
   let raw;
   try { raw = readFileSync(file, "utf8"); } catch (err) { return fail("cannot read " + file + ": " + err.message, 2); }
   if (raw.length > MAX_RECIPE_BYTES * 64) return fail("file exceeds size cap", 2);

@@ -1,7 +1,7 @@
 /* v2.4.0 regression suite (static): progressive-disclosure console layout, ?level= surface
  * density via <details class="advanced-drawer">, (Toy) status pill guardrail,
  * doc-level.js on every hub, Booth Mode precedence CSS, precache, and the
- * single 2.4.0 / v65 / desync-v67 stamp.
+ * single 2.4.1 / v66 / desync-v68 stamp.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
 import assert from "node:assert/strict";
@@ -24,15 +24,15 @@ check("doc-level.js loads on every hub (directly, or via app.js on /)", () => {
   for (const h of HUBS) {
     const html = read(h);
     if (h === "site/index.html") {
-      assert.ok(read("site/app.js").includes('import("./doc-level.js?v=65")'), "index loads doc-level via app.js");
-      assert.ok(read("site/app.js").includes('import("./hub-console.js?v=65")'), "index loads hub-console via app.js");
+      assert.ok(read("site/app.js").includes('import("./doc-level.js?v=66")'), "index loads doc-level via app.js");
+      assert.ok(read("site/app.js").includes('import("./hub-console.js?v=66")'), "index loads hub-console via app.js");
     } else {
-      assert.ok(html.includes('src="/doc-level.js?v=65"'), h + " loads doc-level.js");
+      assert.ok(html.includes('src="/doc-level.js?v=66"'), h + " loads doc-level.js");
     }
-    assert.ok(html.includes('href="/hub-console.css?v=65"'), h + " loads hub-console.css");
+    assert.ok(html.includes('href="/hub-console.css?v=66"'), h + " loads hub-console.css");
   }
   for (const h of ["site/labs.html", "site/verify.html", "site/findings.html", "site/research.html", "site/learn/pqc.html"]) {
-    assert.ok(read(h).includes('src="/hub-console.js?v=65"'), h + " loads hub-console.js");
+    assert.ok(read(h).includes('src="/hub-console.js?v=66"'), h + " loads hub-console.js");
   }
 });
 
@@ -78,18 +78,33 @@ check("Booth Mode CSS precedence hides hub console chrome and drawer summaries",
   assert.ok(css.includes('html[data-level="intuitive"] [data-for-level]'));
 });
 
-check("SW precaches hub console files; single 2.4.0 / v65 / desync-v67 stamp", () => {
+check("SW precaches hub console files; single 2.4.1 / v66 / desync-v68 stamp", () => {
   const sw = read("site/sw.js");
-  assert.ok(sw.includes('const CACHE_NAME = "desync-v67";'));
-  for (const p of ['"/hub-console.js?v=65"', '"/hub-console.css?v=65"', '"/doc-level.js?v=65"']) assert.ok(sw.includes(p), "precache missing " + p);
+  assert.ok(sw.includes('const CACHE_NAME = "desync-v68";'));
+  for (const p of ['"/hub-console.js?v=66"', '"/hub-console.css?v=66"', '"/doc-level.js?v=66"']) assert.ok(sw.includes(p), "precache missing " + p);
   const meta = JSON.parse(read("site/build-meta.json"));
-  assert.equal(meta.version, "2.4.0");
-  assert.equal(meta.assetVersion, "v65");
+  assert.equal(meta.version, "2.4.1");
+  assert.equal(meta.assetVersion, "v66");
   assert.equal(meta.releaseStatus, "preview");
-  assert.ok(read("site/fractals/engine.js").includes('export const ASSET_V = "65"'));
-  assert.ok(read("work/test_deployed_acceptance.py").includes('assetVersion") == "v65"'));
-  assert.ok(read("CHANGELOG.md").includes("## [2.4.0]"));
+  assert.ok(read("site/fractals/engine.js").includes('export const ASSET_V = "66"'));
+  assert.ok(read("work/test_deployed_acceptance.py").includes('assetVersion") == "v66"'));
+  assert.ok(read("CHANGELOG.md").includes("## [2.4.1]"));
   assert.ok(existsSync(join(ROOT, "site/hub-console.js")));
+});
+
+check("v2.4.1 L1: print CSS hides hub opener and level bar", () => {
+  const css = read("site/hub-console.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const hidden = new Set();
+  for (const media of css.matchAll(/@media\s+print\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g)) {
+    for (const rule of media[1].matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (/(?:^|;)\s*display\s*:\s*none\s*(?:!important\s*)?(?:;|$)/.test(rule[2])) {
+        for (const selector of rule[1].split(",")) hidden.add(selector.trim());
+      }
+    }
+  }
+  for (const selector of [".hub-opener", ".hub-level-bar", ".hub-next", ".hub-goals"]) {
+    assert.ok(hidden.has(selector), "@media print hides " + selector);
+  }
 });
 
 console.log("v2.4.0 static checks passed: " + passed);

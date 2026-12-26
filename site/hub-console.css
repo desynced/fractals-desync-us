@@ -249,7 +249,7 @@ body.pqc-booth .pqc-audit > details.advanced-drawer {
 }
 
 @media print {
-  .hub-next, .hub-goals { display: none; }
+  .hub-next, .hub-goals, .hub-opener, .hub-level-bar { display: none; }
   details.advanced-drawer > summary { display: none; }
 }
 

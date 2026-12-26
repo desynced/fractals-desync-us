@@ -165,7 +165,11 @@ function wireGenerator() {
     status.textContent = "Generated " + last.count + " deterministic " + fam.value + " boundary vectors.";
     dl.disabled = false;
   }
-  document.getElementById("bvGenerateBtn").addEventListener("click", run);
+  document.getElementById("bvGenerateBtn").addEventListener("click", () => {
+    run();
+    const drawer = out.closest("details.advanced-drawer");
+    if (drawer) drawer.open = true;
+  });
   dl.addEventListener("click", () => { if (last) downloadJson("boundary-vectors-" + last.family + "-seed" + last.seed + ".json", last); });
   run();
 }

@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.4.0] - 2026-12-25 (preview)
+
+Preview on branch v2.4.0-unifi-console-ux (Draft PR; not merged, deployed, or tagged).
+
+### UniFi-style progressive disclosure on the hubs
+
+- Plain-English "What this page does" opener and four goal cards (Explore, Learn, Audit & Practice, Reproduce & Verify) at the top of /, /learn/pqc, /labs, /research, /verify, and /findings.
+- Knowledge level toggle (Intuitive | Practitioner | Research) on every hub, driven by ?level= with zero storage. site/doc-level.js now loads on /, /learn/pqc, /findings, /research, /teach, /labs, /verify, and /benchmarks, and ?level= travels with ?theme= on hub links.
+- Surface density follows the level through native <details class="advanced-drawer"> drawers toggled by el.open: Intuitive keeps status pills, the Safe/Flaw toggle, and the live visual up front with sliders, checklists, and tables one click away; Practitioner opens sliders, metrics, and auditor checklists; Research also opens Lean 4 tables, SHA-256 receipts, and formal references. Existing controls are moved into drawers, never duplicated.
+- At-a-glance status pills and KPI chips with the (Toy) guardrail, for example "Spec-Compliant (Toy)" and "Flaw Active (Toy)", plus a visible "Reduced-parameter toy model" line in all three modes.
+- Guided Next Step trail at the bottom of each hub: /learn/pqc -> /labs -> /research -> /verify -> /.
+- Booth Mode (/learn/pqc#demo) takes precedence over html[data-level]: hub console chrome and drawer summaries are hidden and drawers stay open, so the demo canvas stays above the fold.
+- The / console is injected by app.js only on the directory route, so the 14 synced viewer index shells change only by the ?v=65 stamp. The 14 WebGL2 viewers and the frozen baseline are untouched.
+- Single stamp: 2.4.0 / ?v=65 / desync-v67, releaseStatus preview.
+
 ## [2.3.0] - 2026-12-25 (preview)
 
 Preview on branch v2.3.0-pqc-audit-prep-kit (Draft PR; not merged, deployed, or tagged).

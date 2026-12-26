@@ -603,6 +603,14 @@ html[data-theme="paper"] .pqc-wire-fill.pqc-wire-over { background: #c47d00; }
   }
 }
 
+/* v2.4.0 mobile nit: keep [ Inject Known Flaw ] on one line, including the closing bracket. */
+@media (max-width: 760px) {
+  .pqc-seg-btn { white-space: nowrap; }
+}
+@media (max-width: 340px) {
+  .pqc-lab-controls .pqc-seg { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* v2.3.0: execution trace overlay, failure classes table, term cards. */
 .pqc-trace { margin: 12px 0 4px; border: 1px solid currentColor; padding: 8px 10px; }
 .pqc-trace-title { margin: 0 0 6px; font-size: 13px; line-height: 1.4; }

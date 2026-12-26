@@ -66,6 +66,13 @@
   }
   .verify-nav { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 0; }
   .table-scroll { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
+  /* v2.4.0 mobile nit: long Lean file paths must wrap instead of widening the page. */
+  .verify-card code { overflow-wrap: anywhere; }
+  /* v2.4.0 mobile nit: keep the Lean theorem table readable and scroll it inside its wrapper. */
+  @media (max-width: 760px) {
+    #leanTable { min-width: 560px; }
+    #leanTable th:first-child, #leanTable td:first-child { white-space: nowrap; }
+  }
   .verify-table { width: 100%; min-width: 980px; border-collapse: collapse; margin-top: 10px; font-size: 12.5px; }
   .verify-table th, .verify-table td {
     border: 1px solid rgba(0, 255, 0, 0.45); padding: 6px 7px; text-align: left; vertical-align: top;

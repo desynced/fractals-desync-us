@@ -161,6 +161,61 @@ function syncInlineRecipeLink(panel, lab) {
 }
 
 
+/* v2.3.0: Constant-Time vs. Leaky Execution Trace Overlay (Labs 1, 2, 3).
+ * Deterministic toy timing model: flat bars for the constant-time spec path,
+ * secret-dependent spikes or early exits when Inject Known Flaw is active. */
+function traceModel(lab, flaw, panel) {
+  const bars = [];
+  if (!flaw) {
+    for (let i = 0; i < 16; i++) bars.push(6);
+    return { bars, mode: "constant" };
+  }
+  if (lab === "lab1") {
+    // Variable-time fallback / branch on the failing coefficient.
+    const pat = [6, 6, 9, 6, 12, 6, 6, 10, 6, 13, 6, 8, 6, 11, 6, 6];
+    return { bars: pat, mode: "leaky" };
+  }
+  if (lab === "lab2") {
+    // Rejection loop skipped: every attempt exits after one pass, but the
+    // attempt count no longer hides which candidates were near the boundary.
+    const pat = [4, 11, 4, 4, 12, 4, 9, 4, 4, 13, 4, 10, 4, 4, 12, 4];
+    return { bars: pat, mode: "leaky" };
+  }
+  // lab3: early-exit syndrome loop; exit iteration depends on error weight.
+  const wInput = panel.querySelector("[data-lab3-w]");
+  const w = wInput ? Math.max(1, Math.min(8, Number(wInput.value) || 1)) : 4;
+  for (let i = 0; i < 16; i++) bars.push(i < Math.max(2, 12 - w) ? 6 : 2);
+  return { bars, mode: "leaky" };
+}
+
+function updateTraceOverlay(panel, lab) {
+  const box = panel.querySelector('[data-trace-overlay="' + lab + '"]');
+  if (!box) return;
+  const n = lab.slice(3);
+  const flawBtn = panel.querySelector('[data-seg-flaw="' + n + '"]');
+  const flaw = !!(flawBtn && flawBtn.getAttribute("aria-pressed") === "true");
+  const m = traceModel(lab, flaw, panel);
+  const host = box.querySelector("[data-trace-bars]");
+  const frag = document.createDocumentFragment();
+  m.bars.forEach((h, i) => {
+    const b = el("span", { className: "pqc-trace-bar" + (m.mode === "leaky" && h !== 6 ? " pqc-trace-spike" : "") });
+    b.style.height = (h * 4) + "px";
+    b.setAttribute("data-step", String(i + 1));
+    frag.appendChild(b);
+  });
+  host.replaceChildren(frag);
+  box.setAttribute("data-trace-mode", m.mode);
+  const note = box.querySelector("[data-trace-note]");
+  if (note) {
+    note.textContent = m.mode === "constant"
+      ? "Spec-Compliant: flat, constant-time trace. Every step takes the same toy time, independent of the secret."
+      : (lab === "lab3"
+        ? "Inject Known Flaw: leaky trace. The decoder exits early once the syndrome clears or stalls, so the step count depends on the secret error."
+        : "Inject Known Flaw: leaky trace. Secret-dependent branches add spikes, so the toy timing reveals information about the secret.");
+  }
+  box.setAttribute("aria-label", note ? note.textContent : "");
+}
+
 /* ----------------------------- Lab 1 ----------------------------- */
 
 function createLab1(panel) {
@@ -291,6 +346,7 @@ function createLab1(panel) {
       " = " + pct(liveRate) + ". Full seeded sample: " + pct(cloud.failureRate) + " of " + cloud.count + ".";
     canvas.setAttribute("aria-label", "Lab 1 canvas. Compression bit depth " + cloud.d + ". Decryption failure rate " + pct(cloud.failureRate) + ".");
     syncInlineRecipeLink(panel, "lab1");
+    updateTraceOverlay(panel, "lab1");
   }
 
   function tick() {
@@ -433,6 +489,7 @@ function createLab2(panel) {
     }
     canvas.setAttribute("aria-label", "Lab 2 canvas. Rejection loop " + (cloud.rejection ? "on" : "off") + ". Centroid drift " + fmt(cloud.drift) + ".");
     syncInlineRecipeLink(panel, "lab2");
+    updateTraceOverlay(panel, "lab2");
   }
 
   function tick() {
@@ -626,6 +683,7 @@ function createLab3(panel) {
       ". This sample: " + outcome + ". Seeded failure rate at w = " + demo.w + ": " + pct(sel.failureRate) +
       " of " + sel.samples + " samples.";
     syncInlineRecipeLink(panel, "lab3");
+    updateTraceOverlay(panel, "lab3");
   }
 
   function tick(now) {

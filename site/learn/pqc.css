@@ -602,3 +602,30 @@ html[data-theme="paper"] .pqc-wire-fill.pqc-wire-over { background: #c47d00; }
     white-space: nowrap;
   }
 }
+
+/* v2.3.0: execution trace overlay, failure classes table, term cards. */
+.pqc-trace { margin: 12px 0 4px; border: 1px solid currentColor; padding: 8px 10px; }
+.pqc-trace-title { margin: 0 0 6px; font-size: 13px; line-height: 1.4; }
+.pqc-trace-tag { display: inline-block; font-size: 11px; border: 1px solid currentColor; padding: 0 5px; margin-left: 4px; opacity: .9; }
+.pqc-trace-bars { display: flex; align-items: flex-end; gap: 4px; height: 58px; padding: 2px 0; border-bottom: 1px solid currentColor; }
+.pqc-trace-bar { flex: 1 1 0; min-width: 4px; background: #39ff6a; opacity: .85; }
+.pqc-trace-bar.pqc-trace-spike { background: #ff5a5a; opacity: 1; }
+.pqc-trace[data-trace-mode="leaky"] .pqc-trace-bar:not(.pqc-trace-spike) { background: #ffb000; }
+.pqc-trace-note { margin: 6px 0 0; font-size: 12px; line-height: 1.4; }
+html[data-theme="paper"] .pqc-trace-bar { background: #0b6b2a; }
+html[data-theme="paper"] .pqc-trace-bar.pqc-trace-spike { background: #b00020; }
+html[data-theme="paper"] .pqc-trace[data-trace-mode="leaky"] .pqc-trace-bar:not(.pqc-trace-spike) { background: #8a5300; }
+.pqc-failclasses, .pqc-terms { margin: 16px 0 0; }
+.pqc-failclasses h3, .pqc-terms h3 { font-size: 16px; font-weight: normal; margin: 0 0 6px; }
+.pqc-fail-scroll { overflow-x: auto; max-width: 100%; }
+.pqc-fail-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.pqc-fail-table caption { text-align: left; margin-bottom: 4px; font-size: 12px; }
+.pqc-fail-table th, .pqc-fail-table td { border: 1px solid currentColor; padding: 5px 7px; text-align: left; vertical-align: top; }
+.pqc-term-list { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.pqc-term { border: 1px solid currentColor; padding: 4px 8px; font-size: 13px; max-width: 100%; }
+.pqc-term[open] { flex: 1 1 100%; }
+.pqc-term summary { cursor: pointer; }
+.pqc-term p { margin: 6px 0 2px; line-height: 1.45; }
+body.pqc-booth .pqc-trace,
+body.pqc-booth .pqc-failclasses,
+body.pqc-booth .pqc-terms { display: none; }

@@ -42,9 +42,10 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=63">
-<link rel="stylesheet" href="/doc-theme.css?v=63">
+<link rel="stylesheet" href="/styles.css?v=64">
+<link rel="stylesheet" href="/doc-theme.css?v=64">
 <style>
+  .spot-scroll-hint { display: none; }
   body.labs-page { overflow: auto; }
   .labs-wrap { max-width: 980px; margin: 0 auto; padding: calc(var(--topbar-h) + 24px) 20px 40px; }
   .labs-card { border: var(--frame); box-shadow: var(--glow); background: #000; padding: 18px 20px 22px; margin: 0 0 18px; }
@@ -87,8 +88,49 @@
     details.instructor-key { border-color: #000; color: #000; }
     details.instructor-key:not([open]) { display: none; }
   }
+  @media (max-width: 760px) { .spot-scroll-hint { display: block; font-size: 12px; margin: 6px 0 2px; } }
 </style>
-<link rel="stylesheet" href="/silo-nav.css?v=63">
+<link rel="stylesheet" href="/silo-nav.css?v=64">
+<style>
+  /* v2.3.0 PQC Audit Prep Kit */
+  .audit-kit h3 { font-size: 16px; margin: 18px 0 6px; font-weight: normal; }
+  .audit-kit button, .bv-controls select, .bv-controls input { font: inherit; font-size: 13px; color: inherit; background: transparent; border: 1px solid currentColor; padding: 5px 8px; }
+  .audit-kit button { cursor: pointer; }
+  .cheat-sheet { border: 1px solid currentColor; padding: 10px 12px; margin: 10px 0; }
+  .cheat-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .cheat-head h4, .spot-card h4 { margin: 0; font-size: 15px; font-weight: normal; text-decoration: underline; }
+  .cheat-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 8px 16px; }
+  .cheat-sheet h5 { margin: 8px 0 4px; font-size: 13px; }
+  .cheat-sheet ul { margin: 0; padding-left: 18px; }
+  .cheat-sheet li { font-size: 13px; line-height: 1.4; }
+  .cheat-foot { font-size: 11px; opacity: .8; margin: 8px 0 0; }
+  .spot-card { border: 1px solid currentColor; padding: 10px 12px; margin: 10px 0; }
+
+  .spot-diff { font-size: 12px; line-height: 1.45; overflow-x: auto; max-width: 100%; padding: 6px 8px; border: 1px dashed currentColor; white-space: pre; }
+  .spot-card .pqc-links a { margin-right: 10px; display: inline-block; }
+  .bv-controls { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 8px 0; }
+  .bv-controls label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; min-width: 0; max-width: 100%; }
+  .bv-controls select { max-width: 100%; }
+  .bv-controls input { width: 110px; }
+  .bv-output { font-size: 12px; max-height: 320px; overflow: auto; border: 1px solid currentColor; padding: 6px 8px; white-space: pre; }
+  #bvReceipt { overflow-wrap: anywhere; }
+  html[data-theme="paper"] .audit-kit button, html[data-theme="paper"] .bv-controls select, html[data-theme="paper"] .bv-controls input { background: #fff; color: #111; }
+  @media print {
+    body.labs-page header.topbar, body.labs-page .labs-license, body.labs-page .cheat-print-btn, body.labs-page #cheatPrintAllBtn { display: none !important; }
+    body.labs-page { background: #fff !important; color: #000 !important; }
+    .labs-card, .cheat-sheet, .spot-card { box-shadow: none !important; background: #fff !important; color: #000 !important; border-color: #000 !important; }
+    .labs-wrap { padding-top: 0; }
+    .cheat-sheet { break-after: page; page-break-after: always; break-inside: avoid; page-break-inside: avoid; }
+    body[data-print-only] .labs-card:not(.audit-kit) { display: none !important; }
+    body[data-print-only="sheets"] .labs-card:not(.audit-kit) { display: none !important; }
+    body[data-print-only="sheets"] .audit-kit > p, body[data-print-only="sheets"] .cheat-sheets > p, body[data-print-only="sheets"] .cheat-sheets > h3, body[data-print-only="sheets"] .spot-bugs, body[data-print-only="sheets"] .boundary-vectors, body[data-print-only="sheets"] #auditKitTitle { display: none !important; }
+    body[data-print-only] .audit-kit > p, body[data-print-only] .cheat-sheets > p, body[data-print-only] .cheat-sheets > h3, body[data-print-only] .spot-bugs, body[data-print-only] .boundary-vectors, body[data-print-only] #auditKitTitle { display: none !important; }
+    body[data-print-only="cheatMlKem"] .cheat-sheet:not(#cheatMlKem),
+    body[data-print-only="cheatMlDsa"] .cheat-sheet:not(#cheatMlDsa),
+    body[data-print-only="cheatSlhDsa"] .cheat-sheet:not(#cheatSlhDsa),
+    body[data-print-only="cheatHqc"] .cheat-sheet:not(#cheatHqc) { display: none !important; }
+  }
+</style>
 </head>
 <body class="labs-page">
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -152,7 +194,7 @@
       <p>Estimated completion time: 15-25 minutes</p>
       <p>Prerequisites: Finite fields, elliptic curves over F_p^2, random walks, and total variation distance.</p>
       <p>Learning objective: After this lab you should be able to read TV(t) against the mixing threshold t_0.01 = min { t >= 0 : TV(t) <= 0.01 }, compare two supersingular graphs, and distinguish a computational observation from a general mathematical law.</p>
-      <p>Version: v1.8.0 (?v=63)</p>
+      <p>Version: v1.8.0 (?v=64)</p>
     </div>
     <p>Load preset: <a href="/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=0">/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=0</a></p>
     <p>Mixing threshold used in this lab: t_0.01 = min { t >= 0 : TV(t) <= 0.01 }. Record the first step t at which TV(t) falls to 0.01 or below. The telemetry bar shows step t and TV(t). Keep Auto-Impulse Loop off so the walk is not reset after mixing.</p>
@@ -181,7 +223,7 @@
       <p>Estimated completion time: 15-25 minutes</p>
       <p>Prerequisites: Linear codes over GF(2), parity-check matrices, Hamming weight, and iterative decoding.</p>
       <p>Learning objective: After this lab you should be able to hold code parameters and seed constant while sweeping error weight w across the decoding cliff, then repeat across multiple seeds and compute an empirical decoding success rate.</p>
-      <p>Version: v1.8.0 (?v=63)</p>
+      <p>Version: v1.8.0 (?v=64)</p>
     </div>
     <p>Controlled experimental design: hold the teaching code parameters and seed constant, and sweep error weight w (the viewer control t) across the cliff. Then repeat the same sweep for additional seeds.</p>
     <p>Fixed-seed sweep, seed sd=3: <a href="/hqc-syndrome-decoding#t=6&amp;sd=3&amp;dec=0">#t=6&amp;sd=3&amp;dec=0</a>, <a href="/hqc-syndrome-decoding#t=10&amp;sd=3&amp;dec=0">#t=10&amp;sd=3&amp;dec=0</a>, <a href="/hqc-syndrome-decoding#t=14&amp;sd=3&amp;dec=0">#t=14&amp;sd=3&amp;dec=0</a>, <a href="/hqc-syndrome-decoding#t=18&amp;sd=3&amp;dec=0">#t=18&amp;sd=3&amp;dec=0</a>.</p>
@@ -209,7 +251,7 @@
       <p>Estimated completion time: 15-25 minutes</p>
       <p>Prerequisites: Polynomials, even/odd decomposition, roots of unity, and a first look at interactive oracle proofs.</p>
       <p>Learning objective: After this lab you should be able to trace FRI discrepancy across folding rounds, explain degree halving on an honest fold, and state why detecting one fraudulent proof does not by itself establish protocol soundness.</p>
-      <p>Version: v1.8.0 (?v=63)</p>
+      <p>Version: v1.8.0 (?v=64)</p>
     </div>
     <p>Load preset: <a href="/fri-polynomial-folding#v=1&amp;fr=1&amp;hd=0">/fri-polynomial-folding#v=1&amp;fr=1&amp;hd=0</a></p>
     <p>Discrepancy need not decrease monotonically across folding rounds. Record the CSV values round by round rather than assuming a strictly decreasing sequence. Layer discrepancy is an oracle-reference teaching diagnostic: a real FRI verifier does not hold the honest polynomial to compute that residual.</p>
@@ -238,7 +280,7 @@
       <p>Estimated completion time: 15-25 minutes</p>
       <p>Prerequisites: Quadratic forms, symmetric matrices, linear changes of coordinates, and the Oil / Vinegar split.</p>
       <p>Learning objective: After this lab you should be able to distinguish the fixed coordinate block M_OO in standard coordinates from the transformed hidden isotropic subspace U under the secret linear map S, and explain why a public twist hides the Oil-Oil collapse.</p>
-      <p>Version: v1.8.0 (?v=63)</p>
+      <p>Version: v1.8.0 (?v=64)</p>
     </div>
     <p>Load preset: <a href="/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0">/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0</a></p>
     <p>Keep two objects distinct: the fixed coordinate block M_OO in standard coordinates, and the transformed hidden isotropic subspace U under the secret linear map S.</p>
@@ -260,9 +302,138 @@
     </details>
   </section>
 
+  <section class="labs-card audit-kit" id="pqcAuditPrepKit" aria-labelledby="auditKitTitle">
+    <h2 id="auditKitTitle">PQC Audit Prep Kit</h2>
+    <p>Review aids for post-quantum code review: printable 1-page cheat sheets, "Spot the PQC Bug" PR-review diff cards, and a deterministic boundary vector generator. Toy educational material, not a security audit or certification.</p>
+
+    <section class="cheat-sheets" id="cheatSheets" aria-labelledby="cheatSheetsTitle">
+      <h3 id="cheatSheetsTitle">Printable 1-Page PQC Code-Review Cheat Sheets</h3>
+      <p class="lab-meta">Use a sheet's [ print this sheet ] button to print just that sheet on one page, or [ print all 4 sheets ] for one sheet per page. Paper theme prints cleanest.</p>
+      <p class="labs-nav"><button type="button" id="cheatPrintAllBtn">[ print all 4 sheets ]</button></p>
+      <article class="cheat-sheet" id="cheatMlKem" data-cheat-sheet="cheatMlKem">
+        <header class="cheat-head"><h4>ML-KEM (FIPS 203)</h4><button type="button" class="cheat-print-btn" data-print-sheet="cheatMlKem">[ print this sheet ]</button></header>
+        <div class="cheat-cols">
+          <div><h5>Review checklist</h5><ul><li>Compress_d and Decompress_d use integer arithmetic, never float division.</li><li>Rounding is round-half-up with the exact FIPS 203 formula.</li><li>Decoded coefficients are checked to be in 0..q-1 (modulus check).</li><li>Decapsulation uses implicit rejection and compares ciphertexts in constant time.</li><li>Byte encoding and decoding round-trips are tested at d boundaries.</li></ul></div>
+          <div><h5>Key invariants</h5><ul><li>q = 3329.</li><li>Decompress_d(Compress_d(x)) is within ceil(q / 2^(d+1)) of x.</li><li>The FO transform re-encrypts and compares before releasing the shared secret.</li></ul></div>
+          <div><h5>Failure modes</h5><ul><li>Off-by-one rounding shifts the decoding boundary and raises the decryption failure rate.</li><li>Float rounding differs across platforms.</li><li>Early return on decapsulation failure leaks failure timing.</li><li>Skipping the modulus check accepts out-of-range coefficients.</li></ul></div>
+        </div>
+        <p class="cheat-foot">fractals.desync.us/labs - toy educational review aid, not a certification.</p>
+      </article>
+      <article class="cheat-sheet" id="cheatMlDsa" data-cheat-sheet="cheatMlDsa">
+        <header class="cheat-head"><h4>ML-DSA (FIPS 204)</h4><button type="button" class="cheat-print-btn" data-print-sheet="cheatMlDsa">[ print this sheet ]</button></header>
+        <div class="cheat-cols">
+          <div><h5>Review checklist</h5><ul><li>The rejection loop is present and cannot be bypassed.</li><li>Norm checks use infinity norm against gamma1 - beta and gamma2 - beta.</li><li>Hint vector weight is bounded by omega.</li><li>Signature decoding rejects malformed or non-canonical encodings.</li><li>Rejection sampling does not leak which attempt succeeded through timing.</li></ul></div>
+          <div><h5>Key invariants</h5><ul><li>z = y + c s1 is released only if ||z||inf &lt; gamma1 - beta.</li><li>Verification checks ||z||inf &lt; gamma1 - beta and the hint weight.</li></ul></div>
+          <div><h5>Failure modes</h5><ul><li>Skipping rejection sampling leaks the secret s through the signature distribution.</li><li>A loose norm bound accepts forgeable signatures.</li><li>Variable iteration counts create timing side channels.</li></ul></div>
+        </div>
+        <p class="cheat-foot">fractals.desync.us/labs - toy educational review aid, not a certification.</p>
+      </article>
+      <article class="cheat-sheet" id="cheatSlhDsa" data-cheat-sheet="cheatSlhDsa">
+        <header class="cheat-head"><h4>SLH-DSA (FIPS 205)</h4><button type="button" class="cheat-print-btn" data-print-sheet="cheatSlhDsa">[ print this sheet ]</button></header>
+        <div class="cheat-cols">
+          <div><h5>Review checklist</h5><ul><li>WOTS+ checksum is computed and verified.</li><li>FORS indices are derived exactly as specified from the digest.</li><li>Hypertree layer addresses (ADRS) are unique per position.</li><li>Randomizer R and message digest follow the spec for the chosen parameter set.</li><li>Signature length matches the parameter set exactly.</li></ul></div>
+          <div><h5>Key invariants</h5><ul><li>Security rests only on hash function properties.</li><li>Each one-time key is used for exactly one position in the hypertree.</li></ul></div>
+          <div><h5>Failure modes</h5><ul><li>Address reuse across layers enables forgery.</li><li>Missing checksum verification accepts altered WOTS+ chains.</li><li>Truncated or padded signatures accepted by a lenient parser.</li></ul></div>
+        </div>
+        <p class="cheat-foot">fractals.desync.us/labs - toy educational review aid, not a certification.</p>
+      </article>
+      <article class="cheat-sheet" id="cheatHqc" data-cheat-sheet="cheatHqc">
+        <header class="cheat-head"><h4>HQC</h4><button type="button" class="cheat-print-btn" data-print-sheet="cheatHqc">[ print this sheet ]</button></header>
+        <div class="cheat-cols">
+          <div><h5>Review checklist</h5><ul><li>Decoder iteration count is fixed, with no secret-dependent early exit.</li><li>Syndrome computation is constant time over GF(2).</li><li>Error weight of sampled vectors matches the parameter set.</li><li>Decapsulation uses implicit rejection on failure.</li><li>Comparison of recomputed ciphertext is constant time.</li></ul></div>
+          <div><h5>Key invariants</h5><ul><li>Syndrome H * e depends only on the error e (Lean 4: gf2_syndrome_linear).</li><li>Decoding succeeds with high probability only below the error-weight threshold.</li></ul></div>
+          <div><h5>Failure modes</h5><ul><li>Early-exit decoding leaks the error weight through timing.</li><li>Above the decoding cliff, failures rise sharply.</li><li>Non-constant-time comparisons leak decapsulation results.</li></ul></div>
+        </div>
+        <p class="cheat-foot">fractals.desync.us/labs - toy educational review aid, not a certification.</p>
+      </article>
+
+    </section>
+
+    <section class="spot-bugs" id="spotTheBug" aria-labelledby="spotTheBugTitle">
+      <h3 id="spotTheBugTitle">Spot the PQC Bug: PR-Review Tabletop Diff Cards</h3>
+      <p class="lab-meta">Each card is a short plain-ASCII diff from an imaginary pull request. Decide what is wrong before opening the instructor key, then open the live reproduction.</p>
+      <article class="spot-card" id="spotMlKem" data-spot-card="spotMlKem">
+        <h4>Card 1 - ML-KEM Compress_d float rounding</h4>
+        <p class="spot-scroll-hint">Scroll the diff sideways to see each full line.</p>
+        <pre class="spot-diff" tabindex="0" aria-label="Card 1 - ML-KEM Compress_d float rounding diff">  // Compress_d(x) = round((2^d / q) * x) mod 2^d
+- uint16_t c = ((x &lt;&lt; d) + q / 2) / q;
+- return c &amp; ((1 &lt;&lt; d) - 1);
++ float f = (float)x * (float)(1 &lt;&lt; d) / (float)q;
++ return ((uint16_t)(f + 0.5f)) &amp; ((1 &lt;&lt; d) - 1);</pre>
+        <p class="pqc-links"><a data-spot-recipe="mlkem" href="/research#customRunnerSection">[ reproduce: Entry 07 recipe ]</a> <a href="/learn/pqc#demo-lab1">[ Lab 1: ML-KEM rounding ]</a></p>
+        <details class="instructor-key"><summary>[ instructor key &amp; notes ]</summary><p>The float version rounds differently from exact integer arithmetic near half-way boundaries, and the result can vary by platform. Boundary coefficients near q/2 can compress to the wrong bin, shifting the decoding boundary. Fix: keep the integer formula and test boundary coefficients.</p></details>
+      </article>
+      <article class="spot-card" id="spotMlDsa" data-spot-card="spotMlDsa">
+        <h4>Card 2 - ML-DSA skipped rejection loop</h4>
+        <p class="spot-scroll-hint">Scroll the diff sideways to see each full line.</p>
+        <pre class="spot-diff" tabindex="0" aria-label="Card 2 - ML-DSA skipped rejection loop diff">  z = y + c * s1;
+- while (norm_inf(z) &gt;= GAMMA1 - BETA || norm_inf(r0) &gt;= GAMMA2 - BETA) {
+-   resample y; z = y + c * s1;
+- }
++ // fast path: skip rejection for small challenges
++ if (fast_path) { /* publish z directly */ }</pre>
+        <p class="pqc-links"><a href="/learn/pqc#demo-lab2">[ reproduce: Lab 2 rejection loop OFF ]</a></p>
+        <details class="instructor-key"><summary>[ instructor key &amp; notes ]</summary><p>Without rejection sampling, z = y + c s1 keeps a statistical dependence on the secret s1. Averaging many signatures reveals s1. The fast path must be removed; every released signature must pass the norm checks.</p></details>
+      </article>
+      <article class="spot-card" id="spotHqc" data-spot-card="spotHqc">
+        <h4>Card 3 - HQC early-exit syndrome loop</h4>
+        <p class="spot-scroll-hint">Scroll the diff sideways to see each full line.</p>
+        <pre class="spot-diff" tabindex="0" aria-label="Card 3 - HQC early-exit syndrome loop diff">  for (iter = 0; iter &lt; MAX_ITER; iter++) {
+    s = syndrome(H, e_hat);
+-   flip bits above the threshold;
+- }
++   if (weight(s) == 0) break; // done early
++   flip bits above the threshold;
++ }</pre>
+        <p class="pqc-links"><a data-spot-recipe="hqc" href="/research#customRunnerSection">[ reproduce: Entry 11 recipe ]</a> <a href="/learn/pqc#demo-lab3">[ Lab 3: HQC cliff ]</a></p>
+        <details class="instructor-key"><summary>[ instructor key &amp; notes ]</summary><p>Breaking out as soon as the syndrome clears makes the iteration count depend on the secret error. An early-exit syndrome loop is a timing leak. Fix: always run MAX_ITER iterations and compare in constant time.</p></details>
+      </article>
+      <article class="spot-card" id="spotSidh" data-spot-card="spotSidh">
+        <h4>Card 4 - SIDH torsion exposure</h4>
+        <p class="spot-scroll-hint">Scroll the diff sideways to see each full line.</p>
+        <pre class="spot-diff" tabindex="0" aria-label="Card 4 - SIDH torsion exposure diff">  // public key
+  pk = { E_A, phi(P_B), phi(Q_B) };
++ pk.torsion_images_above_smooth_degree = extra_points; // debug</pre>
+        <p class="pqc-links"><a data-spot-recipe="sidh" href="/research#customRunnerSection">[ reproduce: Entry 13 recipe ]</a> <a href="/learn/pqc#demo-lab4">[ Lab 4: SIDH splitting ]</a></p>
+        <details class="instructor-key"><summary>[ instructor key &amp; notes ]</summary><p>SIDH public keys reveal the images of torsion points, and the Castryck-Decru attack uses those images plus the known degree to recover the secret isogeny via genus-2 splitting. Extra torsion data only makes exposure worse. SIDH is retired; do not ship it.</p></details>
+      </article>
+      <article class="spot-card" id="spotUov" data-spot-card="spotUov">
+        <h4>Card 5 - UOV non-invertible mixing</h4>
+        <p class="spot-scroll-hint">Scroll the diff sideways to see each full line.</p>
+        <pre class="spot-diff" tabindex="0" aria-label="Card 5 - UOV non-invertible mixing diff">  // key generation: secret linear map S
+- do { S = random_matrix(); } while (!invertible(S));
++ S = random_matrix(); // invertibility checked later
++ if (det(S) == 0) log_warning("singular mixing");</pre>
+        <p class="pqc-links"><a data-spot-recipe="uov" href="/research#customRunnerSection">[ reproduce: Entry 14 recipe ]</a> <a href="/learn/pqc#demo-lab5">[ Lab 5: UOV Oil subspace ]</a></p>
+        <details class="instructor-key"><summary>[ instructor key &amp; notes ]</summary><p>If S is not invertible, the mixing can be rank-deficient, and the hidden Oil subspace can line up with public coordinates. A warning is not enough: key generation must reject non-invertible mixing.</p></details>
+      </article>
+
+    </section>
+
+    <section class="boundary-vectors" id="boundaryVectors" aria-labelledby="boundaryVectorsTitle">
+      <h3 id="boundaryVectorsTitle">Wycheproof-Style Boundary Vector Generator</h3>
+      <p class="lab-meta">Deterministic, client-side boundary vectors for edge cases near rounding, norm, decoding, and rank thresholds. Each download carries a SHA-256 receipt over canonical sorted-key JSON. Complementary to NIST ACVP: these vectors help reviewers probe edges, but they are not a replacement for official ACVP validation.</p>
+      <div class="bv-controls">
+        <label>Family <select id="bvFamily">
+          <option value="ml-kem">ML-KEM q/2 rounding edges and out-of-range coefficients</option>
+          <option value="ml-dsa">ML-DSA norm boundary edges</option>
+          <option value="hqc">HQC threshold error-weight edges</option>
+          <option value="uov">UOV rank-deficient mixing edges</option>
+        </select></label>
+        <label>Seed <input type="text" id="bvSeed" value="7" inputmode="numeric" autocomplete="off"></label>
+        <label>Count <input type="text" id="bvCount" value="12" inputmode="numeric" autocomplete="off"></label>
+      </div>
+      <p class="labs-nav"><button type="button" id="bvGenerateBtn">[ generate vectors ]</button> <button type="button" id="bvDownloadBtn" disabled>[ download vectors json ]</button></p>
+      <p class="lab-meta" id="bvStatus" role="status"></p>
+      <p class="lab-meta">SHA-256 receipt: <code id="bvReceipt">-</code></p>
+      <pre class="bv-output" id="bvOutput" tabindex="0" aria-label="Generated boundary vectors JSON"></pre>
+    </section>
+  </section>
+
   <p class="labs-license">These worksheets are licensed CC BY 4.0. Faculty may remix and distribute them with attribution to Joseph Ball. See LICENSE-CONTENT. Viewer code is MIT. See LICENSE.</p>
 </main>
-<script type="module" src="/doc-theme.js?v=63"></script>
-<script type="module" src="/labs.js?v=63"></script>
+<script type="module" src="/doc-theme.js?v=64"></script>
+<script type="module" src="/labs.js?v=64"></script>
+<script type="module" src="/labs-audit-kit.js?v=64"></script>
 </body>
 </html>

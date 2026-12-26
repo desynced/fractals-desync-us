@@ -1,5 +1,40 @@
 # Changelog
 
+## [2.3.0] - 2026-12-25 (preview)
+
+Preview on branch v2.3.0-pqc-audit-prep-kit (Draft PR; not merged, deployed, or tagged).
+
+### v2.2.0 polish, CLI verify-receipt, offline bundle checksums
+
+- L1: the inline [data-recipe-link] href on /learn/pqc now follows the live slider and flaw state, the same as the Share and Copy Handoff Snippet buttons.
+- L2: Lab 1 and Lab 4 Engineer proof lines separate clicking Inject Known Flaw on /learn/pqc from opening the live ?recipe= link on /research to verify the Entry 07 or Entry 13 SHA-256 receipt.
+- L3: the Hybrid Wire-Budget bar adds "(in MTU band)" for values from 1,200 B to 1,460 B, and keeps "(over MTU)" above 1,460 B.
+- New CLI command node cli/fractals-cli.mjs verify-receipt <receipt.json> (alias --verify-receipt) re-runs the embedded recipe with the deterministic Custom Recipe Runner core and compares recipeHash, resultHash, recipeId, and kernel byte-for-byte. Exit 0 on match, 1 on mismatch, 2 on invalid schema. The downloaded receipt JSON now embeds its recipe so it can be re-run.
+- work/build_offline_bundle.py writes SHA256SUMS.txt and AIRGAPPED-README.txt beside offline-bundle.zip, and puts AIRGAPPED-README.txt inside the zip, with the sha256sum -c SHA256SUMS.txt check and the python3 -m http.server launch command.
+
+### /research Custom Recipe Runner upgrades
+
+- Compare Two Recipes mode from ?recipeA=...&recipeB=...: both recipes use the same size and validation guards as ?recipe=, run deterministically, and show side-by-side summaries with deltas (B minus A), including Delta Recovery, Delta Max Residual, and Delta Stretch Ratio, plus a Copy Diff Link button with Copied! feedback.
+- "Explain what just happened" takeaway after each run, one sentence built from the actual numeric output and adapted to ?level= (intuitive, practitioner, research). /research loads doc-level.js.
+- Export SVG and Export PNG buttons for the run chart. Exports are clean and unwatermarked by default. The opt-in "Include receipt stamp in bottom margin" checkbox is unchecked by default; only when checked does the export stamp recipeId, the short resultHash, and fractals.desync.us in the bottom margin.
+
+### /verify and /learn/pqc
+
+- /verify Trust-Boundary Card, "What Formal Verification Proves vs. What It Doesn't": switchable Lean 4 theorems gf2_syndrome_linear and uov_oil_vanishes beside the modeled code, flagging Proved (exact algebraic invariant) vs. Outside the proof (constant-time execution, memory safety, PRNG entropy, float32 rendering).
+- /learn/pqc Labs 1, 2, and 3 gain a Constant-Time vs. Leaky Execution Trace Overlay, labeled as a deterministic toy timing model.
+- /learn/pqc "Known PQC Failure Classes" table maps each failure class to its lab tab, entry, and Lean 4 theorem.
+- /learn/pqc inline <details> term cards: Voronoi cell, syndrome, implicit rejection, Jacobian, Oil subspace, Barrett reduction.
+- Booth Mode hides these additions so the lab canvas stays above the fold.
+
+### /labs PQC Audit Prep Kit
+
+- Printable 1-page code-review cheat sheets for ML-KEM (FIPS 203), ML-DSA (FIPS 204), SLH-DSA (FIPS 205), and HQC, with print buttons and @media print layout.
+- Five "Spot the PQC Bug" PR-review diff cards (ML-KEM Compress_d float rounding, ML-DSA skipped rejection loop, HQC early-exit syndrome loop, SIDH torsion exposure, UOV non-invertible mixing) linked to live ?recipe= or #demo-labN reproductions, each with a collapsible instructor key.
+- Client-side Wycheproof-style boundary vector generator (ML-KEM q/2 rounding edges and out-of-range coefficients, ML-DSA norm boundary edges, HQC threshold error-weight edges, UOV rank-deficient mixing edges) with deterministic SHA-256 receipts, framed as complementary to NIST ACVP, not a replacement for official ACVP validation.
+- Tests: work/test_v23_audit_prep.mjs (static and unit) and work/test_v23_browser.py (browser, run from work/test_browser_acceptance.py).
+
+- Single stamp 2.3.0 / ?v=64 / desync-v66 (releaseStatus preview).
+
 ## [2.2.0] - 2026-12-25 (preview)
 
 Preview on branch v2.2.0-pqc-handoff-and-levels (Draft PR; not merged, deployed, or tagged).

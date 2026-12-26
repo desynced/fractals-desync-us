@@ -42,8 +42,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=63">
-<link rel="stylesheet" href="/doc-theme.css?v=63">
+<link rel="stylesheet" href="/styles.css?v=64">
+<link rel="stylesheet" href="/doc-theme.css?v=64">
 <style>
   body.verify-page { overflow: auto; }
   .verify-wrap {
@@ -118,8 +118,10 @@
   .verify-layer-badge.badge-local {
     border-style: dashed;
   }
+  .trust-scroll-hint { display: none; font-size: 12px; margin: 4px 0; }
+  @media (max-width: 760px) { .trust-scroll-hint { display: block; } }
 </style>
-<link rel="stylesheet" href="/silo-nav.css?v=63">
+<link rel="stylesheet" href="/silo-nav.css?v=64">
 <style>
   /* v2.3.0 Trust-Boundary Card */
   .trust-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
@@ -129,7 +131,7 @@
   .trust-grid, .trust-flags { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; margin: 10px 0; }
   .trust-col, .trust-flag { min-width: 0; border: 1px solid currentColor; padding: 8px 10px; }
   .trust-col h3, .trust-flag h3 { margin: 0 0 6px; font-size: 14px; font-weight: normal; text-decoration: underline; }
-  .trust-pre { margin: 0; font-size: 12px; line-height: 1.45; overflow-x: auto; white-space: pre; max-width: 100%; }
+  .trust-pre { margin: 0; font-size: 12px; line-height: 1.45; overflow-x: auto; white-space: pre-wrap; overflow-wrap: break-word; max-width: 100%; }
   .trust-flag p, .trust-flag li { font-size: 13px; line-height: 1.45; }
   .trust-flag ul { margin: 0; padding-left: 18px; }
   .trust-proved { border-left: 4px solid #39ff6a; }
@@ -164,7 +166,7 @@
 <main id="main" class="verify-wrap">
   <section class="verify-card">
     <h1>verify / mathematical invariants</h1>
-    <p>This page runs the same <code>site/fractals/invariants.js</code> suite used by the Node CI runner. Source revision <code>?v=63</code>.</p>
+    <p>This page runs the same <code>site/fractals/invariants.js</code> suite used by the Node CI runner. Source revision <code>?v=64</code>.</p>
     <p id="buildStamp">asset v51 / commit pending / verificationSchemaVersion 1</p>
     <div class="verify-layers" aria-label="Four verification layers overview">
       <div class="verify-layer-card">
@@ -310,6 +312,7 @@
       <button type="button" role="tab" id="trustTabUov" data-trust-theorem="uov" aria-selected="false" aria-controls="trustPanels" tabindex="-1">uov_oil_vanishes</button>
     </div>
     <p class="trust-entry" data-trust-entry></p>
+    <p class="trust-scroll-hint">Scroll each code panel sideways to read the full line.</p>
     <div class="trust-grid" id="trustPanels" role="tabpanel" aria-live="polite">
       <div class="trust-col">
         <h3>Lean 4 theorem</h3>
@@ -332,8 +335,8 @@
     </div>
   </section>
 </main>
-<script type="module" src="/doc-theme.js?v=63"></script>
-<script type="module" src="/verify.js?v=63"></script>
-<script type="module" src="/verify-trust.js?v=63"></script>
+<script type="module" src="/doc-theme.js?v=64"></script>
+<script type="module" src="/verify.js?v=64"></script>
+<script type="module" src="/verify-trust.js?v=64"></script>
 </body>
 </html>

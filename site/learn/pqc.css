@@ -629,3 +629,12 @@ html[data-theme="paper"] .pqc-trace[data-trace-mode="leaky"] .pqc-trace-bar:not(
 body.pqc-booth .pqc-trace,
 body.pqc-booth .pqc-failclasses,
 body.pqc-booth .pqc-terms { display: none; }
+
+/* v2.3.0 visual review: keep theorem identifiers intact on narrow screens. */
+.pqc-fail-table td, .pqc-fail-table th { overflow-wrap: normal; word-break: normal; }
+.pqc-fail-table code { white-space: nowrap; }
+@media (max-width: 760px) {
+  .pqc-fail-table { min-width: 520px; }
+}
+.pqc-fail-hint { display: none; font-size: 12px; margin: 4px 0; }
+@media (max-width: 760px) { .pqc-fail-hint { display: block; } }

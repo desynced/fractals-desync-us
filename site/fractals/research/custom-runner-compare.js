@@ -20,7 +20,7 @@ const LEVELS = ["intuitive", "practitioner", "research"];
 
 function el(tag, attrs, text) {
   const n = document.createElement(tag);
-  if (attrs) for (const k of Object.keys(attrs)) n.setAttribute(k, attrs[k]);
+  if (attrs) for (const k of Object.keys(attrs)) n.setAttribute(k === "className" ? "class" : k, attrs[k]);
   if (text !== undefined) n.textContent = text;
   return n;
 }

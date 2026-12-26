@@ -356,6 +356,8 @@ def main():
     subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_nav_return_browser.py")], check=True)
     # v2.2.0: /learn/pqc knowledge levels, Predict-Before-Run, wire budget, handoff snippets, Booth Mode fold
     subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_v22_pqc_browser.py")], check=True)
+    # v2.3.0: PQC audit prep kit, recipe diff, export, trust boundary, trace overlays
+    subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_v23_browser.py")], check=True)
 
 
 if __name__ == "__main__":

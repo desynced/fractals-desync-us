@@ -367,6 +367,7 @@ function runRecipe() {
     }
     lastRun = msg;
     showReceipt(msg);
+    document.dispatchEvent(new CustomEvent("fractals:custom-run", { detail: { run: msg } }));
     renderKpiAndPreview(msg);
     setDownloads(true);
     $("customProgress").value = 1;

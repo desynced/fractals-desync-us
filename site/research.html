@@ -192,10 +192,18 @@
       </div>
     </div>
   </section>
+  <section class="research-card custom-runner" id="recipeDiffSection" aria-labelledby="recipeDiffTitle" data-diff-status="IDLE">
+    <h2 id="recipeDiffTitle">Compare Two Recipes</h2>
+    <p class="research-note">Side-by-side diff of two Custom Recipe Runner recipes from one URL: <code>/research?recipeA=...&amp;recipeB=...</code>. Both recipes use the same size caps and schema validation as <code>?recipe=</code>, run deterministically, and show explicit deltas (B minus A) such as Delta Recovery, Delta Max Residual, and Delta Stretch Ratio. Nothing is stored or sent.</p>
+    <p class="research-note" id="recipeDiffStatus" role="status"></p>
+    <div id="recipeDiffBody"></div>
+  </section>
   <p class="research-note silo-crosslink"><a href="/learn/pqc">PQC Academy</a></p>
 </main>
 <script type="module" src="/doc-theme.js?v=63"></script>
 <script type="module" src="/research.js?v=63"></script>
 <script type="module" src="/fractals/research/custom-runner-ui.js?v=63"></script>
+<script type="module" src="/fractals/research/custom-runner-compare.js?v=63"></script>
+<script type="module" src="/doc-level.js?v=63"></script>
 </body>
 </html>

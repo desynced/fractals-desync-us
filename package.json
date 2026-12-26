@@ -1,6 +1,6 @@
 {
   "name": "fractals-desync-us",
-  "version": "2.4.1",
+  "version": "2.5.0",
   "private": true,
   "type": "module",
   "description": "Offline-first interactive WebGL2 mathematical and post-quantum cryptography laboratory (fractals.desync.us)",

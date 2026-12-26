@@ -1,9 +1,9 @@
 /* Public /verify page for fractals.desync.us. Plain ASCII. */
-import { INVARIANTS, runInvariant, runAllInvariants, gpuSanityCheck } from "/fractals/invariants.js?v=66";
-import { allScopeEntries } from "/fractals/math-scope.js?v=66";
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=66";
-import { GPU_KERNELS, runGpuVerification, runGpuMutationTests } from "/fractals/gpu-verify.js?v=66";
-import { buildBibtex, bibtexOptionsFromMeta, buildLatexBundle, copyTextToClipboard, downloadTextFile, pinnedGitHubUrl, isPinnedCommit } from "/fractals/citation-export.js?v=66";
+import { INVARIANTS, runInvariant, runAllInvariants, gpuSanityCheck } from "/fractals/invariants.js?v=67";
+import { allScopeEntries } from "/fractals/math-scope.js?v=67";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=67";
+import { GPU_KERNELS, runGpuVerification, runGpuMutationTests } from "/fractals/gpu-verify.js?v=67";
+import { buildBibtex, bibtexOptionsFromMeta, buildLatexBundle, copyTextToClipboard, downloadTextFile, pinnedGitHubUrl, isPinnedCommit } from "/fractals/citation-export.js?v=67";
 
 registerServiceWorker();
 
@@ -66,7 +66,7 @@ INVARIANTS.forEach((inv) => {
     "<td>" + inv.precision + "</td>" +
     "<td>" + (inv.evaluation || "") + "</td>" +
     "<td>" + inv.paramRange + "</td>" +
-    "<td>?v=66</td>" +
+    "<td>?v=67</td>" +
     "<td class=\"resid\" data-resid=\"" + inv.id + "\">-</td>" +
     "<td class=\"status-idle\" data-status=\"" + inv.id + "\">idle</td>" +
     "<td><button type=\"button\" data-test=\"" + inv.id + "\">[ TEST ]</button></td>";
@@ -85,7 +85,7 @@ gpuRow.innerHTML =
   "<td>GPU RGBA8</td>" +
   "<td>finite-precision GPU render smoke check</td>" +
   "<td>8x8 canvas</td>" +
-  "<td>?v=66</td>" +
+  "<td>?v=67</td>" +
   "<td class=\"resid\" data-resid=\"gpu-webgl2-readback\">-</td>" +
   "<td class=\"status-idle\" data-status=\"gpu-webgl2-readback\">idle</td>" +
   "<td><button type=\"button\" data-test=\"gpu-webgl2-readback\">[ TEST ]</button></td>";

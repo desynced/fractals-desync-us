@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.5.0] - (preview)
+
+Preview on branch v2.5.0-pqc-decrypt-workbench (Draft PR; not merged, deployed, or tagged).
+
+### Added
+
+- Interactive PQC Decryption Workbench on /labs: Honest Toy ML-KEM / LWE step-through decryption with a modular number-line plot, noise injection, and FO re-encrypt check; Honest Toy HQC [15, 7] syndrome decoding with clickable 15-bit tiles.
+- Three flawed-implementation recovery challenges with no secret key shown: Challenge 1 (zero-noise LWE, Gauss-Jordan pivot steps mod 3329), Challenge 2 (leaky decryption-failure oracle without the FO check, basis probes and the xr = 833 boundary), and Challenge 3 (HQC early-exit syndrome timing side-channel with a deterministic toy cycle-count chart).
+- Pure deterministic core site/fractals/research/pqc-decrypt-core.js and UI site/labs-decrypt.js; shareable ?challenge= links carry custom plaintext only in Mode A, while Mode B links carry only { mode, seed } and pick the hidden word from a fixed 32-word list.
+- Progressive disclosure for the workbench: pipeline, oracle log, and Custom Challenge Builder at Practitioner; matrices, noise bounds, and the canonical JSON + SHA-256 receipt at Research. Print-only cheat sheets hide the workbench.
+- Unit tests work/test_v25_decrypt_workbench.mjs and browser acceptance work/test_v25_browser.py.
+- Single stamp: 2.5.0 / ?v=67 / desync-v69 (releaseStatus preview).
+
 ## [2.4.1] - 2026-12-26
 
 ### Fixed

@@ -20,7 +20,7 @@ import {
 } from "../fractals/research/reproduce.js";
 import { applyThemeToDynamicLink } from "../doc-theme.js";
 import { PQC_STAGES, HONEST_FRAMING, readPath } from "./pqc-curriculum.js";
-import { registerServiceWorker } from "/fractals/a11y.js?v=64";
+import { registerServiceWorker } from "/fractals/a11y.js?v=65";
 
 registerServiceWorker();
 

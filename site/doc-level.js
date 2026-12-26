@@ -1,4 +1,5 @@
 /* v2.2.0 zero-storage knowledge-level toggle for /learn/pqc.
+ * v2.4.0: loaded on every hub and drives advanced-drawer density.
  * Level lives in memory and the optional ?level= query only
  * (intuitive | practitioner | research; default practitioner on /learn/pqc).
  * Sets data-level on <html>; visibility of [data-for-level] copy is pure CSS.
@@ -133,12 +134,45 @@ function paintToggle(level) {
   }
 }
 
+/* v2.4.0 surface density: native <details class="advanced-drawer"> drawers are
+ * opened or closed through el.open only (never duplicated controls).
+ *   data-drawer="practitioner": open unless level is intuitive.
+ *   data-drawer="research": open only when level is research.
+ * Booth Mode (/learn/pqc#demo, body.pqc-booth) takes precedence: every drawer is
+ * opened and CSS hides the drawer summaries and hub console chrome, so the
+ * Booth layout matches the pre-v2.4.0 compact demo. Users can still toggle any
+ * drawer by hand until the next level change. Zero storage. */
+export function isBoothMode() {
+  if (typeof document === "undefined" || !document.body) return false;
+  if (document.body.classList.contains("pqc-booth")) return true;
+  try {
+    return /^#demo(?:-lab[1-5])?$/.test(location.hash || "") && !!document.getElementById("demo");
+  } catch (_) {
+    return false;
+  }
+}
+
+export function syncAdvancedDrawers(level) {
+  if (typeof document === "undefined") return;
+  const next = normalizeLevel(level || currentLevel);
+  const booth = isBoothMode();
+  if (document.body) document.body.classList.toggle("hub-booth", booth);
+  const drawers = document.querySelectorAll("details.advanced-drawer");
+  for (let i = 0; i < drawers.length; i++) {
+    const d = drawers[i];
+    const kind = d.getAttribute("data-drawer") || "practitioner";
+    const open = booth ? true : (kind === "research" ? next === "research" : next !== "intuitive");
+    if (d.open !== open) d.open = open;
+  }
+}
+
 export function applyLevel(level, opts) {
   const next = normalizeLevel(level);
   currentLevel = next;
   document.documentElement.setAttribute("data-level", next);
   paintToggle(next);
   preserveLevelOnLinks(next);
+  syncAdvancedDrawers(next);
   if (!opts || opts.writeQuery !== false) writeLevelQuery(next);
   return next;
 }
@@ -157,6 +191,17 @@ export function mountDocLevel() {
     applyLevel(btn.getAttribute("data-level-set"));
   });
   watchDynamicLinks();
+  window.addEventListener("hashchange", () => syncAdvancedDrawers(currentLevel));
+  if (typeof MutationObserver === "function" && document.body) {
+    let lastBooth = isBoothMode();
+    new MutationObserver(() => {
+      const b = isBoothMode();
+      if (b !== lastBooth) {
+        lastBooth = b;
+        syncAdvancedDrawers(currentLevel);
+      }
+    }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  }
   return currentLevel;
 }
 

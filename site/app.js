@@ -1,9 +1,9 @@
 /* fractals.desync.us - directory index + SPA router with FLIP transitions. */
-import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=64";
-import { clearHash } from "./fractals/hash-state.js?v=64";
-import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=64";
-import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=64";
-import { registerServiceWorker } from "./fractals/a11y.js?v=64";
+import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=65";
+import { clearHash } from "./fractals/hash-state.js?v=65";
+import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=65";
+import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=65";
+import { registerServiceWorker } from "./fractals/a11y.js?v=65";
 import { FINDINGS } from "./fractals/research/catalog-data.js";
 
 const BIBTEX = [
@@ -12,7 +12,7 @@ const BIBTEX = [
   "  title = {fractals.desync.us},",
   "  year = {2026},",
   "  url = {https://fractals.desync.us},",
-  "  note = {Interactive WebGL2 mathematical directory, version 2.3.0}",
+  "  note = {Interactive WebGL2 mathematical directory, version 2.4.0}",
   "}",
   "",
 ].join("\n");
@@ -572,6 +572,25 @@ function syncEntrySwitch() {
   }
 }
 
+
+/* v2.4.0: the index hub console (opener, goal cards, level toggle, status pills,
+ * Next Step trail) is injected only while the directory is shown, and only on
+ * the directory routes, so the 14 viewer shells keep the same <body> as /. */
+let indexConsoleStarted = false;
+function ensureIndexConsole() {
+  if (indexConsoleStarted) return;
+  const path = location.pathname.replace(/\/+$/, "") || "/";
+  if (path !== "/" && path !== "/index.html") return;
+  if (document.body.classList.contains("in-viewer")) return;
+  indexConsoleStarted = true;
+  Promise.all([import("./doc-level.js?v=65"), import("./hub-console.js?v=65")])
+    .then(([lvl, hub]) => {
+      hub.mountHubConsole("/");
+      lvl.applyLevel(lvl.readLevelFromUrl(), { writeQuery: lvl.isLevelExplicitInUrl() });
+    })
+    .catch(() => { indexConsoleStarted = false; });
+}
+
 /* --------------------------------------------------------- Mounting ---- */
 async function mountFractal(entry, gen, signal) {
   const module = await entry.load();
@@ -806,6 +825,7 @@ async function applyRouteNow(req) {
     normalizeIndexURL();
     if (current) await closeToIndex({ animateIt, gen, signal });
     else showIndex(lastOpenedSlug);
+    ensureIndexConsole();
     if (gen === navGen && !signal.aborted) clearHash();
   }
 }

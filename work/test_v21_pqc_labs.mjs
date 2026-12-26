@@ -254,10 +254,10 @@ check("page wiring: booth target, tabs, CSP-safe DOM, zero storage", () => {
   const scripts = html.match(/<script\b[^>]*>/g) || [];
   for (const s of scripts) assert.ok(/src=|application\/ld\+json/.test(s), "inline script: " + s);
   const sw = readFileSync(join(ROOT, "site/sw.js"), "utf8");
-  assert.ok(sw.includes("/learn/pqc-failure-labs.js?v=64"));
+  assert.ok(sw.includes("/learn/pqc-failure-labs.js?v=65"));
   assert.ok(sw.includes("/learn/pqc-failure-labs-model.js"));
   assert.ok(sw.includes("const INSTALL_CONCURRENCY = 10;"));
-  assert.ok(sw.includes('const CACHE_NAME = "desync-v66";') || sw.includes('const CACHE_NAME = "desync-v66";'));
+  assert.ok(sw.includes('const CACHE_NAME = "desync-v67";') || sw.includes('const CACHE_NAME = "desync-v67";'));
 });
 
 check("H2: Lab 5 Oil-block entry is the Oil y^2 block", () => {

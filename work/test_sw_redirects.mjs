@@ -147,7 +147,8 @@ await check("navigation to a .html path whose network response is redirected is 
   const bad = [...store.entries()].filter(([, r]) => r.redirected).map(([k]) => k);
   assert.deepEqual(bad, [], "redirected responses cached during fetch");
   // M1-new: redirected basic response MUST actually be cached (even though cleanResponse produces type "default").
-  assert.ok(store.has("/findings.html?fresh=1"), "redirected basic response was cached by fetch handler");
+  assert.ok(store.has("/findings.html"), "redirected basic response was cached under canonical path");
+  assert.ok(!store.has("/findings.html?fresh=1"), "user query params must not persist in Cache Storage");
   const again = await navigate(env, "/findings.html?fresh=1");
   assert.equal(again.redirected, false, "cached hit served redirected");
 });

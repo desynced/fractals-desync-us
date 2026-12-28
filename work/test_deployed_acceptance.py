@@ -112,8 +112,8 @@ def main():
                 assert key in meta, f"/build-meta.json missing {key}"
             release_status = meta.get("releaseStatus")
             assert release_status in ("preview", "release"), f"releaseStatus invalid: {release_status!r}"
-            assert meta.get("version") == "2.5.0", f"version mismatch: {meta.get('version')!r}"
-            assert meta.get("assetVersion") == "v67", f"assetVersion mismatch: {meta.get('assetVersion')!r}"
+            assert meta.get("version") == "2.6.0", f"version mismatch: {meta.get('version')!r}"
+            assert meta.get("assetVersion") == "v68", f"assetVersion mismatch: {meta.get('assetVersion')!r}"
             assert meta.get("conceptDoi") == "10.5281/zenodo.25496500", f"conceptDoi mismatch: {meta.get('conceptDoi')!r}"
             assert meta.get("versionDoi") is None or isinstance(meta.get("versionDoi"), str), "versionDoi must be null or a string"
             if args.expected_release_status:

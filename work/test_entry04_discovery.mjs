@@ -2,7 +2,7 @@
 /* Automated checks for the v1.5.x Entry 04 Guided Discovery pilot.
  * Covers:
  *   1. INV-04-002 (methodVersion 1.0.0) and FINDING-04-002
- *      ("derived proposition awaiting review", leanStatus "none", no
+ *      ("derived proposition awaiting review", leanStatus partial-integer-domain, no
  *      EXP-04-001 report hash reuse).
  *   2. lessons-data.js and lesson-engine.js: 6 stages (01 PROBE .. 06 EXPLORE),
  *      3 hint levels, Predict -> Manipulate -> Check fields, separate
@@ -37,7 +37,7 @@ const data = await import(site("fractals/lessons/lessons-data.js"));
 const engine = await import(site("fractals/lessons/lesson-engine.js"));
 const C = await import(site("fractals/lessons/entry04-calc.js"));
 
-await check("INV-04-002 methodVersion 1.0.0 and FINDING-04-002 awaiting review, leanStatus none, no EXP-04-001 hash reuse", () => {
+await check("INV-04-002 methodVersion 1.0.0 and FINDING-04-002 awaiting review, leanStatus unified integer-quaternion scope, no EXP-04-001 hash reuse", () => {
   const v = inv.validateInvestigationCatalog();
   assert.equal(v.valid, true, v.errors.join("; "));
   const i = inv.INVESTIGATIONS.find((x) => x.id === "INV-04-002");
@@ -54,8 +54,8 @@ await check("INV-04-002 methodVersion 1.0.0 and FINDING-04-002 awaiting review, 
   assert.equal(f.claimStatus, "derived proposition awaiting review");
   const ev = f.evidenceClassification;
   assert.equal(ev.claimStatus, "derived proposition awaiting review");
-  assert.equal(ev.leanStatus, "none");
-  assert.equal(ev.formalProofStatus, "none");
+  assert.equal(ev.leanStatus, "Lean checks six exact statements over integer quaternions for FINDING-04-002. The real-valued derivation, cycle certificates and floating-point implementation have separate evidence. External review remains open.");
+  assert.equal(ev.formalProofStatus, "partial-integer-domain");
   assert.equal(ev.newTheoremClaim, false);
   for (const k of ["symbolicCheck", "numericalCheck", "peerReviewStatus"]) assert.equal(typeof ev[k], "string");
   assert.equal(f.archivedHashes, undefined);
@@ -217,7 +217,7 @@ await check("route wiring: inline JSON-LD, SW precache, sitemap, and cross-links
   const sw = read("site/sw.js");
   for (const u of [
     "/learn/investigate/entry-04", "/learn/investigate/entry-04/index.html",
-    "/learn/investigate/entry-04/entry-04.js?v=67", "/learn/investigate/entry-04/entry-04.css?v=67",
+    "/learn/investigate/entry-04/entry-04.js?v=68", "/learn/investigate/entry-04/entry-04.css?v=68",
     "/fractals/lessons/lesson-engine.js", "/fractals/lessons/lessons-data.js",
     "/fractals/lessons/entry04-calc.js", "/fractals/research/investigations-data.js",
   ]) assert.ok(sw.includes('"' + u + '"'), "SW PRECACHE missing " + u);

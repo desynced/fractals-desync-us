@@ -64,8 +64,8 @@ export const INVESTIGATION_FINDINGS = Object.freeze([
       "For F(q) = q^2 + c on the quaternions, the scalar product d_n overestimates the operator norm of the real 4x4 derivative J_n by a ratio R_n that is exactly 1 through step 2 (when d_n > 0), and for n >= 3 equals 1 exactly iff Re(q_0) = 0 or q_0 commutes with c. On a constructed two-cycle with A = 1 + sqrt(2), R_8 = 17 + 12 sqrt(2), the sharp upper bound for that family. At N = 40 the normalized score at cos(theta) in {1/100, 0, -1/80, -1/25} is below, above, below, above 19 percent, certifying a secondary feature.",
     evidenceClassification: Object.freeze({
       claimStatus: "derived proposition awaiting review",
-      formalProofStatus: "none",
-      leanStatus: "none",
+      formalProofStatus: "partial-integer-domain",
+      leanStatus: "Lean checks six exact statements over integer quaternions for FINDING-04-002. The real-valued derivation, cycle certificates and floating-point implementation have separate evidence. External review remains open.",
       symbolicCheck: "paper proof + SymPy / exact rational arithmetic",
       numericalCheck: "Float64 instrument evaluation and constrained exact-cycle Float64 derivative products (tolerance-based)",
       highPrecisionCheck: "optional mpmath 115-digit direct SVD cross-check",

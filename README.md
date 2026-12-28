@@ -6,7 +6,7 @@ Interactive WebGL2 directory of 14 mathematical instruments by Joseph Ball.
 
 Live site: https://fractals.desync.us
 
-Current release target: v2.3.0 preview (interactive PQC Failure Labs 1-4 on /learn/pqc with Booth Mode at /learn/pqc#demo, viewer links into the Custom Recipe Runner, preset chips and KPI strip, plus the v2.0.0 four-silo architecture, hardened SVD-LYAP-04-v2, Lean 4 FINDING-04-002 formalization, 14-entry Web Worker Custom Recipe Runner with zero-storage `?recipe=` sharing, and 4-workflow CI).
+Current release target: v2.6.0 preview (audit remediation over v2.5.0: repaired Custom Recipe Runner URL #hash sharing, draft vs. immutable lastRun stale guards, honest Entry 04 incomplete-trajectory aggregation, full Picard H3 fundamental-domain predicate on custom Entry 06, custom kernel method cards and accurate Entry 02/08/09 labels, CLI wrapped-result bundle verification, unified Entry 04 Lean proof scope, canonical SW page caching, per-kernel chart specs, mobile jump nav and 320px wrap fixes, plus the v2.5.0 PQC Decryption Workbench and 4-workflow CI).
 
 ## Entries
 
@@ -59,9 +59,9 @@ Then open `http://127.0.0.1:8000/`. Do not open `index.html` as a `file://` URL.
 python3 -m http.server 8000 --directory site
 ```
 
-Open `http://127.0.0.1:8000/`. Asset URLs use `?v=58` (service worker cache `desync-v60`).
+Open `http://127.0.0.1:8000/`. Asset URLs use `?v=68` (service worker cache `desync-v70`).
 
-Runtime floor: Node >= 20 for the headless CLI and the 40 Node test suites (`work/test_*.mjs`). Python 3 is used for the reference verifiers and bundle checks.
+Runtime floor: Node >= 20 for the headless CLI and the 50 Node test suites (`work/test_*.mjs`). Python 3 is used for the reference verifiers and bundle checks.
 
 Headless CLI (no graphics):
 
@@ -96,3 +96,6 @@ See `CITATION.cff`.
 - v1.3.0 Version DOI: `10.5281/zenodo.25550548` (https://doi.org/10.5281/zenodo.25550548)
 - v1.3.1 Version DOI: `10.5281/zenodo.25551215` (https://doi.org/10.5281/zenodo.25551215)
 - v1.5.0 Version DOI: `10.5281/zenodo.25606970` (https://doi.org/10.5281/zenodo.25606970)
+- v1.7.0 Version DOI: `10.5281/zenodo.25618318` (https://doi.org/10.5281/zenodo.25618318)
+- v2.0.0 Version DOI: `10.5281/zenodo.25632520` (https://doi.org/10.5281/zenodo.25632520)
+- v2.5.0 Version DOI: `10.5281/zenodo.25661376` (https://doi.org/10.5281/zenodo.25661376)

@@ -182,7 +182,7 @@ def main():
                     assert "/learn/pqc#demo-lab2" in clip, clip
                     assert "Rejection Loop OFF" in clip, clip
                 else:
-                    assert "/research?recipe=" in clip and "#customRunnerSection" in clip, clip
+                    assert "/research#customRunnerSection&recipe=" in clip, clip
                     assert "live state: PQC Failure Lab" in clip, clip
                 print("  handoff %s ok" % lab)
             # Live state changes the recipe link

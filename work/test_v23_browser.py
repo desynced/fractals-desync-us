@@ -89,7 +89,7 @@ def main():
             pg.click('[data-seg-flaw="1"]')
             pg.wait_for_timeout(300)
             h1 = pg.get_attribute(sel, "href")
-            ok(h0 != h1 and "?recipe=" in h1, "L1 inline recipe link did not follow the live Lab 1 state")
+            ok(h0 != h1 and "recipe=" in h1 and "#customRunnerSection" in h1, "L1 inline recipe link did not follow the live Lab 1 state")
             ok("(in MTU band)" in pg.inner_text("[data-wire-bars]"), "L3 in MTU band label missing")
 
             # trace overlays
@@ -183,7 +183,7 @@ def main():
             ok(pg.locator(".spot-card").count() == 5, "5 spot-the-bug cards")
             ok(pg.locator(".spot-card details.instructor-key").count() == 5, "instructor keys")
             for a in pg.locator("[data-spot-recipe]").all():
-                ok("?recipe=" in (a.get_attribute("href") or ""), "spot card recipe link not wired")
+                ok("recipe=" in (a.get_attribute("href") or "") and "#customRunnerSection" in (a.get_attribute("href") or ""), "spot card recipe link not wired")
             r1 = pg.inner_text("#bvReceipt")
             ok(len(r1) == 64, "boundary vector receipt missing")
             pg.select_option("#bvFamily", "hqc")

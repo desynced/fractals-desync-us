@@ -36,8 +36,8 @@ export const LAB_RECIPES = Object.freeze({
  * /labs?recipe=<same param> forwards to that URL (see labs.js). */
 export function recipeShareHref(kernel, viaLabs, recipe) {
   const param = encodeRecipeToUrlParam(recipe || LAB_RECIPES[kernel]);
-  const q = "?recipe=" + encodeURIComponent(param);
-  return viaLabs ? "/labs" + q : "/research" + q + "#customRunnerSection";
+  const enc = encodeURIComponent(param);
+  return viaLabs ? "/labs#recipe=" + enc : "/research#customRunnerSection&recipe=" + enc;
 }
 
 /* Live share recipes: map the lab's current slider and flaw state onto the

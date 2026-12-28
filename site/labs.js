@@ -1,7 +1,7 @@
 /* Printable labs page for fractals.desync.us. Plain ASCII. */
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=67";
-import { INVARIANTS, runAllInvariants } from "/fractals/invariants.js?v=67";
-import { buildBibtex, bibtexOptionsFromMeta, buildLatexBundle, copyTextToClipboard, downloadTextFile, isPinnedCommit } from "/fractals/citation-export.js?v=67";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=68";
+import { INVARIANTS, runAllInvariants } from "/fractals/invariants.js?v=68";
+import { buildBibtex, bibtexOptionsFromMeta, buildLatexBundle, copyTextToClipboard, downloadTextFile, isPinnedCommit } from "/fractals/citation-export.js?v=68";
 
 registerServiceWorker();
 
@@ -10,9 +10,19 @@ registerServiceWorker();
  * passed through unchanged and length-capped before forwarding. */
 (function forwardSharedRecipe() {
   if (typeof window === "undefined" || !window.location) return;
-  const param = new URLSearchParams(window.location.search).get("recipe");
+  let param = null;
+  const rawHash = (window.location.hash || "").replace(/^#/, "");
+  if (rawHash) {
+    for (const part of rawHash.split("&")) {
+      const eq = part.indexOf("=");
+      if (eq > 0 && part.slice(0, eq) === "recipe") {
+        try { param = decodeURIComponent(part.slice(eq + 1)); } catch (_) { param = part.slice(eq + 1); }
+      }
+    }
+  }
+  if (param === null) param = new URLSearchParams(window.location.search).get("recipe");
   if (param === null || param === "" || param.length > 32768) return;
-  window.location.replace("/research?recipe=" + encodeURIComponent(param) + "#customRunnerSection");
+  window.location.replace("/research#customRunnerSection&recipe=" + encodeURIComponent(param));
 })();
 
 let lastResults = null;

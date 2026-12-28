@@ -12,7 +12,7 @@ import { sha256Hex } from "./fractals/experiments/provenance.js";
 import { canonicalJson } from "./fractals/research/custom-runner-core.js";
 
 function recipeHref(recipe) {
-  return "/research?recipe=" + encodeURIComponent(encodeRecipeToUrlParam(recipe)) + "#customRunnerSection";
+  return "/research#customRunnerSection&recipe=" + encodeURIComponent(encodeRecipeToUrlParam(recipe));
 }
 
 const SPOT_LINKS = {

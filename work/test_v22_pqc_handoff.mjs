@@ -141,7 +141,7 @@ await check("handoff snippet builder: fields, live recipe, lab2 link, plain ASCI
     for (const f of ["- Failure Mode: ", "- Admin Gate: ", "- Engineer Proof: ", "- Hybrid Rollback: "]) assert.ok(s.includes(f), lab + " " + f);
     assert.ok(!/[^\x00-\x7F]/.test(s), lab + " snippet non-ASCII");
     if (lab === "lab2") assert.ok(s.includes("https://fractals.desync.us/learn/pqc#demo-lab2"));
-    else assert.ok(s.includes("https://fractals.desync.us/research?recipe="), lab + " recipe link");
+    else assert.ok(s.includes("https://fractals.desync.us/research#customRunnerSection&recipe="), lab + " recipe link");
   }
   assert.ok(labs.includes('done("Copied!")'));
 });

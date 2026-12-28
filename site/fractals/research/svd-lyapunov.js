@@ -685,9 +685,11 @@ export function computeSvdLyapunovStepwise(q0, c, steps, opts) {
     lowerRatio: finiteOrNull(lowerRatio),
     upperBoundHolds: !!upperHolds,
     lowerBoundHolds: !!lowerHolds,
+    completeAtRequestedDepth: status === "OK" && m === n,
     // Never true unless the SVD converged (upperHolds / lowerHolds are
     // forced false above when svdStatus is not OK).
     boundHolds: !!upperHolds && !!lowerHolds,
+    prefixBoundHolds: m > 0 && svdStatus === "OK" && !!upperHolds && !!lowerHolds,
     lambdaV14: finiteOrNull(lambdaV14),
     lambdaSvd: finiteOrNull(lambdaSvd),
     spectrum: spectrum ? spectrum.map((x) => (Number.isNaN(x) ? null : finiteOrNull(x))) : null,

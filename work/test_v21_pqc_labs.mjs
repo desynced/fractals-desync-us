@@ -157,9 +157,9 @@ check("Entry 07/11/13/14 ?recipe= links use the live encoding and decode cleanly
     assert.equal(r1.receipt.resultHash, r2.receipt.resultHash);
     assert.ok(ui.includes('"' + k + '"'), "UI missing recipe for " + k);
   }
-  assert.ok(ui.includes('"/research" + q + "#customRunnerSection"'), "UI should build /research?recipe links");
+  assert.ok(ui.includes('"/research#customRunnerSection&recipe=" + enc'), "UI should build /research#customRunnerSection&recipe= links");
   const labs = readFileSync(join(ROOT, "site/labs.js"), "utf8");
-  assert.ok(labs.includes('"/research?recipe="'), "labs.js should forward ?recipe= to /research");
+  assert.ok(labs.includes('"/research#customRunnerSection&recipe="'), "labs.js should forward recipe= to /research #hash");
 });
 
 
@@ -254,10 +254,10 @@ check("page wiring: booth target, tabs, CSP-safe DOM, zero storage", () => {
   const scripts = html.match(/<script\b[^>]*>/g) || [];
   for (const s of scripts) assert.ok(/src=|application\/ld\+json/.test(s), "inline script: " + s);
   const sw = readFileSync(join(ROOT, "site/sw.js"), "utf8");
-  assert.ok(sw.includes("/learn/pqc-failure-labs.js?v=67"));
+  assert.ok(sw.includes("/learn/pqc-failure-labs.js?v=68"));
   assert.ok(sw.includes("/learn/pqc-failure-labs-model.js"));
   assert.ok(sw.includes("const INSTALL_CONCURRENCY = 10;"));
-  assert.ok(sw.includes('const CACHE_NAME = "desync-v69";') || sw.includes('const CACHE_NAME = "desync-v69";'));
+  assert.ok(sw.includes('const CACHE_NAME = "desync-v70";') || sw.includes('const CACHE_NAME = "desync-v70";'));
 });
 
 check("H2: Lab 5 Oil-block entry is the Oil y^2 block", () => {

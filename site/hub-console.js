@@ -8,7 +8,7 @@
  * Zero storage, zero innerHTML, same-origin only. Plain ASCII.
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
-import { syncAdvancedDrawers, currentDocLevel, applyLevel, isLevelExplicitInUrl } from "./doc-level.js?v=67";
+import { syncAdvancedDrawers, currentDocLevel, applyLevel, isLevelExplicitInUrl } from "./doc-level.js?v=68";
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -104,7 +104,14 @@ function buildOpener(path) {
     a.appendChild(el("span", "hub-goal-desc", desc));
     goals.appendChild(a);
   }
-  box.appendChild(goals);
+  if (path === "/") {
+    box.appendChild(goals);
+  } else {
+    const det = el("details", "hub-goals-drawer");
+    det.appendChild(el("summary", null, "Choose by goal (Explore, Learn, Audit, Reproduce)"));
+    det.appendChild(goals);
+    box.appendChild(det);
+  }
   return box;
 }
 

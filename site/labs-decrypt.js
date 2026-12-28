@@ -5,7 +5,7 @@
  * Every status pill carries the (Toy) guardrail. Plain ASCII.
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
-import * as Core from "./fractals/research/pqc-decrypt-core.js?v=67";
+import * as Core from "./fractals/research/pqc-decrypt-core.js?v=68";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -233,7 +233,7 @@ function mount(root) {
   linkOut.hidden = true;
   linkOut.setAttribute("aria-label", "Shareable challenge link");
   builder.appendChild(linkOut);
-  builder.appendChild(el("p", "dw-note", "Mode A links may carry your custom plaintext. Mode B links carry only { mode, seed }; the hidden word is picked from a fixed 32-word list by the seed."));
+  builder.appendChild(el("p", "dw-note", "Mode A links carry your custom plaintext in the URL #hash fragment (not sent to the server, but visible in browser history and anywhere you paste the link; do not enter confidential data). Mode B links carry only { mode, seed }; the hidden word is picked from a fixed 32-word list by the seed."));
   prac.appendChild(builder);
   root.appendChild(prac);
 
@@ -271,10 +271,10 @@ function mount(root) {
     const level = u.searchParams.get("level");
     const theme = u.searchParams.get("theme");
     const q = new URLSearchParams();
-    q.set("challenge", param);
     if (level) q.set("level", level);
     if (theme) q.set("theme", theme);
-    return u.origin + "/labs?" + q.toString() + "#decryptWorkbench";
+    const qs = q.toString();
+    return u.origin + "/labs" + (qs ? "?" + qs : "") + "#decryptWorkbench&challenge=" + encodeURIComponent(param);
   }
 
   function specForState() {
@@ -333,6 +333,7 @@ function mount(root) {
   function verifySolution(text) {
     const t = String(text || "").trim();
     const r = showReceipt(t);
+    res.open = true;
     if (r.verified) {
       setPill("Key Recovered (Toy)", "ok");
       solStatus.textContent = "Verified (Toy): recovered word matches the hidden target.";
@@ -377,9 +378,12 @@ function mount(root) {
   function syncUrl() {
     try {
       const u = new URL(location.href);
-      if (!u.searchParams.has("challenge") && !state.fromLink) return;
-      u.searchParams.set("challenge", Core.encodeChallengeToUrlParam(specForState()));
-      history.replaceState(null, "", u.pathname + "?" + u.searchParams.toString() + u.hash);
+      const hasHashChal = (u.hash || "").indexOf("challenge=") >= 0;
+      if (!u.searchParams.has("challenge") && !hasHashChal && !state.fromLink) return;
+      u.searchParams.delete("challenge");
+      const qs = u.searchParams.toString();
+      const param = Core.encodeChallengeToUrlParam(specForState());
+      history.replaceState(null, "", u.pathname + (qs ? "?" + qs : "") + "#decryptWorkbench&challenge=" + encodeURIComponent(param));
     } catch (_) { /* ignore */ }
   }
 
@@ -515,7 +519,6 @@ function mount(root) {
         // The w label sits in its own row under the tick labels so it never overlaps them.
         plot.appendChild(svg("circle", { cx: X(w), cy: y, r: 7, "class": "dw-marker" }));
         plot.appendChild(svg("line", { x1: X(w), y1: y + 8, x2: X(w), y2: y + 50, "class": "dw-marker-line" }));
-        const lx = Math.max(x0 + 40, Math.min(x1 - 40, X(w)));
       }
     }
 
@@ -540,9 +543,7 @@ function mount(root) {
       legend.appendChild(el("span", "dw-legend-item dw-legend-regions", "bit 0: 0..832 and 2497..3328 | bit 1: 833..2496"));
       if (ui.step >= 2) legend.appendChild(el("span", "dw-legend-item dw-legend-w", "w = " + cur.w));
       const bits = ui.decoded.map((d) => (d ? d.mHat : null));
-      let reveal = 0;
-      while (reveal < nBits && bits[reveal] != null) reveal++;
-      renderStrip(slotsFromBits(bits, 8, reveal));
+      renderStrip(slotsFromBits(bits, 8, nBits));
       const done = ui.decoded.every((d) => d);
       const anyErr = ui.decoded.some((d) => d && !d.correct);
       const anyReject = ui.decoded.some((d) => d && d.foStatus === "implicit-reject");
@@ -569,7 +570,7 @@ function mount(root) {
       const blk = ch.blocks[ui.bit];
       matrices.appendChild(vecBlock("u_" + ui.bit, blk.u));
       matrices.appendChild(vecBlock("v_" + ui.bit, [blk.v]));
-      matrices.appendChild(el("p", "dw-note", "Noise bound: |e_pk^T r + e2 - s^T e1| <= 2*1*4 + 2 + 2*4 = 18 per bit at noise scale 1, far below the cliff q/4 = 832. Current bit noise = " + cur.noiseTotal + ", margin to cliff = " + cur.marginToCliff + "."));
+      matrices.appendChild(el("p", "dw-note", "Noise bound: |e_pk^T r + e2 - s^T e1| <= 2*1*4 + 2 + 2*2*4 = 26 per bit at noise scale 1, far below the cliff q/4 = 832. Current bit noise = " + cur.noiseTotal + ", margin to cliff = " + cur.marginToCliff + "."));
       if (done) showReceiptIfHonest();
     }
 
@@ -585,6 +586,7 @@ function mount(root) {
   function renderHqcHonest() {
     const ch = state.challenge;
     const ui = { ch: 0, flips: ch.blocks.map(() => []) };
+    primary.appendChild(el("p", "dw-note", "BCH [15, 7] auto-corrects <= 2 channel errors automatically until you flip a 3rd error past the t = 2 decoding cliff."));
     const controls = el("div", "dw-controls");
     const lab = el("label", "dw-field", "Character ");
     const sel = el("select", "dw-input");
@@ -932,23 +934,43 @@ function mount(root) {
   }
 
   /* ---------------- deep link ---------------- */
-  const params = new URLSearchParams(location.search);
-  let startMode = "lwe-honest";
-  let startSeed = 7;
-  let startPt = Core.DEFAULT_PLAINTEXT;
-  if (params.has("challenge")) {
-    const dec = Core.decodeChallengeFromUrlParam(params.get("challenge"));
-    if (dec.ok) {
-      startMode = dec.spec.mode;
-      startSeed = dec.spec.seed;
-      if (!Core.isModeB(startMode)) startPt = dec.spec.plaintext || Core.DEFAULT_PLAINTEXT;
-      state.fromLink = true;
-      state.linkNote = "Loaded shared challenge: " + startMode + " (seed " + startSeed + ").";
-    } else {
-      state.linkNote = "Shared challenge rejected: " + dec.errors.join("; ");
+  function readChallengeParam() {
+    const rawHash = (location.hash || "").replace(/^#/, "");
+    if (rawHash) {
+      for (const part of rawHash.split("&")) {
+        const eq = part.indexOf("=");
+        if (eq > 0 && part.slice(0, eq) === "challenge") {
+          try { return decodeURIComponent(part.slice(eq + 1)); } catch (_) { return part.slice(eq + 1); }
+        }
+      }
     }
+    const q = new URLSearchParams(location.search);
+    return q.has("challenge") ? q.get("challenge") : null;
   }
-  loadMode(startMode, startSeed, startPt, false);
+
+  function applyFromUrl() {
+    let startMode = "lwe-honest";
+    let startSeed = 7;
+    let startPt = Core.DEFAULT_PLAINTEXT;
+    const rawParam = readChallengeParam();
+    if (rawParam !== null) {
+      const dec = Core.decodeChallengeFromUrlParam(rawParam);
+      if (dec.ok) {
+        startMode = dec.spec.mode;
+        startSeed = dec.spec.seed;
+        if (!Core.isModeB(startMode)) startPt = dec.spec.plaintext || Core.DEFAULT_PLAINTEXT;
+        state.fromLink = true;
+        state.linkNote = "Loaded shared challenge: " + startMode + " (seed " + startSeed + ").";
+      } else {
+        state.linkNote = "Shared challenge rejected: " + dec.errors.join("; ");
+      }
+    }
+    loadMode(startMode, startSeed, startPt, false);
+  }
+  applyFromUrl();
+  window.addEventListener("hashchange", () => {
+    if (readChallengeParam() !== null) applyFromUrl();
+  });
   root.setAttribute("data-decrypt-ready", "1");
   void currentLevel;
 }

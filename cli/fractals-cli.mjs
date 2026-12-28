@@ -487,12 +487,31 @@ function cmdVerifyReceipt(file) {
   if (!isReceiptObject(doc)) return fail("invalid schema: top level must be a JSON object", 2);
   let receipt = doc;
   let recipe = null;
+  let suppliedResult = undefined;
   if (isReceiptObject(doc.receipt)) {
     receipt = doc.receipt;
     if (doc.recipe !== undefined) recipe = doc.recipe;
-    else if (isReceiptObject(doc.result)) recipe = { kernel: doc.result.kernel, params: doc.result.params, label: doc.result.label };
-  } else if (doc.recipe !== undefined) {
-    recipe = doc.recipe;
+    if (doc.result !== undefined) {
+      if (!isReceiptObject(doc.result)) return fail("invalid schema: doc.result must be a JSON object", 2);
+      suppliedResult = doc.result;
+      const resultRecipe = { kernel: doc.result.kernel, params: doc.result.params, label: doc.result.label };
+      if (recipe === null) recipe = resultRecipe;
+      else {
+        const rFromRecipe = runCustomRecipe(recipe);
+        const rFromResult = runCustomRecipe(resultRecipe);
+        if (!rFromRecipe.ok) return fail("invalid schema: embedded recipe rejected: " + rFromRecipe.errors.join("; "), 2);
+        if (!rFromResult.ok) return fail("invalid schema: result recipe rejected: " + rFromResult.errors.join("; "), 2);
+        if (canonicalJson(rFromRecipe.recipe) !== canonicalJson(rFromResult.recipe)) {
+          return fail("recipe representation mismatch between doc.recipe and doc.result", 1);
+        }
+      }
+    }
+  } else {
+    if (doc.recipe !== undefined) recipe = doc.recipe;
+    if (doc.result !== undefined) {
+      if (!isReceiptObject(doc.result)) return fail("invalid schema: doc.result must be a JSON object", 2);
+      suppliedResult = doc.result;
+    }
   }
   for (const k of ["origin", "recipeId", "kernel", "recipeHash", "resultHash"]) {
     if (typeof receipt[k] !== "string") return fail("invalid schema: receipt." + k + " must be a string", 2);
@@ -514,16 +533,28 @@ function cmdVerifyReceipt(file) {
     ["recipeId", receipt.recipeId, run.receipt.recipeId],
     ["kernel", receipt.kernel, run.receipt.kernel],
   ];
-  let ok = true;
+  let replayOk = true;
   lines.push("verify-receipt: " + file);
   lines.push("  kernel       " + run.receipt.kernel);
   lines.push("  recipeId     " + run.receipt.recipeId);
   for (const [name, claimed, actual] of checks) {
     const same = claimed === actual;
-    if (!same) ok = false;
+    if (!same) replayOk = false;
     lines.push("  " + name.padEnd(12) + (same ? "MATCH   " : "MISMATCH") + "  claimed " + claimed + (same ? "" : "  recomputed " + actual));
   }
-  lines.push(ok ? "PASS verify-receipt: recipeHash and resultHash match byte-for-byte" : "FAIL verify-receipt: receipt does not match the locally recomputed run");
+  lines.push("  receiptReplay  " + (replayOk ? "PASS" : "FAIL"));
+  let dataOk = true;
+  if (suppliedResult !== undefined) {
+    const canonicalMatch = canonicalJson(suppliedResult) === canonicalJson(run.result);
+    if (!canonicalMatch) dataOk = false;
+    lines.push("  suppliedData   " + (canonicalMatch ? "MATCH   canonical submitted result matches replay byte-for-byte" : "MISMATCH  submitted result differs from canonical replay (rows, counts, order, or fields modified)"));
+  } else {
+    lines.push("  suppliedData   NOT_SUPPLIED (receipt replay only; no external result bundle was verified)");
+  }
+  const ok = replayOk && dataOk;
+  lines.push(ok
+    ? "PASS verify-receipt: " + (suppliedResult !== undefined ? "receipt replay and supplied result match byte-for-byte" : "recipeHash and resultHash match byte-for-byte (receipt replay only)")
+    : "FAIL verify-receipt: " + (!replayOk ? "receipt does not match the locally recomputed run" : "supplied result bundle does not match the canonical replay"));
   process.stdout.write(lines.join("\n") + "\n");
   return ok ? 0 : 1;
 }

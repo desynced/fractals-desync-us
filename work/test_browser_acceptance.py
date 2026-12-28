@@ -361,6 +361,7 @@ def main():
     # v2.4.0: progressive-disclosure console layout, ?level= drawer density, (Toy) pills, Booth Mode precedence
     subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_v24_browser.py")], check=True)
     subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_v25_browser.py")], check=True)
+    subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_v26_browser.py")], check=True)
 
 
 if __name__ == "__main__":

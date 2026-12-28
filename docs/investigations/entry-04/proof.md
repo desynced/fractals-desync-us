@@ -4,12 +4,12 @@ Investigation: `INV-04-002` (methodVersion `1.0.0`). Finding: `FINDING-04-002`.
 
 Evidence classification: **derived proposition awaiting review**.
 
-- `formalProofStatus`: `none` (no machine-checked formalization)
-- `leanStatus`: `none` (no corresponding theorem in `lean/FractalsProofs.lean`)
+- `formalProofStatus`: `partial-integer-domain`
+- `leanStatus`: Lean checks six exact statements over integer quaternions for FINDING-04-002. The real-valued derivation, cycle certificates and floating-point implementation have separate evidence. External review remains open.
 - `symbolicCheck`: paper proof + SymPy / exact rational arithmetic
 - `peerReviewStatus`: external review and a comprehensive prior-art search remain open
 
-This note is not a new theorem claim and is not Lean-verified. The statements
+Lean checks six exact statements over integer quaternions for FINDING-04-002. The real-valued derivation, cycle certificates and floating-point implementation have separate evidence. External review remains open. The historical `FINDING-04-001` fixture is separate and has no blanket Lean certificate. The statements
 below are a paper derivation supported by the reproducible checks in
 `work/investigations/entry-04/` (`verify.py`, `orbit_check.py`,
 `entry04_check.py`, `free_run.mjs`). This investigation has its own method

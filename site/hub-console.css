@@ -258,3 +258,61 @@ body.pqc-booth .hub-opener [data-for-level],
 body.pqc-booth .hub-next [data-for-level] {
   display: none !important;
 }
+
+/* v2.6.0: collapsible goal cards on interior hubs, compact /research jump nav,
+ * custom method card, and 320px safe wrapping on /teach and /benchmarks. */
+.hub-goals-drawer {
+  margin-top: 8px;
+  border: 1px solid var(--border, #2b3544);
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+.hub-goals-drawer > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  list-style: none;
+}
+.hub-goals-drawer > summary::-webkit-details-marker { display: none; }
+.hub-goals-drawer > summary::before { content: "[+] "; font-family: monospace; }
+.hub-goals-drawer[open] > summary::before { content: "[-] "; }
+.hub-goals-drawer .hub-goals { margin-top: 8px; }
+
+.research-jump-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  margin: 10px 0 14px;
+  border: 1px solid var(--border, #2b3544);
+  border-radius: 6px;
+  background: var(--bg, #0d1117);
+}
+.research-jump-nav a {
+  display: inline-block;
+  padding: 4px 10px;
+  border: 1px solid var(--border, #2b3544);
+  border-radius: 4px;
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.custom-method-card {
+  padding: 8px 10px;
+  margin: 8px 0 10px;
+  border-left: 3px solid var(--accent, #58a6ff);
+  background: rgba(127, 127, 127, 0.08);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  main code, main pre, main a, main li, main p {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .research-jump-nav a { white-space: normal; }
+}

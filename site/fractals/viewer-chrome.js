@@ -3,11 +3,11 @@
  * and embed=1 presentation mode. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { getActiveHashState } from "./hash-state.js?v=67";
-import { scopeFor } from "./math-scope.js?v=67";
-import { mountGuidedTour } from "./guided-tour.js?v=67";
-import { tourPresentationKeys } from "./tour-engine.js?v=67";
-import { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION, buildRecipeObject } from "./recipe.js?v=67";
+import { getActiveHashState } from "./hash-state.js?v=68";
+import { scopeFor } from "./math-scope.js?v=68";
+import { mountGuidedTour } from "./guided-tour.js?v=68";
+import { tourPresentationKeys } from "./tour-engine.js?v=68";
+import { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION, buildRecipeObject } from "./recipe.js?v=68";
 import { bySlug } from "./registry.js";
 import { encodeRecipeToUrlParam } from "./research/custom-runner-core.js";
 
@@ -452,9 +452,9 @@ function mountRunnerAndAtlasLinks(host, slug) {
   const anchor = host.querySelector("#recipeBtn") || host.querySelector("#linkBtn") || host.querySelector("#shareBtn") || host.querySelector(".copy-link");
   if (!anchor || host.querySelector("#customRunnerLink")) return;
   const kernel = "entry-" + entry.index;
-  let href = "/research?recipe=";
+  let href = "/research#customRunnerSection&recipe=";
   try {
-    href += encodeURIComponent(encodeRecipeToUrlParam({ kernel: kernel })) + "#customRunnerSection";
+    href += encodeURIComponent(encodeRecipeToUrlParam({ kernel: kernel }));
   } catch (_) {
     href = "/research#customRunnerSection";
   }

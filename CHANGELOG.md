@@ -1,8 +1,28 @@
 # Changelog
 
-## [2.5.0] - (preview)
+## [2.6.0] - (preview)
 
-Preview on branch v2.5.0-pqc-decrypt-workbench (Draft PR; not merged, deployed, or tagged).
+Preview on branch v2.6.0-audit-remediation (Draft PR; not merged, deployed, or tagged).
+
+### Fixed (Audit Remediation + v2.5.0 Carryover)
+
+- Single-recipe sharing on /research: imported encodeRecipeToUrlParam, decodeRecipeFromUrlParam, and MAX_RECIPE_BYTES in site/fractals/research/custom-runner-ui.js, failed visibly on malformed links (preventing silent default execution), and added full copy-open-rerun E2E coverage.
+- Draft vs. immutable lastRun separation: Export Recipe and Copy Share Link now always validate and serialize the current form draft; editing any parameter, label, timeout, preset, import, or kernel marks prior outputs STALE with an explicit run ID, disables stale downloads/chart exports, and cancels late worker messages.
+- Entry 04 incomplete trajectory aggregation: separated worker completion, requested-depth completion, and SVD resolution in custom-runner-core.js, custom-runner-compare.js, and svd-lyapunov.js; primary boundHolds requires complete resolved rows at requested depth (null when 0 completed) and reports prefix diagnostics separately.
+- Custom Entry 06 Picard membership: applied the full PSL(2, Z[i]) fundamental domain predicate (t > 0, |x| <= 0.5, |y| <= 0.5, r^2 >= 1, half-domain cut) matching frozen EXP-06, reported iterationExhausted separately, and exposed finalX, finalY, finalT in rows.
+- Custom kernel math labels and method cards (runnerVersion 1.1.0, frozen v1.4.0 records unchanged): renamed Entry 02 as a real Henon companion exercise, removed Phi_2/supersingular labels from Entry 09 modular affine-graph walk, documented Entry 08 lag in samples ((tau - 1) * dt) and frozen-delay RK4 substages with a nonconstant-history test, and added a method card per custom kernel.
+- CLI verify-receipt: when a wrapped {receipt, result} bundle is supplied, compares the canonical submitted result byte-for-byte against the canonical replay, prints separate receiptReplay and suppliedData outcomes, and fails with exit code 1 on any mutated row, count, or order.
+- Entry 04 Lean proof scope unified across investigations-data.js, entry-04/index.html, research.html, verify.html, docs/investigations/entry-04/proof.md, and test_entry04_discovery.mjs while keeping FINDING-04-001 separate.
+- Share payloads (recipe=, recipeA=&recipeB=, challenge=) moved to URL #hash fragments with legacy ?query read compatibility; site/sw.js caches canonical static pages without user parameters while preserving versioned asset query strings; privacy copy notes browser history and pasted links.
+- Per-kernel chart specifications in custom-runner-compare.js define y-variable, unit, valid-row mask, and limitations, handling interrupted trajectories honestly.
+- Mobile UX and 320px overflow: interior hub goal cards collapse into a native drawer, /research adds a sticky jump nav to published runs / Custom Recipe Runner / Compare Two Recipes, and /teach and /benchmarks wrap cleanly at 320px.
+- v2.5.0 PQC Decryption Workbench carryover: fixed Honest LWE noise bound copy (18 -> 26), auto-opened #dwResearchDrawer on Verify Solution, passed nBits directly for out-of-order LWE ASCII reveal, removed unused lx and added Honest HQC BCH [15, 7] auto-correction subtitle, and recorded Zenodo v2.5.0 Version DOI 10.5281/zenodo.25661376.
+- Synced release documentation and test counts in README.md, HANDOFF.md, CHANGELOG.md, and lean/FractalsProofs.lean header.
+- Single preview stamp: 2.6.0 / ?v=68 / desync-v70 (releaseStatus preview).
+
+## [2.5.0] - 2026-12-26
+
+Released live on main (commit 3bcae6e, Zenodo Version DOI 10.5281/zenodo.25661376).
 
 ### Added
 
@@ -11,7 +31,7 @@ Preview on branch v2.5.0-pqc-decrypt-workbench (Draft PR; not merged, deployed, 
 - Pure deterministic core site/fractals/research/pqc-decrypt-core.js and UI site/labs-decrypt.js; shareable ?challenge= links carry custom plaintext only in Mode A, while Mode B links carry only { mode, seed } and pick the hidden word from a fixed 32-word list.
 - Progressive disclosure for the workbench: pipeline, oracle log, and Custom Challenge Builder at Practitioner; matrices, noise bounds, and the canonical JSON + SHA-256 receipt at Research. Print-only cheat sheets hide the workbench.
 - Unit tests work/test_v25_decrypt_workbench.mjs and browser acceptance work/test_v25_browser.py.
-- Single stamp: 2.5.0 / ?v=67 / desync-v69 (releaseStatus preview).
+- Single stamp: 2.5.0 / ?v=67 / desync-v69.
 
 ## [2.4.1] - 2026-12-26
 

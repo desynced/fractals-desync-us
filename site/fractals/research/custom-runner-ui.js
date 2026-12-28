@@ -1,14 +1,18 @@
-/* v1.8.0 Custom Recipe Runner UI for /research.
+/* v2.6.0 Custom Recipe Runner UI for /research.
  * Executes custom recipes in a dedicated module Web Worker with hard timeout
- * termination and Cancel. Zero browser storage.
+ * termination and Cancel. Separates current form draft from immutable lastRun
+ * with explicit run IDs and stale-result guards. Share payloads use URL #hash
+ * fragments (with legacy ?recipe= read compatibility). Zero browser storage.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
 
 import {
-  CUSTOM_KERNELS, DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS, validateCustomRecipe, exportRecipeJson, CUSTOM_ORIGIN,
+  CUSTOM_KERNELS, CUSTOM_METHOD_CARDS, DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS, MAX_RECIPE_BYTES,
+  validateCustomRecipe, exportRecipeJson, CUSTOM_ORIGIN,
+  encodeRecipeToUrlParam, decodeRecipeFromUrlParam,
 } from "./custom-runner-core.js";
 
-const WORKER_URL = "/fractals/research/custom-runner-worker.js?v=67";
+const WORKER_URL = "/fractals/research/custom-runner-worker.js?v=68";
 
 const $ = (id) => document.getElementById(id);
 
@@ -86,6 +90,84 @@ const CUSTOM_PRESETS = Object.freeze({
   ],
 });
 
+let activeWorker = null;
+let activeTimer = null;
+let activeWorkers = 0;
+let runSeq = 0;
+let draftSeq = 0;
+let lastRun = null;
+let lastRunStale = false;
+let blockedByBadLink = false;
+
+function setStatus(state, text) {
+  const el = $("customRunnerPanel");
+  if (el) { el.setAttribute("data-status", state); el.setAttribute("data-active-workers", String(activeWorkers)); }
+  const st = $("customStatus");
+  if (st) st.textContent = text;
+}
+
+function stopWorker() {
+  if (activeTimer !== null) { clearTimeout(activeTimer); activeTimer = null; }
+  if (activeWorker) { activeWorker.terminate(); activeWorker = null; activeWorkers = 0; }
+}
+
+function kernelSpec() {
+  return CUSTOM_KERNELS[$("customKernel").value];
+}
+
+function renderMethodCard() {
+  const panel = $("customRunnerPanel");
+  if (!panel) return;
+  let card = $("customMethodCard");
+  if (!card) {
+    card = document.createElement("div");
+    card.id = "customMethodCard";
+    card.className = "custom-method-card research-note";
+    const presets = $("customPresets");
+    if (presets) presets.insertAdjacentElement("beforebegin", card);
+    else panel.prepend(card);
+  }
+  const k = $("customKernel").value;
+  const spec = CUSTOM_KERNELS[k];
+  const mc = CUSTOM_METHOD_CARDS[k];
+  card.replaceChildren();
+  if (!spec || !mc) return;
+  const title = document.createElement("strong");
+  title.textContent = "Method card (" + spec.title + "): ";
+  card.appendChild(title);
+  card.appendChild(document.createTextNode(
+    mc.equation + " Units: " + mc.units + " Observable: " + mc.observable +
+    " Stopping: " + mc.stoppingRule + " Scope: " + mc.relationToFrozen
+  ));
+}
+
+function setResultDownloads(enabled) {
+  for (const id of ["customResultJsonBtn", "customCsvBtn", "customReceiptBtn"]) {
+    const b = $(id);
+    if (b) b.disabled = !enabled;
+  }
+}
+
+function markDraftDirty(reason) {
+  draftSeq++;
+  blockedByBadLink = false;
+  if ($("customRunBtn")) $("customRunBtn").disabled = false;
+  if (activeWorker) {
+    runSeq++;
+    stopWorker();
+    if ($("customCancelBtn")) $("customCancelBtn").disabled = true;
+    if ($("customProgress")) $("customProgress").value = 0;
+  }
+  if (lastRun) {
+    lastRunStale = true;
+    setResultDownloads(false);
+    const panel = $("customRunnerPanel");
+    if (panel) panel.setAttribute("data-result-stale", "1");
+    setStatus("STALE", "Draft modified (" + reason + ") since " + lastRun.runId + " (" + lastRun.receipt.recipeId + "). Run again to refresh results.");
+    document.dispatchEvent(new CustomEvent("fractals:custom-draft-dirty", { detail: { reason, lastRunId: lastRun.runId } }));
+  }
+}
+
 function renderPresetChips() {
   const host = $("customPresets");
   if (!host) return;
@@ -100,8 +182,10 @@ function renderPresetChips() {
     btn.setAttribute("data-preset", preset.label);
     btn.textContent = preset.label;
     btn.addEventListener("click", () => {
+      markDraftDirty("preset " + preset.label);
       fillForm({ kernel, params: preset.params, label: preset.label.slice(0, 64) });
       renderPresetChips();
+      renderMethodCard();
       runRecipe();
     });
     host.appendChild(btn);
@@ -122,7 +206,7 @@ function renderKpiAndPreview(run) {
   kpi.replaceChildren();
   preview.replaceChildren();
   const summary = run && run.result && run.result.summary ? run.result.summary : {};
-  const keys = Object.keys(summary).slice(0, 4);
+  const keys = Object.keys(summary).slice(0, 6);
   for (const k of keys) {
     const item = document.createElement("div");
     item.className = "custom-kpi-item";
@@ -144,7 +228,7 @@ function renderKpiAndPreview(run) {
     const use = cols.slice(0, 6);
     const table = document.createElement("table");
     const caption = document.createElement("caption");
-    caption.textContent = "Preview: first " + rows.length + " sample rows";
+    caption.textContent = "Preview (" + run.runId + "): first " + rows.length + " sample rows";
     table.appendChild(caption);
     const thead = document.createElement("thead");
     const hr = document.createElement("tr");
@@ -180,29 +264,6 @@ function clearKpiAndPreview() {
   if (preview) { preview.replaceChildren(); preview.hidden = true; }
 }
 
-
-let activeWorker = null;
-let activeTimer = null;
-let activeWorkers = 0;
-let runSeq = 0;
-let lastRun = null;
-
-function setStatus(state, text) {
-  const el = $("customRunnerPanel");
-  if (el) { el.setAttribute("data-status", state); el.setAttribute("data-active-workers", String(activeWorkers)); }
-  const st = $("customStatus");
-  if (st) st.textContent = text;
-}
-
-function stopWorker() {
-  if (activeTimer !== null) { clearTimeout(activeTimer); activeTimer = null; }
-  if (activeWorker) { activeWorker.terminate(); activeWorker = null; activeWorkers = 0; }
-}
-
-function kernelSpec() {
-  return CUSTOM_KERNELS[$("customKernel").value];
-}
-
 function renderParamInputs() {
   const host = $("customParams");
   host.replaceChildren();
@@ -223,6 +284,7 @@ function renderParamInputs() {
     input.spellcheck = false;
     input.value = Array.isArray(s.default) ? s.default.join(", ") : String(s.default);
     input.setAttribute("data-kind", s.type);
+    input.addEventListener("input", () => markDraftDirty("edited " + name));
     wrap.appendChild(span);
     wrap.appendChild(input);
     host.appendChild(wrap);
@@ -274,19 +336,18 @@ function showErrors(errors) {
   list.hidden = errors.length === 0;
 }
 
-function setDownloads(enabled) {
-  for (const id of ["customResultJsonBtn", "customCsvBtn", "customReceiptBtn", "customExportRecipeBtn"]) $(id).disabled = !enabled;
-}
-
 function showReceipt(run) {
-  $("customOrigin").textContent = run.receipt.origin;
+  $("customOrigin").textContent = run.receipt.origin + " (" + run.runId + ")";
   $("customRecipeId").textContent = run.receipt.recipeId;
   $("customRecipeHash").textContent = run.receipt.recipeHash;
   $("customResultHash").textContent = run.receipt.resultHash;
   $("customSummary").textContent = JSON.stringify(run.result.summary);
-  $("customRunnerPanel").setAttribute("data-recipe-hash", run.receipt.recipeHash);
-  $("customRunnerPanel").setAttribute("data-result-hash", run.receipt.resultHash);
-  $("customRunnerPanel").setAttribute("data-origin", run.receipt.origin);
+  const p = $("customRunnerPanel");
+  p.setAttribute("data-recipe-hash", run.receipt.recipeHash);
+  p.setAttribute("data-result-hash", run.receipt.resultHash);
+  p.setAttribute("data-origin", run.receipt.origin);
+  p.setAttribute("data-run-id", run.runId);
+  p.setAttribute("data-result-stale", "0");
 }
 
 function clearReceipt() {
@@ -296,6 +357,8 @@ function clearReceipt() {
   p.setAttribute("data-recipe-hash", "");
   p.setAttribute("data-result-hash", "");
   p.setAttribute("data-origin", "");
+  p.setAttribute("data-run-id", "");
+  p.setAttribute("data-result-stale", "0");
 }
 
 function download(name, text, type) {
@@ -317,9 +380,14 @@ function readTimeout() {
 }
 
 function runRecipe() {
+  if (blockedByBadLink) {
+    setStatus("INVALID_RECIPE", "Shared link was invalid. Edit a parameter, choose a preset, or import a valid recipe before running.");
+    return;
+  }
   stopWorker();
   lastRun = null;
-  setDownloads(false);
+  lastRunStale = false;
+  setResultDownloads(false);
   clearReceipt();
   const recipe = readRecipeFromForm();
   const v = validateCustomRecipe(recipe);
@@ -331,6 +399,8 @@ function runRecipe() {
   }
   showErrors([]);
   const id = ++runSeq;
+  const myDraftSeq = draftSeq;
+  const runId = "RUN-" + id;
   const timeoutMs = readTimeout();
   let worker;
   try {
@@ -344,18 +414,18 @@ function runRecipe() {
   $("customRunBtn").disabled = true;
   $("customCancelBtn").disabled = false;
   $("customProgress").value = 0.2;
-  setStatus("RUNNING", "Running " + v.recipe.kernel + " in Web Worker (timeout " + timeoutMs + " ms)");
+  setStatus("RUNNING", "Running " + runId + " (" + v.recipe.kernel + ") in Web Worker (timeout " + timeoutMs + " ms)");
   activeTimer = setTimeout(() => {
-    if (id !== runSeq) return;
+    if (id !== runSeq || myDraftSeq !== draftSeq) return;
     stopWorker();
     $("customRunBtn").disabled = false;
     $("customCancelBtn").disabled = true;
     $("customProgress").value = 0;
-    setStatus("TIMED_OUT", "TIMED_OUT: worker terminated after " + timeoutMs + " ms");
+    setStatus("TIMED_OUT", "TIMED_OUT (" + runId + "): worker terminated after " + timeoutMs + " ms");
   }, timeoutMs);
   worker.addEventListener("message", (event) => {
     const msg = event.data || {};
-    if (msg.id !== id || id !== runSeq) return;
+    if (msg.id !== id || id !== runSeq || myDraftSeq !== draftSeq) return;
     stopWorker();
     $("customRunBtn").disabled = false;
     $("customCancelBtn").disabled = true;
@@ -365,16 +435,31 @@ function runRecipe() {
       setStatus(msg.status || "ERROR", (msg.status || "ERROR") + ": " + (msg.errors || []).join("; "));
       return;
     }
-    lastRun = msg;
-    showReceipt(msg);
-    document.dispatchEvent(new CustomEvent("fractals:custom-run", { detail: { run: msg } }));
-    renderKpiAndPreview(msg);
-    setDownloads(true);
+    const completedRun = Object.freeze({
+      ok: true,
+      runId,
+      recipe: structuredClone(msg.recipe),
+      receipt: structuredClone(msg.receipt),
+      result: structuredClone(msg.result),
+      csv: msg.csv,
+    });
+    lastRun = completedRun;
+    lastRunStale = false;
+    showReceipt(completedRun);
+    document.dispatchEvent(new CustomEvent("fractals:custom-run", { detail: { run: completedRun } }));
+    renderKpiAndPreview(completedRun);
+    setResultDownloads(true);
     $("customProgress").value = 1;
-    setStatus("OK", "OK: " + msg.receipt.recipeId + " (" + CUSTOM_ORIGIN + ")");
+    const isEntry04Incomplete = completedRun.result.kernel === "entry-04" &&
+      completedRun.result.summary && completedRun.result.summary.completedSamples === 0;
+    if (isEntry04Incomplete) {
+      setStatus("INCOMPLETE", "INCOMPLETE (" + runId + "): " + completedRun.receipt.recipeId + " - 0 of " + completedRun.result.summary.samples + " completed at " + completedRun.result.summary.requestedSteps + " steps");
+    } else {
+      setStatus("OK", "OK (" + runId + "): " + completedRun.receipt.recipeId + " (" + CUSTOM_ORIGIN + ")");
+    }
   });
   worker.addEventListener("error", (event) => {
-    if (id !== runSeq) return;
+    if (id !== runSeq || myDraftSeq !== draftSeq) return;
     stopWorker();
     $("customRunBtn").disabled = false;
     $("customCancelBtn").disabled = true;
@@ -394,6 +479,7 @@ function cancelRun() {
 }
 
 function importRecipeText(text) {
+  markDraftDirty("import");
   const v = validateCustomRecipe(text);
   if (!v.ok) {
     showErrors(v.errors);
@@ -401,58 +487,101 @@ function importRecipeText(text) {
     return;
   }
   fillForm(v.recipe);
+  renderPresetChips();
+  renderMethodCard();
   showErrors([]);
-  setStatus("IDLE", "Imported recipe for " + v.recipe.kernel);
+  setStatus("IDLE", "Imported draft recipe for " + v.recipe.kernel + " (not yet run)");
 }
 
+/* Medium #8: encode share payload in the URL #hash fragment so it never
+ * travels to the origin on HTTP GET or enters SW Cache Storage. */
 function buildShareUrl(recipe) {
   const param = encodeRecipeToUrlParam(recipe);
   const base = window.location.origin + window.location.pathname;
-  return base + "?recipe=" + encodeURIComponent(param) + "#customRunnerSection";
+  return base + "#customRunnerSection&recipe=" + encodeURIComponent(param);
+}
+
+function extractUrlParam(name) {
+  if (typeof window === "undefined" || !window.location) return null;
+  const rawHash = (window.location.hash || "").replace(/^#/, "");
+  if (rawHash) {
+    for (const part of rawHash.split("&")) {
+      const eq = part.indexOf("=");
+      if (eq > 0 && part.slice(0, eq) === name) {
+        try { return decodeURIComponent(part.slice(eq + 1)); } catch (_) { return part.slice(eq + 1); }
+      }
+    }
+  }
+  if (window.location.search) {
+    const q = new URLSearchParams(window.location.search).get(name);
+    if (q !== null && q !== "") return q;
+  }
+  return null;
 }
 
 function loadRecipeFromUrl() {
-  if (typeof window === "undefined" || !window.location || !window.location.search) return false;
-  const param = new URLSearchParams(window.location.search).get("recipe");
+  const param = extractUrlParam("recipe");
   if (param === null || param === "") return false;
+  markDraftDirty("shared URL");
   const v = decodeRecipeFromUrlParam(param);
   if (!v.ok) {
+    blockedByBadLink = true;
     showErrors(v.errors);
-    setStatus("INVALID_RECIPE", "URL ?recipe= rejected: " + v.errors.length + " error(s)");
+    setStatus("INVALID_RECIPE", "Shared recipe link rejected: " + v.errors.length + " error(s). Edit a field or pick a preset to clear.");
+    if ($("customRunBtn")) $("customRunBtn").disabled = true;
     return true;
   }
+  blockedByBadLink = false;
+  if ($("customRunBtn")) $("customRunBtn").disabled = false;
   fillForm(v.recipe);
+  renderPresetChips();
+  renderMethodCard();
   $("customRecipeJson").value = exportRecipeJson(v.recipe);
   showErrors([]);
   setStatus("IDLE", "Loaded shared recipe from URL for " + v.recipe.kernel);
+  const sec = $("customRunnerSection");
+  if (sec && typeof sec.scrollIntoView === "function" && (window.location.hash || "").indexOf("customRunnerSection") >= 0) {
+    sec.scrollIntoView();
+  }
   return true;
 }
 
 export function mountCustomRunner() {
   if (!$("customRunnerPanel")) return;
-  $("customKernel").addEventListener("change", () => { renderParamInputs(); renderPresetChips(); });
+  $("customKernel").addEventListener("change", () => {
+    markDraftDirty("kernel changed");
+    renderParamInputs();
+    renderPresetChips();
+    renderMethodCard();
+  });
+  $("customLabel").addEventListener("input", () => markDraftDirty("label edited"));
+  $("customTimeout").addEventListener("input", () => markDraftDirty("timeout edited"));
   renderParamInputs();
   renderPresetChips();
-  $("customKernel").addEventListener("change", renderPresetChips);
+  renderMethodCard();
   $("customRunBtn").addEventListener("click", runRecipe);
   $("customCancelBtn").addEventListener("click", cancelRun);
   $("customExportRecipeBtn").addEventListener("click", () => {
-    const recipe = lastRun ? lastRun.recipe : readRecipeFromForm();
+    const recipe = readRecipeFromForm();
     try {
       const text = exportRecipeJson(recipe);
+      showErrors([]);
       $("customRecipeJson").value = text;
       download("custom-recipe.json", text, "application/json");
-    } catch (e) { showErrors([String(e.message)]); }
+    } catch (e) {
+      showErrors([String(e.message)]);
+      setStatus("INVALID_RECIPE", "Cannot export invalid draft recipe");
+    }
   });
   $("customImportBtn").addEventListener("click", () => importRecipeText($("customRecipeJson").value));
   const shareBtn = $("customShareBtn");
   if (shareBtn) {
     shareBtn.addEventListener("click", () => {
-      const recipe = lastRun ? lastRun.recipe : readRecipeFromForm();
+      const recipe = readRecipeFromForm();
       const v = validateCustomRecipe(recipe);
       if (!v.ok) {
         showErrors(v.errors);
-        setStatus("INVALID_RECIPE", "Cannot share invalid recipe: " + v.errors.length + " error(s)");
+        setStatus("INVALID_RECIPE", "Cannot share invalid draft recipe: " + v.errors.length + " error(s)");
         return;
       }
       showErrors([]);
@@ -466,7 +595,7 @@ export function mountCustomRunner() {
       }
       if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
         navigator.clipboard.writeText(url).then(
-          () => { note.textContent = "Copied!"; setStatus("IDLE", "Share link copied (" + url.length + " chars, zero storage)"); },
+          () => { note.textContent = "Copied!"; setStatus("IDLE", "Share link copied (" + url.length + " chars, #hash fragment; visible in browser history/pasted links)"); },
           () => { note.textContent = "Copy failed; link ready"; setStatus("IDLE", "Share link ready: " + url); }
         );
       } else {
@@ -485,13 +614,14 @@ export function mountCustomRunner() {
     }
     file.text().then((t) => { $("customRecipeJson").value = t; importRecipeText(t); });
   });
-  $("customResultJsonBtn").addEventListener("click", () => { if (lastRun) download(lastRun.receipt.recipeId + "-result.json", JSON.stringify(lastRun.result, null, 2) + "\n", "application/json"); });
-  $("customReceiptBtn").addEventListener("click", () => { if (lastRun) download(lastRun.receipt.recipeId + "-receipt.json", JSON.stringify(Object.assign({}, lastRun.receipt, { recipe: lastRun.recipe }), null, 2) + "\n", "application/json"); });
-  $("customCsvBtn").addEventListener("click", () => { if (lastRun) download(lastRun.receipt.recipeId + "-result.csv", lastRun.csv, "text/csv"); });
-  setDownloads(false);
+  $("customResultJsonBtn").addEventListener("click", () => { if (lastRun && !lastRunStale) download(lastRun.receipt.recipeId + "-result.json", JSON.stringify(lastRun.result, null, 2) + "\n", "application/json"); });
+  $("customReceiptBtn").addEventListener("click", () => { if (lastRun && !lastRunStale) download(lastRun.receipt.recipeId + "-receipt.json", JSON.stringify(Object.assign({}, lastRun.receipt, { recipe: lastRun.recipe }), null, 2) + "\n", "application/json"); });
+  $("customCsvBtn").addEventListener("click", () => { if (lastRun && !lastRunStale) download(lastRun.receipt.recipeId + "-result.csv", lastRun.csv, "text/csv"); });
+  setResultDownloads(false);
   $("customExportRecipeBtn").disabled = false;
   clearReceipt();
   if (!loadRecipeFromUrl()) setStatus("IDLE", "Idle");
+  window.addEventListener("hashchange", () => { loadRecipeFromUrl(); });
 }
 
 if (typeof document !== "undefined") {

@@ -11,7 +11,7 @@ import { computeSvdLyapunovStepwise } from "./svd-lyapunov.js";
 import { createPrng } from "../experiments/prng.js";
 import { sha256Hex } from "../experiments/provenance.js";
 
-export const CUSTOM_RUNNER_VERSION = "1.0.0";
+export const CUSTOM_RUNNER_VERSION = "1.1.0";
 export const CUSTOM_ORIGIN = "custom-user-recipe";
 export const DEFAULT_TIMEOUT_MS = 5000;
 export const MAX_TIMEOUT_MS = 15000;
@@ -32,7 +32,7 @@ export const CUSTOM_KERNELS = Object.freeze({
   }),
   "entry-02": Object.freeze({
     entry: "02",
-    title: "Entry 02: Henon-atanh Strange Attractor (2D map)",
+    title: "Entry 02: Real Henon Map Companion Exercise (2D map)",
     params: Object.freeze({
       a: { type: "number", min: 0.1, max: 2.0, default: 1.4 },
       b: { type: "number", min: -0.8, max: 0.8, default: 0.3 },
@@ -97,7 +97,7 @@ export const CUSTOM_KERNELS = Object.freeze({
   }),
   "entry-08": Object.freeze({
     entry: "08",
-    title: "Entry 08: DDE Silk / Mackey-Glass Delay Dynamics (RK4)",
+    title: "Entry 08: Mackey-Glass Frozen-Delay RK4 (lag in samples)",
     params: Object.freeze({
       beta: { type: "number", min: 0.1, max: 4, default: 2.0 },
       gamma: { type: "number", min: 0.1, max: 3, default: 1.0 },
@@ -109,7 +109,7 @@ export const CUSTOM_KERNELS = Object.freeze({
   }),
   "entry-09": Object.freeze({
     entry: "09",
-    title: "Entry 09: Supersingular Isogeny Expander (Phi_2 walk)",
+    title: "Entry 09: Modular Affine-Graph Walk Illustration (mod p)",
     params: Object.freeze({
       p: { type: "integer", min: 11, max: 199, default: 47 },
       steps: { type: "integer", min: 1, max: 64, default: 16 },
@@ -175,6 +175,110 @@ export const CUSTOM_KERNELS = Object.freeze({
 });
 
 export const CUSTOM_KERNEL_IDS = Object.freeze(Object.keys(CUSTOM_KERNELS));
+
+/* Short method card for every custom kernel: actual recurrence, units,
+ * observable, stopping rule, and relation to the frozen EXP-xx-001 entry. */
+export const CUSTOM_METHOD_CARDS = Object.freeze({
+  "entry-01": Object.freeze({
+    equation: "Sphere inversion x -> r^2 x / |x|^2 (r = radius) composed with y-translation by shift mod 4.",
+    units: "Euclidean 3D coordinates; finalNorm is dimensionless.",
+    observable: "finalNorm and bounded flag (finalNorm < 4).",
+    stoppingRule: "Fixed step count (steps).",
+    relationToFrozen: "Simplified 3D Mobius-inversion companion; not the frozen EXP-01-001 Kleinian column benchmark.",
+  }),
+  "entry-02": Object.freeze({
+    equation: "Real 2D Henon map x' = 1 - a x^2 + y, y' = b x (no complex atanh or branch test).",
+    units: "Dimensionless real coordinates; lyapEstimate in nats/step.",
+    observable: "Finite-time tangent Lyapunov estimate (lyapEstimate) and escape status.",
+    stoppingRule: "Stops at steps or when |x| > 1e4 or |y| > 1e4.",
+    relationToFrozen: "Real Henon companion exercise; frozen EXP-02-001 evaluates the complex Henon-atanh branch.",
+  }),
+  "entry-03": Object.freeze({
+    equation: "3D Mandelbox box fold ([-1, 1]) + sphere fold (minRadius, 1) + scale * x + c.",
+    units: "Euclidean 3D coordinates; logDr is log running derivative.",
+    observable: "logDr and trapped flag (radius <= 10).",
+    stoppingRule: "Stops at steps or when |x|^2 > 100.",
+    relationToFrozen: "Companion scalar Mandelbox fold; separate from frozen EXP-03-001.",
+  }),
+  "entry-04": Object.freeze({
+    equation: "Quaternion iteration q_{k+1} = q_k^2 + c with 4x4 real Jacobian product J_n via SVD-LYAP-04-v2.",
+    units: "Dimensionless R^4 coordinates; ratioRn = d_n / ||J_n||_2.",
+    observable: "ratioRn and sandwich bound check on rows complete and SVD-resolved at requested depth.",
+    stoppingRule: "Stops at requested steps or early on overflow/bailout (marked INCOMPLETE; excluded from requested-depth bound count).",
+    relationToFrozen: "Uses SVD-LYAP-04-v2 on free-running Float64 orbits; separate from frozen EXP-04-001 scalar surrogate and FINDING-04-001.",
+  }),
+  "entry-05": Object.freeze({
+    equation: "Descartes curvature flip k_i' = 2(sum_{j != i} k_j) - k_i from initial triple (k1, k2, k3).",
+    units: "Curvatures (1/radius); descartesRelResid is dimensionless relative residual.",
+    observable: "descartesRelResid = |2 sum(k^2) - (sum k)^2| / (sum k)^2.",
+    stoppingRule: "Stops at depth or when next curvature > 1e6.",
+    relationToFrozen: "Random-walk companion over Descartes quadruples; separate from frozen EXP-05-001.",
+  }),
+  "entry-06": Object.freeze({
+    equation: "Upper half-space H^3 folding: Gaussian integer translation x, y -> x - round(x), y - round(y) and unit-sphere inversion when x^2 + y^2 + t^2 < 1.",
+    units: "Poincare upper half-space (x, y, t) with t > 0.",
+    observable: "folds, final (x, y, t), iterationExhausted, and full Picard domain predicate (t > 0, |x| <= 0.5, |y| <= 0.5, x^2+y^2+t^2 >= 1, and half-domain cut x > 0 or (x = 0 and y >= 0)).",
+    stoppingRule: "Stops when x^2 + y^2 + t^2 >= 1 - 1e-12 or after steps iterations (flagged iterationExhausted).",
+    relationToFrozen: "Uses the same full Picard fundamental domain predicate as frozen EXP-06-001 (B40 convention).",
+  }),
+  "entry-07": Object.freeze({
+    equation: "2D skewed lattice v = (z1 + skew*z2, z2) + noise in [-sigma, sigma]^2; compare coordinate rounding vs. Babai nearest-plane.",
+    units: "Lattice coordinates; noise in [-sigma, sigma].",
+    observable: "roundingOk and babaiOk exact lattice-point recovery.",
+    stoppingRule: "Fixed sample count (samples).",
+    relationToFrozen: "2D toy companion for Entry 07; separate from frozen EXP-07-001.",
+  }),
+  "entry-08": Object.freeze({
+    equation: "Mackey-Glass dx/dt = beta * x_d / (1 + x_d^10) - gamma * x integrated with dt = 0.025 and frozen-delay RK4 (all 4 substages reuse one ring-buffer slot).",
+    units: "dt = 0.025 time units/step; effective lag at step start is (tau - 1) samples = (tau - 1) * dt time units after constant-x0 warm-up.",
+    observable: "span = max(x) - min(x) over the run.",
+    stoppingRule: "Fixed step count (steps); clamped to x >= 0.",
+    relationToFrozen: "Frozen-delay substep approximation (not a history-interpolated DDE solver); separate from frozen EXP-08-001.",
+  }),
+  "entry-09": Object.freeze({
+    equation: "Non-backtracking random walk on a 3-regular modular affine graph modulo p: v -> (2v+1, 3v+2, 5v+3) mod p.",
+    units: "Vertex indices mod p; distinctVisited is vertex count.",
+    observable: "distinctVisited vertices and returns to start.",
+    stoppingRule: "Fixed step count (steps).",
+    relationToFrozen: "Modular affine-graph illustration only (not a supersingular Phi_2 isogeny graph; frozen EXP-09-001 computes actual Phi_2 / Velu neighbors).",
+  }),
+  "entry-10": Object.freeze({
+    equation: "Cyclic Fricke-Vogt trace map (x, y, z) -> (y, z, 2yz - x) preserving I(x,y,z) = x^2 + y^2 + z^2 - 2xyz.",
+    units: "Dimensionless real traces; maxInvariantDrift is absolute drift |I_k - I_0|.",
+    observable: "maxInvariantDrift and overflow flag.",
+    stoppingRule: "Stops at steps or when |z'| > 1e8.",
+    relationToFrozen: "Float64 companion trace map; separate from frozen EXP-10-001.",
+  }),
+  "entry-11": Object.freeze({
+    equation: "Toy GF(2) cyclic syndrome bit-flipping on length-n binary vector with errorWeight injected flips.",
+    units: "Bits over GF(2).",
+    observable: "recovered flag (syndrome reduced to zero and exact codeword restored).",
+    stoppingRule: "Stops on zero syndrome or after maxIterations.",
+    relationToFrozen: "Toy syndrome bit-flipping companion; separate from frozen EXP-11-001.",
+  }),
+  "entry-12": Object.freeze({
+    equation: "Toy Reed-Solomon / FRI degree-d polynomial evaluation on domainSize points with injected corruptions.",
+    units: "Field evaluations; consistency boolean.",
+    observable: "consistent flag (low-degree folding checks pass).",
+    stoppingRule: "Fixed sample count (samples).",
+    relationToFrozen: "Toy proximity companion; separate from frozen EXP-12-001.",
+  }),
+  "entry-13": Object.freeze({
+    equation: "3x3 perturbed determinant contraction proxy starting from initial delta.",
+    units: "Dimensionless scalar delta.",
+    observable: "finalDelta and split event (delta < 1e-6).",
+    stoppingRule: "Stops at steps or when delta < 1e-6.",
+    relationToFrozen: "Toy splitting proxy companion; separate from frozen EXP-13-001 (which checks genus-2 Richelot formulas).",
+  }),
+  "entry-14": Object.freeze({
+    equation: "Integer quadratic map Q(v, o) with zero Oil-Oil block over Z^(vinegarDim + oilDim).",
+    units: "Integer evaluations.",
+    observable: "oilVanishingResid = |Q(0, o)| and fixedVinegarLinResid.",
+    stoppingRule: "Fixed sample count (samples).",
+    relationToFrozen: "Integer oil-subspace companion; separate from frozen EXP-14-001.",
+  }),
+});
+
 
 export function canonicalJson(value) {
   if (value === null) return "null";
@@ -412,26 +516,51 @@ function runEntry03(p) {
 function runEntry04(p) {
   const rng = createPrng(p.seed, 4);
   const rows = [];
-  let okCount = 0, boundCount = 0;
+  let completedCount = 0, resolvedCount = 0, boundCount = 0, incompleteCount = 0, prefixBoundCount = 0, maxCompletedSteps = 0;
   for (let s = 0; s < p.samples; s++) {
     const q0 = s === 0 ? p.q0.slice() : p.q0.map((x) => Math.max(-4, Math.min(4, x + (rng.nextFloat() - 0.5) * 0.25)));
     const r = computeSvdLyapunovStepwise(q0, p.c, p.steps);
-    if (r.status === "OK") okCount++;
-    if (r.boundHolds) boundCount++;
+    const resolved = r.svdStatus === "OK" && r.maxStretchStatus === "OK";
+    const completeAtRequestedDepth = r.status === "OK" && r.steps === p.steps && resolved;
+    if (resolved) resolvedCount++;
+    if (r.steps > maxCompletedSteps) maxCompletedSteps = r.steps;
+    const prefixHolds = r.steps > 0 && resolved ? !!r.boundHolds : null;
+    if (completeAtRequestedDepth) {
+      completedCount++;
+      if (r.boundHolds) boundCount++;
+    } else {
+      incompleteCount++;
+      if (prefixHolds === true) prefixBoundCount++;
+    }
     rows.push({
       sample: s,
       q0: q0.map(round12),
       status: r.status,
+      svdStatus: r.svdStatus,
+      requestedSteps: p.steps,
       steps: r.steps,
+      completeAtRequestedDepth,
       logSigmaMax: round12(r.logSigmaMax),
       logD: round12(r.logD),
       ratioRn: round12(r.ratioRn),
       lowerRatio: round12(r.lowerRatio),
-      boundHolds: !!r.boundHolds,
+      boundHolds: completeAtRequestedDepth ? !!r.boundHolds : null,
+      prefixBoundHolds: prefixHolds,
     });
   }
   return {
-    summary: { samples: p.samples, statusOk: okCount, boundHolds: boundCount, method: "SVD-LYAP-04-v2" },
+    summary: {
+      samples: p.samples,
+      requestedSteps: p.steps,
+      completedSamples: completedCount,
+      incompleteSamples: incompleteCount,
+      resolvedSamples: resolvedCount,
+      statusOk: completedCount,
+      boundHolds: completedCount > 0 ? boundCount : null,
+      prefixBoundHolds: prefixBoundCount,
+      maxCompletedSteps,
+      method: "SVD-LYAP-04-v2",
+    },
     rows,
   };
 }
@@ -459,29 +588,64 @@ function runEntry05(p) {
   return { summary: { samples: p.samples, maxDescartesRelResid: round12(maxResid), depth: p.depth }, rows };
 }
 
+/* Full PSL(2, Z[i]) fundamental domain predicate matching frozen EXP-06 (B40):
+ * t > 0, |x| <= 0.5, |y| <= 0.5, x^2 + y^2 + t^2 >= 1, and half-domain cut
+ * x > 0 || (x === 0 && y >= 0). */
+export function inPicardFundamentalDomain(x, y, t) {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(t)) return false;
+  const r2 = x * x + y * y + t * t;
+  if (!Number.isFinite(r2)) return false;
+  return t > 0 && (x > 0 || (x === 0 && y >= 0)) && Math.abs(x) <= 0.5 && Math.abs(y) <= 0.5 && r2 >= 1.0;
+}
+
 function runEntry06(p) {
   const rng = createPrng(p.seed, 6);
   const rows = [];
   let totalFolds = 0;
+  let insideCount = 0;
+  let exhaustedCount = 0;
   for (let s = 0; s < p.samples; s++) {
     let x = (rng.nextFloat() * 2 - 1) * 2.5;
     let y = (rng.nextFloat() * 2 - 1) * 2.5;
     let t = p.height * (0.25 + rng.nextFloat());
     let folds = 0;
+    let converged = false;
     for (let k = 0; k < p.steps; k++) {
       x -= Math.round(x);
       y -= Math.round(y);
       const n2 = x * x + y * y + t * t;
-      if (n2 >= 1 - 1e-12) break;
+      if (n2 >= 1 - 1e-12) { converged = true; break; }
       x = -x / n2;
       y = y / n2;
       t = t / n2;
       folds++;
     }
+    const iterationExhausted = !converged;
+    const inside = inPicardFundamentalDomain(x, y, t);
+    if (inside) insideCount++;
+    if (iterationExhausted) exhaustedCount++;
     totalFolds += folds;
-    rows.push({ sample: s, folds, finalHeight: round12(t), inFundamentalDomain: (x * x + y * y + t * t) >= 1 - 1e-9 });
+    rows.push({
+      sample: s,
+      folds,
+      finalX: round12(x),
+      finalY: round12(y),
+      finalT: round12(t),
+      finalHeight: round12(t),
+      iterationExhausted,
+      inFundamentalDomain: inside,
+    });
   }
-  return { summary: { samples: p.samples, meanFolds: round12(totalFolds / p.samples), initialHeight: p.height }, rows };
+  return {
+    summary: {
+      samples: p.samples,
+      inFundamentalDomain: insideCount,
+      iterationExhausted: exhaustedCount,
+      meanFolds: round12(totalFolds / p.samples),
+      initialHeight: p.height,
+    },
+    rows,
+  };
 }
 
 function runEntry07(p) {
@@ -510,34 +674,57 @@ function runEntry07(p) {
   };
 }
 
+/* Mackey-Glass frozen-delay RK4 stepper (dt = 0.025).
+ * Ring buffer holds tau slots; after warm-up, the delayed sample read at the
+ * start of step k is (tau - 1) steps behind x (lagTime = (tau - 1) * dt).
+ * All four RK4 substages reuse that single frozen delayed value. */
+export function stepMackeyGlassFrozenDelay(p, initialHistory, initialX) {
+  const dt = 0.025;
+  const buf = initialHistory.slice(0, p.tau);
+  let x = initialX;
+  let minX = x, maxX = x, ptr = 0;
+  const delayedTrace = [];
+  const rhs = (val, delayed) => p.beta * delayed / (1 + Math.pow(delayed, 10)) - p.gamma * val;
+  for (let k = 0; k < p.steps; k++) {
+    const xd = buf[ptr];
+    delayedTrace.push(xd);
+    const k1 = rhs(x, xd);
+    const k2 = rhs(x + 0.5 * dt * k1, xd);
+    const k3 = rhs(x + 0.5 * dt * k2, xd);
+    const k4 = rhs(x + dt * k3, xd);
+    x = Math.max(0, x + (dt / 6) * (k1 + 2 * k2 + 2 * k3 + k4));
+    buf[ptr] = x;
+    ptr = (ptr + 1) % p.tau;
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+  }
+  return { finalX: x, minX, maxX, span: maxX - minX, dt, lagSamples: p.tau - 1, lagTime: round12((p.tau - 1) * dt), delayedTrace };
+}
+
 function runEntry08(p) {
   const rng = createPrng(p.seed, 8);
   const rows = [];
   const dt = 0.025;
   let maxSpan = 0;
   for (let s = 0; s < p.samples; s++) {
-    const buf = new Array(p.tau);
     const x0 = 0.5 + rng.nextFloat() * 0.8;
-    for (let i = 0; i < p.tau; i++) buf[i] = x0;
-    let x = x0, minX = x0, maxX = x0, ptr = 0;
-    const rhs = (val, delayed) => p.beta * delayed / (1 + Math.pow(delayed, 10)) - p.gamma * val;
-    for (let k = 0; k < p.steps; k++) {
-      const xd = buf[ptr];
-      const k1 = rhs(x, xd);
-      const k2 = rhs(x + 0.5 * dt * k1, xd);
-      const k3 = rhs(x + 0.5 * dt * k2, xd);
-      const k4 = rhs(x + dt * k3, xd);
-      x = Math.max(0, x + (dt / 6) * (k1 + 2 * k2 + 2 * k3 + k4));
-      buf[ptr] = x;
-      ptr = (ptr + 1) % p.tau;
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
-    }
-    const span = maxX - minX;
-    if (span > maxSpan) maxSpan = span;
-    rows.push({ sample: s, x0: round12(x0), finalX: round12(x), span: round12(span) });
+    const hist = new Array(p.tau).fill(x0);
+    const tr = stepMackeyGlassFrozenDelay(p, hist, x0);
+    if (tr.span > maxSpan) maxSpan = tr.span;
+    rows.push({ sample: s, x0: round12(x0), finalX: round12(tr.finalX), span: round12(tr.span) });
   }
-  return { summary: { samples: p.samples, maxSpan: round12(maxSpan), dt, tau: p.tau }, rows };
+  return {
+    summary: {
+      samples: p.samples,
+      maxSpan: round12(maxSpan),
+      dt,
+      tau: p.tau,
+      lagSamples: p.tau - 1,
+      lagTime: round12((p.tau - 1) * dt),
+      historyRule: "constant x0 warm-up; frozen-delay RK4 substages",
+    },
+    rows,
+  };
 }
 
 function runEntry09(p) {

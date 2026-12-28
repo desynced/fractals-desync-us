@@ -30,7 +30,7 @@ assert.equal(stepWipeRatio(0.03, -0.10), MIN_WIPE_RATIO);
 assert.equal(stepWipeRatio(0.95, 0.10), MAX_WIPE_RATIO);
 
 // 2. Default A/B compare pair across all 14 registry entries
-assert.equal(fractals.length, 14);
+assert.equal(fractals.length, 18);
 for (const entry of fractals) {
   const pair = defaultComparePair(entry.slug);
   assert.ok(pair.labelA && pair.labelB, "labels exist for " + entry.slug);
@@ -70,7 +70,7 @@ ctrl.destroy();
 assert.equal(cleaned, 1, "destroy cleanup is idempotent");
 
 // 4. Phase 3 safeguards: scientific A/B pairs for all 14 entries, synchronized cameras, zero cross-contamination
-assert.equal(Object.keys(SCIENTIFIC_COMPARE_PAIRS).length, 14, "scientific A/B pair for every entry");
+assert.equal(Object.keys(SCIENTIFIC_COMPARE_PAIRS).length, 18, "scientific A/B pair for every entry");
 assert.equal(SCIENTIFIC_COMPARE_PAIRS["lwe-lattice-horizon"].stateA.sigma, 0);
 assert.ok(SCIENTIFIC_COMPARE_PAIRS["lwe-lattice-horizon"].stateB.sigma > 0.2);
 assert.equal(SCIENTIFIC_COMPARE_PAIRS["fri-polynomial-folding"].stateA.fraudAmp, 0);

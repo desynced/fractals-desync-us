@@ -1,5 +1,15 @@
 # Changelog
 
+## [3.0.0] - 2026-12-28 (Preview Draft PR)
+
+Complete 18-entry directory (9 Geometry and Dynamics + 9 Post-Quantum and ZK) covering every NIST post-quantum standard family alongside FHE and tropical/p-adic geometry, with single preview stamp `3.0.0` / `v71` / `desync-v73`:
+
+- **Entry 15 - SLH-DSA / SPHINCS+ Hypertree (`/slh-dsa-hypertree`, NIST FIPS 205):** 3D raymarched recursive stateless Merkle/XMSS hypertree with WOTS+ hash chains, FORS few-time signature reuse leakage visualization, deterministic CPU reference kernel (`slh-dsa-merkle`), exact uint32 Merkle auth-path invariant (`15-slh-dsa-merkle-auth`), and NIST FIPS 205 / NIST SP 800-208 citations.
+- **Entry 16 - Falcon / FN-DSA Lattice Trapdoor (`/falcon-fndsa-lattice`, NIST FIPS 206):** 3D raymarched NTRU lattice trapdoor and discrete Gaussian concentric shells vs. skewed public basis parallelepiped leakage, deterministic CPU kernel (`falcon-ntru`), exact integer `f*G - g*F = q` determinant invariant (`16-falcon-ntru-det`), and NIST FIPS 206 / NIST IR 8413 citations.
+- **Entry 17 - FHE Noise-Budget Cliff (`/fhe-noise-budget-cliff`, BFV / CKKS):** 3D raymarched homomorphic multiplicative depth vs. `q/2` modulus decoding cliff and bootstrapping refresh, deterministic CPU kernel (`fhe-cliff`), cliff monotonicity invariant (`17-fhe-noise-cliff`), and NIST IR 8214C (Class S / Category S5) / NIST PEC FHE citations.
+- **Entry 18 - Tropical Polytope and p-adic Tree (`/tropical-padic-tree`):** 3D raymarched tropical max-plus polyhedral ReLU ridges paired with a recursive `(p+1)`-valent ultrametric p-adic Bruhat-Tits tree (`p in {2, 3, 5}`), deterministic CPU kernel (`tropical-padic`), and exact strong triangle inequality invariant (`18-tropical-padic-ultrametric`).
+- **Frozen Baselines Preserved:** 0-diff on `site/fractals/experiments/`, `site/research-data/`, root `paper.md`/`paper.bib`, `.github/workflows/`, and `work/frozen_baseline_manifest.sha256` (30/30).
+
 ## [2.7.1] - 2026-12-28
 
 Released on `main` at `71ad9eabe6505813c8566317b97287a3daf5ad72`, tagged `v2.7.1`, deployed live (`v70` / `desync-v72`), and archived on Zenodo (Version DOI `10.5281/zenodo.25722441`). Post-release maintenance follow-up preserves keyboard focus on `/labs` Mode B quiz controls, synchronizes the archived `v2.7.1` DOI and release metadata, and aligns the `paper/joss/paper.md` static-cache privacy statement.
@@ -131,8 +141,8 @@ Preview on branch v2.2.0-pqc-handoff-and-levels (Draft PR; not merged, deployed,
 
 ## [2.1.1] - 2026-12-25 (preview)
 
-Preview on branch v2.1.1-gemini-audit-fixes (Draft PR; not merged, deployed, or tagged).
+Preview on branch v2.1.1-audit-fixes (Draft PR; not merged, deployed, or tagged).
 
-### Gemini audit fixes
+### External audit fixes
 
 - H1: work/frozen_baseline_manifest.sha256 updates only the .github/workflows/ci.yml digest to match the CI timeout bump from 15 to 20 minutes (commit 4f6bd0c). work/test_v16_svd_hardening.mjs gates ci.yml by that digest; its supplementary git diff against 728ff73 no longer lists ci.yml, and its ASCII scan skips binary assets such as paper/figure1-overview.png.

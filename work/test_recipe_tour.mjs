@@ -52,8 +52,8 @@ for (const k of keys) {
 console.log("PASS recipe keeps settled math parameters and drops tour / Presenter Mode metadata");
 
 const slugs = Object.keys(TOURS);
-if (slugs.length !== 14) {
-  console.log("FAIL expected 14 tours, got " + slugs.length);
+if (slugs.length !== 18) {
+  console.log("FAIL expected 18 tours, got " + slugs.length);
   process.exit(1);
 }
 import assert from "assert";
@@ -101,6 +101,6 @@ for (let s = 0; s < slugs.length; s++) {
     }
   }
 }
-assert.strictEqual(stepCount, 59);
-assert.strictEqual(checkCount, 59);
+assert.strictEqual(stepCount, 68);
+assert.strictEqual(checkCount, 68);
 console.log("PASS all " + slugs.length + " tours / " + stepCount + " steps / " + checkCount + " checks have prompt, >=3 choices, valid answer index, and reveal");

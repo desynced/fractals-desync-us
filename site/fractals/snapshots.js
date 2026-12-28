@@ -73,6 +73,26 @@ export const SNAPSHOTS = {
     { id: "detail", name: "Reveal Oil Plane", state: { view: 1, twist: 0.0, reveal: true, zoom: 1.0 } },
     { id: "edge", name: "MAYO Whipped", state: { view: 3, twist: 0.70, whip: 0.84, reveal: true, zoom: 1.0 } },
   ],
+  "slh-dsa-hypertree": [
+    { id: "overview", name: "Intact Hypertree", state: { view: 0, depth: 4, forsReuse: 0.0, zoom: 1.0 } },
+    { id: "detail", name: "FORS Reuse Leak", state: { view: 1, depth: 4, forsReuse: 0.82, zoom: 1.05 } },
+    { id: "edge", name: "Avalanche Canopy", state: { view: 3, depth: 6, forsReuse: 0.35, zoom: 0.95 } },
+  ],
+  "falcon-fndsa-lattice": [
+    { id: "overview", name: "Short Private Basis", state: { view: 0, skew: 0.12, sigma: 1.15, zoom: 1.0 } },
+    { id: "detail", name: "Skewed Public Basis", state: { view: 1, skew: 1.85, sigma: 0.95, zoom: 1.0 } },
+    { id: "edge", name: "FFO Orthogonal Rings", state: { view: 2, skew: 0.0, sigma: 1.35, zoom: 1.08 } },
+  ],
+  "fhe-noise-budget-cliff": [
+    { id: "overview", name: "Fresh Ciphertext", state: { view: 0, depth: 1.5, bootstrap: 0.0, zoom: 1.0 } },
+    { id: "detail", name: "Modulus Wrap Collapse", state: { view: 3, depth: 10.8, bootstrap: 0.0, zoom: 1.0 } },
+    { id: "edge", name: "Bootstrap Refresh", state: { view: 4, depth: 10.8, bootstrap: 0.92, zoom: 1.04 } },
+  ],
+  "tropical-padic-tree": [
+    { id: "overview", name: "Balanced Dual (p=3)", state: { view: 0, primeIdx: 1, bend: 0.35, zoom: 1.0 } },
+    { id: "detail", name: "Tropical Spine", state: { view: 1, primeIdx: 1, bend: 0.72, zoom: 1.05 } },
+    { id: "edge", name: "p=5 Pentadic Canopy", state: { view: 3, primeIdx: 2, bend: -0.25, zoom: 0.96 } },
+  ],
 };
 
 export function snapshotsFor(slug) {

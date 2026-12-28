@@ -74,7 +74,7 @@ SNAP = """() => {
   return out;
 }"""
 
-HOME_READY = "() => location.pathname === '/' && !document.body.classList.contains('in-viewer') && document.querySelectorAll('#dirGroups a.card').length === 14 && !!document.querySelector('.silo-nav')"
+HOME_READY = "() => location.pathname === '/' && !document.body.classList.contains('in-viewer') && document.querySelectorAll('#dirGroups a.card').length === 18 && !!document.querySelector('.silo-nav')"
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -144,7 +144,7 @@ def main():
             home = pg.evaluate(SNAP)
             for sel in ['.silo-nav', '.dir-start-here', '.dir-flagship', '.index-theme-toggle', '.skip-link']:
                 assert home[sel] == 'visible', "baseline home missing " + sel
-            assert home['cards'] == 14, "baseline home card count %r" % home['cards']
+            assert home['cards'] == 18, "baseline home card count %r" % home['cards']
 
             def compare(label, snap):
                 diffs = [k for k in home if k != 'path' and snap.get(k) != home[k]]

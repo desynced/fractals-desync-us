@@ -31,7 +31,7 @@ let n = 0;
 for (const slug of SLUGS) {
   const html = readFileSync(join(SITE, slug + ".html"), "utf8");
   assert.equal(bodyOf(html), indexBody, slug + ".html body differs from site/index.html (stale index shell)");
-  assert.ok(html.includes('/silo-nav.css?v=70'), slug + ".html does not load silo-nav.css?v=70");
+  assert.ok(html.includes('/silo-nav.css?v=71'), slug + ".html does not load silo-nav.css?v=71");
   assert.ok(html.includes('<link rel="canonical" href="https://fractals.desync.us/' + slug + '">'), slug + " canonical changed");
   n++;
 }

@@ -151,6 +151,42 @@ ENTRIES = [
         "family": "Post-Quantum / UOV MAYO Trapdoor",
         "tags": "webgl2 / 3d / uov / mayo / quadric / post-quantum",
     },
+    {
+        "index": "15",
+        "slug": "slh-dsa-hypertree",
+        "title": "SLH-DSA / SPHINCS+ Hypertree",
+        "short": "SLH-DSA Hypertree",
+        "blurb": "Stateless Merkle/XMSS hypertree with WOTS+ chains and FORS reuse",
+        "family": "Post-Quantum / Hash-Based Signatures",
+        "tags": "webgl2 / 3d / post-quantum / slh-dsa / fips-205 / interactive",
+    },
+    {
+        "index": "16",
+        "slug": "falcon-fndsa-lattice",
+        "title": "Falcon / FN-DSA Lattice Trapdoor",
+        "short": "Falcon FN-DSA",
+        "blurb": "NTRU lattice trapdoor with spherical Gaussian rings vs skewed basis",
+        "family": "Post-Quantum / NTRU Lattice Trapdoor",
+        "tags": "webgl2 / 3d / post-quantum / falcon / fips-206 / ntru / interactive",
+    },
+    {
+        "index": "17",
+        "slug": "fhe-noise-budget-cliff",
+        "title": "FHE Noise-Budget Cliff",
+        "short": "FHE Noise Cliff",
+        "blurb": "Homomorphic multiplicative depth, q/2 wrap cliff, and bootstrapping",
+        "family": "Post-Quantum / Homomorphic Encryption",
+        "tags": "webgl2 / 3d / post-quantum / fhe / bfv / ckks / interactive",
+    },
+    {
+        "index": "18",
+        "slug": "tropical-padic-tree",
+        "title": "Tropical Polytope and p-adic Tree",
+        "short": "Tropical & p-adic",
+        "blurb": "Max-plus tropical ReLU ridges with (p+1)-valent p-adic Bruhat-Tits tree",
+        "family": "Tropical Geometry / p-adic Ultrametric",
+        "tags": "webgl2 / 3d / tropical / padic / bruhat-tits / relu / interactive",
+    },
 ]
 
 

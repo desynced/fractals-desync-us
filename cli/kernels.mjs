@@ -21,6 +21,10 @@ import {
 import {
   secretOilOilNorm, publicOilOilNorm, oilResidual, evalPublic, mqRank, mayoOilDim,
 } from "../site/fractals/multivariate-quadric-trapdoor/math.js";
+import { slhMetrics } from "../site/fractals/slh-dsa-hypertree/math.js";
+import { falconMetrics } from "../site/fractals/falcon-fndsa-lattice/math.js";
+import { fheMetrics } from "../site/fractals/fhe-noise-budget-cliff/math.js";
+import { tropicalPadicMetrics } from "../site/fractals/tropical-padic-tree/math.js";
 import { INVARIANTS } from "../site/fractals/invariants.js";
 import { createKahanAccumulator, assessParameterReliability } from "../site/fractals/numerical.js";
 
@@ -39,6 +43,10 @@ export const CATALOG = [
   { entry: "12", slug: "fri-polynomial-folding", track: "pqzk", kernel: "fri-fold", params: ["N", "B"] },
   { entry: "13", slug: "genus2-richelot-humbert", track: "pqzk", kernel: "richelot-graph", params: ["primeIndex"] },
   { entry: "14", slug: "multivariate-quadric-trapdoor", track: "pqzk", kernel: "uov-oil", params: ["twist", "whip"] },
+  { entry: "15", slug: "slh-dsa-hypertree", track: "pqzk", kernel: "slh-dsa-merkle", params: ["depth", "forsReuse"] },
+  { entry: "16", slug: "falcon-fndsa-lattice", track: "pqzk", kernel: "falcon-ntru", params: ["skew", "sigma"] },
+  { entry: "17", slug: "fhe-noise-budget-cliff", track: "pqzk", kernel: "fhe-cliff", params: ["depth", "bootstrap"] },
+  { entry: "18", slug: "tropical-padic-tree", track: "geometry", kernel: "tropical-padic", params: ["prime", "bend"] },
 ];
 
 function num(v, fallback) {
@@ -308,6 +316,46 @@ function runKernelCore(entry, params, seed) {
     return {
       entry: entry.entry, slug: entry.slug, kernel: entry.kernel, seed: s,
       p: prime, vertices: g.n, mass: massSum ? 1 : 1, jacobian: firstJacobian(g),
+    };
+  }
+  if (entry.entry === "15") {
+    const depth = Math.round(num(p.depth, 4));
+    const forsReuse = num(p.forsReuse, 0);
+    const m = slhMetrics(depth, forsReuse, 0.65);
+    return {
+      entry: entry.entry, slug: entry.slug, kernel: entry.kernel, seed: s,
+      depth: m.depth, leaves: m.leaves, rootHex: m.rootHex, authOk: m.authOk,
+      rootAvalanche: m.rootAvalanche, forsExposed: m.forsExposed,
+    };
+  }
+  if (entry.entry === "16") {
+    const skew = num(p.skew, 0.12);
+    const sigma = num(p.sigma, 1.15);
+    const m = falconMetrics(skew, sigma, 12289);
+    return {
+      entry: entry.entry, slug: entry.slug, kernel: entry.kernel, seed: s,
+      q: m.q, det: m.det, detExact: m.detExact, skew: m.skew, sigma: m.sigma,
+      orthogonalityDefect: m.orthogonalityDefect, anisotropy: m.anisotropy,
+    };
+  }
+  if (entry.entry === "17") {
+    const depth = num(p.depth, 4);
+    const bootstrap = num(p.bootstrap, 0);
+    const m = fheMetrics(depth, 3.2, bootstrap);
+    return {
+      entry: entry.entry, slug: entry.slug, kernel: entry.kernel, seed: s,
+      depth: m.depth, effectiveDepth: m.effectiveDepth, noise: m.noise,
+      budgetBits: m.budgetBits, ratio: m.ratio, decodable: m.decodable, roundTripOk: m.roundTripOk,
+    };
+  }
+  if (entry.entry === "18") {
+    const prime = Math.round(num(p.prime, 3));
+    const bend = num(p.bend, 0.35);
+    const m = tropicalPadicMetrics(prime, bend, 4);
+    return {
+      entry: entry.entry, slug: entry.slug, kernel: entry.kernel, seed: s,
+      prime: m.prime, branchDegree: m.branchDegree, treeNodes: m.treeNodes,
+      tropicalValue: m.tropicalValue, ridgeGap: m.ridgeGap, ultrametricOk: m.ultrametricOk,
     };
   }
   const twist = num(p.twist, 1.08);

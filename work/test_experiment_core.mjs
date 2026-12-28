@@ -37,7 +37,7 @@ for (const s of ["PASS", "FAIL", "SKIPPED", "UNSUPPORTED", "NOT_IMPLEMENTED", "I
   ok(EXPERIMENT_STATUSES.includes(s), "status " + s);
 }
 eq(RESEARCH_EXPERIMENTS.length, 14, "14 research experiments");
-eq(fractals.length, 14, "14 directory entries");
+eq(fractals.length, 18, "18 directory entries");
 RESEARCH_EXPERIMENTS.forEach((e, i) => {
   const n = String(i + 1).padStart(2, "0");
   eq(e.id, "EXP-" + n + "-001", "id " + n);

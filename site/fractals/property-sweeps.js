@@ -23,6 +23,11 @@ import {
   secretOilOilNorm, oilResidual, evalCentral, twistMatrix, mat4Inverse, mat4Vec, evalPublic,
 } from "./multivariate-quadric-trapdoor/math.js";
 
+import { slhMetrics } from "./slh-dsa-hypertree/math.js";
+import { falconMetrics } from "./falcon-fndsa-lattice/math.js";
+import { fheNoiseAtDepth } from "./fhe-noise-budget-cliff/math.js";
+import { checkUltrametric } from "./tropical-padic-tree/math.js";
+
 function mulberry32(seed) {
   let t = seed >>> 0;
   return function () {
@@ -262,6 +267,16 @@ export function runPropertySweeps(opts) {
     }
   }
   checks.push(pack("phi2-degree-sweep", isoFail === 0, isoFail, 0, "vertex and degree failures", seed));
+
+  const slhM = slhMetrics(4, 0.4, 0.65);
+  checks.push(pack("slh-dsa-merkle-sweep", slhM.authOk && slhM.rootAvalanche > 0.15, slhM.authOk ? 0 : 1, 0, "Merkle auth path", seed));
+  const falM = falconMetrics(1.2, 1.1, 12289);
+  checks.push(pack("falcon-ntru-det-sweep", falM.detExact, Math.abs(falM.det - falM.q), 0, "NTRU det identity", seed));
+  const fheLow = fheNoiseAtDepth(2, 3.2, 2.15, 4096);
+  const fheHigh = fheNoiseAtDepth(10, 3.2, 2.15, 4096);
+  checks.push(pack("fhe-cliff-sweep", fheLow.decodable && !fheHigh.decodable, (fheLow.decodable && !fheHigh.decodable) ? 0 : 1, 0, "FHE q/2 cliff", seed));
+  const um = checkUltrametric(18, 27, 3);
+  checks.push(pack("padic-ultrametric-sweep", um.strongTriangleOk, um.strongTriangleOk ? 0 : 1, 0, "p-adic ultrametric", seed));
 
   let passed = 0;
   for (let i = 0; i < checks.length; i++) if (checks[i].ok) passed += 1;

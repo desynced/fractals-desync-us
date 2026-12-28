@@ -3,11 +3,11 @@
  * and embed=1 presentation mode. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { getActiveHashState } from "./hash-state.js?v=70";
-import { scopeFor } from "./math-scope.js?v=70";
-import { mountGuidedTour } from "./guided-tour.js?v=70";
-import { tourPresentationKeys } from "./tour-engine.js?v=70";
-import { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION, buildRecipeObject } from "./recipe.js?v=70";
+import { getActiveHashState } from "./hash-state.js?v=71";
+import { scopeFor } from "./math-scope.js?v=71";
+import { mountGuidedTour } from "./guided-tour.js?v=71";
+import { tourPresentationKeys } from "./tour-engine.js?v=71";
+import { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION, buildRecipeObject } from "./recipe.js?v=71";
 import { bySlug } from "./registry.js";
 import { encodeRecipeToUrlParam } from "./research/custom-runner-core.js";
 
@@ -29,6 +29,10 @@ const ZOOM_BOUNDS = {
   "fri-polynomial-folding": [0.45, 3.6],
   "genus2-richelot-humbert": [0.45, 3.6],
   "multivariate-quadric-trapdoor": [0.45, 4.8],
+  "slh-dsa-hypertree": [0.45, 4.8],
+  "falcon-fndsa-lattice": [0.45, 4.8],
+  "fhe-noise-budget-cliff": [0.45, 4.8],
+  "tropical-padic-tree": [0.45, 4.8],
 };
 
 const QUANT_SLUGS = {

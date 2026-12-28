@@ -292,12 +292,12 @@ def main():
             psw.wait_for_timeout(600)
             sw_keys = psw.evaluate("""async () => {
               if (!('serviceWorker' in navigator)) return null;
-              const reg = await navigator.serviceWorker.register('/sw.js?v=70');
+              const reg = await navigator.serviceWorker.register('/sw.js?v=71');
               await Promise.race([
                 navigator.serviceWorker.ready,
                 new Promise((_, rej) => setTimeout(() => rej(new Error('sw ready timeout')), 6000))
               ]);
-              await fetch('/app.js?v=70&secret=leak123').catch(() => {});
+              await fetch('/app.js?v=71&secret=leak123').catch(() => {});
               await fetch('/unknown-probe?note=leak456').catch(() => {});
               await fetch('/labs?level=practitioner&challenge=abc').catch(() => {});
               const names = await caches.keys();

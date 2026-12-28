@@ -32,7 +32,7 @@ check(list.stdout.indexOf("twin-spiral-kleinian-column") >= 0, "list prints slug
 const listJson = run(["list", "--json"]);
 let catalog = null;
 try { catalog = JSON.parse(listJson.stdout); } catch (_) { catalog = null; }
-check(listJson.status === 0 && Array.isArray(catalog) && catalog.length === 14, "list --json returns 14 entries");
+check(listJson.status === 0 && Array.isArray(catalog) && catalog.length === 18, "list --json returns 18 entries");
 
 const run01 = run(["run", "01", "--format", "json", "--seed", "3"]);
 let row01 = null;

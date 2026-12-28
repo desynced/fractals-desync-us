@@ -13,6 +13,7 @@ Concise public summary of the research roadmap for fractals.desync.us. It separa
 | v2.6.0 | Deployed, untagged | Live SHA `45b0222a522749d275107f9947645450b97b6d29` (2026-12-28); `main` `9748e6c` | All 11 external audit remediations, URL `#hash` sharing, immutable `lastRun` |
 | v2.7.0 | Tagged, live & Zenodo archived | `655f85b` (`v69`, `desync-v71`), Version DOI `10.5281/zenodo.25719661` | Entry 08 Cubic Hermite DDE (`MG-HERMITE-08-v2`), closed `1.1.0`/`1.2.0` dispatch, CLI `run-custom`, 4 Lean 4 `Hermite08` theorems, Guided Investigation 02 (`/learn/investigate/entry-08`), `/labs` honest replay + strict `{mode, seed}` privacy, staged `paper/joss/` manuscript |
 | v2.7.1 | Tagged, live & Zenodo archived | `71ad9ea` (`v70`, `desync-v72`), Version DOI `10.5281/zenodo.25722441` | Strict Entry 08 input validation + stale guards, preserved shared params on `/research` method switch, complete `refinementStudy` notebook export, short-horizon clarity, allowlisted SW cache writes, `/labs` per-frame honest replay, full keyboard focus retention (including Mode B quiz), JOSS bib/count/privacy/metadata fixes |
+| v3.0.0 | Preview Draft PR (`v71`, `desync-v73`) | Complete 18-entry directory (9 Geometry & Dynamics + 9 Post-Quantum & ZK) | Entry 15 (SLH-DSA / SPHINCS+ Hypertree, FIPS 205), Entry 16 (Falcon / FN-DSA Lattice Trapdoor, FIPS 206), Entry 17 (FHE Noise-Budget Cliff, BFV/CKKS), Entry 18 (Tropical Polytope and p-adic Tree), CLI kernels, exact invariants, OG cards, and verified NIST PQC citations |
 
 ## Deferred Beyond v2.7.0 (Post-JOSS)
 

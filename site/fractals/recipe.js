@@ -24,6 +24,10 @@ export const ENTRY_SLUGS = Object.freeze([
   { entry: "12", slug: "fri-polynomial-folding" },
   { entry: "13", slug: "genus2-richelot-humbert" },
   { entry: "14", slug: "multivariate-quadric-trapdoor" },
+  { entry: "15", slug: "slh-dsa-hypertree" },
+  { entry: "16", slug: "falcon-fndsa-lattice" },
+  { entry: "17", slug: "fhe-noise-budget-cliff" },
+  { entry: "18", slug: "tropical-padic-tree" },
 ]);
 
 export function entryForSlug(slug) {

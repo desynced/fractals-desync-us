@@ -59,7 +59,7 @@ Then open `http://127.0.0.1:8000/`. Do not open `index.html` as a `file://` URL.
 python3 -m http.server 8000 --directory site
 ```
 
-Open `http://127.0.0.1:8000/`. Asset URLs use `?v=70` (service worker cache `desync-v72`).
+Open `http://127.0.0.1:8000/`. Asset URLs use `?v=71` (service worker cache `desync-v73`).
 
 Runtime floor: Node >= 20 for the headless CLI and the 50 Node test suites (`work/test_*.mjs`). Python 3 is used for the reference verifiers and bundle checks.
 

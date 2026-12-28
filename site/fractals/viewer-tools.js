@@ -5,12 +5,12 @@
  * Zero storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { fractals } from "./registry.js?v=70";
-import { getActiveHashState } from "./hash-state.js?v=70";
-import { snapshotsFor } from "./snapshots.js?v=70";
-import { assessParameterReliability, unitForParam } from "./numerical.js?v=70";
-import { buildRecipeObject, parseRecipeJson, applyRecipeToState } from "./recipe.js?v=70";
-import { mountCompareMode } from "./compare-mode.js?v=70";
+import { fractals } from "./registry.js?v=71";
+import { getActiveHashState } from "./hash-state.js?v=71";
+import { snapshotsFor } from "./snapshots.js?v=71";
+import { assessParameterReliability, unitForParam } from "./numerical.js?v=71";
+import { buildRecipeObject, parseRecipeJson, applyRecipeToState } from "./recipe.js?v=71";
+import { mountCompareMode } from "./compare-mode.js?v=71";
 import { mountExperimentDrawer } from "./experiments/drawer.js";
 
 function prefersReducedMotion() {
@@ -41,6 +41,10 @@ const ZOOM_BOUNDS = {
   "fri-polynomial-folding": [0.45, 3.6],
   "genus2-richelot-humbert": [0.45, 3.6],
   "multivariate-quadric-trapdoor": [0.45, 4.8],
+  "slh-dsa-hypertree": [0.45, 4.8],
+  "falcon-fndsa-lattice": [0.45, 4.8],
+  "fhe-noise-budget-cliff": [0.45, 4.8],
+  "tropical-padic-tree": [0.45, 4.8],
 };
 
 let hudOn = false;

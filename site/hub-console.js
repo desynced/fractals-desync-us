@@ -8,7 +8,7 @@
  * Zero storage, zero innerHTML, same-origin only. Plain ASCII.
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
-import { syncAdvancedDrawers, currentDocLevel, applyLevel, isLevelExplicitInUrl } from "./doc-level.js?v=70";
+import { syncAdvancedDrawers, currentDocLevel, applyLevel, isLevelExplicitInUrl } from "./doc-level.js?v=71";
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -43,7 +43,7 @@ const OPENERS = {
   "/": {
     title: "What this page does",
     intuitive: "Pick a picture, drag it, and watch the math move. Every card is a live visual you can change in real time.",
-    practitioner: "Directory of 14 interactive WebGL2 instruments across geometry, dynamics, and post-quantum math, each with presets, telemetry, and CSV export.",
+    practitioner: "Directory of 18 interactive WebGL2 instruments across geometry, dynamics, and post-quantum math, each with presets, telemetry, and CSV export.",
     research: "Directory of 14 deterministic instruments; frozen recipes and SHA-256 receipts are reproduced on /research and checked against Lean 4 scope on /verify.",
   },
   "/learn/pqc": {
@@ -398,7 +398,7 @@ function setupFindings() {
 function setupIndex(main) {
   const content = main.querySelector(".terminal-content");
   if (!content || content.querySelector("[data-hub-status]")) return null;
-  const status = buildStatusRow([["14 Live Instruments (Toy models where noted)", "ok", "index"]], [["tracks", "2"], ["WebGL2", "required"]]);
+  const status = buildStatusRow([["18 Live Instruments (Toy models where noted)", "ok", "index"]], [["tracks", "2"], ["WebGL2", "required"]]);
   const intro = content.querySelector(".dir-intro");
   if (intro) intro.insertBefore(status, intro.firstChild);
   const notes = content.querySelector("details.dir-progress-toggle");

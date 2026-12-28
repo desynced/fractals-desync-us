@@ -137,8 +137,8 @@ def main():
             errors += fail("sitemap must not include /methods redirects")
 
     pages = html_pages()
-    if len(pages) != 24:
-        errors += fail("expected 24 HTML pages, found %d" % len(pages))
+    if len(pages) != 28:
+        errors += fail("expected 28 HTML pages, found %d" % len(pages))
 
     canonicals = []
     rel_hits = 0

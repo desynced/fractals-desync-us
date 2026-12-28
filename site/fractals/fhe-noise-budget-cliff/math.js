@@ -47,7 +47,7 @@ export function fheMetrics(depth = 4, baseNoise = 3.2, bootstrap = 0) {
   const withinBudget = st.withinBudget;
   const budgetPositive = st.budgetBits > 0;
   const decodable = !!(withinBudget && rt.ok);
-  const status = decodable ? "CLEAN" : (withinBudget ? "ROUND-TRIP FAIL" : "WRAP_FAIL");
+  const status = decodable ? "CLEAN" : (withinBudget ? "ROUND-TRIP FAIL" : "BUDGET_EXCEEDED");
   return {
     depth: Number(depth) || 0,
     effectiveDepth: effDepth,

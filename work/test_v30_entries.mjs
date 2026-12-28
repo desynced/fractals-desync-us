@@ -39,6 +39,17 @@ check("Entry 17: no contradiction between decodable, roundTripOk, and status acr
   assert.equal(d8.status, "ROUND-TRIP FAIL");
 });
 
+check("Entry 17: exceeded budget reports BUDGET_EXCEEDED even when toy round trip succeeds", () => {
+  const m = fheMetrics(11, 7.3, 0);
+  assert.equal(m.withinBudget, false);
+  assert.equal(m.roundTripOk, true);
+  assert.equal(m.decodable, false);
+  assert.equal(m.status, "BUDGET_EXCEEDED");
+  const derivation = MATH_SCOPE["fhe-noise-budget-cliff"].derivation.join(" ");
+  assert.ok(derivation.includes("does not always mean that the separate toy modular round-trip failed"));
+  assert.ok(derivation.includes("The status is CLEAN only when both withinBudget and roundTripOk hold."));
+});
+
 check("All 18 MATH_SCOPE LaTeX strings contain zero ASCII control characters and preserve commands", () => {
   const slugs = Object.keys(MATH_SCOPE);
   assert.equal(slugs.length, 18);

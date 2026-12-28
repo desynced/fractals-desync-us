@@ -974,7 +974,7 @@ export const TOURS = {
         caveat: TOUR_CAVEATS["fhe-noise-budget-cliff"],
         check: {
           prompt: "Predict: what happens once multiplicative depth pushes noise past q/2?",
-          choices: ["Noise budget hits 0 bits and modular wrap-around causes WRAP_FAIL", "Noise automatically shrinks", "Modulus q doubles automatically"],
+          choices: ["Noise budget hits 0 bits and status becomes BUDGET_EXCEEDED", "Noise automatically shrinks", "Modulus q doubles automatically"],
           reveal: "Exponential multiplicative error crosses q/2, exhausting the noise budget and causing modular wrap-around failure.",
         },
       },

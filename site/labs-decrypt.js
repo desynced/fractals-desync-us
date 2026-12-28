@@ -463,11 +463,14 @@ function mount(root) {
       const row = el("div", "dw-actions");
       for (const [val, lbl] of opts) {
         const b = button(lbl, "dw-btn", () => { quizChoice = val; renderV27Panel(); });
+        b.id = "dwQuizOpt-" + val;
         b.setAttribute("aria-pressed", quizChoice === val ? "true" : "false");
         row.appendChild(b);
       }
       const bRev = button("[ Reveal scope explanation ]", "dw-btn", () => { quizRevealed = true; renderV27Panel(); });
+      bRev.id = "dwQuizRevealBtn";
       const bRst = button("[ Reset quiz ]", "dw-btn", () => { quizChoice = null; quizRevealed = false; renderV27Panel(); });
+      bRst.id = "dwQuizResetBtn";
       row.appendChild(bRev);
       row.appendChild(bRst);
       quiz.appendChild(row);
@@ -478,6 +481,10 @@ function mount(root) {
       quiz.appendChild(qStatus);
       if (quizRevealed) quiz.appendChild(el("p", "dw-note", qm.explain));
       v27Box.appendChild(quiz);
+      if (activeId) {
+        const nextBtn = document.getElementById(activeId);
+        if (nextBtn && !nextBtn.disabled && typeof nextBtn.focus === "function") nextBtn.focus({ preventScroll: true });
+      }
     }
   }
 

@@ -49,6 +49,12 @@
       "commit": "655f85b662495ca959d46d5e906fad2ecb151b28",
       "releasedAt": "2026-12-28",
       "archiveUrl": "https://doi.org/10.5281/zenodo.25719661"
+    },
+    "2.7.1": {
+      "versionDoi": "10.5281/zenodo.25722441",
+      "commit": "71ad9eabe6505813c8566317b97287a3daf5ad72",
+      "releasedAt": "2026-12-28",
+      "archiveUrl": "https://doi.org/10.5281/zenodo.25722441"
     }
   },
   "note": "Explicit exact-version Zenodo DOI manifest. Only confirmed post-archival versions appear here. Unarchived or preview builds must keep versionDoi: null and fall back to conceptDoi."

@@ -2,7 +2,7 @@
   Entry 08 (Mackey-Glass Cubic Hermite DDE) Lean 4 formalization.
   Integer-scaled cubic Hermite endpoint and midpoint identities plus the
   delayed-history index causality inequality over Nat.
-  Pure Lean 4 core (Init only, no Mathlib), zero sorry, plain ASCII.
+  Pure Lean 4 core (Init only, no Mathlib), complete proofs, plain ASCII.
   MIT, Copyright (c) 2026 Joseph Daniel Ball.
 -/
 import Init

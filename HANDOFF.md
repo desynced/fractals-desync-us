@@ -1,9 +1,9 @@
-# HANDOFF (Updated for v2.7.0 Preview)
+# HANDOFF (Updated for v2.7.1 Maintenance Preview)
 
-- **v2.6.0 live deployment (untagged):** `45b0222a522749d275107f9947645450b97b6d29` (2026-12-28), `v68`, `desync-v70`, verified 11/11 in `docs/audits/v2.6.0-live.md`.
-- **main base:** `9748e6c23c45dbcdcb8d118e062087fce1b35a7b` (PR #53 `work/test_deployed_acceptance.py` dynamic version fix).
-- **v2.7.0 preview branch:** `v2.7.0-scientific-consolidation` (`version: "2.7.0"`, `assetVersion: "v69"`, `CACHE_NAME: "desync-v71"`, `releaseStatus: "preview"`).
-- **Rollback:** Cloudflare Pages keeps immutable deployment URLs; re-promote the previous `45b0222` deployment if a cache rollover issue occurs.
+- **v2.7.0 live release (tagged & archived):** `655f85b662495ca959d46d5e906fad2ecb151b28` (2026-12-28), `v69`, `desync-v71`, Zenodo Version DOI `10.5281/zenodo.25719661`, Concept DOI `10.5281/zenodo.25496500`.
+- **v2.6.0 historical deployment (untagged):** `45b0222a522749d275107f9947645450b97b6d29` (2026-12-28), `v68`, `desync-v70`, verified 11/11 in `docs/audits/v2.6.0-live.md`.
+- **v2.7.1 preview branch:** `v2.7.1-audit-remediation` (`version: "2.7.1"`, `assetVersion: "v70"`, `CACHE_NAME: "desync-v72"`, `releaseStatus: "preview"`, `versionDoi: null`).
+- **Rollback:** Cloudflare Pages keeps immutable deployment URLs; re-promote the `655f85b` (`1ef0763a`) deployment if a cache rollover issue occurs.
 
 # fractals.desync.us contributor notes
 

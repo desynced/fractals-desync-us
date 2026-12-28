@@ -8,7 +8,7 @@
  * is read only from this build's own CACHE_NAME cache.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-const CACHE_NAME = "desync-v71";
+const CACHE_NAME = "desync-v72";
 const PRECACHE = [
   "/",
   "/index.html",
@@ -19,51 +19,51 @@ const PRECACHE = [
   "/learn/pqc.html",
   "/labs.html",
   "/teach.html",
-  "/styles.css?v=69",
-  "/fractals/viewer-shared.css?v=69",
-  "/app.js?v=69",
-  "/verify.js?v=69",
-  "/verify-trust.js?v=69",
+  "/styles.css?v=70",
+  "/fractals/viewer-shared.css?v=70",
+  "/app.js?v=70",
+  "/verify.js?v=70",
+  "/verify-trust.js?v=70",
   "/verify-trust.js",
-  "/benchmarks.js?v=69",
-  "/labs.js?v=69",
-  "/labs-audit-kit.js?v=69",
+  "/benchmarks.js?v=70",
+  "/labs.js?v=70",
+  "/labs-audit-kit.js?v=70",
   "/labs-audit-kit.js",
-  "/labs-decrypt.js?v=69",
+  "/labs-decrypt.js?v=70",
   "/labs-decrypt.js",
-  "/fractals/research/pqc-decrypt-core.js?v=69",
+  "/fractals/research/pqc-decrypt-core.js?v=70",
   "/fractals/research/pqc-decrypt-core.js",
-  "/teach.js?v=69",
-  "/fractals/registry.js?v=69",
-  "/fractals/hash-state.js?v=69",
-  "/fractals/engine.js?v=69",
-  "/fractals/guided-tour.js?v=69",
-  "/fractals/tour-engine.js?v=69",
-  "/fractals/tours-data.js?v=69",
-  "/fractals/viewer-chrome.js?v=69",
-  "/fractals/viewer-tools.js?v=69",
-  "/fractals/compare-mode.js?v=69",
-  "/fractals/numerical.js?v=69",
-  "/fractals/recipe.js?v=69",
-  "/fractals/snapshots.js?v=69",
-  "/fractals/math-scope.js?v=69",
-  "/fractals/invariants.js?v=69",
-  "/fractals/glsl-kernels.js?v=69",
-  "/fractals/gpu-verify.js?v=69",
-  "/fractals/benchmarks.js?v=69",
-  "/fractals/citation-export.js?v=69",
+  "/teach.js?v=70",
+  "/fractals/registry.js?v=70",
+  "/fractals/hash-state.js?v=70",
+  "/fractals/engine.js?v=70",
+  "/fractals/guided-tour.js?v=70",
+  "/fractals/tour-engine.js?v=70",
+  "/fractals/tours-data.js?v=70",
+  "/fractals/viewer-chrome.js?v=70",
+  "/fractals/viewer-tools.js?v=70",
+  "/fractals/compare-mode.js?v=70",
+  "/fractals/numerical.js?v=70",
+  "/fractals/recipe.js?v=70",
+  "/fractals/snapshots.js?v=70",
+  "/fractals/math-scope.js?v=70",
+  "/fractals/invariants.js?v=70",
+  "/fractals/glsl-kernels.js?v=70",
+  "/fractals/gpu-verify.js?v=70",
+  "/fractals/benchmarks.js?v=70",
+  "/fractals/citation-export.js?v=70",
   "/fractals/nearly.js",
   "/fractals/property-sweeps.js",
-  "/fractals/a11y.js?v=69",
-  "/fractals/lineage.js?v=69",
+  "/fractals/a11y.js?v=70",
+  "/fractals/lineage.js?v=70",
   "/notebooks/verify_reference.ipynb",
   "/notebooks/verify_isogenies.sage",
   "/notebooks/verify_isogenies_output.txt",
-  "/doc-theme.js?v=69",
-  "/research.js?v=69",
-  "/research.css?v=69",
-  "/findings.js?v=69",
-  "/findings.css?v=69",
+  "/doc-theme.js?v=70",
+  "/research.js?v=70",
+  "/research.css?v=70",
+  "/findings.js?v=70",
+  "/findings.css?v=70",
   "/fractals/research/artifact-schema.js",
   "/fractals/research/catalog-data.js",
   "/fractals/research/invenio-adapter.js",
@@ -76,37 +76,37 @@ const PRECACHE = [
   "/research-data/data-atlas-001/atlas-v1.0.0.csv",
   "/research-data/data-atlas-001/SHA256SUMS.txt",
   "/research-data/data-atlas-001/zenodo-dataset-metadata.json",
-  "/learn/pqc.js?v=69",
+  "/learn/pqc.js?v=70",
   "/learn/pqc-curriculum.js",
-  "/learn/pqc.css?v=69",
-  "/learn/pqc-failure-labs.js?v=69",
+  "/learn/pqc.css?v=70",
+  "/learn/pqc-failure-labs.js?v=70",
   "/learn/pqc-failure-labs-model.js",
-  "/doc-level.js?v=69",
-  "/hub-console.js?v=69",
+  "/doc-level.js?v=70",
+  "/hub-console.js?v=70",
   "/hub-console.js",
-  "/hub-console.css?v=69",
+  "/hub-console.css?v=70",
   "/hub-console.css",
   "/doc-level.js",
   // v1.5.x Entry 04 Guided Discovery pilot (INV-04-002): directory route plus
   // its index.html, page modules, and the reusable lesson layer.
   "/learn/investigate/entry-04",
   "/learn/investigate/entry-04/index.html",
-  "/learn/investigate/entry-04/entry-04.js?v=69",
-  "/learn/investigate/entry-04/entry-04.css?v=69",
-  "/learn/investigate/entry-04/svd-compare.js?v=69",
+  "/learn/investigate/entry-04/entry-04.js?v=70",
+  "/learn/investigate/entry-04/entry-04.css?v=70",
+  "/learn/investigate/entry-04/svd-compare.js?v=70",
   "/fractals/research/svd-lyapunov.js",
   "/fractals/research/custom-runner-core.js",
   "/fractals/research/mackey-glass-v2.js",
   "/fractals/lessons/entry08-calc.js",
   "/learn/investigate/entry-08/index.html",
   "/learn/investigate/entry-08/entry-08.js",
-  "/learn/investigate/entry-08/entry-08.js?v=69",
+  "/learn/investigate/entry-08/entry-08.js?v=70",
   "/learn/investigate/entry-08/entry-08.css",
-  "/learn/investigate/entry-08/entry-08.css?v=69",
+  "/learn/investigate/entry-08/entry-08.css?v=70",
   "/fractals/research/custom-runner-worker.js",
-  "/fractals/research/custom-runner-worker.js?v=69",
-  "/fractals/research/custom-runner-ui.js?v=69",
-  "/fractals/research/custom-runner-compare.js?v=69",
+  "/fractals/research/custom-runner-worker.js?v=70",
+  "/fractals/research/custom-runner-ui.js?v=70",
+  "/fractals/research/custom-runner-compare.js?v=70",
   "/fractals/research/custom-runner-compare.js",
   "/fractals/lessons/lesson-engine.js",
   "/fractals/lessons/lessons-data.js",
@@ -137,84 +137,84 @@ const PRECACHE = [
   "/fractals/experiments/entries/exp12_fri.js",
   "/fractals/experiments/entries/exp13_richelot.js",
   "/fractals/experiments/entries/exp14_uov_mayo.js",
-  "/doc-theme.css?v=69",
-  "/silo-nav.css?v=69",
+  "/doc-theme.css?v=70",
+  "/silo-nav.css?v=70",
   // H2: full ES module import graph (bare and versioned module URLs) plus all 14 viewer pages,
   // so cold offline navigation works before any route has been visited online.
   "/apollonian-crystal-tunnel.html",
   "/delay-differential-silk-attractor.html",
   "/doc-theme.js",
-  "/fractals/apollonian-crystal-tunnel/apollonian.js?v=69",
-  "/fractals/apollonian-crystal-tunnel/index.js?v=69",
-  "/fractals/apollonian-crystal-tunnel/panel.js?v=69",
-  "/fractals/apollonian-crystal-tunnel/viewer.css?v=69",
+  "/fractals/apollonian-crystal-tunnel/apollonian.js?v=70",
+  "/fractals/apollonian-crystal-tunnel/index.js?v=70",
+  "/fractals/apollonian-crystal-tunnel/panel.js?v=70",
+  "/fractals/apollonian-crystal-tunnel/viewer.css?v=70",
   "/fractals/benchmarks.js",
   "/fractals/citation-export.js",
-  "/fractals/delay-differential-silk-attractor/index.js?v=69",
-  "/fractals/delay-differential-silk-attractor/panel.js?v=69",
-  "/fractals/delay-differential-silk-attractor/silk.js?v=69",
-  "/fractals/delay-differential-silk-attractor/viewer.css?v=69",
+  "/fractals/delay-differential-silk-attractor/index.js?v=70",
+  "/fractals/delay-differential-silk-attractor/panel.js?v=70",
+  "/fractals/delay-differential-silk-attractor/silk.js?v=70",
+  "/fractals/delay-differential-silk-attractor/viewer.css?v=70",
   "/fractals/engine.js",
-  "/fractals/fri-polynomial-folding/folding.js?v=69",
+  "/fractals/fri-polynomial-folding/folding.js?v=70",
   "/fractals/fri-polynomial-folding/fri.js",
-  "/fractals/fri-polynomial-folding/fri.js?v=69",
-  "/fractals/fri-polynomial-folding/index.js?v=69",
-  "/fractals/fri-polynomial-folding/panel.js?v=69",
-  "/fractals/fri-polynomial-folding/viewer.css?v=69",
-  "/fractals/fricke-vogt-quasicrystal-cavity/cavity.js?v=69",
-  "/fractals/fricke-vogt-quasicrystal-cavity/index.js?v=69",
-  "/fractals/fricke-vogt-quasicrystal-cavity/panel.js?v=69",
-  "/fractals/fricke-vogt-quasicrystal-cavity/viewer.css?v=69",
-  "/fractals/genus2-richelot-humbert/humbert.js?v=69",
-  "/fractals/genus2-richelot-humbert/index.js?v=69",
-  "/fractals/genus2-richelot-humbert/panel.js?v=69",
+  "/fractals/fri-polynomial-folding/fri.js?v=70",
+  "/fractals/fri-polynomial-folding/index.js?v=70",
+  "/fractals/fri-polynomial-folding/panel.js?v=70",
+  "/fractals/fri-polynomial-folding/viewer.css?v=70",
+  "/fractals/fricke-vogt-quasicrystal-cavity/cavity.js?v=70",
+  "/fractals/fricke-vogt-quasicrystal-cavity/index.js?v=70",
+  "/fractals/fricke-vogt-quasicrystal-cavity/panel.js?v=70",
+  "/fractals/fricke-vogt-quasicrystal-cavity/viewer.css?v=70",
+  "/fractals/genus2-richelot-humbert/humbert.js?v=70",
+  "/fractals/genus2-richelot-humbert/index.js?v=70",
+  "/fractals/genus2-richelot-humbert/panel.js?v=70",
   "/fractals/genus2-richelot-humbert/richelot.js",
-  "/fractals/genus2-richelot-humbert/richelot.js?v=69",
-  "/fractals/genus2-richelot-humbert/viewer.css?v=69",
-  "/fractals/henon-atanh-bifolium-totem/henon.js?v=69",
-  "/fractals/henon-atanh-bifolium-totem/index.js?v=69",
-  "/fractals/henon-atanh-bifolium-totem/panel.js?v=69",
-  "/fractals/henon-atanh-bifolium-totem/viewer.css?v=69",
+  "/fractals/genus2-richelot-humbert/richelot.js?v=70",
+  "/fractals/genus2-richelot-humbert/viewer.css?v=70",
+  "/fractals/henon-atanh-bifolium-totem/henon.js?v=70",
+  "/fractals/henon-atanh-bifolium-totem/index.js?v=70",
+  "/fractals/henon-atanh-bifolium-totem/panel.js?v=70",
+  "/fractals/henon-atanh-bifolium-totem/viewer.css?v=70",
   "/fractals/hqc-syndrome-decoding/code.js",
-  "/fractals/hqc-syndrome-decoding/code.js?v=69",
-  "/fractals/hqc-syndrome-decoding/index.js?v=69",
-  "/fractals/hqc-syndrome-decoding/panel.js?v=69",
-  "/fractals/hqc-syndrome-decoding/syndrome.js?v=69",
-  "/fractals/hqc-syndrome-decoding/viewer.css?v=69",
-  "/fractals/hyperbolic-modular-honeycomb/honeycomb.js?v=69",
-  "/fractals/hyperbolic-modular-honeycomb/index.js?v=69",
-  "/fractals/hyperbolic-modular-honeycomb/panel.js?v=69",
-  "/fractals/hyperbolic-modular-honeycomb/viewer.css?v=69",
-  "/fractals/lwe-lattice-horizon/index.js?v=69",
-  "/fractals/lwe-lattice-horizon/lwe.js?v=69",
-  "/fractals/lwe-lattice-horizon/panel.js?v=69",
-  "/fractals/lwe-lattice-horizon/viewer.css?v=69",
-  "/fractals/mandelbox-cathedral/index.js?v=69",
-  "/fractals/mandelbox-cathedral/mandelbox.js?v=69",
-  "/fractals/mandelbox-cathedral/panel.js?v=69",
-  "/fractals/mandelbox-cathedral/viewer.css?v=69",
-  "/fractals/multivariate-quadric-trapdoor/index.js?v=69",
+  "/fractals/hqc-syndrome-decoding/code.js?v=70",
+  "/fractals/hqc-syndrome-decoding/index.js?v=70",
+  "/fractals/hqc-syndrome-decoding/panel.js?v=70",
+  "/fractals/hqc-syndrome-decoding/syndrome.js?v=70",
+  "/fractals/hqc-syndrome-decoding/viewer.css?v=70",
+  "/fractals/hyperbolic-modular-honeycomb/honeycomb.js?v=70",
+  "/fractals/hyperbolic-modular-honeycomb/index.js?v=70",
+  "/fractals/hyperbolic-modular-honeycomb/panel.js?v=70",
+  "/fractals/hyperbolic-modular-honeycomb/viewer.css?v=70",
+  "/fractals/lwe-lattice-horizon/index.js?v=70",
+  "/fractals/lwe-lattice-horizon/lwe.js?v=70",
+  "/fractals/lwe-lattice-horizon/panel.js?v=70",
+  "/fractals/lwe-lattice-horizon/viewer.css?v=70",
+  "/fractals/mandelbox-cathedral/index.js?v=70",
+  "/fractals/mandelbox-cathedral/mandelbox.js?v=70",
+  "/fractals/mandelbox-cathedral/panel.js?v=70",
+  "/fractals/mandelbox-cathedral/viewer.css?v=70",
+  "/fractals/multivariate-quadric-trapdoor/index.js?v=70",
   "/fractals/multivariate-quadric-trapdoor/math.js",
-  "/fractals/multivariate-quadric-trapdoor/math.js?v=69",
-  "/fractals/multivariate-quadric-trapdoor/panel.js?v=69",
-  "/fractals/multivariate-quadric-trapdoor/quadric.js?v=69",
-  "/fractals/multivariate-quadric-trapdoor/viewer.css?v=69",
+  "/fractals/multivariate-quadric-trapdoor/math.js?v=70",
+  "/fractals/multivariate-quadric-trapdoor/panel.js?v=70",
+  "/fractals/multivariate-quadric-trapdoor/quadric.js?v=70",
+  "/fractals/multivariate-quadric-trapdoor/viewer.css?v=70",
   "/fractals/numerical.js",
-  "/fractals/quaternion-julia-4d/index.js?v=69",
-  "/fractals/quaternion-julia-4d/panel.js?v=69",
-  "/fractals/quaternion-julia-4d/quaternion.js?v=69",
-  "/fractals/quaternion-julia-4d/viewer.css?v=69",
+  "/fractals/quaternion-julia-4d/index.js?v=70",
+  "/fractals/quaternion-julia-4d/panel.js?v=70",
+  "/fractals/quaternion-julia-4d/quaternion.js?v=70",
+  "/fractals/quaternion-julia-4d/viewer.css?v=70",
   "/fractals/registry.js",
-  "/fractals/supersingular-isogeny-expander/expander.js?v=69",
+  "/fractals/supersingular-isogeny-expander/expander.js?v=70",
   "/fractals/supersingular-isogeny-expander/graph.js",
-  "/fractals/supersingular-isogeny-expander/graph.js?v=69",
-  "/fractals/supersingular-isogeny-expander/index.js?v=69",
-  "/fractals/supersingular-isogeny-expander/panel.js?v=69",
-  "/fractals/supersingular-isogeny-expander/viewer.css?v=69",
-  "/fractals/twin-spiral-kleinian-column/index.js?v=69",
-  "/fractals/twin-spiral-kleinian-column/kleinian.js?v=69",
-  "/fractals/twin-spiral-kleinian-column/panel.js?v=69",
-  "/fractals/twin-spiral-kleinian-column/viewer.css?v=69",
+  "/fractals/supersingular-isogeny-expander/graph.js?v=70",
+  "/fractals/supersingular-isogeny-expander/index.js?v=70",
+  "/fractals/supersingular-isogeny-expander/panel.js?v=70",
+  "/fractals/supersingular-isogeny-expander/viewer.css?v=70",
+  "/fractals/twin-spiral-kleinian-column/index.js?v=70",
+  "/fractals/twin-spiral-kleinian-column/kleinian.js?v=70",
+  "/fractals/twin-spiral-kleinian-column/panel.js?v=70",
+  "/fractals/twin-spiral-kleinian-column/viewer.css?v=70",
   "/fri-polynomial-folding.html",
   "/fricke-vogt-quasicrystal-cavity.html",
   "/genus2-richelot-humbert.html",
@@ -298,6 +298,25 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+const PRECACHE_SET = new Set(PRECACHE);
+const ALLOWED_HTML_ROUTES = new Map();
+for (const entry of PRECACHE) {
+  if (entry === "/" || entry === "/index.html") {
+    ALLOWED_HTML_ROUTES.set("/", "/index.html");
+    ALLOWED_HTML_ROUTES.set("/index.html", "/index.html");
+  } else if (entry.endsWith("/index.html")) {
+    const dirNoSlash = entry.slice(0, -"/index.html".length);
+    ALLOWED_HTML_ROUTES.set(entry, entry);
+    ALLOWED_HTML_ROUTES.set(dirNoSlash, entry);
+    ALLOWED_HTML_ROUTES.set(dirNoSlash + "/", entry);
+  } else if (entry.endsWith(".html")) {
+    const clean = entry.slice(0, -".html".length);
+    ALLOWED_HTML_ROUTES.set(entry, entry);
+    ALLOWED_HTML_ROUTES.set(clean, entry);
+    ALLOWED_HTML_ROUTES.set(clean + "/", entry);
+  }
+}
+
 function isLocalAsset(url) {
   return url.origin === self.location.origin;
 }
@@ -307,8 +326,6 @@ function cleanHtmlFallbackPaths(url) {
   if (!path) return ["/index.html"];
   const leaf = path.slice(path.lastIndexOf("/") + 1);
   if (leaf.indexOf(".") >= 0) return [];
-  // Clean routes map to <route>.html; directory routes such as
-  // /learn/investigate/entry-04 map to <route>/index.html.
   return [path + ".html", path + "/index.html"];
 }
 
@@ -345,10 +362,13 @@ function buildMetaNetworkFirst(req, cache) {
   }).catch(() => cache.match(BUILD_META_PATH).then((hit) => hit ? cleanResponse(hit) : Response.error()));
 }
 
-/* Medium #8: HTML pages / clean routes are keyed canonically without user
- * query parameters (?recipe=, ?recipeA=, ?challenge=, ?level=, ?theme=) so
- * user parameters never persist in Cache Storage. Versioned static assets
- * (?v=69) keep their exact URL as the cache key. */
+/* v2.7.1 P2-03: Strict static allowlist cache key resolution.
+ * - Known HTML pages and clean route aliases map to their canonical precached
+ *   path with all query parameters stripped (?recipe=, ?challenge=, ?level=, etc.).
+ * - Non-HTML static assets are cache-eligible ONLY when pathname + search
+ *   matches an exact PRECACHE entry (recognized asset version, zero extra params).
+ * - Unrecognized paths or requests with extra query parameters return null and
+ *   are NEVER written to Cache Storage. */
 function isHtmlPagePath(url) {
   const path = url.pathname.replace(/\/+$/, "");
   if (!path) return true;
@@ -356,11 +376,16 @@ function isHtmlPagePath(url) {
   return leaf.indexOf(".") < 0 || leaf.endsWith(".html");
 }
 
-function canonicalCacheKey(req, url) {
-  if (isHtmlPagePath(url) && url.search) {
-    return url.origin + url.pathname;
+function canonicalCacheKey(url) {
+  if (isHtmlPagePath(url)) {
+    const direct = ALLOWED_HTML_ROUTES.get(url.pathname);
+    if (direct) return direct;
+    const trimmed = url.pathname.replace(/\/+$/, "") || "/";
+    return ALLOWED_HTML_ROUTES.get(trimmed) || null;
   }
-  return req;
+  const exact = url.pathname + url.search;
+  if (PRECACHE_SET.has(exact)) return exact;
+  return null;
 }
 
 self.addEventListener("fetch", (event) => {
@@ -370,11 +395,14 @@ self.addEventListener("fetch", (event) => {
   try { url = new URL(req.url); } catch (_) { return; }
   if (!isLocalAsset(url)) return;
   if (url.pathname === BUILD_META_PATH) {
+    if (url.search) return; // Never cache build-meta with arbitrary query strings
     event.respondWith(caches.open(CACHE_NAME).then((cache) => buildMetaNetworkFirst(req, cache)));
     return;
   }
-  const cacheKey = canonicalCacheKey(req, url);
-  const netReq = (typeof cacheKey === "string") ? (typeof Request === "function" ? new Request(cacheKey, { credentials: "same-origin" }) : cacheKey) : req;
+  const cacheKey = canonicalCacheKey(url);
+  if (!cacheKey) return; // Unrecognized path or extra query params: never persist in Cache Storage
+  const canonicalUrl = url.origin + cacheKey;
+  const netReq = typeof Request === "function" ? new Request(canonicalUrl, { credentials: "same-origin" }) : canonicalUrl;
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) => cache.match(cacheKey).then((directHit) => {
       const lookup = directHit

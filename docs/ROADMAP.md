@@ -11,7 +11,8 @@ Concise public summary of the research roadmap for fractals.desync.us. It separa
 | v2.4.x | Merged & deployed | Audit & offline bundle hardening | Print hygiene, offline bundle checksums, receipt size caps |
 | v2.5.0 | Tagged & Zenodo archived | Version DOI `10.5281/zenodo.25661376` (Concept DOI `10.5281/zenodo.25496500`) | Interactive PQC Decryption Workbench (`/labs`) |
 | v2.6.0 | Deployed, untagged | Live SHA `45b0222a522749d275107f9947645450b97b6d29` (2026-12-28); `main` `9748e6c` | All 11 external audit remediations, URL `#hash` sharing, immutable `lastRun` |
-| v2.7.0 | Preview Draft PR (`v69`, `desync-v71`) | Pending merge, live deploy, tag, GitHub Release & Zenodo DOI | Entry 08 Cubic Hermite DDE (`MG-HERMITE-08-v2`), closed `1.1.0`/`1.2.0` dispatch, CLI `run-custom`, 4 Lean 4 `Hermite08` theorems, Guided Investigation 02 (`/learn/investigate/entry-08`), `/labs` honest replay + strict `{mode, seed}` privacy, staged `paper/joss/` manuscript |
+| v2.7.0 | Tagged, live & Zenodo archived | `655f85b` (`v69`, `desync-v71`), Version DOI `10.5281/zenodo.25719661` | Entry 08 Cubic Hermite DDE (`MG-HERMITE-08-v2`), closed `1.1.0`/`1.2.0` dispatch, CLI `run-custom`, 4 Lean 4 `Hermite08` theorems, Guided Investigation 02 (`/learn/investigate/entry-08`), `/labs` honest replay + strict `{mode, seed}` privacy, staged `paper/joss/` manuscript |
+| v2.7.1 | Preview Draft PR (`v70`, `desync-v72`) | Maintenance remediation over `v2.7.0` | Strict Entry 08 input validation + stale guards, preserved shared params on `/research` method switch, complete `refinementStudy` notebook export, short-horizon clarity, allowlisted SW cache writes, `/labs` per-frame honest replay, focus retention, JOSS bib/count/metadata fixes |
 
 ## Deferred Beyond v2.7.0 (Post-JOSS)
 

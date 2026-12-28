@@ -9,9 +9,12 @@ authors:
 url: "https://fractals.desync.us"
 repository-code: "https://github.com/desynced/fractals-desync-us"
 date-released: "2026-12-28"
-version: "2.7.0"
+version: "2.7.1"
 doi: "10.5281/zenodo.25496500"
 identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25719661"
+    description: "Zenodo archived Version DOI for v2.7.0 (commit 655f85b662495ca959d46d5e906fad2ecb151b28)"
   - type: doi
     value: "10.5281/zenodo.25661376"
     description: "Zenodo archived Version DOI for v2.5.0"

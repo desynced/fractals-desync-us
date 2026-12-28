@@ -259,12 +259,12 @@ await check("v2.4.1 fixes remain intact (print chrome, vector drawer auto-open, 
 await check("workbench markup, scripts, progressive disclosure, and print rule on /labs", () => {
   const html = read("site/labs.html");
   assert.ok(html.includes('id="decryptWorkbench"'));
-  assert.ok(html.includes('src="/labs-decrypt.js?v=69"'));
-  assert.ok(html.indexOf('src="/labs-decrypt.js?v=69"') < html.indexOf('src="/hub-console.js?v=69"'), "workbench mounts before hub console");
+  assert.ok(html.includes('src="/labs-decrypt.js?v=70"'));
+  assert.ok(html.indexOf('src="/labs-decrypt.js?v=70"') < html.indexOf('src="/hub-console.js?v=70"'), "workbench mounts before hub console");
   assert.ok(/body\[data-print-only\] #decryptWorkbench/.test(html));
   const ui = read("site/labs-decrypt.js");
   for (const label of ["Honest: Toy ML-KEM / LWE", "Honest: Toy HQC Syndrome", "Challenge 1: Zero-Noise LWE", "Challenge 2: Leaky FO Oracle", "Challenge 3: HQC Timing Oracle",
-    "1. Inner Product s^T u", "2. Subtract v - s^T u", "3. Compress_1 Threshold", "[ Copy ?challenge= Link ]",
+    "1. Inner Product s^T u", "2. Subtract v - s^T u", "3. Compress_1 Threshold", "[ Copy #challenge= Seed Link ]",
     "Locked (Toy)", "Decrypted (Toy)", "Noise Overflow (Toy)", "FO Implicit Reject (Toy)", "Key Recovered (Toy)",
     "Reduced-parameter toy model (n=4, q=3329 / BCH[15,7]); Mode B succeeds only because a specific implementation flaw is injected."]) {
     assert.ok(ui.includes(label), "UI label " + label);
@@ -275,7 +275,7 @@ await check("workbench markup, scripts, progressive disclosure, and print rule o
   assert.ok(ui.includes("gf2_syndrome_linear"));
 });
 
-await check("hygiene: 0 non-ASCII bytes, 0 innerHTML, 0 storage, SW precache, single 2.5.0 / v67 / desync-v71 stamp", () => {
+await check("hygiene: 0 non-ASCII bytes, 0 innerHTML, 0 storage, SW precache, single 2.5.0 / v67 / desync-v72 stamp", () => {
   const files = ["site/fractals/research/pqc-decrypt-core.js", "site/labs-decrypt.js", "site/labs.html", "site/sw.js", "CHANGELOG.md", "work/test_v25_decrypt_workbench.mjs", "work/test_v25_browser.py"];
   for (const f of files) {
     const buf = readFileSync(join(ROOT, f));
@@ -289,15 +289,15 @@ await check("hygiene: 0 non-ASCII bytes, 0 innerHTML, 0 storage, SW precache, si
   const core = read("site/fractals/research/pqc-decrypt-core.js");
   assert.ok(!/document\.|window\./.test(core), "core is DOM-free");
   const sw = read("site/sw.js");
-  assert.ok(sw.includes('const CACHE_NAME = "desync-v71";'));
-  for (const p of ['"/labs-decrypt.js?v=69"', '"/fractals/research/pqc-decrypt-core.js?v=69"', '"/fractals/research/pqc-decrypt-core.js"']) assert.ok(sw.includes(p), "precache missing " + p);
+  assert.ok(sw.includes('const CACHE_NAME = "desync-v72";'));
+  for (const p of ['"/labs-decrypt.js?v=70"', '"/fractals/research/pqc-decrypt-core.js?v=70"', '"/fractals/research/pqc-decrypt-core.js"']) assert.ok(sw.includes(p), "precache missing " + p);
   const meta = JSON.parse(read("site/build-meta.json"));
-  assert.equal(meta.version, "2.7.0");
-  assert.equal(meta.assetVersion, "v69");
+  assert.equal(meta.version, "2.7.1");
+  assert.equal(meta.assetVersion, "v70");
   assert.equal(meta.releaseStatus, "preview");
   assert.equal(meta.commit, "stamped-at-deploy");
-  assert.equal(JSON.parse(read("package.json")).version, "2.7.0");
-  assert.ok(read("CITATION.cff").includes('version: "2.7.0"'));
+  assert.equal(JSON.parse(read("package.json")).version, "2.7.1");
+  assert.ok(read("CITATION.cff").includes('version: "2.7.1"'));
   assert.ok(read("CHANGELOG.md").includes("## [2.5.0]"));
   assert.ok(existsSync(join(ROOT, "work/test_v25_browser.py")));
   assert.ok(read("work/test_browser_acceptance.py").includes("test_v25_browser.py"));

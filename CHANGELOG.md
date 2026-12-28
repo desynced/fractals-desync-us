@@ -1,14 +1,24 @@
 # Changelog
 
-## [2.7.0] - 2026-12-28 (Preview Draft PR)
+## [2.7.1] - 2026-12-28 (Preview Draft PR)
+
+- **Scientific Workflow (P1-01, P1-02):** Replaced silent default substitution in `/learn/investigate/entry-08` with strict integer input validation, field-level `aria-invalid`/alert feedback, STALE banners, disabled exports/compare until valid, and a single validated snapshot. Preserved shared Entry 08 draft parameters (`beta`, `gamma`, `tau`, `steps`, `samples`, `seed`, and label) when switching between `MG-HERMITE-08-v2` and `MG-FROZEN-08-v1` on `/research` without mutating `lastRun` or adding `refinement`/`methodId` to legacy `1.1.0` recipes.
+- **Reproducibility & Short Horizon (P2-01, P2-02, P3-02, P3-03):** Added additive `refinementStudy` (with replayable `r1`, `r2`, `r4` bundles, `sampleIndex: 0`, `diff12`, `diff24`, `ratio`, `ratioSuppressed`) to `#refine` notebook JSON exports. Distinguished first eligible transition step `L = tau - 1` from observed steps (`steps >= L + 1`), rendering available prehistory rows and dynamic horizon guidance when `steps <= L`. Labeled multi-sample refinement KPIs as `sample 0` and updated `#replay` CLI commands to extract and verify bundles directly from the downloaded `entry-08-investigation-notebook.json`.
+- **Service Worker & Privacy (P2-03):** Restricted `site/sw.js` runtime Cache Storage writes strictly to allowlisted static paths and recognized asset versions (`v70` / `desync-v72`), preventing unrecognized paths or arbitrary query parameters from persisting in Cache Storage. Clarified zero application telemetry and zero persistent user data scope in `paper/joss/paper.md`.
+- **Interactive Labs & Accessibility (P2-04, P2-08, P3-01):** Added explicit pass/fail prediction choices and per-frame expected vs. reconstructed output (`projectHonestReplayFrames`) to `/labs` honest LWE/HQC replay, fixed restored copy-link button label to `[ Copy #challenge= Seed Link ]`, and preserved keyboard focus across rerenders on `/learn/investigate/entry-08` and `/labs`.
+- **JOSS Manuscript & Release Metadata (P2-05, P2-06, P2-07):** Added `harris2020array` and `meurer2017sympy` to `paper/joss/paper.bib`, removed duplicate `nist2024fips203`, fixed historical Lean theorem count wording in `paper/joss/paper.md` (18 principal theorems including 6 `FINDING-04-002` + 4 new `Hermite08`), and synced `README.md`, `CHANGELOG.md`, `HANDOFF.md`, `docs/ROADMAP.md`, and `CITATION.cff` with released `v2.7.0` (commit `655f85b`, Version DOI `10.5281/zenodo.25719661`). Single preview stamp `2.7.1` / `v70` / `desync-v72`.
+
+## [2.7.0] - 2026-12-28
+
+Released on `main` at `655f85b662495ca959d46d5e906fad2ecb151b28`, tagged `v2.7.0`, deployed live (`v69` / `desync-v71`), and archived on Zenodo (Version DOI `10.5281/zenodo.25719661`).
 
 - **Track 1 (Numerical & Lean 4):** Added Entry 08 Cubic Hermite DDE solver (`site/fractals/research/mackey-glass-v2.js`, `MG-HERMITE-08-v2`, `runnerVersion: "1.2.0"`) with fixed physical lag `D = (tau - 1) * H`, refinement `r in {1, 2, 4}`, constant prehistory `x(t) = x0` for `t <= 0`, integer-tagged ring buffer, and 60-digit Python `Decimal` cross-check (`work/check_dde08.py`). Added closed version/method dispatch preserving legacy `1.1.0` receipts byte-identically, "Copy as Hermite" UI control, paired Entry 08 A/B discrepancy view, and CLI `run-custom` + extended `verify-receipt`. Added `lean/FractalsProofs/Hermite08.lean` (4 universal integer-scaled theorems, `Init`-only, zero `sorry`, core axioms only) and synchronized exact Entry 08 Lean scope copy across `/verify` and `/research`.
 - **Track 4 (Guided Investigation 02 & /labs Polish):** Added `/learn/investigate/entry-08` (`INV-08-002`, 4 stages `#history`, `#stages`, `#refine`, `#replay`, `samples=1` default, no-canvas tables, 3 progressive hints, in-memory notebook JSON/CSV export, paired Research A/B + CLI replay). Added `/labs` honest replay projection (`Predict round trip`, `Step`, `Reset`, `Compare with expected`), presentation-only classification quiz, and strict allowlisted `{mode, seed}` `#challenge=` sharing with 4096-byte cap and duplicate payload rejection.
 - **Track 2 & 3 (G0 Audit & JOSS Staging):** Recorded 11/11 live `v2.6.0` production re-audit evidence in `docs/audits/v2.6.0-live.md` (marking `v2.6.0` deployed/untagged at `45b0222`). Staged updated JOSS manuscript at `paper/joss/paper.md` and `paper/joss/paper.bib` without touching frozen root `paper.md` or `paper.bib`. Added `work/test_v27_ascii.mjs` repo-wide ASCII/brand guard. Single preview stamp `2.7.0` / `v69` / `desync-v71`.
 
-## [2.6.0] - (preview)
+## [2.6.0] - 2026-12-28
 
-Preview on branch v2.6.0-audit-remediation (Draft PR; not merged, deployed, or tagged).
+Deployed live untagged at `45b0222a522749d275107f9947645450b97b6d29` (`v68` / `desync-v70`; verified 11/11 in `docs/audits/v2.6.0-live.md`).
 
 ### Fixed (Audit Remediation + v2.5.0 Carryover)
 

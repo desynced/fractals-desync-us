@@ -14,7 +14,7 @@ import {
   encodeRecipeToUrlParam, decodeRecipeFromUrlParam,
 } from "./custom-runner-core.js";
 
-const WORKER_URL = "/fractals/research/custom-runner-worker.js?v=69";
+const WORKER_URL = "/fractals/research/custom-runner-worker.js?v=70";
 
 const $ = (id) => document.getElementById(id);
 
@@ -182,9 +182,21 @@ function renderMethodControls() {
     sel.appendChild(optH);
     sel.appendChild(optF);
     sel.addEventListener("change", () => {
+      const preserved = {};
+      const sharedNames = ["beta", "gamma", "tau", "steps", "samples", "seed"];
+      for (const name of sharedNames) {
+        const inp = $("customParam_" + name);
+        if (inp) preserved[name] = inp.value;
+      }
       entry08Method = sel.value;
       markDraftDirty("changed method to " + entry08Method);
       renderParamInputs();
+      for (const name of sharedNames) {
+        if (Object.prototype.hasOwnProperty.call(preserved, name)) {
+          const inp = $("customParam_" + name);
+          if (inp) inp.value = preserved[name];
+        }
+      }
       renderMethodControls();
       renderMethodCard();
       updateEntry08Derived();

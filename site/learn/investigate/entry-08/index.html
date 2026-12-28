@@ -24,11 +24,11 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=69">
-<link rel="stylesheet" href="/doc-theme.css?v=69">
-<link rel="stylesheet" href="/research.css?v=69">
-<link rel="stylesheet" href="/learn/investigate/entry-08/entry-08.css?v=69">
-<link rel="stylesheet" href="/silo-nav.css?v=69">
+<link rel="stylesheet" href="/styles.css?v=70">
+<link rel="stylesheet" href="/doc-theme.css?v=70">
+<link rel="stylesheet" href="/research.css?v=70">
+<link rel="stylesheet" href="/learn/investigate/entry-08/entry-08.css?v=70">
+<link rel="stylesheet" href="/silo-nav.css?v=70">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -112,11 +112,29 @@
     <p class="research-note" id="gdTask"></p>
 
     <div class="gd-controls" id="gdControls">
-      <label><span>tau (legacy buffer slots, 2 to 32)</span><input type="number" id="inv08Tau" min="2" max="32" step="1" value="10"></label>
-      <label><span>steps (base H=0.025, 8 to 256)</span><input type="number" id="inv08Steps" min="8" max="256" step="1" value="64"></label>
-      <label><span>seed (uint32)</span><input type="number" id="inv08Seed" min="0" max="4294967295" step="1" value="7"></label>
-      <label><span>samples (default 1, max 64)</span><input type="number" id="inv08Samples" min="1" max="64" step="1" value="1"></label>
+      <label for="inv08Tau">
+        <span>tau (legacy buffer slots, 2 to 32)</span>
+        <input type="text" inputmode="numeric" id="inv08Tau" value="10" autocomplete="off" spellcheck="false" aria-describedby="inv08TauErr">
+        <span class="gd-field-err" id="inv08TauErr" role="alert"></span>
+      </label>
+      <label for="inv08Steps">
+        <span>steps (base H=0.025, 8 to 256)</span>
+        <input type="text" inputmode="numeric" id="inv08Steps" value="64" autocomplete="off" spellcheck="false" aria-describedby="inv08StepsErr">
+        <span class="gd-field-err" id="inv08StepsErr" role="alert"></span>
+      </label>
+      <label for="inv08Seed">
+        <span>seed (uint32, 0 to 4294967295)</span>
+        <input type="text" inputmode="numeric" id="inv08Seed" value="7" autocomplete="off" spellcheck="false" aria-describedby="inv08SeedErr">
+        <span class="gd-field-err" id="inv08SeedErr" role="alert"></span>
+      </label>
+      <label for="inv08Samples">
+        <span>samples (default 1, 1 to 64)</span>
+        <input type="text" inputmode="numeric" id="inv08Samples" value="1" autocomplete="off" spellcheck="false" aria-describedby="inv08SamplesErr">
+        <span class="gd-field-err" id="inv08SamplesErr" role="alert"></span>
+      </label>
     </div>
+
+    <p class="gd-stale-banner" id="gdParamStatus" role="status" aria-live="polite" hidden></p>
 
     <div class="gd-kpis" id="gdKpis"></div>
     <div class="gd-table-wrap" id="gdTableWrap"></div>
@@ -141,7 +159,7 @@
     </div>
   </section>
 </main>
-<script type="module" src="/doc-theme.js?v=69"></script>
-<script type="module" src="/learn/investigate/entry-08/entry-08.js?v=69"></script>
+<script type="module" src="/doc-theme.js?v=70"></script>
+<script type="module" src="/learn/investigate/entry-08/entry-08.js?v=70"></script>
 </body>
 </html>

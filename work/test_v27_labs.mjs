@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import {
-  projectHonestReplay, encodeSeedOnlyShareParam, decodeStrictShareParam,
+  projectHonestReplay, projectHonestReplayFrames, encodeSeedOnlyShareParam, decodeStrictShareParam,
   extractSingleChallengeParam, HONEST_REPLAY_MODEL_VERSION, MAX_STRICT_SHARE_DECODED_BYTES,
 } from "../site/fractals/research/pqc-decrypt-core.js";
 
@@ -65,6 +65,41 @@ check("extractSingleChallengeParam rejects duplicate payloads across hash and qu
   assert.equal(extractSingleChallengeParam("#challenge=a&challenge=b", "").ok, false);
   assert.equal(extractSingleChallengeParam("#challenge=a", "?challenge=b").ok, false);
   assert.equal(extractSingleChallengeParam("", "?challenge=a&challenge=b").ok, false);
+});
+
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+check("P2-04: projectHonestReplayFrames exposes per-frame expected/reconstructed educational data", () => {
+  const lwe = projectHonestReplayFrames("lwe-honest", 7, "HI");
+  assert.equal(lwe.roundTripOK, true);
+  assert.equal(lwe.expectedText, "HI");
+  assert.equal(lwe.recoveredText, "HI");
+  assert.equal(lwe.frames.length, lwe.frameCount);
+  assert.equal(lwe.frames[0].kind, "bit");
+  assert.equal(lwe.frames[0].match, true);
+  assert.ok(Number.isInteger(lwe.frames[0].noisyInner));
+
+  const hqc = projectHonestReplayFrames("hqc-honest", 7, "HI");
+  assert.equal(hqc.roundTripOK, true);
+  assert.equal(hqc.expectedText, "HI");
+  assert.equal(hqc.recoveredText, "HI");
+  assert.equal(hqc.frames.length, hqc.frameCount);
+  assert.equal(hqc.frames[0].kind, "char");
+  assert.equal(hqc.frames[0].expectedChar, "H");
+  assert.equal(hqc.frames[0].recoveredChar, "H");
+  assert.equal(hqc.frames[0].match, true);
+  assert.equal(typeof hqc.frames[0].syndrome, "string");
+
+  assert.throws(() => projectHonestReplayFrames("lwe-zero-noise", 7));
+});
+
+check("P3-01: site/labs-decrypt.js never restores ?challenge= button label", () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const src = fs.readFileSync(path.join(root, "site/labs-decrypt.js"), "utf8");
+  assert.ok(!src.includes("[ Copy ?challenge= Link ]"), "stale ?challenge= button label found");
+  assert.ok(src.includes("[ Copy #challenge= Seed Link ]"), "#challenge= seed link label missing");
 });
 
 console.log("PASS test_v27_labs (" + passed + " checks)");

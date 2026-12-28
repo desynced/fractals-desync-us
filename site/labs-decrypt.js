@@ -5,7 +5,7 @@
  * Every status pill carries the (Toy) guardrail. Plain ASCII.
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
-import * as Core from "./fractals/research/pqc-decrypt-core.js?v=69";
+import * as Core from "./fractals/research/pqc-decrypt-core.js?v=70";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -212,7 +212,8 @@ function mount(root) {
   });
   buildBtn.id = "dwBuildBtn";
   builder.appendChild(buildBtn);
-  const copyBtn = button("[ Copy #challenge= Seed Link ]", "dw-btn", async () => {
+  const COPY_SEED_LINK_LABEL = "[ Copy #challenge= Seed Link ]";
+  const copyBtn = button(COPY_SEED_LINK_LABEL, "dw-btn", async () => {
     if (isCustomHonestText()) {
       setBuilderStatus("Sharing arbitrary custom plaintext is disabled for privacy. Reset plaintext to default preset (" + Core.DEFAULT_PLAINTEXT + ") to share a seed-only preset link.");
       return;
@@ -222,12 +223,12 @@ function mount(root) {
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(link); ok = true; }
     } catch (_) { ok = false; }
-    copyBtn.textContent = ok ? "Copied!" : "[ Copy ?challenge= Link ]";
+    copyBtn.textContent = ok ? "Copied!" : COPY_SEED_LINK_LABEL;
     linkOut.value = link;
     linkOut.hidden = false;
     if (!ok) { linkOut.focus(); linkOut.select(); }
     setBuilderStatus(ok ? "Copied!" : "Clipboard unavailable; the link is shown below.");
-    if (ok) setTimeout(() => { copyBtn.textContent = "[ Copy ?challenge= Link ]"; }, 1800);
+    if (ok) setTimeout(() => { copyBtn.textContent = COPY_SEED_LINK_LABEL; }, 1800);
   });
   copyBtn.id = "dwCopyLinkBtn";
   builder.appendChild(copyBtn);
@@ -378,38 +379,75 @@ function mount(root) {
   let quizRevealed = false;
 
   function renderV27Panel() {
+    const activeEl = document.activeElement;
+    const activeId = activeEl && v27Box.contains(activeEl) && activeEl.id ? activeEl.id : null;
     clear(v27Box);
     if (!Core.isModeB(state.mode)) {
-      const proj = Core.projectHonestReplay(state.mode, state.seed, state.plaintext);
+      const proj = Core.projectHonestReplayFrames(state.mode, state.seed, state.plaintext);
+      if (honestStep > proj.frameCount) honestStep = proj.frameCount;
       const sourceTag = isCustomHonestText() ? "Local user input (not shareable)" : "Generated preset (" + Core.DEFAULT_PLAINTEXT + ")";
       v27Box.appendChild(el("p", "dw-note", "Honest Replay (Toy, model " + proj.modelVersion + ") | Source: " + sourceTag + " | Frames: " + honestStep + "/" + proj.frameCount));
       const row = el("div", "dw-actions");
-      const bPred = button("[ Predict round trip ]", "dw-btn", () => { honestPred = "pass"; renderV27Panel(); });
-      bPred.id = "dwPredictBtn";
+      const bPredPass = button("[ Predict: round trip passes ]", "dw-btn", () => { honestPred = "pass"; renderV27Panel(); });
+      bPredPass.id = "dwPredictBtn";
+      bPredPass.setAttribute("aria-pressed", honestPred === "pass" ? "true" : "false");
+      const bPredFail = button("[ Predict: round trip fails ]", "dw-btn", () => { honestPred = "fail"; renderV27Panel(); });
+      bPredFail.id = "dwPredictFailBtn";
+      bPredFail.setAttribute("aria-pressed", honestPred === "fail" ? "true" : "false");
       const bStep = button("[ Step ]", "dw-btn", () => { honestStep = Math.min(proj.frameCount, honestStep + 1); renderV27Panel(); });
       bStep.id = "dwStepBtn";
+      bStep.disabled = honestStep >= proj.frameCount;
       const bReset = button("[ Reset ]", "dw-btn", () => { honestStep = 0; honestPred = null; honestCompared = false; renderV27Panel(); });
       bReset.id = "dwResetReplayBtn";
       const bCmp = button("[ Compare with expected ]", "dw-btn", () => { honestCompared = true; renderV27Panel(); });
       bCmp.id = "dwCompareBtn";
-      row.appendChild(bPred);
+      row.appendChild(bPredPass);
+      row.appendChild(bPredFail);
       row.appendChild(bStep);
       row.appendChild(bReset);
       row.appendChild(bCmp);
       v27Box.appendChild(row);
+      const frameBox = el("p", "dw-note", "");
+      frameBox.id = "dwReplayFrame";
+      if (honestStep > 0 && proj.frames[honestStep - 1]) {
+        const fr = proj.frames[honestStep - 1];
+        if (fr.kind === "bit") {
+          frameBox.textContent = "Frame " + fr.index + "/" + proj.frameCount +
+            " (char " + fr.charIndex + ", bit " + fr.bitInChar + "): expected bit = " + fr.expectedBit +
+            " | reconstructed bit = " + fr.recoveredBit +
+            " | noisy inner (v - s.u mod q) = " + fr.noisyInner +
+            " | match = " + fr.match;
+        } else {
+          frameBox.textContent = "Frame " + fr.index + "/" + proj.frameCount +
+            ": expected char = '" + fr.expectedChar + "'" +
+            " | reconstructed char = '" + fr.recoveredChar + "'" +
+            " | syndrome = " + fr.syndrome +
+            " (errors corrected: " + (fr.correctedErrors === null ? "beyond bound" : fr.correctedErrors) + ")" +
+            " | match = " + fr.match;
+        }
+      } else {
+        frameBox.textContent = "No frame stepped yet. Click Step to inspect each expected vs. reconstructed frame.";
+      }
+      v27Box.appendChild(frameBox);
       const st = el("p", "dw-note", "");
       st.id = "dwReplayStatus";
       st.setAttribute("role", "status");
       if (honestCompared) {
-        st.textContent = "Expected roundTripOK=" + proj.roundTripOK + " across " + proj.frameCount + " frames." +
-          (honestPred ? " Your prediction (" + honestPred + ") " + (proj.roundTripOK ? "matches." : "differs.") : "");
+        const predMatches = honestPred ? ((honestPred === "pass") === proj.roundTripOK) : null;
+        st.textContent = "Expected roundTripOK=" + proj.roundTripOK +
+          " (expected '" + proj.expectedText + "', reconstructed '" + proj.recoveredText + "') across " + proj.frameCount + " frames." +
+          (honestPred ? " Your prediction (" + honestPred + ") " + (predMatches ? "matches." : "differs.") : "");
       } else if (honestPred) {
-        st.textContent = "Prediction recorded: round trip will pass. Step through frames or compare with expected.";
+        st.textContent = "Prediction recorded: round trip will " + (honestPred === "pass" ? "pass" : "fail") + ". Step through frames or compare with expected.";
       } else {
-        st.textContent = "Use Predict round trip, Step, Reset, or Compare with expected.";
+        st.textContent = "Use Predict (pass or fail), Step, Reset, or Compare with expected.";
       }
       v27Box.appendChild(st);
       if (copyBtn) copyBtn.disabled = isCustomHonestText();
+      if (activeId) {
+        const nextBtn = document.getElementById(activeId);
+        if (nextBtn && !nextBtn.disabled && typeof nextBtn.focus === "function") nextBtn.focus({ preventScroll: true });
+      }
     } else {
       if (copyBtn) copyBtn.disabled = false;
       const qm = QUIZ_META[state.mode];

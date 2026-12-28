@@ -362,6 +362,7 @@ def main():
     subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_v24_browser.py")], check=True)
     subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_v25_browser.py")], check=True)
     subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_v26_browser.py")], check=True)
+    subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_v27_browser.py")], check=True)
 
 
 if __name__ == "__main__":

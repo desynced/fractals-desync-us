@@ -1,5 +1,5 @@
 /* Educator portal for fractals.desync.us. Plain ASCII. */
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=68";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=69";
 
 registerServiceWorker();
 

@@ -10,8 +10,15 @@
 import { computeSvdLyapunovStepwise } from "./svd-lyapunov.js";
 import { createPrng } from "../experiments/prng.js";
 import { sha256Hex } from "../experiments/provenance.js";
+import {
+  integrateMG, MG_HERMITE_METHOD_ID, MG_FROZEN_METHOD_ALIAS,
+  MG_BASE_STEP_H, MG_ALLOWED_REFINEMENTS, MG_HISTORY_RULE,
+} from "./mackey-glass-v2.js";
 
 export const CUSTOM_RUNNER_VERSION = "1.1.0";
+export const CUSTOM_RUNNER_HERMITE_VERSION = "1.2.0";
+export const CUSTOM_RUNNER_VERSIONS = Object.freeze(["1.1.0", "1.2.0"]);
+export { MG_HERMITE_METHOD_ID, MG_FROZEN_METHOD_ALIAS };
 export const CUSTOM_ORIGIN = "custom-user-recipe";
 export const DEFAULT_TIMEOUT_MS = 5000;
 export const MAX_TIMEOUT_MS = 15000;
@@ -176,6 +183,81 @@ export const CUSTOM_KERNELS = Object.freeze({
 
 export const CUSTOM_KERNEL_IDS = Object.freeze(Object.keys(CUSTOM_KERNELS));
 
+export const ENTRY08_HERMITE_PARAMS = Object.freeze({
+  beta: { type: "number", min: 0.1, max: 4, default: 2.0 },
+  gamma: { type: "number", min: 0.1, max: 3, default: 1.0 },
+  tau: { type: "integer", min: 2, max: 32, default: 10 },
+  steps: { type: "integer", min: 8, max: 256, default: 64 },
+  samples: { type: "integer", min: 1, max: 64, default: 16 },
+  seed: { type: "integer", min: 0, max: 4294967295, default: 7 },
+  refinement: { type: "integer", min: 1, max: 4, default: 1, allowed: MG_ALLOWED_REFINEMENTS },
+});
+
+export const ENTRY08_HERMITE_METHOD_CARD = Object.freeze({
+  methodId: MG_HERMITE_METHOD_ID,
+  runnerVersion: CUSTOM_RUNNER_HERMITE_VERSION,
+  equation: "Scalar Mackey-Glass DDE x' = beta * d / (1 + d^10) - gamma * x with cubic Hermite delayed midpoint on [t_j, t_(j+1)] and constant prehistory x(t) = x0 for t <= 0 (never interpolating across t = 0).",
+  units: "Base step H = 0.025, internal step h = H / r (r in {1, 2, 4}), grid-aligned physical lag D = (tau - 1) * H, lag slots L = (tau - 1) * r, horizon T = steps * H.",
+  observable: "Final state (finalX) and oscillation span on the common observation grid i = 0, r, ..., steps * r.",
+  stoppingRule: "Fixed step count (steps * r internal RK4 steps); aborts with indexed error and no receipt on any nonfinite stage or missing history tag.",
+  relationToFrozen: "Scalar numerical companion (MG-HERMITE-08-v2) alongside frozen EXP-08-001 and legacy MG-FROZEN-08-v1. No global error certificate; no claim of reproducing shader geometry, detecting chaos, or proving convergence.",
+});
+
+export function getCustomMethodCard(kernel, methodId) {
+  if (kernel === "entry-08" && methodId === MG_HERMITE_METHOD_ID) {
+    return ENTRY08_HERMITE_METHOD_CARD;
+  }
+  return CUSTOM_METHOD_CARDS[kernel] || null;
+}
+
+export function getKernelParamSpec(kernel, runnerVersion, methodId) {
+  if (kernel === "entry-08" && runnerVersion === CUSTOM_RUNNER_HERMITE_VERSION && methodId === MG_HERMITE_METHOD_ID) {
+    return ENTRY08_HERMITE_PARAMS;
+  }
+  return CUSTOM_KERNELS[kernel] ? CUSTOM_KERNELS[kernel].params : null;
+}
+
+export function createDefaultEntry08HermiteRecipe(overrides) {
+  const o = overrides && typeof overrides === "object" ? overrides : {};
+  return {
+    origin: CUSTOM_ORIGIN,
+    runnerVersion: CUSTOM_RUNNER_HERMITE_VERSION,
+    methodId: MG_HERMITE_METHOD_ID,
+    kernel: "entry-08",
+    label: typeof o.label === "string" ? o.label : "",
+    params: Object.assign(
+      { beta: 2, gamma: 1, tau: 10, steps: 64, samples: 16, seed: 7, refinement: 1 },
+      o.params && typeof o.params === "object" ? o.params : {}
+    ),
+  };
+}
+
+export function copyEntry08AsHermite(recipe) {
+  const v = validateCustomRecipe(recipe);
+  if (!v.ok) return { ok: false, recipe: null, errors: v.errors };
+  if (v.recipe.kernel !== "entry-08") {
+    return { ok: false, recipe: null, errors: ["copyEntry08AsHermite requires kernel entry-08"] };
+  }
+  const p = v.recipe.params;
+  const next = {
+    origin: CUSTOM_ORIGIN,
+    runnerVersion: CUSTOM_RUNNER_HERMITE_VERSION,
+    methodId: MG_HERMITE_METHOD_ID,
+    kernel: "entry-08",
+    label: v.recipe.label,
+    params: {
+      beta: p.beta,
+      gamma: p.gamma,
+      tau: p.tau,
+      steps: p.steps,
+      samples: p.samples,
+      seed: p.seed,
+      refinement: p.refinement !== undefined ? p.refinement : 1,
+    },
+  };
+  return validateCustomRecipe(next);
+}
+
 /* Short method card for every custom kernel: actual recurrence, units,
  * observable, stopping rule, and relation to the frozen EXP-xx-001 entry. */
 export const CUSTOM_METHOD_CARDS = Object.freeze({
@@ -312,6 +394,47 @@ function describe(x) {
   return typeof x;
 }
 
+/* Closed dispatch table for (kernel, runnerVersion, methodId).
+ * - Legacy 1.1.0 (including unversioned inputs) resolves to { runnerVersion: "1.1.0", methodId: null }
+ *   so historical recipes and hashes remain byte-identical.
+ * - Entry 08 Hermite requires explicit runnerVersion "1.2.0" AND methodId "MG-HERMITE-08-v2".
+ * - All unknown fields, mismatched tuples, implicit upgrades, and unsupported versions fail closed. */
+export function resolveCustomDispatch(kernel, rawVersion, rawMethodId) {
+  if (!Object.prototype.hasOwnProperty.call(CUSTOM_KERNELS, kernel)) {
+    return { ok: false, error: "recipe.kernel: unknown kernel " + JSON.stringify(kernel === undefined ? null : kernel) + " (expected entry-01 through entry-14)" };
+  }
+  const hasVer = rawVersion !== undefined;
+  const hasMethod = rawMethodId !== undefined;
+  if (!hasVer && !hasMethod) {
+    return { ok: true, runnerVersion: CUSTOM_RUNNER_VERSION, methodId: null, displayMethod: kernel === "entry-08" ? MG_FROZEN_METHOD_ALIAS : null };
+  }
+  if (hasVer && typeof rawVersion !== "string") {
+    return { ok: false, error: "recipe.runnerVersion: must be a string when present" };
+  }
+  if (hasMethod && typeof rawMethodId !== "string") {
+    return { ok: false, error: "recipe.methodId: must be a string when present" };
+  }
+  if (rawVersion === CUSTOM_RUNNER_VERSION) {
+    if (hasMethod) {
+      return { ok: false, error: "recipe.methodId: not allowed on runnerVersion 1.1.0 recipes (got " + JSON.stringify(rawMethodId) + ")" };
+    }
+    return { ok: true, runnerVersion: CUSTOM_RUNNER_VERSION, methodId: null, displayMethod: kernel === "entry-08" ? MG_FROZEN_METHOD_ALIAS : null };
+  }
+  if (rawVersion === CUSTOM_RUNNER_HERMITE_VERSION) {
+    if (kernel !== "entry-08") {
+      return { ok: false, error: "recipe.runnerVersion: 1.2.0 is only supported for kernel entry-08 (got " + kernel + ")" };
+    }
+    if (rawMethodId !== MG_HERMITE_METHOD_ID) {
+      return { ok: false, error: "recipe.methodId: runnerVersion 1.2.0 requires methodId \"" + MG_HERMITE_METHOD_ID + "\"" };
+    }
+    return { ok: true, runnerVersion: CUSTOM_RUNNER_HERMITE_VERSION, methodId: MG_HERMITE_METHOD_ID, displayMethod: MG_HERMITE_METHOD_ID };
+  }
+  if (!hasVer && hasMethod) {
+    return { ok: false, error: "recipe.runnerVersion: required when recipe.methodId is specified (no implicit version upgrade)" };
+  }
+  return { ok: false, error: "recipe.runnerVersion: unsupported version " + JSON.stringify(rawVersion) + " (supported: 1.1.0, 1.2.0 for entry-08)" };
+}
+
 /* Validates and normalizes a custom recipe. Returns { ok, recipe, errors }. */
 export function validateCustomRecipe(input) {
   const errors = [];
@@ -325,29 +448,31 @@ export function validateCustomRecipe(input) {
     if (JSON.stringify(raw).length > MAX_RECIPE_BYTES) errors.push("recipe: payload exceeds " + MAX_RECIPE_BYTES + " characters");
   } catch (_) { errors.push("recipe: not serializable"); }
   for (const k of Object.keys(raw)) {
-    if (["kernel", "params", "label", "origin", "runnerVersion"].indexOf(k) < 0) errors.push("recipe." + k + ": unknown field");
+    if (["kernel", "params", "label", "origin", "runnerVersion", "methodId"].indexOf(k) < 0) errors.push("recipe." + k + ": unknown field");
   }
   if (raw.origin !== undefined && raw.origin !== CUSTOM_ORIGIN) errors.push("recipe.origin: must be \"" + CUSTOM_ORIGIN + "\" when present");
-  if (raw.runnerVersion !== undefined && (typeof raw.runnerVersion !== "string" || raw.runnerVersion !== CUSTOM_RUNNER_VERSION)) {
-    errors.push("recipe.runnerVersion: must be \"" + CUSTOM_RUNNER_VERSION + "\" when present");
-  }
   const kernel = raw.kernel;
   if (typeof kernel !== "string" || !Object.prototype.hasOwnProperty.call(CUSTOM_KERNELS, kernel)) {
     errors.push("recipe.kernel: unknown kernel " + JSON.stringify(kernel === undefined ? null : kernel) + " (expected entry-01 through entry-14)");
     return { ok: false, recipe: null, errors };
   }
-  const spec = CUSTOM_KERNELS[kernel];
+  const disp = resolveCustomDispatch(kernel, raw.runnerVersion, raw.methodId);
+  if (!disp.ok) {
+    errors.push(disp.error);
+    return { ok: false, recipe: null, errors };
+  }
+  const paramSpec = getKernelParamSpec(kernel, disp.runnerVersion, disp.methodId);
   const params = raw.params === undefined ? {} : raw.params;
   if (!isPlainObject(params)) {
     errors.push("recipe.params: must be an object");
     return { ok: false, recipe: null, errors };
   }
   for (const k of Object.keys(params)) {
-    if (!Object.prototype.hasOwnProperty.call(spec.params, k)) errors.push("params." + k + ": unknown parameter for " + kernel);
+    if (!Object.prototype.hasOwnProperty.call(paramSpec, k)) errors.push("params." + k + ": unknown parameter for " + kernel + " (" + disp.runnerVersion + ")");
   }
   const out = {};
-  for (const name of Object.keys(spec.params)) {
-    const s = spec.params[name];
+  for (const name of Object.keys(paramSpec)) {
+    const s = paramSpec[name];
     const v = params[name] === undefined ? s.default : params[name];
     if (s.type === "vec4") {
       if (!Array.isArray(v) || v.length !== 4) { errors.push("params." + name + ": must be an array of 4 finite numbers"); continue; }
@@ -363,6 +488,7 @@ export function validateCustomRecipe(input) {
       if (!finiteNumber(v)) { errors.push("params." + name + ": must be a finite number (got " + describe(v) + ")"); continue; }
       if (s.type === "integer" && !Number.isInteger(v)) { errors.push("params." + name + ": must be an integer"); continue; }
       if (v < s.min || v > s.max) { errors.push("params." + name + ": " + v + " is out of bounds [" + s.min + ", " + s.max + "]"); continue; }
+      if (s.allowed && s.allowed.indexOf(v) < 0) { errors.push("params." + name + ": must be one of [" + s.allowed.join(", ") + "]"); continue; }
       out[name] = v === 0 ? 0 : v;
     }
   }
@@ -370,12 +496,15 @@ export function validateCustomRecipe(input) {
   if (typeof label !== "string") { errors.push("recipe.label: must be a string"); label = ""; }
   else if (label.length > MAX_LABEL_LENGTH) errors.push("recipe.label: longer than " + MAX_LABEL_LENGTH + " characters");
   if (errors.length) return { ok: false, recipe: null, errors };
-  return { ok: true, recipe: { origin: CUSTOM_ORIGIN, runnerVersion: CUSTOM_RUNNER_VERSION, kernel, label, params: out }, errors: [] };
+  const normalized = { origin: CUSTOM_ORIGIN, runnerVersion: disp.runnerVersion, kernel, label, params: out };
+  if (disp.methodId !== null) normalized.methodId = disp.methodId;
+  return { ok: true, recipe: normalized, errors: [] };
 }
 
 function round12(x) {
   if (x === null || x === undefined || !Number.isFinite(x)) return null;
-  return Number(x.toPrecision(12));
+  const r = Number(x.toPrecision(12));
+  return Object.is(r, -0) ? 0 : r;
 }
 
 function bytesToBase64Url(bytes) {
@@ -727,6 +856,46 @@ function runEntry08(p) {
   };
 }
 
+function runEntry08Hermite(p) {
+  const rng = createPrng(p.seed, 8);
+  const rows = [];
+  let maxSpan = 0;
+  const r = p.refinement;
+  const h = MG_BASE_STEP_H / r;
+  const L = (p.tau - 1) * r;
+  const D = (p.tau - 1) * MG_BASE_STEP_H;
+  const T = p.steps * MG_BASE_STEP_H;
+  for (let s = 0; s < p.samples; s++) {
+    const x0 = 0.5 + rng.nextFloat() * 0.8;
+    const tr = integrateMG(p, x0);
+    if (!tr.ok) {
+      return { ok: false, error: "entry-08 sample " + s + " step " + tr.step + ": " + tr.error };
+    }
+    if (tr.span > maxSpan) maxSpan = tr.span;
+    rows.push({
+      sample: s,
+      x0: round12(x0),
+      finalX: round12(tr.finalX),
+      span: round12(tr.span),
+    });
+  }
+  return {
+    ok: true,
+    summary: {
+      samples: p.samples,
+      maxSpan: round12(maxSpan),
+      dt: round12(h),
+      lagSamples: L,
+      lagTime: round12(D),
+      horizon: round12(T),
+      refinement: r,
+      historyRule: MG_HISTORY_RULE,
+      observationStride: r,
+    },
+    rows,
+  };
+}
+
 function runEntry09(p) {
   const rng = createPrng(p.seed, 9);
   const rows = [];
@@ -962,12 +1131,20 @@ export function runCustomRecipe(input) {
   if (!v.ok) return { ok: false, status: "INVALID_RECIPE", errors: v.errors, receipt: null, result: null };
   const recipe = v.recipe;
   const recipeHash = sha256Hex(canonicalJson(recipe));
-  const body = KERNEL_RUNNERS[recipe.kernel](recipe.params);
+  let body;
+  if (recipe.kernel === "entry-08" && recipe.runnerVersion === CUSTOM_RUNNER_HERMITE_VERSION && recipe.methodId === MG_HERMITE_METHOD_ID) {
+    body = runEntry08Hermite(recipe.params);
+    if (!body.ok) {
+      return { ok: false, status: "ERROR", errors: [body.error], receipt: null, result: null };
+    }
+  } else {
+    body = KERNEL_RUNNERS[recipe.kernel](recipe.params);
+  }
   const entry = CUSTOM_KERNELS[recipe.kernel].entry;
   const recipeId = "CUSTOM-" + entry + "-" + recipeHash.slice(0, 12);
   const result = {
     origin: CUSTOM_ORIGIN,
-    runnerVersion: CUSTOM_RUNNER_VERSION,
+    runnerVersion: recipe.runnerVersion,
     recipeId,
     kernel: recipe.kernel,
     label: recipe.label,
@@ -975,10 +1152,11 @@ export function runCustomRecipe(input) {
     summary: body.summary,
     rows: body.rows,
   };
+  if (recipe.methodId) result.methodId = recipe.methodId;
   const resultHash = sha256Hex(canonicalJson(result));
   const receipt = {
     origin: CUSTOM_ORIGIN,
-    runnerVersion: CUSTOM_RUNNER_VERSION,
+    runnerVersion: recipe.runnerVersion,
     recipeId,
     kernel: recipe.kernel,
     recipeHash,
@@ -986,6 +1164,7 @@ export function runCustomRecipe(input) {
     hashAlgorithm: "SHA-256 over canonical sorted-key JSON",
     note: "Custom user recipe. Not a frozen EXP-" + entry + "-001 baseline record.",
   };
+  if (recipe.methodId) receipt.methodId = recipe.methodId;
   return { ok: true, status: "OK", errors: [], recipe, receipt, result };
 }
 

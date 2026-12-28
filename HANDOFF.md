@@ -1,3 +1,10 @@
+# HANDOFF (Updated for v2.7.0 Preview)
+
+- **v2.6.0 live deployment (untagged):** `45b0222a522749d275107f9947645450b97b6d29` (2026-12-28), `v68`, `desync-v70`, verified 11/11 in `docs/audits/v2.6.0-live.md`.
+- **main base:** `9748e6c23c45dbcdcb8d118e062087fce1b35a7b` (PR #53 `work/test_deployed_acceptance.py` dynamic version fix).
+- **v2.7.0 preview branch:** `v2.7.0-scientific-consolidation` (`version: "2.7.0"`, `assetVersion: "v69"`, `CACHE_NAME: "desync-v71"`, `releaseStatus: "preview"`).
+- **Rollback:** Cloudflare Pages keeps immutable deployment URLs; re-promote the previous `45b0222` deployment if a cache rollover issue occurs.
+
 # fractals.desync.us contributor notes
 
 Public architecture and development notes for the static WebGL2 directory.

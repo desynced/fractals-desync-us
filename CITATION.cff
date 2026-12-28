@@ -9,7 +9,7 @@ authors:
 url: "https://fractals.desync.us"
 repository-code: "https://github.com/desynced/fractals-desync-us"
 date-released: "2026-12-28"
-version: "2.6.0"
+version: "2.7.0"
 doi: "10.5281/zenodo.25496500"
 identifiers:
   - type: doi

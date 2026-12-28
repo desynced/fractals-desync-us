@@ -5,7 +5,7 @@
  * Every status pill carries the (Toy) guardrail. Plain ASCII.
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
-import * as Core from "./fractals/research/pqc-decrypt-core.js?v=68";
+import * as Core from "./fractals/research/pqc-decrypt-core.js?v=69";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -159,6 +159,11 @@ function mount(root) {
   solution.appendChild(solStatus);
   root.appendChild(solution);
 
+  // v2.7.0 Honest replay controls (Mode A) and presentation-only Classification Quiz (Mode B)
+  const v27Box = el("div", "dw-v27-panel");
+  v27Box.id = "dwV27Controls";
+  root.appendChild(v27Box);
+
   // Practitioner drawer: pipeline, oracle log / timing bars, challenge builder
   const prac = el("details", "advanced-drawer dw-drawer");
   prac.setAttribute("data-drawer", "practitioner");
@@ -207,7 +212,11 @@ function mount(root) {
   });
   buildBtn.id = "dwBuildBtn";
   builder.appendChild(buildBtn);
-  const copyBtn = button("[ Copy ?challenge= Link ]", "dw-btn", async () => {
+  const copyBtn = button("[ Copy #challenge= Seed Link ]", "dw-btn", async () => {
+    if (isCustomHonestText()) {
+      setBuilderStatus("Sharing arbitrary custom plaintext is disabled for privacy. Reset plaintext to default preset (" + Core.DEFAULT_PLAINTEXT + ") to share a seed-only preset link.");
+      return;
+    }
     const link = challengeLink();
     let ok = false;
     try {
@@ -233,7 +242,7 @@ function mount(root) {
   linkOut.hidden = true;
   linkOut.setAttribute("aria-label", "Shareable challenge link");
   builder.appendChild(linkOut);
-  builder.appendChild(el("p", "dw-note", "Mode A links carry your custom plaintext in the URL #hash fragment (not sent to the server, but visible in browser history and anywhere you paste the link; do not enter confidential data). Mode B links carry only { mode, seed }; the hidden word is picked from a fixed 32-word list by the seed."));
+  builder.appendChild(el("p", "dw-note", "Share links serialize only allowlisted { mode, seed } in the URL #hash fragment (zero plaintext, zero notes, zero answers). Custom Mode A text stays local in memory only; legacy links are treated as untrusted and never auto-reshared."));
   prac.appendChild(builder);
   root.appendChild(prac);
 
@@ -264,9 +273,12 @@ function mount(root) {
     return document.documentElement.getAttribute("data-level") || "practitioner";
   }
 
+  function isCustomHonestText() {
+    return !Core.isModeB(state.mode) && state.plaintext !== Core.DEFAULT_PLAINTEXT;
+  }
+
   function challengeLink() {
-    const spec = Core.isModeB(state.mode) ? { mode: state.mode, seed: state.seed } : { mode: state.mode, seed: state.seed, plaintext: state.plaintext };
-    const param = Core.encodeChallengeToUrlParam(spec);
+    const param = Core.encodeSeedOnlyShareParam({ mode: state.mode, seed: state.seed });
     const u = new URL(location.href);
     const level = u.searchParams.get("level");
     const theme = u.searchParams.get("theme");
@@ -344,7 +356,95 @@ function mount(root) {
   }
 
   /* ---------------- mode loading ---------------- */
+
+  const QUIZ_META = {
+    "lwe-zero-noise": {
+      correct: "noise-omission",
+      explain: "Toy model scope: setting e = 0 turns LWE into an exact linear system over Z_q. Real ML-KEM always samples centered binomial noise.",
+    },
+    "lwe-oracle-leak": {
+      correct: "oracle-leak",
+      explain: "Toy model scope: leaking inner decryption error before Fujisaki-Okamoto re-encryption allows basis probing. Real ML-KEM uses implicit rejection.",
+    },
+    "hqc-timing-oracle": {
+      correct: "timing-side-channel",
+      explain: "Toy model scope: early-exit decoding leaks remaining error weight through synthetic cycle counts. Real implementations require constant-time decoding.",
+    },
+  };
+  let honestStep = 0;
+  let honestPred = null;
+  let honestCompared = false;
+  let quizChoice = null;
+  let quizRevealed = false;
+
+  function renderV27Panel() {
+    clear(v27Box);
+    if (!Core.isModeB(state.mode)) {
+      const proj = Core.projectHonestReplay(state.mode, state.seed, state.plaintext);
+      const sourceTag = isCustomHonestText() ? "Local user input (not shareable)" : "Generated preset (" + Core.DEFAULT_PLAINTEXT + ")";
+      v27Box.appendChild(el("p", "dw-note", "Honest Replay (Toy, model " + proj.modelVersion + ") | Source: " + sourceTag + " | Frames: " + honestStep + "/" + proj.frameCount));
+      const row = el("div", "dw-actions");
+      const bPred = button("[ Predict round trip ]", "dw-btn", () => { honestPred = "pass"; renderV27Panel(); });
+      bPred.id = "dwPredictBtn";
+      const bStep = button("[ Step ]", "dw-btn", () => { honestStep = Math.min(proj.frameCount, honestStep + 1); renderV27Panel(); });
+      bStep.id = "dwStepBtn";
+      const bReset = button("[ Reset ]", "dw-btn", () => { honestStep = 0; honestPred = null; honestCompared = false; renderV27Panel(); });
+      bReset.id = "dwResetReplayBtn";
+      const bCmp = button("[ Compare with expected ]", "dw-btn", () => { honestCompared = true; renderV27Panel(); });
+      bCmp.id = "dwCompareBtn";
+      row.appendChild(bPred);
+      row.appendChild(bStep);
+      row.appendChild(bReset);
+      row.appendChild(bCmp);
+      v27Box.appendChild(row);
+      const st = el("p", "dw-note", "");
+      st.id = "dwReplayStatus";
+      st.setAttribute("role", "status");
+      if (honestCompared) {
+        st.textContent = "Expected roundTripOK=" + proj.roundTripOK + " across " + proj.frameCount + " frames." +
+          (honestPred ? " Your prediction (" + honestPred + ") " + (proj.roundTripOK ? "matches." : "differs.") : "");
+      } else if (honestPred) {
+        st.textContent = "Prediction recorded: round trip will pass. Step through frames or compare with expected.";
+      } else {
+        st.textContent = "Use Predict round trip, Step, Reset, or Compare with expected.";
+      }
+      v27Box.appendChild(st);
+      if (copyBtn) copyBtn.disabled = isCustomHonestText();
+    } else {
+      if (copyBtn) copyBtn.disabled = false;
+      const qm = QUIZ_META[state.mode];
+      if (!qm) return;
+      const quiz = el("div", "dw-quiz");
+      quiz.id = "dwClassQuiz";
+      quiz.appendChild(el("p", "dw-note", "Failure Classification Quiz (presentation-only, toy scope): Which flaw breaks this toy mode?"));
+      const opts = [
+        ["noise-omission", "Noise omission (linear system)"],
+        ["oracle-leak", "FO decryption oracle leak"],
+        ["timing-side-channel", "Non-constant-time early exit"],
+      ];
+      const row = el("div", "dw-actions");
+      for (const [val, lbl] of opts) {
+        const b = button(lbl, "dw-btn", () => { quizChoice = val; renderV27Panel(); });
+        b.setAttribute("aria-pressed", quizChoice === val ? "true" : "false");
+        row.appendChild(b);
+      }
+      const bRev = button("[ Reveal scope explanation ]", "dw-btn", () => { quizRevealed = true; renderV27Panel(); });
+      const bRst = button("[ Reset quiz ]", "dw-btn", () => { quizChoice = null; quizRevealed = false; renderV27Panel(); });
+      row.appendChild(bRev);
+      row.appendChild(bRst);
+      quiz.appendChild(row);
+      const qStatus = el("p", "dw-note", quizChoice
+        ? (quizChoice === qm.correct ? "Classification matches this toy mode." : "Not this mode's primary flaw; try another option or reveal explanation.")
+        : "Select a failure class above.");
+      qStatus.setAttribute("role", "status");
+      quiz.appendChild(qStatus);
+      if (quizRevealed) quiz.appendChild(el("p", "dw-note", qm.explain));
+      v27Box.appendChild(quiz);
+    }
+  }
+
   function loadMode(mode, seed, plaintext, updateUrl) {
+    honestStep = 0; honestPred = null; honestCompared = false; quizChoice = null; quizRevealed = false;
     state.mode = mode;
     state.seed = seed;
     if (!Core.isModeB(mode)) state.plaintext = plaintext || Core.DEFAULT_PLAINTEXT;
@@ -372,6 +472,7 @@ function mount(root) {
     else if (mode === "lwe-zero-noise") renderChallenge1();
     else if (mode === "lwe-oracle-leak") renderChallenge2();
     else renderChallenge3();
+    renderV27Panel();
     if (updateUrl) syncUrl();
   }
 
@@ -382,7 +483,8 @@ function mount(root) {
       if (!u.searchParams.has("challenge") && !hasHashChal && !state.fromLink) return;
       u.searchParams.delete("challenge");
       const qs = u.searchParams.toString();
-      const param = Core.encodeChallengeToUrlParam(specForState());
+      if (isCustomHonestText()) return;
+      const param = Core.encodeSeedOnlyShareParam({ mode: state.mode, seed: state.seed });
       history.replaceState(null, "", u.pathname + (qs ? "?" + qs : "") + "#decryptWorkbench&challenge=" + encodeURIComponent(param));
     } catch (_) { /* ignore */ }
   }

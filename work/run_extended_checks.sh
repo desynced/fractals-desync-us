@@ -38,4 +38,7 @@ for f in verify entry04_check orbit_check; do
   "$PY" "work/investigations/entry-04/$f.py"
 done
 
+echo "== work/check_dde08.py"
+"$PY" "work/check_dde08.py"
+
 echo "PASS run_extended_checks: frozen manifest, DATA-ATLAS-001, 14 cross-checks, 3 Entry 04 checks"

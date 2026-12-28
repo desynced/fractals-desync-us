@@ -17,7 +17,10 @@ import { listAllExperiments, getExperimentById, createDefaultRecipe } from "../s
 import { validateExperimentReportStructure, verifyExperimentReportIntegrity } from "../site/fractals/experiments/schema.js";
 import { runExperiment } from "../site/fractals/experiments/runner.js";
 import { exportReportCsv, exportReportLatex, exportReportJson } from "../site/fractals/experiments/export.js";
-import { runCustomRecipe, canonicalJson, CUSTOM_ORIGIN, CUSTOM_RUNNER_VERSION, MAX_RECIPE_BYTES } from "../site/fractals/research/custom-runner-core.js";
+import {
+  CUSTOM_ORIGIN, CUSTOM_RUNNER_VERSION, CUSTOM_RUNNER_HERMITE_VERSION, CUSTOM_RUNNER_VERSIONS,
+  MG_HERMITE_METHOD_ID, MAX_RECIPE_BYTES, runCustomRecipe, canonicalJson,
+} from "../site/fractals/research/custom-runner-core.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -49,6 +52,7 @@ function printHelp() {
     "  node cli/fractals-cli.mjs experiment run --recipe <file> [--out <file>]",
     "  node cli/fractals-cli.mjs experiment validate <report.json>",
     "  node cli/fractals-cli.mjs experiment export <report.json> --format json|csv|tex [--out <file>]",
+    "  node cli/fractals-cli.mjs run-custom <recipe.json>",
     "  node cli/fractals-cli.mjs verify-receipt <receipt.json>",
     "  node cli/fractals-cli.mjs --verify-receipt <receipt.json>",
     "",
@@ -473,6 +477,31 @@ async function cmdExperiment(opts) {
  * Exit 0 on byte-for-byte match, 1 on mismatch, 2 on invalid schema or I/O. */
 function isReceiptObject(v) { return v !== null && typeof v === "object" && !Array.isArray(v); }
 
+function cmdRunCustom(file) {
+  const fail = (msg, code) => { process.stderr.write("FAIL run-custom: " + msg + "\n"); return code; };
+  if (!file) return fail("missing <recipe.json> path", 2);
+  let size;
+  try { size = statSync(file).size; } catch (err) { return fail("cannot read " + file + ": " + err.message, 2); }
+  if (size > MAX_RECIPE_BYTES) return fail("file exceeds size cap (" + MAX_RECIPE_BYTES + " bytes)", 2);
+  let raw;
+  try { raw = readFileSync(file, "utf8"); } catch (err) { return fail("cannot read " + file + ": " + err.message, 2); }
+  if (raw.length > MAX_RECIPE_BYTES) return fail("file exceeds size cap (" + MAX_RECIPE_BYTES + " bytes)", 2);
+  let doc;
+  try { doc = JSON.parse(raw); } catch (_) { return fail("invalid schema: not valid JSON", 2); }
+  if (!isReceiptObject(doc)) return fail("invalid schema: top level must be a JSON object", 2);
+  const run = runCustomRecipe(doc);
+  if (!run.ok) return fail(run.status + ": " + run.errors.join("; "), run.status === "INVALID_RECIPE" ? 2 : 1);
+  writeOut(JSON.stringify({ recipe: run.recipe, result: run.result, receipt: run.receipt }, null, 2) + "\n");
+  return 0;
+}
+
+function extractRecipeFromResult(res) {
+  const out = { kernel: res.kernel, params: res.params, label: res.label };
+  if (res.runnerVersion !== undefined) out.runnerVersion = res.runnerVersion;
+  if (res.methodId !== undefined) out.methodId = res.methodId;
+  return out;
+}
+
 function cmdVerifyReceipt(file) {
   const fail = (msg, code) => { process.stdout.write("FAIL verify-receipt: " + msg + "\n"); return code; };
   if (!file) return fail("missing <receipt.json> path", 2);
@@ -488,29 +517,35 @@ function cmdVerifyReceipt(file) {
   let receipt = doc;
   let recipe = null;
   let suppliedResult = undefined;
+  const recipeSources = [];
   if (isReceiptObject(doc.receipt)) {
+    const allowedTop = new Set(["receipt", "recipe", "result"]);
+    for (const k of Object.keys(doc)) {
+      if (!allowedTop.has(k)) return fail("invalid schema: ambiguous wrapper field " + JSON.stringify(k), 2);
+    }
     receipt = doc.receipt;
-    if (doc.recipe !== undefined) recipe = doc.recipe;
+    if (doc.recipe !== undefined) {
+      if (!isReceiptObject(doc.recipe)) return fail("invalid schema: doc.recipe must be a JSON object", 2);
+      recipeSources.push({ name: "doc.recipe", value: doc.recipe });
+    }
+    if (receipt.recipe !== undefined) {
+      if (!isReceiptObject(receipt.recipe)) return fail("invalid schema: receipt.recipe must be a JSON object", 2);
+      recipeSources.push({ name: "receipt.recipe", value: receipt.recipe });
+    }
     if (doc.result !== undefined) {
       if (!isReceiptObject(doc.result)) return fail("invalid schema: doc.result must be a JSON object", 2);
       suppliedResult = doc.result;
-      const resultRecipe = { kernel: doc.result.kernel, params: doc.result.params, label: doc.result.label };
-      if (recipe === null) recipe = resultRecipe;
-      else {
-        const rFromRecipe = runCustomRecipe(recipe);
-        const rFromResult = runCustomRecipe(resultRecipe);
-        if (!rFromRecipe.ok) return fail("invalid schema: embedded recipe rejected: " + rFromRecipe.errors.join("; "), 2);
-        if (!rFromResult.ok) return fail("invalid schema: result recipe rejected: " + rFromResult.errors.join("; "), 2);
-        if (canonicalJson(rFromRecipe.recipe) !== canonicalJson(rFromResult.recipe)) {
-          return fail("recipe representation mismatch between doc.recipe and doc.result", 1);
-        }
-      }
+      recipeSources.push({ name: "doc.result", value: extractRecipeFromResult(doc.result) });
     }
   } else {
-    if (doc.recipe !== undefined) recipe = doc.recipe;
+    if (doc.recipe !== undefined) {
+      if (!isReceiptObject(doc.recipe)) return fail("invalid schema: doc.recipe must be a JSON object", 2);
+      recipeSources.push({ name: "doc.recipe", value: doc.recipe });
+    }
     if (doc.result !== undefined) {
       if (!isReceiptObject(doc.result)) return fail("invalid schema: doc.result must be a JSON object", 2);
       suppliedResult = doc.result;
+      recipeSources.push({ name: "doc.result", value: extractRecipeFromResult(doc.result) });
     }
   }
   for (const k of ["origin", "recipeId", "kernel", "recipeHash", "resultHash"]) {
@@ -520,10 +555,34 @@ function cmdVerifyReceipt(file) {
   if (!/^[0-9a-f]{64}$/.test(receipt.recipeHash) || !/^[0-9a-f]{64}$/.test(receipt.resultHash)) {
     return fail("invalid schema: recipeHash and resultHash must be 64 lowercase hex characters", 2);
   }
-  if (receipt.runnerVersion !== undefined && receipt.runnerVersion !== CUSTOM_RUNNER_VERSION) {
-    return fail("invalid schema: receipt.runnerVersion " + JSON.stringify(receipt.runnerVersion) + " is not supported (expected " + CUSTOM_RUNNER_VERSION + ")", 2);
+  if (receipt.runnerVersion !== undefined && CUSTOM_RUNNER_VERSIONS.indexOf(receipt.runnerVersion) < 0) {
+    return fail("invalid schema: receipt.runnerVersion " + JSON.stringify(receipt.runnerVersion) + " is not supported", 2);
   }
-  if (recipe === null) return fail("invalid schema: receipt does not carry its recipe (expected an embedded \"recipe\" object)", 2);
+  if (receipt.methodId !== undefined) {
+    if (typeof receipt.methodId !== "string") return fail("invalid schema: receipt.methodId must be a string", 2);
+    if (receipt.runnerVersion !== CUSTOM_RUNNER_HERMITE_VERSION || receipt.kernel !== "entry-08" || receipt.methodId !== MG_HERMITE_METHOD_ID) {
+      return fail("invalid schema: unsupported (kernel, runnerVersion, methodId) tuple", 2);
+    }
+  } else if (receipt.runnerVersion === CUSTOM_RUNNER_HERMITE_VERSION) {
+    return fail("invalid schema: receipt.methodId required for runnerVersion 1.2.0", 2);
+  }
+  if (recipeSources.length === 0) {
+    return fail("invalid schema: receipt does not carry its recipe (expected an embedded \"recipe\" object)", 2);
+  }
+  let canonicalFirst = null;
+  let firstName = null;
+  for (const src of recipeSources) {
+    const rCheck = runCustomRecipe(src.value);
+    if (!rCheck.ok) return fail("invalid schema: " + src.name + " rejected: " + rCheck.errors.join("; "), 2);
+    const c = canonicalJson(rCheck.recipe);
+    if (canonicalFirst === null) {
+      canonicalFirst = c;
+      firstName = src.name;
+      recipe = src.value;
+    } else if (c !== canonicalFirst) {
+      return fail("recipe representation mismatch between " + firstName + " and " + src.name, 1);
+    }
+  }
   const run = runCustomRecipe(recipe);
   if (!run.ok) return fail("invalid schema: embedded recipe rejected: " + run.errors.join("; "), 2);
   const lines = [];
@@ -533,14 +592,22 @@ function cmdVerifyReceipt(file) {
     ["recipeId", receipt.recipeId, run.receipt.recipeId],
     ["kernel", receipt.kernel, run.receipt.kernel],
   ];
+  if (receipt.runnerVersion !== undefined) {
+    checks.push(["runnerVersion", receipt.runnerVersion, run.receipt.runnerVersion]);
+  }
+  if (receipt.methodId !== undefined || run.receipt.methodId !== undefined) {
+    checks.push(["methodId", receipt.methodId || "", run.receipt.methodId || ""]);
+  }
   let replayOk = true;
   lines.push("verify-receipt: " + file);
   lines.push("  kernel       " + run.receipt.kernel);
+  lines.push("  runnerVersion " + run.receipt.runnerVersion);
+  if (run.receipt.methodId) lines.push("  methodId     " + run.receipt.methodId);
   lines.push("  recipeId     " + run.receipt.recipeId);
   for (const [name, claimed, actual] of checks) {
     const same = claimed === actual;
     if (!same) replayOk = false;
-    lines.push("  " + name.padEnd(12) + (same ? "MATCH   " : "MISMATCH") + "  claimed " + claimed + (same ? "" : "  recomputed " + actual));
+    lines.push("  " + (name.length >= 12 ? name + " " : name.padEnd(12)) + (same ? "MATCH   " : "MISMATCH") + "  claimed " + claimed + (same ? "" : "  recomputed " + actual));
   }
   lines.push("  receiptReplay  " + (replayOk ? "PASS" : "FAIL"));
   let dataOk = true;
@@ -573,6 +640,7 @@ function main() {
   }
   const cmd = opts._[0];
   try {
+    if (cmd === "run-custom") return cmdRunCustom(opts._[1]);
     if (cmd === "verify-receipt") return cmdVerifyReceipt(opts._[1]);
     if (cmd === "--verify-receipt") return cmdVerifyReceipt(opts._[1]);
     if (cmd === "experiments") return cmdExperiments(opts);

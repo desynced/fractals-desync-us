@@ -26,7 +26,7 @@ fractals.desync is an offline-first, zero-backend interactive WebGL2 laboratory 
 
 Numerical visualizations in dynamical systems and cryptography often conflate artistic rendering with quantitative verification, hiding step-size artifacts, delayed-history approximations, or broken cryptographic assumptions behind unversioned parameters. Researchers and instructors need tools that keep the interactive visual instrument tightly coupled to deterministic, inspectable, and independently replayable numerical experiments. In post-quantum migration teaching, practitioners likewise need concrete, safe toy models that show why noise omission, decryption-oracle leaks, or non-constant-time decoding break lattice and code-based schemes without exposing production secrets or requiring server infrastructure.
 
-fractals.desync addresses both gaps in a single static site with zero telemetry, zero persistent browser storage, and zero server dependencies. Every custom run emits a canonical SHA-256 recipe and result digest that can be reproduced locally in a headless Node CLI, cross-checked against independent Python and SageMath reference implementations, and separated cleanly from frozen historical baselines.
+The platform operates as a static website with zero application telemetry, zero persistent user-data storage, and no application backend. Offline caching is restricted to allowlisted static assets. Every custom run emits a canonical SHA-256 recipe and result digest that can be reproduced locally in a headless Node CLI, cross-checked against independent Python and SageMath reference implementations, and separated cleanly from frozen historical baselines.
 
 # State of the Field
 

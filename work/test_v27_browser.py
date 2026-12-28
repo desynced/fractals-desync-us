@@ -268,11 +268,22 @@ def main():
             ok("expected char" in page.locator("#dwReplayFrame").inner_text() and "syndrome" in page.locator("#dwReplayFrame").inner_text(),
                "P2-04: HQC honest Step exposes current frame expected/reconstructed char and syndrome")
 
-            # Mode B classification quiz
+            # Mode B classification quiz + keyboard focus preservation
             page.locator('#decryptWorkbench button[role="tab"]:has-text("Challenge 1")').click()
             page.locator("#dwClassQuiz").wait_for()
-            page.locator('#dwClassQuiz button:has-text("Noise omission")').click()
+            page.locator("#dwQuizOpt-noise-omission").focus()
+            page.keyboard.press("Enter")
             ok("Classification matches" in page.locator("#dwClassQuiz").inner_text(), "/labs Mode B classification quiz checks selection")
+            ok(page.evaluate("document.activeElement && document.activeElement.id") == "dwQuizOpt-noise-omission",
+               "Mode B quiz answer button preserves keyboard focus after Enter")
+            page.locator("#dwQuizRevealBtn").focus()
+            page.keyboard.press("Enter")
+            ok(page.evaluate("document.activeElement && document.activeElement.id") == "dwQuizRevealBtn",
+               "Mode B quiz Reveal scope explanation preserves keyboard focus after Enter")
+            page.locator("#dwQuizResetBtn").focus()
+            page.keyboard.press("Enter")
+            ok(page.evaluate("document.activeElement && document.activeElement.id") == "dwQuizResetBtn",
+               "Mode B quiz Reset preserves keyboard focus after Enter")
 
             # 4. P2-03: Service worker live Cache Storage allowlist check (with workers allowed)
             ctx_sw = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="allow")

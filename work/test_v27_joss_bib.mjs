@@ -39,6 +39,8 @@ check("P2-06: paper/joss/paper.md does not double-count FINDING-04-002 theorems"
   assert.ok(!md.includes("Alongside 18 historical principal theorems and 6 exact integer-quaternion"), "double-count phrasing still present");
   assert.ok(md.includes("18 principal theorems, including six exact integer-quaternion statements for FINDING-04-002"), "corrected theorem count wording missing");
   assert.ok(md.includes("zero application telemetry and writes zero persistent user data"), "zero application telemetry wording missing");
+  assert.ok(md.includes("Offline caching is restricted to allowlisted static assets."), "updated line 29 static-cache privacy wording missing");
+  assert.ok(!md.includes("zero persistent browser storage"), "overbroad browser storage wording still present");
 });
 
 check("P2-07: commit-bound v2.7.0 DOI manifest and preview build-meta consistency", () => {
@@ -46,7 +48,8 @@ check("P2-07: commit-bound v2.7.0 DOI manifest and preview build-meta consistenc
   assert.equal(dois.conceptDoi, "10.5281/zenodo.25496500");
   assert.equal(dois.versions["2.7.0"].versionDoi, "10.5281/zenodo.25719661");
   assert.equal(dois.versions["2.7.0"].commit, "655f85b662495ca959d46d5e906fad2ecb151b28");
-  assert.equal(dois.versions["2.7.1"], undefined, "unreleased v2.7.1 must not claim a historical Version DOI");
+  assert.equal(dois.versions["2.7.1"].versionDoi, "10.5281/zenodo.25722441");
+  assert.equal(dois.versions["2.7.1"].commit, "71ad9eabe6505813c8566317b97287a3daf5ad72");
 
   const meta = JSON.parse(fs.readFileSync(path.join(ROOT, "site/build-meta.json"), "utf8"));
   assert.equal(meta.version, "2.7.1");
@@ -58,6 +61,7 @@ check("P2-07: commit-bound v2.7.0 DOI manifest and preview build-meta consistenc
   const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
   assert.ok(!readme.includes("Current release target: v2.6.0 preview"), "stale v2.6.0 preview text in README");
   assert.ok(readme.includes("10.5281/zenodo.25719661"), "v2.7.0 Version DOI missing in README");
+  assert.ok(readme.includes("10.5281/zenodo.25722441"), "v2.7.1 Version DOI missing in README");
 });
 
 console.log("PASS test_v27_joss_bib (" + passed + " checks)");

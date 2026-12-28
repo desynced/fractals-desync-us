@@ -12,11 +12,10 @@ Concise public summary of the research roadmap for fractals.desync.us. It separa
 | v2.5.0 | Tagged & Zenodo archived | Version DOI `10.5281/zenodo.25661376` (Concept DOI `10.5281/zenodo.25496500`) | Interactive PQC Decryption Workbench (`/labs`) |
 | v2.6.0 | Deployed, untagged | Live SHA `45b0222a522749d275107f9947645450b97b6d29` (2026-12-28); `main` `9748e6c` | All 11 external audit remediations, URL `#hash` sharing, immutable `lastRun` |
 | v2.7.0 | Tagged, live & Zenodo archived | `655f85b` (`v69`, `desync-v71`), Version DOI `10.5281/zenodo.25719661` | Entry 08 Cubic Hermite DDE (`MG-HERMITE-08-v2`), closed `1.1.0`/`1.2.0` dispatch, CLI `run-custom`, 4 Lean 4 `Hermite08` theorems, Guided Investigation 02 (`/learn/investigate/entry-08`), `/labs` honest replay + strict `{mode, seed}` privacy, staged `paper/joss/` manuscript |
-| v2.7.1 | Preview Draft PR (`v70`, `desync-v72`) | Maintenance remediation over `v2.7.0` | Strict Entry 08 input validation + stale guards, preserved shared params on `/research` method switch, complete `refinementStudy` notebook export, short-horizon clarity, allowlisted SW cache writes, `/labs` per-frame honest replay, focus retention, JOSS bib/count/metadata fixes |
+| v2.7.1 | Tagged, live & Zenodo archived | `71ad9ea` (`v70`, `desync-v72`), Version DOI `10.5281/zenodo.25722441` | Strict Entry 08 input validation + stale guards, preserved shared params on `/research` method switch, complete `refinementStudy` notebook export, short-horizon clarity, allowlisted SW cache writes, `/labs` per-frame honest replay, full keyboard focus retention (including Mode B quiz), JOSS bib/count/privacy/metadata fixes |
 
 ## Deferred Beyond v2.7.0 (Post-JOSS)
 
-- Entry 15 (hold at 14 entries through JOSS submission).
 - Weyl residual certification for Entry 04 (requires explicit reference matrix, norm, reconstruction, and orthogonality error accounting).
 - Coupled DDE / multi-system streaming accumulators.
 - JOSS submission gate: verify > 6 months of sustained public development history (earliest realistic window June 2027 if December 2026 marks first public release), independent clean-room reproduction, and explicit editorial manuscript path selection for `paper/joss/paper.md`.

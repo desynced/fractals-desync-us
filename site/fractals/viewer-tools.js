@@ -51,6 +51,7 @@ let hudOn = false;
 let hudTimer = 0;
 let glideRaf = 0;
 let glideToken = 0;
+let glidePausedWrites = false;
 let cachedBuildMeta = null;
 let buildMetaPromise = null;
 
@@ -128,6 +129,11 @@ function cancelGlide() {
     cancelAnimationFrame(glideRaf);
     glideRaf = 0;
   }
+  if (glidePausedWrites) {
+    glidePausedWrites = false;
+    const hs = getActiveHashState();
+    if (hs && hs.pauseWrites) hs.pauseWrites(false);
+  }
 }
 
 function applyStateNow(target) {
@@ -147,13 +153,14 @@ export function glideToState(target) {
   const dest = Object.assign({}, readMath(), target);
   if (prefersReducedMotion() || !hs.applyLive) {
     if (hs.applyLive) hs.applyLive(dest);
+    if (hs.flush) hs.flush();
     try { window.dispatchEvent(new Event("fractals-live-apply")); } catch (_) {}
     return;
   }
   const from = readMath();
   const token = glideToken;
   const start = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
-  if (hs.pauseWrites) hs.pauseWrites(true);
+  if (hs.pauseWrites) { hs.pauseWrites(true); glidePausedWrites = true; }
   function frame(now) {
     if (token !== glideToken) return;
     const u = Math.min(1, (now - start) / GLIDE_MS);
@@ -171,6 +178,7 @@ export function glideToState(target) {
     if (u < 1) glideRaf = requestAnimationFrame(frame);
     else {
       glideRaf = 0;
+      glidePausedWrites = false;
       if (hs.pauseWrites) hs.pauseWrites(false);
       if (hs.flush) hs.flush();
       try { window.dispatchEvent(new Event("fractals-live-apply")); } catch (_) {}
@@ -294,6 +302,12 @@ function clampVal(v, lo, hi) {
   return v;
 }
 
+const TROPICAL_PRIMES = [2, 3, 5];
+
+function isTropicalPrimeSlider(slug, key, slider) {
+  return slug === "tropical-padic-tree" && key === "primeIdx" && !!slider;
+}
+
 function isLogZoomSlider(slug, key, slider) {
   if (key !== "zoom" || !slider) return false;
   const mn = parseFloat(slider.min);
@@ -304,6 +318,9 @@ function isLogZoomSlider(slug, key, slider) {
 function sliderToNumericValue(slug, key, slider) {
   const raw = parseFloat(slider.value);
   if (!Number.isFinite(raw)) return 0;
+  if (isTropicalPrimeSlider(slug, key, slider)) {
+    return TROPICAL_PRIMES[clampVal(Math.round(raw), 0, TROPICAL_PRIMES.length - 1)] || 3;
+  }
   if (isLogZoomSlider(slug, key, slider)) {
     const zb = ZOOM_BOUNDS[slug];
     const z = Math.exp(Math.log(zb[0]) + raw * (Math.log(zb[1]) - Math.log(zb[0])));
@@ -313,6 +330,9 @@ function sliderToNumericValue(slug, key, slider) {
 }
 
 function numericBoundsForSlider(slug, key, slider) {
+  if (isTropicalPrimeSlider(slug, key, slider)) {
+    return { min: 2, max: 5, step: 1 };
+  }
   if (isLogZoomSlider(slug, key, slider)) {
     const zb = ZOOM_BOUNDS[slug];
     return { min: zb[0], max: zb[1], step: 0.01 };
@@ -328,6 +348,11 @@ function numericBoundsForSlider(slug, key, slider) {
 }
 
 function numericToSliderValue(slug, key, val, slider) {
+  if (isTropicalPrimeSlider(slug, key, slider)) {
+    if (val <= 2.5) return 0;
+    if (val <= 4.0) return 1;
+    return 2;
+  }
   if (isLogZoomSlider(slug, key, slider)) {
     const zb = ZOOM_BOUNDS[slug];
     const z = clampVal(val, zb[0], zb[1]);
@@ -587,6 +612,7 @@ function pairNumericInputs(host, slug, on) {
   };
 
   on(window, "fractals-live-apply", syncAll);
+  on(window, "fractals-sync-ui", syncAll);
   on(window, "hashchange", () => setTimeout(syncAll, 0));
   setTimeout(syncAll, 0);
   return syncAll;
@@ -603,9 +629,14 @@ function buildFieldSpecs(host, slug) {
     let min = null;
     let max = null;
     if (slider && slider.type === "range") {
-      const b = numericBoundsForSlider(slug, f.key, slider);
-      min = b.min;
-      max = b.max;
+      if (isTropicalPrimeSlider(slug, f.key, slider)) {
+        min = 0;
+        max = TROPICAL_PRIMES.length - 1;
+      } else {
+        const b = numericBoundsForSlider(slug, f.key, slider);
+        min = b.min;
+        max = b.max;
+      }
     }
     specs[f.key] = { type: f.type || "float", integer: isInt, min: min, max: max };
   }

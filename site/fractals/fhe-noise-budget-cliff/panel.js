@@ -68,7 +68,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
 
     <section class="group">
       <h2>Math Notes</h2>
-      <p class="math-note">Educational toy visualization of Fully Homomorphic Encryption (BFV / CKKS) noise-budget dynamics. Each homomorphic multiplication amplifies ciphertext error against the modulus decoding cliff q/2. Below the cliff, modular rhythm stays cleanly decodable; past the cliff, error wraps modulo q and destroys the plaintext unless bootstrapping refreshes the budget. Toy educational values; no real-world cryptanalytic break is claimed.</p>
+      <p class="math-note">Educational toy visualization of Fully Homomorphic Encryption (BFV / CKKS) noise-budget dynamics. Each homomorphic multiplication amplifies ciphertext error against the modulus decoding cliff q/2. Budget compares modeled noise with q/2. Round trip reports the result of a separate toy decoding check. CLEAN requires both; past the cliff the budget is exceeded unless bootstrapping refreshes it. Toy educational values; no real-world cryptanalytic break is claimed.</p>
     </section>
 
     <section class="group">

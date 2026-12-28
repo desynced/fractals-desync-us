@@ -970,12 +970,12 @@ export const TOURS = {
       },
       {
         hash: "v=3&l=10.8&e0=4.8&bs=0",
-        caption: "Past the q/2 cliff, modular wrap-around corrupts the plaintext signal.",
+        caption: "Past the q/2 cliff, the modeled noise budget is exceeded and wrap-around risk dominates.",
         caveat: TOUR_CAVEATS["fhe-noise-budget-cliff"],
         check: {
           prompt: "Predict: what happens once multiplicative depth pushes noise past q/2?",
           choices: ["Noise budget hits 0 bits and status becomes BUDGET_EXCEEDED", "Noise automatically shrinks", "Modulus q doubles automatically"],
-          reveal: "Exponential multiplicative error crosses q/2, exhausting the noise budget and causing modular wrap-around failure.",
+          reveal: "Budget compares modeled noise with q/2; crossing q/2 sets BUDGET_EXCEEDED while round trip reports a separate toy decoding check. CLEAN requires both.",
         },
       },
       {

@@ -493,7 +493,7 @@ export const MATH_SCOPE = {
     derivation: [
       "Lattice-based FHE schemes (BFV, BGV, CKKS) hide plaintext inside noisy RLWE ciphertexts modulo q.",
       "Additions grow noise slowly, whereas homomorphic multiplications amplify noise rapidly with circuit depth L.",
-      "Once error reaches or crosses the q/2 decoding cliff, the illustrative noise budget is exceeded and the status is BUDGET_EXCEEDED. This does not always mean that the separate toy modular round-trip failed. Bootstrapping homomorphically refreshes the ciphertext. The status is CLEAN only when both withinBudget and roundTripOk hold.",
+      "Budget compares modeled noise with q/2. Round trip reports the result of a separate toy decoding check. CLEAN requires both. Once modeled noise reaches or crosses q/2, the status is BUDGET_EXCEEDED; this does not always mean that the separate toy modular round-trip failed. Bootstrapping homomorphically refreshes the ciphertext. The status is CLEAN only when both withinBudget and roundTripOk hold.",
     ],
     exactNote: "Deterministic Float64 scalar noise-budget indicator and separate observed toy modular round-trip check in math.js and cli/kernels.mjs; clean decoding is reported only when both succeed.",
     numericNote: "WebGL2 raymarch depicts the q/2 modulus boundary ring, expanding ciphertext noise shell, and wrap-around distortion.",

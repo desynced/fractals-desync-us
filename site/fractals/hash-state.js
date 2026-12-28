@@ -222,6 +222,7 @@ export function createHashState(opts) {
   function applyLive(values) {
     if (!values) return;
     const state = opts.getState();
+    const prevPaused = writesPaused;
     liveApplying = true;
     writesPaused = true;
     try {
@@ -235,6 +236,7 @@ export function createHashState(opts) {
       try { window.dispatchEvent(new Event("fractals-live-apply")); } catch (_) {}
     } finally {
       liveApplying = false;
+      writesPaused = prevPaused;
     }
   }
 

@@ -56,7 +56,7 @@ function printHelp() {
     "  node cli/fractals-cli.mjs verify-receipt <receipt.json>",
     "  node cli/fractals-cli.mjs --verify-receipt <receipt.json>",
     "",
-    "Entries accept 01..14 or a slug. Output is plain ASCII.",
+    "Entries accept 01..18 or a slug. Output is plain ASCII.",
   ];
   process.stdout.write(lines.join("\n") + "\n");
 }

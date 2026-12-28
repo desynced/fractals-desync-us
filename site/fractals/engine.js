@@ -296,7 +296,12 @@ export function createGpuLoop(opts) {
   function tick(now) {
     rafId = 0;
     if (!alive() || isGlContextLost()) { running = false; return; }
-    frame(now);
+    try {
+      frame(now);
+    } catch (err) {
+      running = false;
+      throw err;
+    }
     if (!alive() || isGlContextLost()) { running = false; return; }
     if (shouldHalt && shouldHalt()) { running = false; return; }
     rafId = requestAnimationFrame(tick);

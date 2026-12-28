@@ -45,8 +45,8 @@ export const CATALOG = [
   { entry: "14", slug: "multivariate-quadric-trapdoor", track: "pqzk", kernel: "uov-oil", params: ["twist", "whip"] },
   { entry: "15", slug: "slh-dsa-hypertree", track: "pqzk", kernel: "slh-dsa-merkle", params: ["depth", "forsReuse"] },
   { entry: "16", slug: "falcon-fndsa-lattice", track: "pqzk", kernel: "falcon-ntru", params: ["skew", "sigma"] },
-  { entry: "17", slug: "fhe-noise-budget-cliff", track: "pqzk", kernel: "fhe-cliff", params: ["depth", "bootstrap"] },
-  { entry: "18", slug: "tropical-padic-tree", track: "geometry", kernel: "tropical-padic", params: ["prime", "bend"] },
+  { entry: "17", slug: "fhe-noise-budget-cliff", track: "pqzk", kernel: "fhe-cliff", params: ["depth", "baseNoise", "bootstrap"] },
+  { entry: "18", slug: "tropical-padic-tree", track: "geometry", kernel: "tropical-padic", params: ["prime", "bend", "depth"] },
 ];
 
 function num(v, fallback) {
@@ -340,23 +340,52 @@ function runKernelCore(entry, params, seed) {
   }
   if (entry.entry === "17") {
     const depth = num(p.depth, 4);
+    const baseNoise = num(p.baseNoise, 3.2);
     const bootstrap = num(p.bootstrap, 0);
-    const m = fheMetrics(depth, 3.2, bootstrap);
+    if (depth < 0 || depth > 12) throw new Error("Entry 17 depth out of range [0, 12]: " + depth);
+    if (baseNoise < 0.5 || baseNoise > 12) throw new Error("Entry 17 baseNoise out of range [0.5, 12]: " + baseNoise);
+    if (bootstrap < 0 || bootstrap > 1) throw new Error("Entry 17 bootstrap out of range [0, 1]: " + bootstrap);
+    const m = fheMetrics(depth, baseNoise, bootstrap);
     return {
       entry: entry.entry, slug: entry.slug, kernel: entry.kernel, seed: s,
-      depth: m.depth, effectiveDepth: m.effectiveDepth, noise: m.noise,
+      depth: m.depth, baseNoise, bootstrap, effectiveDepth: m.effectiveDepth, noise: m.noise,
       budgetBits: m.budgetBits, ratio: m.ratio, withinBudget: m.withinBudget,
       budgetPositive: m.budgetPositive, roundTripOk: m.roundTripOk,
       decodable: m.decodable, status: m.status,
     };
   }
   if (entry.entry === "18") {
-    const prime = Math.round(num(p.prime, 3));
+    const primes = [2, 3, 5];
+    let prime;
+    if (p.prime != null) {
+      prime = Number(p.prime);
+      if (!Number.isInteger(prime) || !primes.includes(prime)) {
+        throw new Error("Entry 18 prime must be 2, 3, or 5; got: " + String(p.prime));
+      }
+      if (p.primeIdx != null) {
+        const idx = Number(p.primeIdx);
+        if (!Number.isInteger(idx) || idx < 0 || idx >= primes.length) {
+          throw new Error("Entry 18 primeIdx must be 0, 1, or 2; got: " + String(p.primeIdx));
+        }
+      }
+    } else if (p.primeIdx != null) {
+      const idx = Number(p.primeIdx);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= primes.length) {
+        throw new Error("Entry 18 primeIdx must be 0, 1, or 2; got: " + String(p.primeIdx));
+      }
+      prime = primes[idx];
+    } else {
+      prime = 3;
+    }
     const bend = num(p.bend, 0.35);
-    const m = tropicalPadicMetrics(prime, bend, 4);
+    const depth = p.depth != null ? Number(p.depth) : 4;
+    if (!Number.isInteger(depth) || depth < 2 || depth > 6) {
+      throw new Error("Entry 18 depth must be an integer in [2, 6]; got: " + String(p.depth));
+    }
+    const m = tropicalPadicMetrics(prime, bend, depth);
     return {
       entry: entry.entry, slug: entry.slug, kernel: entry.kernel, seed: s,
-      prime: m.prime, branchDegree: m.branchDegree, treeNodes: m.treeNodes,
+      prime: m.prime, bend, depth, branchDegree: m.branchDegree, treeNodes: m.treeNodes,
       tropicalValue: m.tropicalValue, ridgeGap: m.ridgeGap, ultrametricOk: m.ultrametricOk,
     };
   }

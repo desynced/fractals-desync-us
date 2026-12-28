@@ -170,30 +170,35 @@ vec4 mapScene(vec3 p) {
   float depth = clamp(uParams.z, 2.0, 6.0);
   float blend = clamp(uParams.w, 0.0, 1.0);
 
-  // 1. Tropical max-plus polyhedral surface (5 affine ReLU faces)
+  // 1. Tropical max-plus polyhedral surface (5 affine ReLU faces; synced with math.js TROPICAL_COEFFS)
   float x = p.x, z = p.z;
-  float t0 = x + z + bend * 0.35;
+  float t0 = x + z + bend * 0.25;
   float t1 = -x + 0.5 * z - 0.30;
   float t2 = 0.4 * x - z + 0.20;
-  float t3 = -0.8 * x - 0.7 * z + 0.45 - bend * 0.25;
-  float t4 = 0.15 + bend * 0.40;
-  float m1 = max(max(max(t0, t1), max(t2, t3)), t4);
-  // Second-largest term to isolate the tropical corner-locus ridges
-  float s0 = (t0 < m1 - 1e-4) ? t0 : -9.0;
-  float s1 = (t1 < m1 - 1e-4) ? t1 : -9.0;
-  float s2 = (t2 < m1 - 1e-4) ? t2 : -9.0;
-  float s3 = (t3 < m1 - 1e-4) ? t3 : -9.0;
-  float s4 = (t4 < m1 - 1e-4) ? t4 : -9.0;
-  float m2 = max(max(max(s0, s1), max(s2, s3)), s4);
+  float t3 = -0.8 * x - 0.7 * z + 0.45 - bend * 0.20;
+  float t4 = 0.15 + bend * 0.35;
+  // Track the two largest values including exact ties so tied ridges yield gap 0
+  float m1 = t0;
+  float m2 = -1e9;
+  if (t1 > m1) { m2 = m1; m1 = t1; } else if (t1 > m2) { m2 = t1; }
+  if (t2 > m1) { m2 = m1; m1 = t2; } else if (t2 > m2) { m2 = t2; }
+  if (t3 > m1) { m2 = m1; m1 = t3; } else if (t3 > m2) { m2 = t3; }
+  if (t4 > m1) { m2 = m1; m1 = t4; } else if (t4 > m2) { m2 = t4; }
   float ridge = 1.0 - smoothstep(0.0, 0.16, m1 - m2);
 
-  float ySurf = m1 * 0.55 - 0.75;
-  float dPoly = max(abs(p.y - ySurf) - 0.055, length(p.xz) - 2.35) + blend * 0.95 * step(0.96, blend);
+  float ySurf = m1 * 0.55 - 0.75 - blend * 0.38;
+  float polyWeight = 1.0 - blend;
+  float polyRad = mix(0.25, 2.45, smoothstep(0.0, 0.85, polyWeight));
+  float dPoly = max(abs(p.y - ySurf) - mix(0.025, 0.062, polyWeight), length(p.xz) - polyRad);
+  if (blend > 0.995) dPoly += 2.0;
 
   // 2. Ultrametric (p+1)-valent p-adic Bruhat-Tits tree canopy
   float deg = prime + 1.0;
   float sector = 6.2831853 / deg;
-  vec3 q = p - vec3(0.0, -0.35, 0.0);
+  float treeLift = mix(-0.95, -0.22, blend);
+  float treeReach = mix(0.28, 0.62, blend);
+  float treeThick = mix(0.024, 0.064, blend);
+  vec3 q = p - vec3(0.0, treeLift, 0.0);
   float scale = 1.0;
   float dTree = 9.0;
   float treeLvl = 0.0;
@@ -207,9 +212,9 @@ vec4 mapScene(vec3 p) {
     q.z = r * sin(aFold);
 
     vec3 a = vec3(0.0, 0.0, 0.0);
-    vec3 b = vec3(0.56, 0.44, 0.0);
-    float seg = sdCapsule(q, a, b, 0.055) / scale;
-    float nd = (length(q - b) - 0.088) / scale;
+    vec3 b = vec3(treeReach, 0.44 * mix(0.55, 1.08, blend), 0.0);
+    float seg = sdCapsule(q, a, b, treeThick) / scale;
+    float nd = (length(q - b) - treeThick * 1.55) / scale;
     float dt = min(seg, nd);
     if (dt < dTree) {
       dTree = dt;
@@ -219,18 +224,18 @@ vec4 mapScene(vec3 p) {
     q.xz = rot2(0.35 + fi * 0.28) * q.xz;
     scale *= 1.46;
   }
-  dTree += (1.0 - blend) * 0.95 * step(0.96, 1.0 - blend);
+  if (blend < 0.005) dTree += 2.0;
 
   float dMin = dPoly;
-  float colorT = 0.35 + 0.65 * ridge;
-  float alertT = ridge * 0.72;
-  float glowW = 0.45 + 0.55 * ridge;
+  float colorT = (0.35 + 0.65 * ridge) * mix(0.55, 1.0, polyWeight);
+  float alertT = ridge * 0.72 * mix(0.45, 1.0, polyWeight);
+  float glowW = (0.45 + 0.55 * ridge) * mix(0.45, 1.0, polyWeight);
 
   if (dTree < dMin) {
     dMin = dTree;
-    colorT = 1.0 - treeLvl * 0.75;
-    alertT = treeLvl * 0.35;
-    glowW = 0.75;
+    colorT = (1.0 - treeLvl * 0.75) * mix(0.45, 1.0, blend);
+    alertT = treeLvl * 0.35 * blend;
+    glowW = 0.75 * mix(0.35, 1.0, blend);
   }
   return vec4(dMin, colorT, alertT, glowW);
 }
@@ -461,6 +466,7 @@ void main() {
   let tile = { x: 0, y: 0, fullW: 0, fullH: 0 };
   let chrome = null;
   let interacting = false;
+  let dragActive = false;
   const keysHeld = new Set();
 
   function resize() {
@@ -483,10 +489,11 @@ void main() {
   function render(optsRender) {
     if (!program || !alive) return;
     const isTile = !!(optsRender && optsRender.tile);
+    if (!isTile) resize();
     const cam = getCamera();
-    gl.useProgram(program);
-    gl.bindVertexArray(vao);
     const drawFrame = () => {
+      gl.useProgram(program);
+      gl.bindVertexArray(vao);
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(U.uResolution, canvas.width, canvas.height);
       gl.uniform1f(U.uTime, simTime);
@@ -504,17 +511,20 @@ void main() {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       noteGpuDraw();
     };
-    if (!isTile && accum && !heatOn && visMode === 0 && !interacting && !(state.anim && state.speed > 0)) {
+    const settle = !isTile && !interacting && drs.settled() && accum && !heatOn && visMode === 0 && !(state.anim && state.speed > 0);
+    if (settle) {
       const s = accum.samples();
-      const h = halton2(s);
-      jitter = [h[0] - 0.5, h[1] - 0.5];
-      accum.draw(drawFrame);
+      jitter = s > 0 ? halton2(s + 1) : [0, 0];
+      accum.captureCurr();
+      drawFrame();
+      accum.blendAndPresent();
       jitter = [0, 0];
     } else {
       jitter = [0, 0];
+      if (!isTile) gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       drawFrame();
+      if (accum && !isTile) accum.reset();
     }
-    
   }
 
   let lastTs = 0;
@@ -522,13 +532,46 @@ void main() {
     if (!alive) return;
     const dt = lastTs ? Math.min(0.05, (ts - lastTs) * 0.001) : 0;
     lastTs = ts;
+    let dirty = false;
+    let zoomKey = false;
     if (state.anim && state.speed > 0) {
       simTime += dt * state.speed;
+      dirty = true;
+      interacting = true;
+      drs.markInteract();
       if (accum) accum.reset();
     }
-    if (keysHeld.has("ArrowUp")) { state.zoom = clamp(state.zoom * (1 + dt * 0.8), ZOOM_MIN, ZOOM_MAX); syncUI(); }
-    if (keysHeld.has("ArrowDown")) { state.zoom = clamp(state.zoom / (1 + dt * 0.8), ZOOM_MIN, ZOOM_MAX); syncUI(); }
-    render();
+    if (keysHeld.has("ArrowUp")) {
+      state.zoom = clamp(state.zoom * (1 + dt * 0.8), ZOOM_MIN, ZOOM_MAX);
+      dirty = true;
+      zoomKey = true;
+      interacting = true;
+      drs.markInteract();
+      if (accum) accum.reset();
+    }
+    if (keysHeld.has("ArrowDown")) {
+      state.zoom = clamp(state.zoom / (1 + dt * 0.8), ZOOM_MIN, ZOOM_MAX);
+      dirty = true;
+      zoomKey = true;
+      interacting = true;
+      drs.markInteract();
+      if (accum) accum.reset();
+    }
+    if (!(state.anim && state.speed > 0) && !keysHeld.size && !dragActive && interacting) {
+      interacting = false;
+      drs.markSettle();
+    }
+    const wasSettled = drs.settled();
+    drs.tick(ts);
+    const justSettled = !wasSettled && drs.settled();
+    if (dirty) {
+      if (zoomKey) syncUI();
+      render();
+    } else if (justSettled) {
+      render();
+    } else if (!interacting && accum && accum.needsMore() && drs.settled() && !heatOn && visMode === 0) {
+      render();
+    }
   }
 
   const toastEl = host.querySelector(".toast");
@@ -554,9 +597,16 @@ void main() {
       { key: "qual", hash: "q", type: "int", min: 0, max: 2 },
     ],
     getState: () => state,
-    apply: (patch) => { Object.assign(state, patch); if (accum) accum.reset(); syncUI(); render(); },
     signal,
   });
+  hashState.listen(() => {
+    if (!hashState.isLiveApply()) hashState.decode();
+    if (accum) accum.reset();
+    syncUI();
+    resize();
+    render();
+    if (gpuLoop) gpuLoop.wake();
+  }, signal);
 
   function applyView(idx) {
     const i = clamp(idx | 0, 0, VIEW_PRESETS.length - 1);
@@ -614,6 +664,10 @@ void main() {
     if (sEl) sEl.value = String(state.speed);
     const sVal = host.querySelector('[data-val="speed"]');
     if (sVal) sVal.textContent = state.speed.toFixed(2);
+    const pEl = $("primeIdx");
+    if (pEl) pEl.setAttribute("aria-valuetext", "p=" + (primes[Math.round(state.primeIdx)] || 3));
+    if (chrome) chrome.paintTelemetry();
+    try { window.dispatchEvent(new Event("fractals-sync-ui")); } catch (_) {}
   }
 
   function bindUI() {
@@ -652,7 +706,11 @@ void main() {
     const sEl = $("speed");
     if (sEl) on(sEl, "input", () => { state.speed = Number(sEl.value); syncUI(); hashState.schedule(); });
     const playBtn = $("playBtn");
-    if (playBtn) on(playBtn, "click", () => { state.anim = !state.anim; syncUI(); render(); });
+    if (playBtn) on(playBtn, "click", () => {
+      state.anim = !state.anim;
+      if (!state.anim && !keysHeld.size && !dragActive) { interacting = false; drs.markSettle(); }
+      syncUI(); render(); if (gpuLoop) gpuLoop.wake();
+    });
     const rvBtn = $("resetViewBtn");
     if (rvBtn) on(rvBtn, "click", () => { resetView(); toast("View reset"); });
     const rAll = $("resetBtn");
@@ -669,6 +727,7 @@ void main() {
       if (e.button !== 0) return;
       canvas.setPointerCapture(e.pointerId);
       drag = { x: e.clientX, y: e.clientY };
+      dragActive = true;
       interacting = true;
       drs.markInteract();
     });
@@ -682,7 +741,18 @@ void main() {
       if (accum) accum.reset();
       render();
     });
-    const endDrag = () => { if (drag) { drag = null; interacting = false; hashState.schedule(); } };
+    const endDrag = () => {
+      if (drag) {
+        drag = null;
+        dragActive = false;
+        if (!keysHeld.size && !(state.anim && state.speed > 0)) {
+          interacting = false;
+          drs.markSettle();
+        }
+        hashState.schedule();
+        if (gpuLoop) gpuLoop.wake();
+      }
+    };
     on(canvas, "pointerup", endDrag);
     on(canvas, "pointercancel", endDrag);
     on(canvas, "wheel", (e) => {
@@ -730,7 +800,11 @@ void main() {
 
   bindStandardHotkeys({
     signal,
-    onSpace: () => { state.anim = !state.anim; syncUI(); render(); },
+    onSpace: () => {
+      state.anim = !state.anim;
+      if (!state.anim && !keysHeld.size && !dragActive) { interacting = false; drs.markSettle(); }
+      syncUI(); render(); if (gpuLoop) gpuLoop.wake();
+    },
     onR: () => { resetView(); toast("View reset"); },
     onH: () => { setUIVisible(!uiVisible); },
     onF: () => { toggleFullscreen(host); },
@@ -743,8 +817,30 @@ void main() {
       if (e.key.toLowerCase() === "v") { applyView((state.view + 1) % VIEW_PRESETS.length); toast("View: " + VIEW_PRESETS[state.view].name); }
     },
   });
-  on(window, "keyup", (e) => { keysHeld.delete(e.key); });
-  on(window, "blur", () => { keysHeld.clear(); });
+  on(window, "keyup", (e) => {
+    const hadZoomKey = keysHeld.delete(e.key) && (e.key === "ArrowUp" || e.key === "ArrowDown");
+    if (!keysHeld.size && !dragActive && !(state.anim && state.speed > 0)) {
+      interacting = false;
+      drs.markSettle();
+    }
+    if (hadZoomKey) {
+      hashState.schedule();
+      if (gpuLoop) gpuLoop.wake();
+    }
+  });
+  on(window, "blur", () => {
+    const hadKeys = keysHeld.size > 0;
+    keysHeld.clear();
+    dragActive = false;
+    if (!(state.anim && state.speed > 0)) {
+      interacting = false;
+      drs.markSettle();
+    }
+    if (hadKeys) {
+      hashState.schedule();
+      if (gpuLoop) gpuLoop.wake();
+    }
+  });
 
   injectModePanel(host);
   updateHint(host);

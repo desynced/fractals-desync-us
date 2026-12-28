@@ -282,5 +282,15 @@ export function recipeToCliParams(recipe) {
   if (out.prime != null && out.primeIndex == null) out.primeIndex = out.prime;
   if (out.cjRe != null && out.cx == null) out.cx = out.cjRe;
   if (out.cjIm != null && out.cy == null) out.cy = out.cjIm;
+  const isEntry18 = !!(recipe && (recipe.slug === "tropical-padic-tree" || String(recipe.entry) === "18"));
+  if (isEntry18 && out.prime == null && out.primeIdx != null) {
+    const idx = Math.round(Number(out.primeIdx));
+    const primes = [2, 3, 5];
+    if (Number.isInteger(idx) && idx >= 0 && idx < primes.length) {
+      out.prime = primes[idx];
+    } else {
+      out.prime = Number(out.primeIdx);
+    }
+  }
   return out;
 }

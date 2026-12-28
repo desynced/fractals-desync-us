@@ -10,7 +10,10 @@ import { fileURLToPath } from "node:url";
 
 import { fheMetrics } from "../site/fractals/fhe-noise-budget-cliff/math.js";
 import { falconMetrics } from "../site/fractals/falcon-fndsa-lattice/math.js";
+import { TROPICAL_COEFFS, tropicalPoly, tropicalPadicMetrics } from "../site/fractals/tropical-padic-tree/math.js";
+import { recipeToCliParams } from "../site/fractals/recipe.js";
 import { MATH_SCOPE } from "../site/fractals/math-scope.js";
+import { TOURS } from "../site/fractals/tours-data.js";
 import { INVARIANTS } from "../site/fractals/invariants.js";
 import { fractals } from "../site/fractals/registry.js";
 
@@ -118,6 +121,120 @@ check("Entries 15-18 viewers contain zero innerHTML usage", () => {
     const txt = fs.readFileSync(path.join(ROOT, rel), "utf8");
     assert.ok(!/\.innerHTML\b/.test(txt), rel + " still uses innerHTML");
   }
+});
+
+
+check("Entry 17 CLI replays nondefault baseNoise and depth 1-to-1 with browser math", () => {
+  const res1 = spawnSync(
+    process.execPath,
+    [path.join(ROOT, "cli/fractals-cli.mjs"), "run", "17", "--param", "depth=10.8", "--param", "baseNoise=4.8", "--param", "bootstrap=0"],
+    { encoding: "utf8" }
+  );
+  assert.equal(res1.status, 0, res1.stderr);
+  const row1 = JSON.parse(res1.stdout);
+  const expected1 = fheMetrics(10.8, 4.8, 0);
+  assert.equal(row1.baseNoise, 4.8);
+  assert.ok(Math.abs(row1.ratio - expected1.ratio) < 1e-12);
+  assert.equal(row1.status, "BUDGET_EXCEEDED");
+
+  const res2 = spawnSync(
+    process.execPath,
+    [path.join(ROOT, "cli/fractals-cli.mjs"), "run", "17", "--param", "depth=8", "--param", "baseNoise=1", "--param", "bootstrap=0"],
+    { encoding: "utf8" }
+  );
+  assert.equal(res2.status, 0, res2.stderr);
+  const row2 = JSON.parse(res2.stdout);
+  const expected2 = fheMetrics(8, 1, 0);
+  assert.equal(row2.status, expected2.status);
+  assert.equal(row2.status, "CLEAN");
+});
+
+check("Entry 18 recipe mapping and CLI replay support primeIdx, depth=5, explicit prime override, and reject invalid prime", () => {
+  const mapped = recipeToCliParams({
+    entry: "18",
+    slug: "tropical-padic-tree",
+    params: { primeIdx: 2, bend: -0.25, depth: 5 },
+  });
+  assert.equal(mapped.prime, 5);
+  assert.equal(mapped.depth, 5);
+
+  const non18 = recipeToCliParams({
+    entry: "09",
+    slug: "supersingular-isogeny-expander",
+    params: { primeIdx: 2 },
+  });
+  assert.equal(non18.prime, undefined);
+
+  const res5 = spawnSync(
+    process.execPath,
+    [path.join(ROOT, "cli/fractals-cli.mjs"), "run", "18", "--param", "prime=5", "--param", "bend=-0.25", "--param", "depth=5"],
+    { encoding: "utf8" }
+  );
+  assert.equal(res5.status, 0, res5.stderr);
+  const row5 = JSON.parse(res5.stdout);
+  const exp5 = tropicalPadicMetrics(5, -0.25, 5);
+  assert.equal(row5.prime, 5);
+  assert.equal(row5.depth, 5);
+  assert.equal(row5.treeNodes, exp5.treeNodes);
+
+  const bad = spawnSync(
+    process.execPath,
+    [path.join(ROOT, "cli/fractals-cli.mjs"), "run", "18", "--param", "prime=4"],
+    { encoding: "utf8" }
+  );
+  assert.notEqual(bad.status, 0, "Entry 18 CLI must reject unsupported prime=4");
+});
+
+check("Entry 18 GLSL tropical coefficients match CPU TROPICAL_COEFFS and preserve exact ties", () => {
+  const glsl = fs.readFileSync(path.join(ROOT, "site/fractals/tropical-padic-tree/tropical.js"), "utf8");
+  assert.ok(glsl.includes("float t0 = x + z + bend * 0.25;"), "t0 bend coeff mismatch");
+  assert.ok(glsl.includes("float t3 = -0.8 * x - 0.7 * z + 0.45 - bend * 0.20;"), "t3 bend coeff mismatch");
+  assert.ok(glsl.includes("float t4 = 0.15 + bend * 0.35;"), "t4 bend coeff mismatch");
+  assert.equal(TROPICAL_COEFFS.b0, 0.25);
+  assert.equal(TROPICAL_COEFFS.b3, -0.2);
+  assert.equal(TROPICAL_COEFFS.b4, 0.35);
+  assert.ok(!glsl.includes("t0 < m1 - 1e-4"), "old tie-discarding ridge logic still present");
+  assert.ok(!glsl.includes("step(0.96, blend)"), "old dead-zone blend step still present");
+  const tie = tropicalPoly(0.5, -0.05, 0);
+  assert.equal(tie.ridgeGap, 0);
+});
+
+check("Entry 16 formatted scientific readouts vary across slider combinations", () => {
+  const pairs = new Set();
+  for (let k = 0; k <= 220; k += 10) {
+    for (let g = 35; g <= 240; g += 15) {
+      const m = falconMetrics(k / 100, g / 100);
+      pairs.add((m.orthogonalityDefect - 1).toExponential(2) + " " + m.anisotropy.toExponential(2));
+    }
+  }
+  assert.ok(pairs.size > 100, "Expected >100 distinct Entry 16 readout pairs, got " + pairs.size);
+});
+
+check("Entry 17 panel, math-scope, and tour text qualify budget vs round-trip semantics", () => {
+  const panelTxt = fs.readFileSync(path.join(ROOT, "site/fractals/fhe-noise-budget-cliff/panel.js"), "utf8");
+  assert.ok(panelTxt.includes("Budget compares modeled noise with q/2."));
+  assert.ok(panelTxt.includes("CLEAN requires both"));
+  const scopeTxt = MATH_SCOPE["fhe-noise-budget-cliff"].derivation.join(" ");
+  assert.ok(scopeTxt.includes("Budget compares modeled noise with q/2."));
+  const tourSteps = TOURS["fhe-noise-budget-cliff"].steps;
+  assert.ok(tourSteps[1].check.reveal.includes("CLEAN requires both"));
+});
+
+check("Entries 15-18 viewers use captureCurr/blendAndPresent and hashState.listen, never accum.draw", () => {
+  for (const rel of [
+    "site/fractals/slh-dsa-hypertree/hypertree.js",
+    "site/fractals/falcon-fndsa-lattice/falcon.js",
+    "site/fractals/fhe-noise-budget-cliff/fhe.js",
+    "site/fractals/tropical-padic-tree/tropical.js",
+  ]) {
+    const txt = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    assert.ok(!txt.includes("accum.draw("), rel + " still calls accum.draw");
+    assert.ok(txt.includes("accum.captureCurr()"), rel + " missing accum.captureCurr()");
+    assert.ok(txt.includes("accum.blendAndPresent()"), rel + " missing accum.blendAndPresent()");
+    assert.ok(txt.includes("hashState.listen("), rel + " missing hashState.listen()");
+  }
+  const hsTxt = fs.readFileSync(path.join(ROOT, "site/fractals/hash-state.js"), "utf8");
+  assert.ok(hsTxt.includes("writesPaused = prevPaused;"), "hash-state.js must restore writesPaused in finally");
 });
 
 console.log("PASS test_v30_entries (" + passed + " checks)");

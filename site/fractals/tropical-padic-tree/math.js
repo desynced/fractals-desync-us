@@ -4,14 +4,20 @@
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
+export const TROPICAL_COEFFS = Object.freeze({
+  b0: 0.25,
+  b3: -0.2,
+  b4: 0.35,
+});
+
 export function tropicalPoly(x, y, bend = 0.0) {
   const b = Number(bend) || 0;
   const terms = [
-    x + y + b * 0.25,
+    x + y + b * TROPICAL_COEFFS.b0,
     -x + 0.5 * y - 0.3,
     0.4 * x - y + 0.2,
-    -0.8 * x - 0.7 * y + 0.45 - b * 0.2,
-    0.15 + b * 0.35,
+    -0.8 * x - 0.7 * y + 0.45 + b * TROPICAL_COEFFS.b3,
+    0.15 + b * TROPICAL_COEFFS.b4,
   ];
   let best = -Infinity;
   let second = -Infinity;

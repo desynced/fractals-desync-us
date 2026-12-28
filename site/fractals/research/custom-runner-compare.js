@@ -12,7 +12,7 @@
  */
 
 import {
-  runCustomRecipe, decodeRecipeFromUrlParam, encodeRecipeToUrlParam, CUSTOM_KERNELS,
+  runCustomRecipe, decodeRecipeFromUrlParam, encodeRecipeToUrlParam, CUSTOM_KERNELS, MG_HERMITE_METHOD_ID,
 } from "./custom-runner-core.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -75,6 +75,52 @@ export const HEADLINE = Object.freeze({
 });
 
 /* Medium #9: Per-kernel chart specification (y-variable, unit, valid-row mask, limitations). */
+export const ENTRY08_HERMITE_CHART_SPEC = Object.freeze({
+  key: "span",
+  label: "Oscillation span (maxX - minX, common grid)",
+  unit: "amplitude",
+  validRow: (r) => typeof r.span === "number" && Number.isFinite(r.span),
+  limitation: "Cubic Hermite delayed midpoint (MG-HERMITE-08-v2) with fixed lag D = (tau - 1) * 0.025 and constant prehistory x(t)=x0 for t<=0. No global error certificate.",
+});
+
+export function getChartSpec(kernel, methodId) {
+  if (kernel === "entry-08" && methodId === MG_HERMITE_METHOD_ID) return ENTRY08_HERMITE_CHART_SPEC;
+  return KERNEL_CHART_SPEC[kernel] || null;
+}
+
+export function computeEntry08PairedDiscrepancy(runA, runB) {
+  if (!runA || !runB || !runA.ok || !runB.ok) return { paired: false, reason: "Both runs must succeed." };
+  const a = runA.result, b = runB.result;
+  if (a.kernel !== "entry-08" || b.kernel !== "entry-08") return { paired: false, reason: "Paired discrepancy applies to Entry 08 runs only." };
+  const pa = a.params || {}, pb = b.params || {};
+  for (const k of ["beta", "gamma", "tau", "steps", "samples", "seed"]) {
+    if (pa[k] !== pb[k]) return { paired: false, reason: "Incompatible base parameter " + k + " (" + pa[k] + " vs " + pb[k] + ")." };
+  }
+  const ra = Array.isArray(a.rows) ? a.rows : [];
+  const rb = Array.isArray(b.rows) ? b.rows : [];
+  if (ra.length !== rb.length || ra.length === 0) return { paired: false, reason: "Row counts do not match." };
+  const deltas = [];
+  let maxAbs = 0;
+  for (let i = 0; i < ra.length; i++) {
+    if (ra[i].sample !== rb[i].sample || ra[i].x0 !== rb[i].x0) {
+      return { paired: false, reason: "Sample alignment mismatch at index " + i + "." };
+    }
+    const d = rb[i].finalX - ra[i].finalX;
+    const ad = Math.abs(d);
+    if (ad > maxAbs) maxAbs = ad;
+    deltas.push({ sample: ra[i].sample, x0: ra[i].x0, finalXA: ra[i].finalX, finalXB: rb[i].finalX, discrepancy: d });
+  }
+  return {
+    paired: true,
+    label: "Discrepancy finalX(B) - finalX(A) (not an accuracy bound)",
+    methodA: a.methodId || "MG-FROZEN-08-v1",
+    methodB: b.methodId || "MG-FROZEN-08-v1",
+    count: deltas.length,
+    maxAbsDiscrepancy: Number(maxAbs.toPrecision(12)),
+    deltas,
+  };
+}
+
 export const KERNEL_CHART_SPEC = Object.freeze({
   "entry-01": Object.freeze({ key: "finalNorm", label: "Final Euclidean norm", unit: "norm", validRow: (r) => typeof r.finalNorm === "number" && Number.isFinite(r.finalNorm), limitation: "Companion 3D inversion norm; not frozen EXP-01-001." }),
   "entry-02": Object.freeze({ key: "lyapEstimate", label: "Finite-time Lyapunov estimate", unit: "nats/step", validRow: (r) => !r.escaped && typeof r.lyapEstimate === "number" && Number.isFinite(r.lyapEstimate), limitation: "Real Henon companion map; escaped orbits excluded from finite-time Lyapunov bars." }),
@@ -198,7 +244,7 @@ export function chartSeries(run) {
   const rows = run && run.result && Array.isArray(run.result.rows) ? run.result.rows : [];
   if (!rows.length) return { key: "", label: "", unit: "", values: [], validCount: 0, totalCount: 0, interruptedCount: 0, limitation: "" };
   const kernel = run.result.kernel;
-  const spec = KERNEL_CHART_SPEC[kernel];
+  const spec = getChartSpec(kernel, run && run.result ? run.result.methodId : null);
   if (spec) {
     const values = [];
     let interruptedCount = 0;
@@ -495,6 +541,18 @@ function mountDiff() {
   }
   dt.appendChild(tb);
   body.appendChild(dt);
+  if (ra.result.kernel === "entry-08" && rb.result.kernel === "entry-08") {
+    const pd = computeEntry08PairedDiscrepancy(ra, rb);
+    const box = el("div", { className: "research-note custom-paired-discrepancy", id: "entry08PairedDiscrepancy" });
+    if (pd.paired) {
+      box.textContent = "Entry 08 paired discrepancy (" + pd.methodB + " minus " + pd.methodA + ", " + pd.count +
+        " paired samples, same base params and seed): max |finalX(B) - finalX(A)| = " + fmt(pd.maxAbsDiscrepancy) +
+        ". Reported as method discrepancy, not an accuracy certificate.";
+    } else {
+      box.textContent = "Entry 08 paired discrepancy disabled: " + pd.reason;
+    }
+    body.appendChild(box);
+  }
   const bar = el("div", { className: "custom-buttons" });
   const copy = el("button", { type: "button", id: "recipeDiffCopyBtn" }, "[ copy diff link ]");
   const note = el("span", { className: "custom-copy-note", id: "recipeDiffCopyStatus", role: "status" });

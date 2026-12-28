@@ -8,11 +8,13 @@
 
 import {
   CUSTOM_KERNELS, CUSTOM_METHOD_CARDS, DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS, MAX_RECIPE_BYTES,
+  CUSTOM_RUNNER_VERSION, CUSTOM_RUNNER_HERMITE_VERSION, MG_HERMITE_METHOD_ID, MG_FROZEN_METHOD_ALIAS,
+  getCustomMethodCard, getKernelParamSpec, copyEntry08AsHermite,
   validateCustomRecipe, exportRecipeJson, CUSTOM_ORIGIN,
   encodeRecipeToUrlParam, decodeRecipeFromUrlParam,
 } from "./custom-runner-core.js";
 
-const WORKER_URL = "/fractals/research/custom-runner-worker.js?v=68";
+const WORKER_URL = "/fractals/research/custom-runner-worker.js?v=69";
 
 const $ = (id) => document.getElementById(id);
 
@@ -98,6 +100,7 @@ let draftSeq = 0;
 let lastRun = null;
 let lastRunStale = false;
 let blockedByBadLink = false;
+let entry08Method = MG_HERMITE_METHOD_ID;
 
 function setStatus(state, text) {
   const el = $("customRunnerPanel");
@@ -111,13 +114,123 @@ function stopWorker() {
   if (activeWorker) { activeWorker.terminate(); activeWorker = null; activeWorkers = 0; }
 }
 
+function activeVersionAndMethod() {
+  const k = $("customKernel").value;
+  if (k === "entry-08" && entry08Method === MG_HERMITE_METHOD_ID) {
+    return { runnerVersion: CUSTOM_RUNNER_HERMITE_VERSION, methodId: MG_HERMITE_METHOD_ID };
+  }
+  return { runnerVersion: CUSTOM_RUNNER_VERSION, methodId: null };
+}
+
+function kernelParamSpec() {
+  const k = $("customKernel").value;
+  const vm = activeVersionAndMethod();
+  return getKernelParamSpec(k, vm.runnerVersion, vm.methodId);
+}
+
 function kernelSpec() {
   return CUSTOM_KERNELS[$("customKernel").value];
+}
+
+function updateEntry08Derived() {
+  const el = $("customEntry08Derived");
+  if (!el) return;
+  const k = $("customKernel").value;
+  if (k !== "entry-08") { el.hidden = true; el.textContent = ""; return; }
+  const tauEl = $("customParam_tau");
+  const stepsEl = $("customParam_steps");
+  const refEl = $("customParam_refinement");
+  const tau = tauEl ? Number(tauEl.value) : 10;
+  const steps = stepsEl ? Number(stepsEl.value) : 64;
+  const r = (entry08Method === MG_HERMITE_METHOD_ID && refEl) ? Number(refEl.value) : 1;
+  if (!Number.isFinite(tau) || !Number.isFinite(steps) || !Number.isFinite(r) || r <= 0) {
+    el.hidden = false;
+    el.textContent = "Derived grid: waiting for valid tau, steps, refinement.";
+    return;
+  }
+  const H = 0.025;
+  const h = H / r;
+  const L = (tau - 1) * r;
+  const D = (tau - 1) * H;
+  const T = steps * H;
+  el.hidden = false;
+  el.textContent = "Derived grid: physical lag D = " + D.toFixed(4) + ", lag slots L = " + L +
+    ", internal step h = " + h.toFixed(5) + ", horizon T = " + T.toFixed(3) +
+    " (" + (entry08Method === MG_HERMITE_METHOD_ID ? MG_HERMITE_METHOD_ID + " / 1.2.0" : MG_FROZEN_METHOD_ALIAS + " / 1.1.0") + ").";
+}
+
+function renderMethodControls() {
+  const panel = $("customRunnerPanel");
+  if (!panel) return;
+  let wrap = $("customMethodWrap");
+  if (!wrap) {
+    wrap = document.createElement("div");
+    wrap.id = "customMethodWrap";
+    wrap.className = "custom-method-controls";
+    const lbl = document.createElement("label");
+    lbl.className = "custom-field";
+    const sp = document.createElement("span");
+    sp.textContent = "Entry 08 solver method";
+    const sel = document.createElement("select");
+    sel.id = "customMethodSelect";
+    const optH = document.createElement("option");
+    optH.value = MG_HERMITE_METHOD_ID;
+    optH.textContent = "MG-HERMITE-08-v2 (Cubic Hermite DDE, runner 1.2.0)";
+    const optF = document.createElement("option");
+    optF.value = MG_FROZEN_METHOD_ALIAS;
+    optF.textContent = "MG-FROZEN-08-v1 (Legacy frozen-delay RK4, runner 1.1.0)";
+    sel.appendChild(optH);
+    sel.appendChild(optF);
+    sel.addEventListener("change", () => {
+      entry08Method = sel.value;
+      markDraftDirty("changed method to " + entry08Method);
+      renderParamInputs();
+      renderMethodControls();
+      renderMethodCard();
+      updateEntry08Derived();
+    });
+    lbl.appendChild(sp);
+    lbl.appendChild(sel);
+    wrap.appendChild(lbl);
+
+    const cpBtn = document.createElement("button");
+    cpBtn.type = "button";
+    cpBtn.id = "customCopyHermiteBtn";
+    cpBtn.textContent = "[ copy as hermite ]";
+    cpBtn.addEventListener("click", () => {
+      const draft = readRecipeFromForm();
+      const cp = copyEntry08AsHermite(draft);
+      if (!cp.ok) { showErrors(cp.errors); return; }
+      markDraftDirty("copied as MG-HERMITE-08-v2");
+      fillForm(cp.recipe);
+      renderMethodControls();
+      renderMethodCard();
+      updateEntry08Derived();
+    });
+    wrap.appendChild(cpBtn);
+
+    const derived = document.createElement("p");
+    derived.id = "customEntry08Derived";
+    derived.className = "research-note";
+    wrap.appendChild(derived);
+
+    const presets = $("customPresets");
+    if (presets) presets.insertAdjacentElement("beforebegin", wrap);
+    else panel.prepend(wrap);
+  }
+  const is08 = $("customKernel").value === "entry-08";
+  wrap.hidden = !is08;
+  const sel = $("customMethodSelect");
+  if (sel) sel.value = entry08Method;
+  const cpBtn = $("customCopyHermiteBtn");
+  if (cpBtn) cpBtn.hidden = !(is08 && entry08Method !== MG_HERMITE_METHOD_ID);
+  updateEntry08Derived();
 }
 
 function renderMethodCard() {
   const panel = $("customRunnerPanel");
   if (!panel) return;
+  renderMethodControls();
   let card = $("customMethodCard");
   if (!card) {
     card = document.createElement("div");
@@ -129,11 +242,12 @@ function renderMethodCard() {
   }
   const k = $("customKernel").value;
   const spec = CUSTOM_KERNELS[k];
-  const mc = CUSTOM_METHOD_CARDS[k];
+  const vm = activeVersionAndMethod();
+  const mc = getCustomMethodCard(k, vm.methodId);
   card.replaceChildren();
   if (!spec || !mc) return;
   const title = document.createElement("strong");
-  title.textContent = "Method card (" + spec.title + "): ";
+  title.textContent = "Method card (" + spec.title + (vm.methodId ? " - " + vm.methodId : "") + "): ";
   card.appendChild(title);
   card.appendChild(document.createTextNode(
     mc.equation + " Units: " + mc.units + " Observable: " + mc.observable +
@@ -267,15 +381,22 @@ function clearKpiAndPreview() {
 function renderParamInputs() {
   const host = $("customParams");
   host.replaceChildren();
-  const spec = kernelSpec();
-  for (const name of Object.keys(spec.params)) {
-    const s = spec.params[name];
+  const k = $("customKernel").value;
+  const paramsSpec = kernelParamSpec();
+  for (const name of Object.keys(paramsSpec)) {
+    const s = paramsSpec[name];
     const wrap = document.createElement("label");
     wrap.className = "custom-field";
     const span = document.createElement("span");
-    span.textContent = s.type === "vec4"
-      ? name + " (4 numbers, " + s.min + " to " + s.max + ")"
-      : name + " (" + s.type + ", " + s.min + " to " + s.max + ")";
+    if (k === "entry-08" && name === "tau") {
+      span.textContent = "tau (legacy buffer slots, integer, " + s.min + " to " + s.max + ")";
+    } else if (s.allowed) {
+      span.textContent = name + " (allowed: " + s.allowed.join(", ") + ")";
+    } else {
+      span.textContent = s.type === "vec4"
+        ? name + " (4 numbers, " + s.min + " to " + s.max + ")"
+        : name + " (" + s.type + ", " + s.min + " to " + s.max + ")";
+    }
     const input = document.createElement("input");
     input.id = "customParam_" + name;
     input.name = name;
@@ -284,11 +405,15 @@ function renderParamInputs() {
     input.spellcheck = false;
     input.value = Array.isArray(s.default) ? s.default.join(", ") : String(s.default);
     input.setAttribute("data-kind", s.type);
-    input.addEventListener("input", () => markDraftDirty("edited " + name));
+    input.addEventListener("input", () => {
+      markDraftDirty("edited " + name);
+      if (k === "entry-08") updateEntry08Derived();
+    });
     wrap.appendChild(span);
     wrap.appendChild(input);
     host.appendChild(wrap);
   }
+  updateEntry08Derived();
 }
 
 function parseNumberText(text) {
@@ -299,30 +424,44 @@ function parseNumberText(text) {
 }
 
 function readRecipeFromForm() {
-  const spec = kernelSpec();
+  const k = $("customKernel").value;
+  const vm = activeVersionAndMethod();
+  const paramsSpec = kernelParamSpec();
   const params = {};
-  for (const name of Object.keys(spec.params)) {
+  for (const name of Object.keys(paramsSpec)) {
     const input = $("customParam_" + name);
-    const s = spec.params[name];
+    const s = paramsSpec[name];
     if (s.type === "vec4") params[name] = input.value.split(",").map(parseNumberText);
     else params[name] = parseNumberText(input.value);
   }
-  const recipe = { kernel: $("customKernel").value, params };
+  const recipe = { kernel: k, runnerVersion: vm.runnerVersion, params };
+  if (vm.methodId) recipe.methodId = vm.methodId;
   const label = $("customLabel").value;
   if (label !== "") recipe.label = label;
   return recipe;
 }
 
 function fillForm(recipe) {
-  if (recipe && typeof recipe.kernel === "string" && CUSTOM_KERNELS[recipe.kernel]) $("customKernel").value = recipe.kernel;
+  if (recipe && typeof recipe.kernel === "string" && CUSTOM_KERNELS[recipe.kernel]) {
+    $("customKernel").value = recipe.kernel;
+    if (recipe.kernel === "entry-08") {
+      if (recipe.runnerVersion === CUSTOM_RUNNER_HERMITE_VERSION && recipe.methodId === MG_HERMITE_METHOD_ID) {
+        entry08Method = MG_HERMITE_METHOD_ID;
+      } else if (recipe.runnerVersion === CUSTOM_RUNNER_VERSION || (recipe.runnerVersion === undefined && recipe.methodId === undefined && recipe.params && recipe.params.refinement === undefined)) {
+        entry08Method = MG_FROZEN_METHOD_ALIAS;
+      }
+    }
+  }
   renderParamInputs();
-  const spec = kernelSpec();
+  const paramsSpec = kernelParamSpec();
   const params = recipe && recipe.params && typeof recipe.params === "object" ? recipe.params : {};
-  for (const name of Object.keys(spec.params)) {
+  for (const name of Object.keys(paramsSpec)) {
     if (params[name] === undefined) continue;
-    $("customParam_" + name).value = Array.isArray(params[name]) ? params[name].join(", ") : String(params[name]);
+    const inp = $("customParam_" + name);
+    if (inp) inp.value = Array.isArray(params[name]) ? params[name].join(", ") : String(params[name]);
   }
   $("customLabel").value = recipe && typeof recipe.label === "string" ? recipe.label : "";
+  renderMethodControls();
 }
 
 function showErrors(errors) {
@@ -416,7 +555,7 @@ function runRecipe() {
   $("customProgress").value = 0.2;
   setStatus("RUNNING", "Running " + runId + " (" + v.recipe.kernel + ") in Web Worker (timeout " + timeoutMs + " ms)");
   activeTimer = setTimeout(() => {
-    if (id !== runSeq || myDraftSeq !== draftSeq) return;
+    if ((event.data && event.data.id !== id) || id !== runSeq || myDraftSeq !== draftSeq) return;
     stopWorker();
     $("customRunBtn").disabled = false;
     $("customCancelBtn").disabled = true;
@@ -549,6 +688,7 @@ function loadRecipeFromUrl() {
 export function mountCustomRunner() {
   if (!$("customRunnerPanel")) return;
   $("customKernel").addEventListener("change", () => {
+    if ($("customKernel").value === "entry-08") entry08Method = MG_HERMITE_METHOD_ID;
     markDraftDirty("kernel changed");
     renderParamInputs();
     renderPresetChips();

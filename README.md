@@ -99,3 +99,9 @@ See `CITATION.cff`.
 - v1.7.0 Version DOI: `10.5281/zenodo.25618318` (https://doi.org/10.5281/zenodo.25618318)
 - v2.0.0 Version DOI: `10.5281/zenodo.25632520` (https://doi.org/10.5281/zenodo.25632520)
 - v2.5.0 Version DOI: `10.5281/zenodo.25661376` (https://doi.org/10.5281/zenodo.25661376)
+
+## v2.7.0 Quickstart, DOIs & Staged JOSS Manuscript
+
+- **CLI custom replay example:** `node cli/fractals-cli.mjs run-custom <recipe.json> > bundle.json && node cli/fractals-cli.mjs verify-receipt bundle.json` (emits `{recipe, result, receipt}` and verifies canonical replay byte-for-byte).
+- **DOIs:** Concept DOI `10.5281/zenodo.25496500`; archived `v2.5.0` Version DOI `10.5281/zenodo.25661376`. `v2.6.0` was deployed untagged at `45b0222a522749d275107f9947645450b97b6d29` (2026-12-28); next official GitHub Release + Zenodo Version DOI will be cut at `v2.7.0`.
+- **Manuscript selection:** Root `paper.md` and `paper.bib` remain frozen in `work/frozen_baseline_manifest.sha256`. The updated v2.7.0 JOSS manuscript is staged at `paper/joss/paper.md` and `paper/joss/paper.bib`.

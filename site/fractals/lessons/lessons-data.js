@@ -145,3 +145,94 @@ export const ENTRY04_LESSON = Object.freeze({
 });
 
 export const LESSONS = Object.freeze({ "entry-04": ENTRY04_LESSON });
+
+export const ENTRY08_LESSON = Object.freeze({
+  id: "entry-08",
+  investigationId: "INV-08-002",
+  methodVersion: "1.2.0",
+  findingId: null,
+  priorArt: "Mackey and Glass (1977) physiological delay-differential model; Shampine and Thompson (2001) Hermite DDE history interpolation.",
+  title: "Entry 08 Guided Discovery: Delay History and Cubic Hermite DDE",
+  stages: Object.freeze([
+    {
+      hash: "history",
+      key: "history",
+      nav: "01 HISTORY",
+      label: "01 / HISTORY",
+      title: "When does the delayed midpoint first move?",
+      summary: "With constant prehistory x(t) = x0 for t <= 0 and fixed physical lag D = (tau - 1) * 0.025, every step before t = D reads constant x0 and never interpolates across t = 0.",
+      predict: {
+        prompt: "Predict: at tau = 10 and refinement r = 1 (H = 0.025), at which zero-based step n does the delayed midpoint dm first change from x0?",
+        options: ["Step 0", "Step 8", "Step 9", "Step 10"],
+        answer: 2,
+        reveal: "D = (10 - 1) * 0.025 = 0.225, so L = 9 and the first eligible zero-based step is n = 9 (j = n - L = 0). Note that an equilibrium like x0 = 1, beta = 2, gamma = 1 can mask the change.",
+      },
+      task: "Manipulate: vary tau and seed. Check: verify D = (tau - 1) * 0.025 and inspect the table around step n = L.",
+      hints: [
+        "Physical time cue: delay D = (tau - 1) * H where H = 0.025.",
+        "Index cue: the first non-negative delayed segment index is j = n - L = 0.",
+        "Worked numbers: for tau = 10, r = 1, L = 9, D = 0.225, so step n = 9 is the first moving midpoint.",
+      ],
+    },
+    {
+      hash: "stages",
+      key: "stages",
+      nav: "02 STAGES",
+      label: "02 / STAGES",
+      title: "Which RK4 stages share the Hermite midpoint?",
+      summary: "Legacy MG-FROZEN-08-v1 reuses one delayed value xd across all four RK4 stages. MG-HERMITE-08-v2 evaluates d0 at the left end, dm at the midpoint, and d1 at the right end.",
+      predict: {
+        prompt: "Predict: in MG-HERMITE-08-v2, which two RK4 stages share the cubic Hermite midpoint dm?",
+        options: ["k1 and k2", "k2 and k3", "k3 and k4", "k1 and k4"],
+        answer: 1,
+        reveal: "Stages k2 and k3 both evaluate at t_n + h/2 and share dm = (a+b)/2 + h*(f_j - f_(j+1))/8. Before t = D, frozen and Hermite stages agree within floating-point tolerance.",
+      },
+      task: "Manipulate: compare frozen xd against Hermite d0, dm, d1 at step n = L and inspect |k4 - F(y, d1)|.",
+      hints: [
+        "Physical time cue: RK4 evaluates the right-hand side at t_n, twice at t_n + h/2, and once at t_n + h.",
+        "Index cue: the two half-step stages are k2 and k3.",
+        "Worked numbers: k1 uses d0, k2 and k3 both use dm, k4 uses d1, and the stored history slope is F(y, d1).",
+      ],
+    },
+    {
+      hash: "refine",
+      key: "refine",
+      nav: "03 REFINE",
+      label: "03 / REFINE",
+      title: "Step refinement at fixed physical lag D and horizon T",
+      summary: "Doubling refinement r doubles both internal steps and lag slots L = (tau - 1) * r while holding physical lag D and horizon T fixed.",
+      predict: {
+        prompt: "Predict: when r doubles from 1 to 2 to 4 at fixed tau and steps, what happens to the physical delay D?",
+        options: ["D halves", "D doubles", "D stays fixed", "D becomes zero"],
+        answer: 2,
+        reveal: "D = L * h = ((tau - 1) * r) * (H / r) = (tau - 1) * H stays fixed. Near the reporting floor or zero, the difference ratio |X1-X2|/|X2-X4| is suppressed.",
+      },
+      task: "Manipulate: compare |X1 - X2| and |X2 - X4| at T across seeds. Check: monotonicity is not assumed or forced.",
+      hints: [
+        "Physical time cue: a refinement study must solve the same DDE with the same physical delay D.",
+        "Index cue: L = (tau - 1) * r scales with r so L * (H / r) cancels r.",
+        "Worked numbers: for tau = 10, D = 0.225 at r = 1 (L = 9), r = 2 (L = 18), and r = 4 (L = 36).",
+      ],
+    },
+    {
+      hash: "replay",
+      key: "replay",
+      nav: "04 REPLAY",
+      label: "04 / REPLAY",
+      title: "Paired Research A/B and offline CLI replay",
+      summary: "Export the paired legacy 1.1.0 and Hermite 1.2.0 runs, open them side-by-side in /research, or verify both SHA-256 digests offline in Node.",
+      predict: {
+        prompt: "Predict: when you replay the exported bundle with cli/fractals-cli.mjs verify-receipt, what does a PASS prove?",
+        options: ["Global PDE accuracy", "Deterministic replay consistency", "Attractor chaos", "Shader parity"],
+        answer: 1,
+        reveal: "CLI replay proves deterministic consistency (same recipeId, recipeHash, resultHash, and canonical result data) on a supported runtime, not a global accuracy bound.",
+      },
+      task: "Manipulate: export Notebook JSON or paired CSV, open /research A/B, and inspect the CLI replay commands.",
+      hints: [
+        "Physical time cue: both recipes share identical beta, gamma, tau, steps, samples, and seed.",
+        "Index cue: compare recipeId and resultHash for runnerVersion 1.1.0 vs 1.2.0.",
+        "Worked numbers: run-custom emits {recipe, result, receipt} and verify-receipt exits 0 on exact byte-for-byte match.",
+      ],
+    },
+  ]),
+});

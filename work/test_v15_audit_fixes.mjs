@@ -711,19 +711,19 @@ await check("H2: /build-meta.json is network-first with bounded fallback tied to
   assert.ok(sw.includes("caches.open(CACHE_NAME).then((cache) => buildMetaNetworkFirst(req, cache))"), "fallback must use this build's CACHE_NAME");
 });
 
-await check("B4: v1.6.0 release stamp consistent (asset v57, desync-v70, CITATION 2026-12-24); baseline v1.4.0 and DATA-ATLAS-001 v1.0.0 preserved", () => {
-  assert.ok(readText("site/fractals/engine.js").includes('export const ASSET_V = "68";'));
-  assert.ok(readText("site/sw.js").includes('const CACHE_NAME = "desync-v70";'));
-  assert.ok(readText("work/stamp_build_meta.mjs").includes('const RELEASE_VERSION = "2.6.0";'));
+await check("B4: v1.6.0 release stamp consistent (asset v57, desync-v71, CITATION 2026-12-24); baseline v1.4.0 and DATA-ATLAS-001 v1.0.0 preserved", () => {
+  assert.ok(readText("site/fractals/engine.js").includes('export const ASSET_V = "69";'));
+  assert.ok(readText("site/sw.js").includes('const CACHE_NAME = "desync-v71";'));
+  assert.ok(readText("work/stamp_build_meta.mjs").includes('const RELEASE_VERSION = "2.7.0";'));
   const meta = readJson("site/build-meta.json");
-  assert.equal(meta.version, "2.6.0");
-  assert.equal(meta.assetVersion, "v68");
+  assert.equal(meta.version, "2.7.0");
+  assert.equal(meta.assetVersion, "v69");
   const cff = readText("CITATION.cff");
-  assert.ok(cff.includes('version: "2.6.0"') && cff.includes('date-released: "2026-12-28"'));
+  assert.ok(cff.includes('version: "2.7.0"') && cff.includes('date-released: "2026-12-28"'));
   assert.ok(cff.includes("0009-0007-3980-6895") && cff.includes("10.5281/zenodo.25496500"));
-  assert.ok(readText("site/fractals/citation-export.js").includes('version: "2.6.0"'));
+  assert.ok(readText("site/fractals/citation-export.js").includes('version: "2.7.0"'));
   assert.ok(readText("site/app.js").includes("version 2.5.0}"));
-  assert.ok(readText("site/fractals/a11y.js").includes('SW_URL = "/sw.js?v=68"'));
+  assert.ok(readText("site/fractals/a11y.js").includes('SW_URL = "/sw.js?v=69"'));
   const stale = [];
   const walkDir = (d) => {
     for (const n of fs.readdirSync(d)) {

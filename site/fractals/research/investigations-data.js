@@ -48,6 +48,19 @@ export const INVESTIGATIONS = Object.freeze([
       "06 EXPLORE",
     ]),
   },
+  {
+    id: "INV-08-002",
+    artifactClass: "investigation",
+    entryNumber: "08",
+    methodVersion: "1.2.0",
+    title: "Entry 08 Guided Discovery: Delay History and Cubic Hermite DDE",
+    url: "/learn/investigate/entry-08",
+    instrumentId: "INS-008",
+    relatedExperimentId: "EXP-08-001",
+    relationshipNote:
+      "INV-08-002 compares the custom runner legacy frozen-delay method (MG-FROZEN-08-v1, 1.1.0) against the cubic Hermite DDE method (MG-HERMITE-08-v2, 1.2.0) without modifying frozen EXP-08-001.",
+    status: "derived proposition awaiting review",
+  },
 ]);
 
 export const INVESTIGATION_FINDINGS = Object.freeze([

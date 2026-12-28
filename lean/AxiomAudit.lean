@@ -34,3 +34,9 @@ import FractalsProofs
 #print axioms FractalsProofs.finding04_step2_full_stretch
 #print axioms FractalsProofs.finding04_step3_onset
 #print axioms FractalsProofs.finding04_step3_strict_witness
+
+-- 4 Entry 08 cubic Hermite & causality identities (FractalsProofs.Hermite08)
+#print axioms FractalsProofs.Hermite08.left_scaled
+#print axioms FractalsProofs.Hermite08.right_scaled
+#print axioms FractalsProofs.Hermite08.midpoint_scaled
+#print axioms FractalsProofs.Hermite08.history_causal

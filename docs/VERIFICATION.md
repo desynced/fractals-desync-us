@@ -118,60 +118,8 @@ Benchmark rows preserve separate suite-level and row-level resolution fields (`s
 - `--check` verifies the committed build-meta: placeholder commit `stamped-at-deploy`, preview builds without a version DOI, and any version DOI matching the manifest DOI with commit agreement.
 
 ## 7. Experiment engine verification
+## v2.7.0 Verification Additions
 
-The experiment engine adds recipe validation, report integrity verification (`verifyExperimentReportIntegrity`, eight invariants), versioned result hashing, and hardening acceptance tests. See [EXPERIMENTS.md](EXPERIMENTS.md) Sections 3.2.1, 5.3, and 10. Integrity checks detect corruption and inconsistency; they are not signatures.
-
-## 8. Clean-checkout reproduction
-
-```bash
-git clone https://github.com/desynced/fractals-desync-us.git
-cd fractals-desync-us
-# Pin to an exact release or review commit (detached HEAD), for example v1.3.1:
-git checkout --detach ba2ec9b6cd28ba417e722370ceaef58c1b2487c5
-
-# Tier 1: Node suites and Python reference checks
-for f in work/test_*.mjs; do node "$f"; done
-node cli/fractals-cli.mjs verify --profile quick --json
-python3 -m pip install numpy matplotlib playwright
-python3 notebooks/verify_reference.py
-python3 notebooks/fp2_isogeny_crosscheck.py
-MPLBACKEND=Agg python3 work/run_notebooks.py
-python3 work/test_seo.py
-python3 work/build_offline_bundle.py --check
-
-# Tier 2: Playwright WebGL2 (installs Chromium)
-python3 -m playwright install --with-deps chromium
-python3 -u work/test_browser_acceptance.py
-
-# Tier 3: Lean 4 (requires elan) and SageMath
-cd lean && lake build && lake env lean AxiomAudit.lean && cd ..
-sage notebooks/verify_isogenies.sage
-
-```
-
-The v1.3.1 release commit pinned above (`ba2ec9b`) predates the v1.4 experiment suite, so `work/test_experiment_core.mjs` and `work/test_experiment_runner.mjs` do not exist there. To run the v1.4 experiment tests, use a separate commit-pinned detached checkout of a `v1.4-instrumentation` commit (replace `<v1.4-commit>` with the full 40-character commit SHA under review):
-
-```bash
-git clone https://github.com/desynced/fractals-desync-us.git fractals-v1.4
-cd fractals-v1.4
-git fetch origin v1.4-instrumentation
-git checkout --detach <v1.4-commit>
-
-# Experiment engine (v1.4)
-node work/test_experiment_core.mjs
-node work/test_experiment_runner.mjs
-python3 work/test_experiment_browser.py
-```
-
-The repository `desynced/fractals-desync-us` is public. Reproducibility of deterministic experiment hashes is conditional on checking out the exact pinned commit (same implementation and PRNG version) for completed computations. Experiment commands apply to branches that contain `site/fractals/experiments/` (currently `v1.4-instrumentation`).
-
-## v1.7.0 four-silo IA preview
-
-v1.7.0 on branch v1.7.0-four-silo-ia is a preview. Asset query strings are ?v=58 and the service worker cache is desync-v60. The 40 Node suites remain the CI set. site/fractals/experiments/ stays unchanged and the 15 frozen v1.4.0 hashes stay byte-identical.
-
-## v1.8.0 hardening and Custom Recipe Runner preview
-
-- `bash work/run_extended_checks.sh`: frozen baseline manifest (30/30), DATA-ATLAS-001 SHA256SUMS, 14 Python cross-checks, 3 Entry 04 investigation checks.
-- `node work/test_v16_svd_hardening.mjs`: includes the three H1 adversarial SVD matrices.
-- `node work/test_v18_custom_runner.mjs` and `node work/test_v20_custom_runner_all14.mjs`: deterministic receipts across all 14 entries (`entry-01` through `entry-14`), schema rejection, `runnerVersion` validation, Entry 11 weight-1 recovery, zero-storage `?recipe=` URL sharing, origin tagging, JSON round-trip, and CSV formula neutralization.
-- Asset query strings ?v=64, service worker cache desync-v66, releaseStatus preview. v2.3.0 adds knowledge levels, Predict-Before-Run checks, and the admin-engineer handoff on /learn/pqc. v2.1.0 adds `node work/test_v21_pqc_labs.mjs` for the five PQC Failure Lab models, including Entry 14, and the Entry 07, 11, 13, and 14 `?recipe=` links.
+- **Numerical reference:** `work/check_dde08.py` (60-digit `Decimal` node-by-node comparison within `1e-11*(1+|ref|)`, analytical first-interval `O(h^4)` check, fine `r=32, 64` reference) wired into `work/run_extended_checks.sh`.
+- **Formal proofs:** `lean/FractalsProofs/Hermite08.lean` adds 4 audited integer-scaled identities (`left_scaled`, `right_scaled`, `midpoint_scaled`, `history_causal`) without altering the 18 historical principal theorem count.
+- **Hygiene & privacy:** `work/test_v27_ascii.mjs` scans all tracked text files (0 non-ASCII, 0 brand hits); `work/test_v27_labs.mjs` enforces strict `{mode, seed}` `#challenge=` privacy.

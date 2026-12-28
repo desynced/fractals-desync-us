@@ -24,8 +24,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=68">
-<link rel="stylesheet" href="/doc-theme.css?v=68">
+<link rel="stylesheet" href="/styles.css?v=69">
+<link rel="stylesheet" href="/doc-theme.css?v=69">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -45,9 +45,9 @@
   }
 }
 </script>
-<link rel="stylesheet" href="/research.css?v=68">
-<link rel="stylesheet" href="/silo-nav.css?v=68">
-<link rel="stylesheet" href="/hub-console.css?v=68">
+<link rel="stylesheet" href="/research.css?v=69">
+<link rel="stylesheet" href="/silo-nav.css?v=69">
+<link rel="stylesheet" href="/hub-console.css?v=69">
 </head>
 <body class="research-page">
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -77,7 +77,7 @@
     <p class="research-label">Interactive Computational Mathematics Laboratory | Research &amp; Provenance Portal</p>
     <h1>Research Experiments &amp; Provenance</h1>
     <p>Directly routable research portal for the v1.4 experimental mathematics engine. Status counts and descriptions are populated directly from <code>site/fractals/experiments/registry.js</code>: <strong id="researchCounts">loading registry counts...</strong>. Each card runs its published reference fixture in a background Web Worker and exports JSON, CSV (with hash manifest), and LaTeX/PGFPlots reports.</p>
-    <p class="research-note" id="entry04PilotLink">Guided discovery: <a href="/learn/investigate/entry-04">Entry 04 Guided Discovery Pilot</a> (<code>INV-04-002</code> / <code>FINDING-04-002</code>, methodVersion <code>1.0.0</code>). Claim status: derived proposition awaiting review. Six predict, manipulate, and check stages with an in-memory Research Notebook.</p>
+    <p class="research-note" id="entry04PilotLink">Guided discovery: <a href="/learn/investigate/entry-04">Entry 04 Guided Discovery Pilot</a> (<code>INV-04-002</code> / <code>FINDING-04-002</code>, methodVersion <code>1.0.0</code>). Claim status: derived proposition awaiting review. Six predict, manipulate, and check stages with an in-memory Research Notebook. Also see <a href="/learn/investigate/entry-08/">Entry 08 Guided Discovery</a> (<code>INV-08-002</code>, delay history and cubic Hermite DDE).</p>
     <p class="research-note">Build provenance: <span id="buildStamp">loading /build-meta.json ...</span></p>
     <p class="research-note">Privacy: all computation stays local in your browser. The site fetches only its own same-origin static files and build metadata (<code>/build-meta.json</code>). The service worker caches site assets for offline use (canonical static pages without user parameters). No cookies, no <code>localStorage</code>, no <code>sessionStorage</code>, and zero experiment telemetry is sent. Copied share links carry recipe payloads in the URL <code>#hash</code> fragment (not sent on HTTP GET, but visible in browser history and anywhere you paste them; do not enter confidential data).</p>
     <nav class="research-jump-nav" id="researchJumpNav" aria-label="Jump to research sections">
@@ -90,7 +90,7 @@
     <ul class="research-note research-claims-legend" id="verificationLegend">
       <li><strong>Runtime parity</strong>: Historical archived statement: Node CLI == Chromium == WebKit bit-for-bit on <code>recipeHash</code> and <code>resultHash</code> across all 15 recipes (14 research + 1 smoke), recorded in <code>docs/EXPERIMENT-METHODS.md</code>. This page does not re-run the browser-parity comparison.</li>
       <li><strong>Independent Python reference</strong>: Separate Python cross-check suite (<code>work/test_exp01_cross_check.py</code> through <code>work/test_exp14_cross_check.py</code>) recomputes metrics, summaries, and invariants independently.</li>
-      <li><strong>Lean theorem scope</strong>: <code>lean/FractalsProofs.lean</code> declares theorems for Entries 04, 07, 10, 11, and 14 (Entry 14 theorems are integer identities, not finite-field proofs). Lean checks six exact statements over integer quaternions for FINDING-04-002. The real-valued derivation, cycle certificates and floating-point implementation have separate evidence. External review remains open. The historical <code>FINDING-04-001</code> ray-marching fixture is separate and has no blanket Lean certificate. Entries 09, 12, and 13 have no corresponding Lean theorem; 09 and 13 have independent SageMath cross-checks, kept separate from Lean proofs. Each experiment card lists its exact Lean declarations, and CI resolves every named declaration against the Lean source.</li>
+      <li><strong>Lean theorem scope</strong>: <code>lean/FractalsProofs.lean</code> declares theorems for Entries 04, 07, 10, 11, and 14 (Entry 14 theorems are integer identities, not finite-field proofs). Lean checks six exact statements over integer quaternions for FINDING-04-002. The real-valued derivation, cycle certificates and floating-point implementation have separate evidence. External review remains open. The historical <code>FINDING-04-001</code> ray-marching fixture is separate and has no blanket Lean certificate. Entry 08. Lean checks two endpoint identities and the midpoint identity for an integer-scaled cubic Hermite polynomial, plus the delayed-history index inequality for positive whole-step lags after warm-up. These proofs do not establish JavaScript correctness, floating-point error bounds, solver convergence or properties of the attractor. Entries 09, 12, and 13 have no corresponding Lean theorem; 09 and 13 have independent SageMath cross-checks, kept separate from Lean proofs. Each experiment card lists its exact Lean declarations, and CI resolves every named declaration against the Lean source.</li>
       <li><strong>Local reproduction</strong>: Clicking any card runs the published reference fixture locally in a background Web Worker with zero network calls and exports verifiable reports.</li>
       <li><strong>Archived evidence</strong>: Reference fixtures in <code>work/fixtures/exp01..14-reference-recipe.json</code> and SHA-256 hashes recorded in <code>docs/EXPERIMENT-METHODS.md</code>.</li>
     </ul>
@@ -206,11 +206,11 @@
   </section>
   <p class="research-note silo-crosslink"><a href="/learn/pqc">PQC Academy</a></p>
 </main>
-<script type="module" src="/doc-theme.js?v=68"></script>
-<script type="module" src="/research.js?v=68"></script>
-<script type="module" src="/fractals/research/custom-runner-ui.js?v=68"></script>
-<script type="module" src="/fractals/research/custom-runner-compare.js?v=68"></script>
-<script type="module" src="/doc-level.js?v=68"></script>
-<script type="module" src="/hub-console.js?v=68"></script>
+<script type="module" src="/doc-theme.js?v=69"></script>
+<script type="module" src="/research.js?v=69"></script>
+<script type="module" src="/fractals/research/custom-runner-ui.js?v=69"></script>
+<script type="module" src="/fractals/research/custom-runner-compare.js?v=69"></script>
+<script type="module" src="/doc-level.js?v=69"></script>
+<script type="module" src="/hub-console.js?v=69"></script>
 </body>
 </html>

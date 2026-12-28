@@ -748,3 +748,118 @@ export function verifySolutionReceipt(challenge, recoveredText) {
 export function receiptCanonicalJson(receipt) {
   return canonicalJson(receipt);
 }
+
+/* ---------------- v2.7.0 honest replay projection & strict {mode,seed} share codec ---------------- */
+
+export const HONEST_REPLAY_MODEL_VERSION = "1.0.0";
+export const MAX_STRICT_SHARE_DECODED_BYTES = 4096;
+
+/* Pure projection for honest replay returning { mode, seed, modelVersion, roundTripOK, frameCount }.
+ * Verifies only round-trip correctness on supplied synthetic fixtures. */
+export function projectHonestReplay(mode, seed, plaintext) {
+  if (mode !== "lwe-honest" && mode !== "hqc-honest") {
+    throw new RangeError("projectHonestReplay supports only lwe-honest and hqc-honest");
+  }
+  const sd = normalizeSeed(seed);
+  const pt = plaintext == null ? DEFAULT_PLAINTEXT : plaintext;
+  const pv = validatePlaintext(pt);
+  if (!pv.ok) throw new RangeError(pv.error);
+  if (mode === "lwe-honest") {
+    const ch = generateLweHonest({ seed: sd, plaintext: pt });
+    const blocks = Array.isArray(ch.blocks) ? ch.blocks : [];
+    const decBits = blocks.map((b) => compress1(modQ(b.v - dot(ch.s, b.u))));
+    const roundTripOK = blocks.length > 0 && bitsToAscii(decBits, 8) === pt;
+    return { mode, seed: sd, modelVersion: HONEST_REPLAY_MODEL_VERSION, roundTripOK, frameCount: blocks.length };
+  }
+  const ch = generateHqcHonest({ seed: sd, plaintext: pt });
+  const blocks = Array.isArray(ch.blocks) ? ch.blocks : [];
+  const decText = blocks.map((b) => hqcDecode(b.c).char).join("");
+  const roundTripOK = blocks.length > 0 && decText === pt;
+  return { mode, seed: sd, modelVersion: HONEST_REPLAY_MODEL_VERSION, roundTripOK, frameCount: blocks.length };
+}
+
+/* Strict allowlisted { mode, seed } share serializer (never embeds plaintext, notes, or answers). */
+export function encodeSeedOnlyShareParam(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new Error("share: input must be an object");
+  }
+  for (const k of Object.keys(input)) {
+    if (k !== "mode" && k !== "seed") {
+      throw new Error("share: only { mode, seed } may be serialized (unexpected key " + k + ")");
+    }
+  }
+  if (typeof input.mode !== "string" || ALL_MODES.indexOf(input.mode) < 0) {
+    throw new Error("share: unknown mode");
+  }
+  const seed = normalizeSeed(input.seed);
+  const clean = { mode: input.mode, seed };
+  const json = canonicalJson(clean);
+  const bytes = new TextEncoder().encode(json);
+  if (bytes.length > MAX_STRICT_SHARE_DECODED_BYTES) {
+    throw new Error("share: payload exceeds " + MAX_STRICT_SHARE_DECODED_BYTES + " bytes");
+  }
+  return bytesToBase64Url(bytes);
+}
+
+/* Extract a single challenge= parameter from hash or search, rejecting duplicate payloads. */
+export function extractSingleChallengeParam(hashStr, searchStr) {
+  const collect = (raw) => {
+    const out = [];
+    if (!raw) return out;
+    const cleaned = String(raw).replace(/^[#?]/, "");
+    for (const part of cleaned.split("&")) {
+      if (!part) continue;
+      const eq = part.indexOf("=");
+      if (eq < 0) continue;
+      if (part.slice(0, eq) === "challenge") out.push(part.slice(eq + 1));
+    }
+    return out;
+  };
+  const h = collect(hashStr);
+  const q = collect(searchStr);
+  if (h.length > 1 || q.length > 1 || (h.length > 0 && q.length > 0)) {
+    return { ok: false, param: null, source: null, error: "challenge: duplicate challenge payload rejected" };
+  }
+  if (h.length === 1) return { ok: true, param: h[0], source: "hash", error: null };
+  if (q.length === 1) return { ok: true, param: q[0], source: "query", error: null };
+  return { ok: true, param: null, source: null, error: null };
+}
+
+/* Strict decoder enforcing 4096-byte decoded cap, pre-decode length cap, and allowlisted { mode, seed }. */
+export function decodeStrictShareParam(param) {
+  if (typeof param !== "string" || param.length === 0) {
+    return { ok: false, spec: null, errors: ["share: parameter is empty"] };
+  }
+  const maxEncoded = Math.ceil((MAX_STRICT_SHARE_DECODED_BYTES * 4) / 3) + 8;
+  if (param.length > maxEncoded) {
+    return { ok: false, spec: null, errors: ["share: encoded payload exceeds size cap"] };
+  }
+  const bytes = base64UrlToBytes(param);
+  if (!bytes) return { ok: false, spec: null, errors: ["share: malformed base64url"] };
+  if (bytes.length > MAX_STRICT_SHARE_DECODED_BYTES) {
+    return { ok: false, spec: null, errors: ["share: decoded payload exceeds " + MAX_STRICT_SHARE_DECODED_BYTES + " bytes"] };
+  }
+  for (let i = 0; i < bytes.length; i++) {
+    if (bytes[i] > 0x7E || bytes[i] < 0x20) return { ok: false, spec: null, errors: ["share: non-ASCII byte"] };
+  }
+  let parsed;
+  try { parsed = JSON.parse(new TextDecoder().decode(bytes)); } catch (_) {
+    return { ok: false, spec: null, errors: ["share: malformed JSON"] };
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, spec: null, errors: ["share: payload must be an object"] };
+  }
+  for (const k of Object.keys(parsed)) {
+    if (k !== "mode" && k !== "seed") {
+      return { ok: false, spec: null, errors: ["share: unexpected field " + k] };
+    }
+  }
+  if (typeof parsed.mode !== "string" || ALL_MODES.indexOf(parsed.mode) < 0) {
+    return { ok: false, spec: null, errors: ["share: unknown mode"] };
+  }
+  let seed;
+  try { seed = normalizeSeed(parsed.seed); } catch (_) {
+    return { ok: false, spec: null, errors: ["share: invalid seed"] };
+  }
+  return { ok: true, spec: { mode: parsed.mode, seed }, errors: [] };
+}

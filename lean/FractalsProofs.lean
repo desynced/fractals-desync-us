@@ -1,4 +1,5 @@
 import FractalsProofs.Finding04002
+import FractalsProofs.Hermite08
 
 /-
   Pure Lean 4 core formal proofs of core algebraic identities for

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="slate" data-default-theme="slate">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Entry 08 Guided Discovery: Delay History &amp; Cubic Hermite DDE | fractals.desync.us</title>
+<meta name="description" content="Four-stage guided investigation of Entry 08 Mackey-Glass delay interpolation: #history, #stages, #refine, and #replay with paired CLI verification.">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#000000">
+<link rel="canonical" href="https://fractals.desync.us/learn/investigate/entry-08">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
+<link rel="stylesheet" href="/styles.css?v=69">
+<link rel="stylesheet" href="/doc-theme.css?v=69">
+<link rel="stylesheet" href="/research.css?v=69">
+<link rel="stylesheet" href="/learn/investigate/entry-08/entry-08.css?v=69">
+<link rel="stylesheet" href="/silo-nav.css?v=69">
+</head>
+<body class="gd-body">
+<a class="skip-link" href="#gdMain">Skip to main content</a>
+<header class="topbar silo-topbar" id="topbar">
+  <div class="silo-bar">
+    <a class="topbar-home" href="https://desync.us" title="Back to desync.us">desync.us</a>
+    <nav class="silo-nav" aria-label="Primary">
+      <a href="/">Explore</a>
+      <a href="/findings">Research</a>
+      <a href="/teach" aria-current="page">Learn</a>
+      <a href="/verify">Verify</a>
+    </nav>
+    <div class="theme-toggle" role="group" aria-label="Document theme">
+      <button type="button" data-theme-set="terminal" aria-pressed="false">Terminal</button>
+      <button type="button" data-theme-set="slate" aria-pressed="true">Slate</button>
+      <button type="button" data-theme-set="paper" aria-pressed="false">Paper</button>
+    </div>
+  </div>
+  <nav class="silo-subtabs" aria-label="Learn pages">
+    <a href="/teach">Classroom &amp; Worksheets</a>
+    <a href="/learn/investigate/entry-04/">Entry 04 Investigation</a>
+    <a href="/learn/investigate/entry-08/" aria-current="page">Entry 08 Investigation</a>
+    <a href="/learn/pqc">PQC Academy</a>
+    <a href="/labs">Interactive Labs</a>
+  </nav>
+</header>
+<main class="gd-main" id="gdMain">
+  <h1>Entry 08 Guided Discovery: Delay History and Cubic Hermite DDE</h1>
+  <p class="gd-lede">Isolate one numerical choice in the scalar Mackey-Glass DDE: holding the delayed value frozen across RK4 stages (MG-FROZEN-08-v1) versus evaluating the cubic Hermite midpoint (MG-HERMITE-08-v2). Predict when the choice matters, test refinement at fixed physical lag, and replay offline in the CLI.</p>
+
+  <nav class="gd-stages" id="gdNav" aria-label="Investigation stages"></nav>
+
+  <section class="gd-stage" id="gdStage" aria-live="polite" aria-labelledby="gdTitle">
+    <p class="research-note" id="gdLabel"></p>
+    <h2 id="gdTitle"></h2>
+    <p id="gdSummary"></p>
+
+    <div id="gdPredict"></div>
+    <p class="research-note" id="gdTask"></p>
+
+    <div class="gd-controls" id="gdControls">
+      <label><span>tau (legacy buffer slots, 2 to 32)</span><input type="number" id="inv08Tau" min="2" max="32" step="1" value="10"></label>
+      <label><span>steps (base H=0.025, 8 to 256)</span><input type="number" id="inv08Steps" min="8" max="256" step="1" value="64"></label>
+      <label><span>seed (uint32)</span><input type="number" id="inv08Seed" min="0" max="4294967295" step="1" value="7"></label>
+      <label><span>samples (default 1, max 64)</span><input type="number" id="inv08Samples" min="1" max="64" step="1" value="1"></label>
+    </div>
+
+    <div class="gd-kpis" id="gdKpis"></div>
+    <div class="gd-table-wrap" id="gdTableWrap"></div>
+    <div class="gd-actions" id="gdStageActions"></div>
+    <div class="gd-hints" id="gdHints"></div>
+
+    <div class="gd-actions">
+      <button type="button" id="gdPrevBtn">[ previous stage ]</button>
+      <button type="button" id="gdNextBtn">[ next stage ]</button>
+    </div>
+  </section>
+
+  <section class="gd-stage gd-notebook" aria-labelledby="gdNotebookTitle">
+    <h2 id="gdNotebookTitle">In-Memory Research Notebook</h2>
+    <p class="research-note">Zero browser storage. Reloading clears your notes, and notes are never placed in share URLs.</p>
+    <label for="gdNotes">Observation notes (local session only):</label>
+    <textarea id="gdNotes" spellcheck="false" placeholder="Record your prediction and observed discrepancy..."></textarea>
+    <div class="gd-actions">
+      <button type="button" id="gdExportJsonBtn">[ export notebook json ]</button>
+      <button type="button" id="gdExportCsvBtn">[ export paired csv ]</button>
+      <a id="gdCompareLink" class="button-link" href="/research#recipeDiffSection">[ open paired A/B in /research ]</a>
+    </div>
+  </section>
+</main>
+<script type="module" src="/doc-theme.js?v=69"></script>
+<script type="module" src="/learn/investigate/entry-08/entry-08.js?v=69"></script>
+</body>
+</html>

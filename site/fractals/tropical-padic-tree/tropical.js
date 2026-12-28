@@ -619,13 +619,19 @@ void main() {
   function bindUI() {
     const palWrap = $("palPresets");
     if (palWrap) {
-      palWrap.innerHTML = "";
+      palWrap.replaceChildren();
       PALETTES.forEach((p, i) => {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "pal-chip";
         b.setAttribute("aria-pressed", i === state.pal ? "true" : "false");
-        b.innerHTML = '<span class="sw" style="background:linear-gradient(90deg,' + p.stops.join(",") + ')"></span><span>' + p.name + "</span>";
+        const sw = document.createElement("span");
+        sw.className = "sw";
+        sw.style.background = "linear-gradient(90deg," + p.stops.join(",") + ")";
+        const lbl = document.createElement("span");
+        lbl.textContent = p.name;
+        b.appendChild(sw);
+        b.appendChild(lbl);
         on(b, "click", () => { state.pal = i; if (accum) accum.reset(); syncUI(); hashState.schedule(); render(); });
         palWrap.appendChild(b);
       });
@@ -752,7 +758,7 @@ void main() {
       const p = [2, 3, 5][Math.round(state.primeIdx)] || 3;
       const m = tropicalPadicMetrics(p, state.bend, state.depth);
       return "18 Tropical & p-adic  " + (["ART","MATH","DEBUG"][visMode]) +
-        "  p=" + m.prime + " deg=" + m.branchDegree + " nodes=" + m.treeNodes +
+        "  p=" + m.prime + " deg=" + m.branchDegree + " abstractNodes=" + m.treeNodes +
         "  ridgeGap=" + m.ridgeGap.toFixed(3) +
         "  ultrametric=" + (m.ultrametricOk ? "OK" : "FAIL");
     },

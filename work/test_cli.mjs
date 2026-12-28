@@ -193,4 +193,15 @@ if (fail) {
   console.log("FAILED", fail);
   process.exit(1);
 }
+
+// Regression: dynamic column widths keep >= 2-space separation even for longest invariant ID
+{
+  const res = run(["list"]);
+  check(res.status === 0, "list exits 0 for column spacing check");
+  const lines = res.stdout.trim().split(/\r?\n/);
+  const row18 = lines.find((l) => l.startsWith("18"));
+  check(Boolean(row18 && row18.includes("18-tropical-padic-ultrametric  tropical-padic-tree")), "list separates 18-tropical-padic-ultrametric from tropical-padic-tree");
+  check(lines.slice(1).every((l) => l.trim().split(/\s{2,}/).length === 5), "all 18 list rows keep >= 2-space column gaps");
+}
+
 console.log("all cli checks passed");

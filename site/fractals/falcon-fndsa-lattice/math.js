@@ -1,4 +1,4 @@
-/* Deterministic toy Falcon / FN-DSA (NIST FIPS 206) NTRU lattice trapdoor math.
+/* Deterministic toy Falcon / FN-DSA (FIPS 206 in development; NIST IR 8413) NTRU lattice trapdoor math.
  * Models a 2D NTRU basis (f, g; F, G) satisfying f*G - g*F = q, Gram-Schmidt
  * orthogonalization, and discrete Gaussian vs. skewed parallelepiped sampling.
  * Educational toy model only; no real-world cryptanalytic break is claimed.

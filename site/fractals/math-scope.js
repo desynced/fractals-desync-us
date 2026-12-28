@@ -434,7 +434,7 @@ export const MATH_SCOPE = {
     mathml: [
       "<math display=\"block\"><msub><mi>h</mi><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub><mo>=</mo><mi>H</mi><mo>(</mo><msub><mi>h</mi><mrow><mi>i</mi><mo>-</mo><mn>1</mn><mo>,</mo><mn>2</mn><mi>j</mi></mrow></msub><mo>&#x2225;</mo><msub><mi>h</mi><mrow><mi>i</mi><mo>-</mo><mn>1</mn><mo>,</mo><mn>2</mn><mi>j</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>)</mo></math>",
     ],
-    latex: "h_{i,j} = H(h_{i-1,2j} \parallel h_{i-1,2j+1}),\qquad P_{\text{exp}} = 1 - (1 - 2^{-d})^{s-1}",
+    latex: String.raw`h_{i,j} = H(h_{i-1,2j} \parallel h_{i-1,2j+1}),\qquad P_{\text{exp}} = 1 - (1 - 2^{-d})^{s-1}`,
     derivation: [
       "A binary Merkle tree commits to 2^d one-time or few-time public keys under a single root hash R.",
       "Each authentication path supplies d sibling digests so any verifier reconstructs R in O(d) hash calls.",
@@ -452,7 +452,7 @@ export const MATH_SCOPE = {
   },
   "falcon-fndsa-lattice": {
     index: "16",
-    title: "Falcon / FN-DSA Lattice Trapdoor (FIPS 206)",
+    title: "Falcon / FN-DSA Lattice Trapdoor (FIPS 206 in development)",
     badges: ["EXACT INTEGER IDENTITY", "SCHEMATIC GEOMETRY", "ARTISTIC COMPOSITION"],
     equations: [
       "NTRU trapdoor identity: f*G - g*F = q.",
@@ -462,14 +462,14 @@ export const MATH_SCOPE = {
     mathml: [
       "<math display=\"block\"><mi>f</mi><mi>G</mi><mo>-</mo><mi>g</mi><mi>F</mi><mo>=</mo><mi>q</mi><mo>,</mo><mspace width=\"0.6em\"/><mi>&#x03B4;</mi><mo>(</mo><mi>B</mi><mo>)</mo><mo>=</mo><mfrac><mrow><mo>&#x2225;</mo><msub><mi>b</mi><mn>1</mn></msub><mo>&#x2225;</mo><mo>&#x2225;</mo><msub><mi>b</mi><mn>2</mn></msub><mo>&#x2225;</mo></mrow><mrow><mo>|</mo><mo>det</mo><mo>(</mo><mi>B</mi><mo>)</mo><mo>|</mo></mrow></mfrac></math>",
     ],
-    latex: "fG - gF = q,\qquad \delta(B) = \frac{\|b_1\|\|b_2\|}{|\det(B)|}",
+    latex: String.raw`fG - gF = q,\qquad \delta(B) = \frac{\|b_1\|\|b_2\|}{|\det(B)|}`,
     derivation: [
       "Falcon / FN-DSA uses a short secret NTRU basis (f, g; F, G) satisfying the exact determinant identity f*G - g*F = q.",
       "Naive Babai rounding on a skewed basis produces signatures shaped like the basis parallelepiped, leaking secret basis directions over many signatures.",
       "Fast Fourier Orthogonalization (FFO) with discrete Gaussian sampling produces spherical distributions independent of the secret basis geometry.",
     ],
-    exactNote: "Exact integer NTRU determinant identity f*G - g*F = q and exact 2D Gram-Schmidt orthogonality defect in math.js.",
-    numericNote: "3D WebGL2 lattice slice visualizes unimodular basis shear and Gaussian shell rings; production FN-DSA uses degree n = 512 or 1024 over Z[x]/(x^n + 1).",
+    exactNote: "Exact integer determinant identity f*G - g*F = q on the constructed integer NTRU basis (f, g; F, G) in math.js. Gram-Schmidt norms are evaluated in IEEE-754 Float64.",
+    numericNote: "The continuous viewer skew slider applies a schematic geometric shear (not an exact integer unimodular basis transformation at non-integer skew) in a 3D WebGL2 Float32 slice; production FN-DSA uses degree n = 512 or 1024 over Z[x]/(x^n + 1).",
     disclosure: "Toy educational values; no real-world cryptanalytic break is claimed. FIPS 206 (FN-DSA / FALCON) is in NIST development following selection in NIST IR 8413.",
     citations: [
       "NIST FIPS 206 (in development; selected in NIST IR 8413). FFT over NTRU-Lattice-Based Digital Signature Algorithm (FN-DSA / FALCON).",
@@ -484,18 +484,18 @@ export const MATH_SCOPE = {
     equations: [
       "Toy multiplicative noise growth: e(L) = e_0 * g^L.",
       "Remaining noise budget (bits): B(L) = max(0, log2((q/2) / e(L))).",
-      "Decodability condition: e(L) < q/2; wrap failure when e(L) >= q/2.",
+      "Illustrative budget indicator: B(L) > 0 when e(L) < q/2; clean decoding requires both withinBudget and observed toy roundTripOk.",
     ],
     mathml: [
       "<math display=\"block\"><mi>e</mi><mo>(</mo><mi>L</mi><mo>)</mo><mo>=</mo><msub><mi>e</mi><mn>0</mn></msub><msup><mi>g</mi><mi>L</mi></msup><mo>&lt;</mo><mfrac><mi>q</mi><mn>2</mn></mfrac></math>",
     ],
-    latex: "e(L) = e_0 g^L,\qquad B(L) = \max\left(0, \log_2\frac{q/2}{e(L)}\right)",
+    latex: String.raw`e(L) = e_0 g^L,\qquad B(L) = \max\left(0, \log_2\frac{q/2}{e(L)}\right)`,
     derivation: [
       "Lattice-based FHE schemes (BFV, BGV, CKKS) hide plaintext inside noisy RLWE ciphertexts modulo q.",
       "Additions grow noise slowly, whereas homomorphic multiplications amplify noise rapidly with circuit depth L.",
       "Once error crosses the q/2 decoding cliff, modular wrap-around corrupts the message unless bootstrapping homomorphically refreshes the ciphertext.",
     ],
-    exactNote: "Deterministic scalar noise-budget and modular round-trip model in math.js and cli/kernels.mjs.",
+    exactNote: "Deterministic Float64 scalar noise-budget indicator and separate observed toy modular round-trip check in math.js and cli/kernels.mjs; clean decoding is reported only when both succeed.",
     numericNote: "WebGL2 raymarch depicts the q/2 modulus boundary ring, expanding ciphertext noise shell, and wrap-around distortion.",
     disclosure: "Toy educational values; no real-world cryptanalytic break is claimed. Production FHE uses high-degree RLWE rings with RNS modulus chains.",
     citations: [
@@ -517,15 +517,15 @@ export const MATH_SCOPE = {
     mathml: [
       "<math display=\"block\"><msub><mi>f</mi><mrow><mi>trop</mi></mrow></msub><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>)</mo><mo>=</mo><munder><mo>max</mo><mi>i</mi></munder><mo>(</mo><msub><mi>a</mi><mi>i</mi></msub><mi>x</mi><mo>+</mo><msub><mi>b</mi><mi>i</mi></msub><mi>y</mi><mo>+</mo><msub><mi>c</mi><mi>i</mi></msub><mo>)</mo><mo>,</mo><mspace width=\"0.6em\"/><mo>|</mo><mi>a</mi><mo>+</mo><mi>b</mi><msub><mo>|</mo><mi>p</mi></msub><mo>&#x2264;</mo><mo>max</mo><mo>(</mo><mo>|</mo><mi>a</mi><msub><mo>|</mo><mi>p</mi></msub><mo>,</mo><mo>|</mo><mi>b</mi><msub><mo>|</mo><mi>p</mi></msub><mo>)</mo></math>",
     ],
-    latex: "f_{\mathrm{trop}}(x,y) = \max_i(a_i x + b_i y + c_i),\qquad |a+b|_p \le \max(|a|_p, |b|_p)",
+    latex: String.raw`f_{\mathrm{trop}}(x,y) = \max_i(a_i x + b_i y + c_i),\qquad |a+b|_p \le \max(|a|_p, |b|_p)`,
     derivation: [
       "Replacing (+, *) with (max, +) turns polynomials into piecewise-linear convex functions whose corner loci are tropical hypersurfaces and ReLU neural decision boundaries.",
       "Over the p-adic numbers Q_p, the valuation v_p(n) induces an ultrametric where every triangle is isosceles and balls are either disjoint or nested.",
       "The Bruhat-Tits tree T_p is the infinite (p+1)-regular tree encoding p-adic lattice classes in PGL_2(Q_p).",
     ],
-    exactNote: "Exact p-adic valuation, strong triangle inequality check, and exact piecewise-linear max-plus evaluation in math.js.",
-    numericNote: "WebGL2 float32 raymarch combines a 5-face tropical ridge surface with a finite-depth (p+1)-valent folded tree canopy.",
-    disclosure: "Exact finite-depth geometric realization of tropical corner ridges and (p+1)-regular branching; infinite ends of T_p are truncated at depth d.",
+    exactNote: "Integer p-adic valuations and finite ultrametric checks. Tropical polynomial values are evaluated numerically in Float64. WebGL2 geometry uses floating-point rendering.",
+    numericNote: "The shader is a finite-depth folded visualization inspired by the (p+1)-regular Bruhat-Tits tree. CPU node counts describe the abstract truncated tree. The rendered geometry is schematic.",
+    disclosure: "The shader is a finite-depth folded visualization inspired by the (p+1)-regular Bruhat-Tits tree. CPU node counts describe the abstract truncated tree. The rendered geometry is schematic. Integer p-adic valuations and finite ultrametric checks are exact; tropical polynomial values are evaluated numerically in Float64.",
     citations: [
       "Maclagan, D. & Sturmfels, B. (2015). Introduction to Tropical Geometry. AMS Graduate Studies in Mathematics, Vol. 161.",
       "Zhang, L., Naitzat, G., Lim, L.-H. (2018). Tropical Geometry of Deep Neural Networks. ICML 2018.",

@@ -345,7 +345,9 @@ function runKernelCore(entry, params, seed) {
     return {
       entry: entry.entry, slug: entry.slug, kernel: entry.kernel, seed: s,
       depth: m.depth, effectiveDepth: m.effectiveDepth, noise: m.noise,
-      budgetBits: m.budgetBits, ratio: m.ratio, decodable: m.decodable, roundTripOk: m.roundTripOk,
+      budgetBits: m.budgetBits, ratio: m.ratio, withinBudget: m.withinBudget,
+      budgetPositive: m.budgetPositive, roundTripOk: m.roundTripOk,
+      decodable: m.decodable, status: m.status,
     };
   }
   if (entry.entry === "18") {

@@ -14,7 +14,7 @@ export const TOUR_CAVEATS = {
   "slh-dsa-hypertree":
     "Toy educational visualization; production FIPS 205 uses randomized indexing over vast trees.",
   "falcon-fndsa-lattice":
-    "Toy 3D lattice slice; production FIPS 206 operates in degree 512 or 1024 over NTRU rings.",
+    "Toy 3D lattice slice; FIPS 206 (FN-DSA, in development; selected in NIST IR 8413) operates in degree 512 or 1024 over NTRU rings.",
   "fhe-noise-budget-cliff":
     "Toy scalar noise-budget model; not a production RLWE/RNS homomorphic encryption library.",
   "tropical-padic-tree":
@@ -926,7 +926,7 @@ export const TOURS = {
   },
   "falcon-fndsa-lattice": {
     id: "falcon-fndsa-lattice",
-    title: "Falcon / FN-DSA Lattice Trapdoor (FIPS 206)",
+    title: "Falcon / FN-DSA Lattice Trapdoor (FIPS 206 in development)",
     arc: "Private Basis vs Skewed Leak",
     caveat: TOUR_CAVEATS["falcon-fndsa-lattice"],
     steps: [

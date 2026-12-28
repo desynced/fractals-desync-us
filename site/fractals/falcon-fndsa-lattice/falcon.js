@@ -586,13 +586,19 @@ void main() {
   function bindUI() {
     const palWrap = $("palPresets");
     if (palWrap) {
-      palWrap.innerHTML = "";
+      palWrap.replaceChildren();
       PALETTES.forEach((p, i) => {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "pal-chip";
         b.setAttribute("aria-pressed", i === state.pal ? "true" : "false");
-        b.innerHTML = '<span class="sw" style="background:linear-gradient(90deg,' + p.stops.join(",") + ')"></span><span>' + p.name + "</span>";
+        const sw = document.createElement("span");
+        sw.className = "sw";
+        sw.style.background = "linear-gradient(90deg," + p.stops.join(",") + ")";
+        const lbl = document.createElement("span");
+        lbl.textContent = p.name;
+        b.appendChild(sw);
+        b.appendChild(lbl);
         on(b, "click", () => { state.pal = i; if (accum) accum.reset(); syncUI(); hashState.schedule(); render(); });
         palWrap.appendChild(b);
       });
@@ -717,8 +723,8 @@ void main() {
     getTelemetry: () => {
       
       const m = falconMetrics(state.skew, state.sigma, 12289);
-      return "16 Falcon / FN-DSA (FIPS 206)  " + (["ART","MATH","DEBUG"][visMode]) +
-        "  q=" + m.q + " det=" + m.det + (m.detExact ? " (exact)" : "") +
+      return "16 Falcon / FN-DSA (FIPS 206 in dev)  " + (["ART","MATH","DEBUG"][visMode]) +
+        "  q=" + m.q + " intDet=" + m.det + (m.detExact ? " (exact)" : "") +
         "  defect=" + m.orthogonalityDefect.toFixed(2) +
         "  anisotropy=" + m.anisotropy.toFixed(2) + " (toy)";
     },

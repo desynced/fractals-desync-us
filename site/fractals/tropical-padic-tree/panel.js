@@ -68,7 +68,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
 
     <section class="group">
       <h2>Math Notes</h2>
-      <p class="math-note">Interactive pairing of tropical max-plus polyhedral geometry (the piecewise-linear corner locus governing ReLU neural decision boundaries) with the ultrametric (p+1)-valent p-adic Bruhat-Tits tree where distances obey the strong triangle inequality |x + y|_p <= max(|x|_p, |y|_p). Switch primes p in {2, 3, 5}, tune the tropical bend, and blend between the polyhedral amoeba spine and the ultrametric canopy.</p>
+      <p class="math-note">Interactive pairing of tropical max-plus polyhedral geometry (the piecewise-linear corner locus governing ReLU neural decision boundaries) with a schematic finite-depth folded canopy inspired by the (p+1)-regular ultrametric p-adic Bruhat-Tits tree where integer p-adic norms obey |x + y|_p <= max(|x|_p, |y|_p). Switch primes p in {2, 3, 5}, tune the tropical bend, and blend between the polyhedral amoeba spine and the ultrametric canopy.</p>
     </section>
 
     <section class="group">

@@ -116,15 +116,25 @@ function cmdList(opts) {
     writeOut(JSON.stringify(rows, null, 2) + "\n");
     return 0;
   }
-  writeOut("ENTRY  TRACK      KERNEL           INVARIANTS                 SLUG\n");
+  const invStrs = rows.map((r) => (r.invariants.length ? r.invariants.join(",") : "-"));
+  const wEntry = Math.max(6, "ENTRY".length + 2, ...rows.map((r) => r.entry.length + 2));
+  const wTrack = Math.max(11, "TRACK".length + 2, ...rows.map((r) => r.track.length + 2));
+  const wKernel = Math.max(17, "KERNEL".length + 2, ...rows.map((r) => r.kernel.length + 2));
+  const wInv = Math.max(27, "INVARIANTS".length + 2, ...invStrs.map((v) => v.length + 2));
+  writeOut(
+    "ENTRY".padEnd(wEntry) +
+    "TRACK".padEnd(wTrack) +
+    "KERNEL".padEnd(wKernel) +
+    "INVARIANTS".padEnd(wInv) +
+    "SLUG\n",
+  );
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
-    const inv = r.invariants.length ? r.invariants.join(",") : "-";
     writeOut(
-      r.entry.padEnd(6) +
-      r.track.padEnd(11) +
-      r.kernel.padEnd(17) +
-      inv.padEnd(27) +
+      r.entry.padEnd(wEntry) +
+      r.track.padEnd(wTrack) +
+      r.kernel.padEnd(wKernel) +
+      invStrs[i].padEnd(wInv) +
       r.slug + "\n",
     );
   }

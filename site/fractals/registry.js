@@ -376,13 +376,13 @@ export const fractals = [
     track: "pqzk",
     slug: "falcon-fndsa-lattice",
     title: "Falcon / FN-DSA Lattice Trapdoor",
-    subtitle: "3D NTRU lattice trapdoor and discrete Gaussian concentric rings vs. skewed public basis parallelepiped leakage (NIST FIPS 206)",
+    subtitle: "3D NTRU lattice trapdoor and discrete Gaussian concentric rings vs. skewed public basis leakage (FIPS 206 in development; NIST IR 8413)",
     year: 2026,
     author: "Joseph Ball",
     family: "Post-Quantum / NTRU Lattice Trapdoor",
     tags: ["webgl2", "3d", "post-quantum", "falcon", "fn-dsa", "fips-206", "ntru", "interactive"],
     summary:
-      "A 3D raymarched educational toy visualization of a NIST FIPS 206 (Falcon / FN-DSA) NTRU lattice trapdoor and discrete Gaussian sampler. " +
+      "A 3D raymarched educational toy visualization of a Falcon / FN-DSA (FIPS 206 in development, selected in NIST IR 8413) NTRU lattice trapdoor and discrete Gaussian sampler. " +
       "Compare a short private basis (f*G - g*F = q) with spherical Gaussian shells and Fast Fourier Orthogonalization rings against a skewed public basis whose anisotropic parallelepiped leaks geometry. " +
       "Toy educational values; no real-world cryptanalytic break is claimed.",
     thumbnail: "/fractals/falcon-fndsa-lattice/thumb.webp",
@@ -414,7 +414,7 @@ export const fractals = [
     track: "geometry",
     slug: "tropical-padic-tree",
     title: "Tropical Polytope and p-adic Tree",
-    subtitle: "Max-plus tropical polyhedral ReLU ridges paired with a recursive (p+1)-valent ultrametric p-adic Bruhat-Tits tree",
+    subtitle: "Max-plus tropical polyhedral ReLU ridges paired with a schematic folded canopy inspired by the (p+1)-regular p-adic Bruhat-Tits tree",
     year: 2026,
     author: "Joseph Ball",
     family: "Tropical Geometry / p-adic Ultrametric",

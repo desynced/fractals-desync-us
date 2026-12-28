@@ -23,7 +23,7 @@ import {
 } from "./multivariate-quadric-trapdoor/math.js";
 import { slhMetrics, merkleRoot, merkleAuthPath, verifyMerklePath, wotsChain } from "./slh-dsa-hypertree/math.js";
 import { falconMetrics } from "./falcon-fndsa-lattice/math.js";
-import { fheNoiseAtDepth } from "./fhe-noise-budget-cliff/math.js";
+import { fheMetrics } from "./fhe-noise-budget-cliff/math.js";
 import { checkUltrametric } from "./tropical-padic-tree/math.js";
 import { buildLweBasis } from "./engine.js";
 import { jsonSafeMargin } from "./nearly.js";
@@ -423,44 +423,50 @@ export const INVARIANTS = [
     id: "16-falcon-ntru-det",
     entry: "16",
     slug: "falcon-fndsa-lattice",
-    name: "Falcon toy NTRU determinant f*G - g*F = q",
+    name: "Falcon toy integer NTRU basis determinant f*G - g*F = q",
     category: "exact integer identity",
     layer: "Shared CPU Generator",
-    formula: "det([[f, g], [F, G]]) = f*G - g*F = q across unimodular basis skew",
+    formula: "det([[f, g], [F, G]]) = f*G - g*F = q on the constructed integer basis (viewer skew is schematic geometry)",
     tolerance: "0",
     precision: "exact integer",
-    evaluation: "exact integer NTRU determinant identity",
-    paramRange: "q in {12289, 7681}, skew in {0, 0.5, 1.8}",
+    evaluation: "exact integer determinant identity on the constructed integer NTRU basis (f, g; F, G); excludes continuous schematic viewer shear",
+    paramRange: "q in {12289, 7681} on constructed integer basis",
     run() {
       let maxErr = 0;
       for (const q of [12289, 7681]) {
-        for (const skew of [0, 0.5, 1.8]) {
-          const m = falconMetrics(skew, 1.15, q);
-          maxErr = Math.max(maxErr, Math.abs(m.det - q));
-        }
+        const m = falconMetrics(0, 1.15, q);
+        maxErr = Math.max(maxErr, Math.abs(m.det - q));
       }
-      return result(maxErr === 0, "max |det - q| = " + maxErr, maxErr, { residual: maxErr, tolerance: 0, seed: 0 });
+      return result(maxErr === 0, "constructed integer basis max |f*G - g*F - q| = " + maxErr, maxErr, { residual: maxErr, tolerance: 0, seed: 0 });
     },
   },
   {
     id: "17-fhe-noise-cliff",
     entry: "17",
     slug: "fhe-noise-budget-cliff",
-    name: "FHE noise-budget cliff monotonicity and wrap",
+    name: "FHE noise-budget cliff monotonicity and round-trip consistency",
     category: "analytic property",
     layer: "Shared CPU Generator",
-    formula: "noise(L) < q/2 for L <= 7 and noise(L) >= q/2 beyond the cliff",
+    formula: "noise(L) strictly increases with L and decodable === (withinBudget && roundTripOk) for all integer L in 0..12",
     tolerance: "0",
     precision: "IEEE-754 float64",
-    evaluation: "deterministic BFV/CKKS toy multiplicative depth noise model",
-    paramRange: "L in {0, 4, 10}, q = 4096",
+    evaluation: "deterministic BFV/CKKS toy multiplicative depth noise and round-trip consistency across all integer depths 0..12",
+    paramRange: "L in 0..12, q = 4096",
     run() {
-      const a = fheNoiseAtDepth(0, 3.2, 2.15, 4096);
-      const b = fheNoiseAtDepth(4, 3.2, 2.15, 4096);
-      const c = fheNoiseAtDepth(10, 3.2, 2.15, 4096);
-      const ok = a.decodable && b.decodable && !c.decodable && a.noise < b.noise && b.noise < c.noise;
-      return result(ok, "L0=" + a.noise.toFixed(1) + ", L4=" + b.noise.toFixed(1) + ", L10=" + c.noise.toFixed(1), ok ? 0 : 1, {
-        residual: ok ? 0 : 1, tolerance: 0, seed: 0,
+      let prevNoise = -1;
+      let contradictions = 0;
+      for (let L = 0; L <= 12; L++) {
+        const m = fheMetrics(L, 3.2, 0);
+        if (!(m.noise > prevNoise)) contradictions++;
+        prevNoise = m.noise;
+        if (m.decodable !== (m.withinBudget && m.roundTripOk)) contradictions++;
+        if (m.status === "CLEAN" && !m.roundTripOk) contradictions++;
+      }
+      const m0 = fheMetrics(0, 3.2, 0);
+      const m10 = fheMetrics(10, 3.2, 0);
+      const ok = contradictions === 0 && m0.decodable && !m10.decodable;
+      return result(ok, "depths 0..12 contradictions=" + contradictions + ", L0=" + m0.status + ", L10=" + m10.status, contradictions, {
+        residual: contradictions, tolerance: 0, seed: 0,
       });
     },
   },

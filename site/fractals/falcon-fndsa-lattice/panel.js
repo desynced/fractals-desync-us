@@ -3,7 +3,7 @@
  */
 export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal controls">
   <div class="panel-head">
-    <div class="brand"><strong>Controls</strong><span>16 / Falcon FN-DSA Trapdoor (FIPS 206)</span></div>
+    <div class="brand"><strong>Controls</strong><span>16 / Falcon FN-DSA (FIPS 206 in dev)</span></div>
     <div class="head-actions">
       <button class="icon-btn" id="collapseBtn" type="button" aria-expanded="true" aria-controls="panelBody" title="Collapse / expand panel"><span class="chev">[-]</span></button>
       <button class="icon-btn" id="hideBtn" type="button" title="Hide controls (H)" aria-label="Hide controls">[x]</button>
@@ -68,7 +68,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
 
     <section class="group">
       <h2>Math Notes</h2>
-      <p class="math-note">Educational toy visualization of a NIST FIPS 206 (Falcon / FN-DSA) NTRU lattice trapdoor and discrete Gaussian sampler. A short private NTRU basis (f*G - g*F = q) admits Fast Fourier Orthogonalization (FFO) and spherical discrete Gaussian rings; naive rounding on a skewed basis produces a parallelepiped distribution that leaks basis geometry. Production FN-DSA operates in degree n = 512 or 1024 over Z[x]/(x^n + 1). Toy educational values; no real-world cryptanalytic break is claimed.</p>
+      <p class="math-note">Educational toy visualization of a Falcon / FN-DSA (FIPS 206 in development; selected in NIST IR 8413) NTRU lattice trapdoor and discrete Gaussian sampler. A short private NTRU basis (f*G - g*F = q) admits Fast Fourier Orthogonalization (FFO) and spherical discrete Gaussian rings; naive rounding on a skewed basis produces a parallelepiped distribution that leaks basis geometry. Production FN-DSA operates in degree n = 512 or 1024 over Z[x]/(x^n + 1). Toy educational values; no real-world cryptanalytic break is claimed.</p>
     </section>
 
     <section class="group">

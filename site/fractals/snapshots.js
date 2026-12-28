@@ -84,9 +84,9 @@ export const SNAPSHOTS = {
     { id: "edge", name: "FFO Orthogonal Rings", state: { view: 2, skew: 0.0, sigma: 1.35, zoom: 1.08 } },
   ],
   "fhe-noise-budget-cliff": [
-    { id: "overview", name: "Fresh Ciphertext", state: { view: 0, depth: 1.5, bootstrap: 0.0, zoom: 1.0 } },
-    { id: "detail", name: "Modulus Wrap Collapse", state: { view: 3, depth: 10.8, bootstrap: 0.0, zoom: 1.0 } },
-    { id: "edge", name: "Bootstrap Refresh", state: { view: 4, depth: 10.8, bootstrap: 0.92, zoom: 1.04 } },
+    { id: "overview", name: "Fresh Ciphertext", state: { view: 0, depth: 1.5, baseNoise: 2.4, bootstrap: 0.0, modRing: 1.0, zoom: 1.0 } },
+    { id: "detail", name: "Modulus Wrap Collapse", state: { view: 3, depth: 10.8, baseNoise: 4.8, bootstrap: 0.0, modRing: 1.1, zoom: 1.0 } },
+    { id: "edge", name: "Bootstrap Refresh", state: { view: 4, depth: 10.8, baseNoise: 4.8, bootstrap: 0.92, modRing: 1.0, zoom: 1.04 } },
   ],
   "tropical-padic-tree": [
     { id: "overview", name: "Balanced Dual (p=3)", state: { view: 0, primeIdx: 1, bend: 0.35, zoom: 1.0 } },

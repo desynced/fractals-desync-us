@@ -27,7 +27,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
       </div>
       <div class="slider-row">
         <label for="baseNoise">Base Noise e0</label><span class="val" data-val="baseNoise"></span>
-        <input type="range" id="baseNoise" data-range="baseNoise" min="1.0" max="12.0" step="0.1">
+        <input type="range" id="baseNoise" data-range="baseNoise" min="0.5" max="12.0" step="0.1">
       </div>
       <div class="slider-row">
         <label for="bootstrap">Bootstrap Refresh</label><span class="val" data-val="bootstrap"></span>

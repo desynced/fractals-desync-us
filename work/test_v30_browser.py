@@ -245,29 +245,36 @@ def main():
             p2.wait_for_selector("#blend", state="attached")
             p2.keyboard.press("m")
             p2.keyboard.press("Space")
-            p2.wait_for_timeout(500)
+            p2.eval_on_selector('#qualSeg [data-qual="1"]', "e => e.click()")
+            p2.wait_for_timeout(600)
             blend_res = p2.evaluate(
                 """() => {
                     const s = document.querySelector('#blend');
                     const cv = [...document.querySelectorAll('canvas')].find(c => c.getContext('webgl2'));
                     const g = cv.getContext('webgl2');
-                    const size = cv.width * cv.height * 4;
-                    let first = null;
-                    return [0.05, 0.52, 0.85, 0, 1].map(b => {
+                    const w0 = cv.width, h0 = cv.height;
+                    let prev = null;
+                    return [0.05, 0.05, 0.15, 0.52, 0.85, 0.95].map(b => {
                         s.value = String(b);
                         s.dispatchEvent(new Event('input', { bubbles: true }));
-                        const px = new Uint8Array(size);
-                        g.readPixels(0, 0, cv.width, cv.height, g.RGBA, g.UNSIGNED_BYTE, px);
-                        if (!first) first = px;
-                        let changed = 0;
-                        for (let j = 0; j < size; j += 4) {
-                            if (px[j] !== first[j] || px[j+1] !== first[j+1] || px[j+2] !== first[j+2]) changed++;
+                        const w = cv.width, h = cv.height;
+                        const px = new Uint8Array(w * h * 4);
+                        g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, px);
+                        let changed = null;
+                        if (prev && w === w0 && h === h0 && px.length === prev.length) {
+                            changed = 0;
+                            for (let j = 0; j < px.length; j += 4) {
+                                if (px[j] !== prev[j] || px[j+1] !== prev[j+1] || px[j+2] !== prev[j+2]) changed++;
+                            }
                         }
-                        return [b, changed];
+                        prev = px;
+                        return [b, w, h, changed, w === w0 && h === h0];
                     });
                 }"""
             )
-            assert blend_res[1][1] > 0 and blend_res[2][1] > 0, blend_res
+            assert all(r[4] for r in blend_res), f"Canvas dimensions drifted during blend check: {blend_res}"
+            assert blend_res[1][3] == 0, f"Repeated 0.05 -> 0.05 negative control changed pixels: {blend_res}"
+            assert blend_res[2][3] > 0 and blend_res[3][3] > 0 and blend_res[4][3] > 0 and blend_res[5][3] > 0, blend_res
             ctx2.close()
             print("PASS Entry 18 WebGL2 float framebuffer CPU/GPU ridge parity and continuous blend")
 

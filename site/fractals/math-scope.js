@@ -499,7 +499,7 @@ export const MATH_SCOPE = {
     numericNote: "WebGL2 raymarch depicts the q/2 modulus boundary ring, expanding ciphertext noise shell, and wrap-around distortion.",
     disclosure: "Toy educational values; no real-world cryptanalytic break is claimed. Production FHE uses high-degree RLWE rings with RNS modulus chains.",
     citations: [
-      "NIST IR 8214C (Jan 2026). NIST First Call for Multi-Party Threshold Schemes (Class S, Category S5: FHE and ZKPs). https://csrc.nist.gov/pubs/ir/8214/c/final",
+      "NIST IR 8214C (Jan 2026). NIST First Call for Multi-Party Threshold Schemes (Class S, Category S5: FHE). https://csrc.nist.gov/pubs/ir/8214/c/final",
       "NIST Privacy-Enhancing Cryptography (PEC) FHE Program. https://csrc.nist.gov/Projects/pec/fhe",
       "Brakerski, Z. (2012) / Fan, J. & Vercauteren, F. (2012). Somewhat Practical Fully Homomorphic Encryption (BFV). ePrint 2012/144.",
       "Cheon, J. H. et al. (2017). Homomorphic Encryption for Arithmetic of Approximate Numbers (CKKS). ASIACRYPT 2017.",

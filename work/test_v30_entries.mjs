@@ -8,10 +8,10 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { fheMetrics } from "../site/fractals/fhe-noise-budget-cliff/math.js";
+import { fheMetrics, fheNoiseAtDepth } from "../site/fractals/fhe-noise-budget-cliff/math.js";
 import { falconMetrics } from "../site/fractals/falcon-fndsa-lattice/math.js";
 import { TROPICAL_COEFFS, tropicalPoly, tropicalPadicMetrics } from "../site/fractals/tropical-padic-tree/math.js";
-import { recipeToCliParams } from "../site/fractals/recipe.js";
+import { parseRecipeJson, recipeToCliParams } from "../site/fractals/recipe.js";
 import { MATH_SCOPE } from "../site/fractals/math-scope.js";
 import { TOURS } from "../site/fractals/tours-data.js";
 import { INVARIANTS } from "../site/fractals/invariants.js";
@@ -235,6 +235,111 @@ check("Entries 15-18 viewers use captureCurr/blendAndPresent and hashState.liste
   }
   const hsTxt = fs.readFileSync(path.join(ROOT, "site/fractals/hash-state.js"), "utf8");
   assert.ok(hsTxt.includes("writesPaused = prevPaused;"), "hash-state.js must restore writesPaused in finally");
+});
+
+
+check("CLI and recipe validator reject invalid types, out-of-range values, and alias conflicts", () => {
+  for (const [entry, param] of [
+    ["17", "depth=abc"],
+    ["17", "baseNoise=oops"],
+    ["18", "bend=bad"],
+    ["18", "bend=3"],
+    ["18", "prime=4"],
+  ]) {
+    const r = spawnSync(
+      process.execPath,
+      [path.join(ROOT, "cli/fractals-cli.mjs"), "run", entry, "--param", param],
+      { encoding: "utf8" }
+    );
+    assert.notEqual(r.status, 0, "Expected CLI run to reject " + entry + " " + param);
+  }
+  const badRec = spawnSync(
+    process.execPath,
+    [path.join(ROOT, "cli/fractals-cli.mjs"), "recipe", "17", "--param", "depth=abc"],
+    { encoding: "utf8" }
+  );
+  assert.notEqual(badRec.status, 0, "Expected CLI recipe to reject depth=abc");
+
+  const p5 = parseRecipeJson(
+    {
+      schema: "fractals.desync.us/recipe/v1",
+      recipeSchemaVersion: 1,
+      entry: "18",
+      slug: "tropical-padic-tree",
+      params: { prime: 5, depth: 5 },
+      state: { prime: 5, depth: 5 },
+    },
+    {
+      expectedSlug: "tropical-padic-tree",
+      fieldSpecs: {
+        primeIdx: { type: "int", integer: true, min: 0, max: 2 },
+        depth: { type: "int", integer: true, min: 2, max: 6 },
+      },
+    }
+  );
+  assert.equal(p5.ok, true, p5.error);
+  assert.equal(p5.recipe.params.primeIdx, 2);
+  assert.equal(p5.recipe.params.depth, 5);
+
+  const conflict = parseRecipeJson(
+    {
+      schema: "fractals.desync.us/recipe/v1",
+      recipeSchemaVersion: 1,
+      entry: "18",
+      slug: "tropical-padic-tree",
+      params: { prime: 5, primeIdx: 0 },
+      state: { prime: 5, primeIdx: 0 },
+    },
+    { expectedSlug: "tropical-padic-tree" }
+  );
+  assert.equal(conflict.ok, false, "Conflicting prime and primeIdx must fail validation");
+
+  const strDepth = parseRecipeJson(
+    {
+      schema: "fractals.desync.us/recipe/v1",
+      recipeSchemaVersion: 1,
+      entry: "17",
+      slug: "fhe-noise-budget-cliff",
+      params: { depth: "8" },
+      state: { depth: "8" },
+    },
+    {
+      expectedSlug: "fhe-noise-budget-cliff",
+      fieldSpecs: {
+        depth: { type: "float", integer: false, min: 0, max: 12 },
+      },
+    }
+  );
+  assert.equal(strDepth.ok, false, "String numeric field must be rejected");
+
+  const halfBase = spawnSync(
+    process.execPath,
+    [path.join(ROOT, "cli/fractals-cli.mjs"), "run", "17", "--param", "baseNoise=0.5", "--param", "depth=8"],
+    { encoding: "utf8" }
+  );
+  assert.equal(halfBase.status, 0, halfBase.stderr);
+});
+
+check("All viewer CSS files have balanced braces and complete rules, and IR 8214C / fheNoiseAtDepth semantics are exact", () => {
+  const cssFiles = [
+    "site/fractals/viewer-shared.css",
+    "site/fractals/slh-dsa-hypertree/viewer.css",
+    "site/fractals/falcon-fndsa-lattice/viewer.css",
+    "site/fractals/fhe-noise-budget-cliff/viewer.css",
+    "site/fractals/tropical-padic-tree/viewer.css",
+  ];
+  for (const rel of cssFiles) {
+    const txt = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    const open = (txt.match(/\{/g) || []).length;
+    const close = (txt.match(/\}/g) || []).length;
+    assert.equal(open, close, rel + " has unbalanced CSS braces: " + open + " vs " + close);
+    assert.ok(open > 10, rel + " unexpectedly short");
+  }
+  const st = fheNoiseAtDepth(4, 3.2, 2.15, 4096);
+  assert.equal(typeof st.withinBudget, "boolean");
+  assert.equal("decodable" in st, false, "fheNoiseAtDepth should expose withinBudget, not composite decodable");
+  const cite = MATH_SCOPE["fhe-noise-budget-cliff"].citations[0];
+  assert.ok(cite.includes("Category S5: FHE)"), "IR 8214C citation should list S5: FHE separately");
 });
 
 console.log("PASS test_v30_entries (" + passed + " checks)");

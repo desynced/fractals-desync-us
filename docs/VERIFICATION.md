@@ -19,7 +19,7 @@ All text is plain ASCII.
 | `work/test_camera_inertia.mjs` | Camera inertia across display rates |
 | `work/test_citation_export.mjs` | Single-pass LaTeX escaping, commit-pinned URLs, honest BibTeX DOI handling |
 | `work/test_cli.mjs` | Graphics-free CLI behavior |
-| `work/test_compare_mode.mjs` | Compare Mode wipe, A/B snapshot pairs for all 14 entries, teardown |
+| `work/test_compare_mode.mjs` | Compare Mode wipe, A/B snapshot pairs for all 18 entries, teardown |
 | `work/test_experiment_core.mjs` | Experiment registry, schema, PRNG, provenance, stats, and core hardening acceptance tests |
 | `work/test_experiment_runner.mjs` | Experiment runner, worker client, exporters, CLI experiment subcommands, and runner hardening acceptance tests |
 | `work/test_fri_folding.mjs` | Entry 12 FRI polynomial folding math |
@@ -59,7 +59,7 @@ All text is plain ASCII.
 
 | Suite | Scope |
 |---|---|
-| `work/test_browser_acceptance.py` | Playwright software-WebGL acceptance: live GPU differential verification (5/5 kernels), 5/5 GPU fault-injection mutations, all 182 directed navigation transitions, recipe round-trip; also runs the three suites below |
+| `work/test_browser_acceptance.py` | Playwright software-WebGL acceptance: live GPU differential verification (5/5 kernels), 5/5 GPU fault-injection mutations, all 306 directed navigation transitions, recipe round-trip; also runs the three suites below |
 | `work/test_deployed_acceptance.py` | Deployed-artifact gate: `/build-meta.json`, `/benchmarks`, `/verify`, commit-pinned Lean links; runs against a local server or a preview URL |
 | `work/test_webgl_lifecycle.py` | 8-step WebGL2 lifecycle stress test (Section 4) |
 | `work/test_experiment_browser.py` | Experiment UI: `/research`, drawer vs CLI `resultHash` equality, cancel to `INCOMPLETE`, B16 pre-aborted signal and cancel-during-provenance-fetch, exports, no worker leaks, browser provenance, all 14 viewers' research presets returning `NOT_IMPLEMENTED` with 0 samples, and portal Paper/Terminal/Slate theme-toggle clicks on `/teach`, `/labs`, `/verify`, `/benchmarks`, `/research` |

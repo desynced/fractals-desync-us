@@ -50,8 +50,33 @@ export const CATALOG = [
 ];
 
 function num(v, fallback) {
+  if (v === undefined || v === null) return fallback;
+  if (typeof v === "boolean" || typeof v === "object") {
+    throw new Error("Invalid numeric parameter value: " + String(v));
+  }
+  if (typeof v === "string" && v.trim() === "") {
+    throw new Error("Empty numeric parameter value");
+  }
   const n = Number(v);
-  return Number.isFinite(n) ? n : fallback;
+  if (!Number.isFinite(n)) {
+    throw new Error("Invalid numeric parameter value: " + String(v));
+  }
+  return n;
+}
+
+function strictNum(v, fallback, label, opts) {
+  const o = opts || {};
+  const n = num(v, fallback);
+  if (o.integer && !Number.isInteger(n)) {
+    throw new Error(label + " must be an integer; got: " + String(v));
+  }
+  if (o.min != null && n < o.min - 1e-9) {
+    throw new Error(label + " out of range [" + o.min + ", " + o.max + "]: " + n);
+  }
+  if (o.max != null && n > o.max + 1e-9) {
+    throw new Error(label + " out of range [" + o.min + ", " + o.max + "]: " + n);
+  }
+  return n;
 }
 
 function juliaEscape(cx, cy, maxIter) {
@@ -319,8 +344,8 @@ function runKernelCore(entry, params, seed) {
     };
   }
   if (entry.entry === "15") {
-    const depth = Math.round(num(p.depth, 4));
-    const forsReuse = num(p.forsReuse, 0);
+    const depth = strictNum(p.depth, 4, "Entry 15 depth", { integer: true, min: 2, max: 6 });
+    const forsReuse = strictNum(p.forsReuse, 0, "Entry 15 forsReuse", { min: 0, max: 1 });
     const m = slhMetrics(depth, forsReuse, 0.65);
     return {
       entry: entry.entry, slug: entry.slug, kernel: entry.kernel, seed: s,
@@ -329,8 +354,8 @@ function runKernelCore(entry, params, seed) {
     };
   }
   if (entry.entry === "16") {
-    const skew = num(p.skew, 0.12);
-    const sigma = num(p.sigma, 1.15);
+    const skew = strictNum(p.skew, 0.12, "Entry 16 skew", { min: 0, max: 2.2 });
+    const sigma = strictNum(p.sigma, 1.15, "Entry 16 sigma", { min: 0.35, max: 2.4 });
     const m = falconMetrics(skew, sigma, 12289);
     return {
       entry: entry.entry, slug: entry.slug, kernel: entry.kernel, seed: s,
@@ -339,12 +364,9 @@ function runKernelCore(entry, params, seed) {
     };
   }
   if (entry.entry === "17") {
-    const depth = num(p.depth, 4);
-    const baseNoise = num(p.baseNoise, 3.2);
-    const bootstrap = num(p.bootstrap, 0);
-    if (depth < 0 || depth > 12) throw new Error("Entry 17 depth out of range [0, 12]: " + depth);
-    if (baseNoise < 0.5 || baseNoise > 12) throw new Error("Entry 17 baseNoise out of range [0.5, 12]: " + baseNoise);
-    if (bootstrap < 0 || bootstrap > 1) throw new Error("Entry 17 bootstrap out of range [0, 1]: " + bootstrap);
+    const depth = strictNum(p.depth, 4, "Entry 17 depth", { min: 0, max: 12 });
+    const baseNoise = strictNum(p.baseNoise, 3.2, "Entry 17 baseNoise", { min: 0.5, max: 12 });
+    const bootstrap = strictNum(p.bootstrap, 0, "Entry 17 bootstrap", { min: 0, max: 1 });
     const m = fheMetrics(depth, baseNoise, bootstrap);
     return {
       entry: entry.entry, slug: entry.slug, kernel: entry.kernel, seed: s,
@@ -358,30 +380,24 @@ function runKernelCore(entry, params, seed) {
     const primes = [2, 3, 5];
     let prime;
     if (p.prime != null) {
-      prime = Number(p.prime);
-      if (!Number.isInteger(prime) || !primes.includes(prime)) {
+      prime = strictNum(p.prime, 3, "Entry 18 prime", { integer: true });
+      if (!primes.includes(prime)) {
         throw new Error("Entry 18 prime must be 2, 3, or 5; got: " + String(p.prime));
       }
       if (p.primeIdx != null) {
-        const idx = Number(p.primeIdx);
-        if (!Number.isInteger(idx) || idx < 0 || idx >= primes.length) {
-          throw new Error("Entry 18 primeIdx must be 0, 1, or 2; got: " + String(p.primeIdx));
+        const idx = strictNum(p.primeIdx, 1, "Entry 18 primeIdx", { integer: true, min: 0, max: primes.length - 1 });
+        if (primes[idx] !== prime) {
+          throw new Error("Entry 18 conflicting prime (" + prime + ") and primeIdx (" + idx + ")");
         }
       }
     } else if (p.primeIdx != null) {
-      const idx = Number(p.primeIdx);
-      if (!Number.isInteger(idx) || idx < 0 || idx >= primes.length) {
-        throw new Error("Entry 18 primeIdx must be 0, 1, or 2; got: " + String(p.primeIdx));
-      }
+      const idx = strictNum(p.primeIdx, 1, "Entry 18 primeIdx", { integer: true, min: 0, max: primes.length - 1 });
       prime = primes[idx];
     } else {
       prime = 3;
     }
-    const bend = num(p.bend, 0.35);
-    const depth = p.depth != null ? Number(p.depth) : 4;
-    if (!Number.isInteger(depth) || depth < 2 || depth > 6) {
-      throw new Error("Entry 18 depth must be an integer in [2, 6]; got: " + String(p.depth));
-    }
+    const bend = strictNum(p.bend, 0.35, "Entry 18 bend", { min: -1, max: 1 });
+    const depth = strictNum(p.depth, 4, "Entry 18 depth", { integer: true, min: 2, max: 6 });
     const m = tropicalPadicMetrics(prime, bend, depth);
     return {
       entry: entry.entry, slug: entry.slug, kernel: entry.kernel, seed: s,

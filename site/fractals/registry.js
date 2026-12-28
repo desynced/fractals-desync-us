@@ -402,7 +402,7 @@ export const fractals = [
     tags: ["webgl2", "3d", "post-quantum", "fhe", "bfv", "ckks", "lattice", "interactive"],
     summary:
       "A 3D raymarched educational toy visualization of Fully Homomorphic Encryption (BFV / CKKS) noise-budget dynamics. " +
-      "Watch clean modular ciphertext rhythm remain decodable across multiplicative depth L until exponential error crosses the q/2 modulus cliff and collapses via wrap-around, or refresh the budget with bootstrapping. " +
+      "Compare an illustrative noise-budget indicator against q/2 with a separate observed toy modular round-trip check across multiplicative depth L (CLEAN requires both; near the cliff budget can be positive while round-trip fails), or refresh the budget with bootstrapping. " +
       "Toy educational values; no real-world cryptanalytic break is claimed.",
     thumbnail: "/fractals/fhe-noise-budget-cliff/thumb.webp",
     thumbnailFallback: "/fractals/fhe-noise-budget-cliff/thumb.png",

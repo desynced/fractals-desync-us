@@ -965,7 +965,7 @@ export const TOURS = {
         check: {
           prompt: "Predict: when noise/(q/2) is well below 1, does toy homomorphic decryption stay clean?",
           choices: ["Yes: decode=CLEAN with positive noise budget bits", "No: it wraps immediately", "Only after bootstrapping"],
-          reveal: "Below the q/2 decoding cliff, modular rounding recovers the plaintext cleanly with positive noise budget.",
+          reveal: "Modeled noise budget and the observed toy modular round-trip are separate checks (CLEAN requires both); at fresh depth both pass, while near the cliff budget can stay positive even when round-trip fails.",
         },
       },
       {

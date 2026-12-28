@@ -567,8 +567,10 @@ void main() {
     toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1800);
   }
 
+  const reducedMotion = !!(opts.reducedMotion || (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches));
+  const hashDefaults = Object.assign({}, DEFAULTS, { anim: !reducedMotion });
   const hashState = createHashState({
-    defaults: DEFAULTS,
+    defaults: hashDefaults,
     fields: [
       { key: "view", hash: "v", type: "int", min: 0, max: VIEW_PRESETS.length - 1 },
       { key: "depth", hash: "d", type: "int", min: 2, max: 6 },
@@ -576,6 +578,10 @@ void main() {
       { key: "avalanche", hash: "av", type: "float", min: 0, max: 1, digits: 2 },
       { key: "spread", hash: "sp", type: "float", min: 0.45, max: 1.45, digits: 2 },
       { key: "zoom", hash: "z", type: "float", min: ZOOM_MIN, max: ZOOM_MAX, digits: 3 },
+      { key: "yawOff", hash: "ya", type: "float", min: -6.2832, max: 6.2832, digits: 3 },
+      { key: "pitchOff", hash: "pi", type: "float", min: -1.2, max: 1.2, digits: 3 },
+      { key: "speed", hash: "os", type: "float", min: 0, max: 2.5, digits: 2 },
+      { key: "anim", hash: "an", type: "bool" },
       { key: "pal", hash: "p", type: "int", min: 0, max: PALETTES.length - 1 },
       { key: "qual", hash: "q", type: "int", min: 0, max: 2 },
     ],

@@ -164,7 +164,12 @@ function cmdRun(opts) {
         ") does not match --recipe entry '" + String(recipeToken) + "' (" + recipeEntry.entry + " " + recipeEntry.slug + ")"
       );
     }
-    params = Object.assign({}, recipeToCliParams(parsed.recipe), params);
+    const fromRecipe = recipeToCliParams(parsed.recipe);
+    if (recipeEntry.entry === "18") {
+      if (Object.prototype.hasOwnProperty.call(params, "prime")) delete fromRecipe.primeIdx;
+      if (Object.prototype.hasOwnProperty.call(params, "primeIdx")) delete fromRecipe.prime;
+    }
+    params = Object.assign({}, fromRecipe, params);
     if (seed == null && parsed.recipe.seed != null) seed = parsed.recipe.seed;
   }
   const entry = explicitEntry || recipeEntry;
@@ -182,9 +187,19 @@ function cmdRecipe(opts) {
   const params = {};
   Object.keys(opts.param).forEach((k) => {
     const v = opts.param[k];
-    const n = Number(v);
-    params[k] = Number.isFinite(n) && String(v).trim() !== "" ? n : v;
+    const s = String(v).trim();
+    if (s === "") throw new Error("Empty value for parameter: " + k);
+    const n = Number(s);
+    if (Number.isFinite(n)) params[k] = n;
+    else if (s === "true") params[k] = true;
+    else if (s === "false") params[k] = false;
+    else params[k] = v;
   });
+  // Validate parameters against the kernel before emitting a recipe
+  runKernel(entry, params, opts.seed == null ? 1 : opts.seed);
+  if (entry.entry === "18" && Object.prototype.hasOwnProperty.call(params, "prime") && Object.prototype.hasOwnProperty.call(params, "primeIdx")) {
+    delete params.primeIdx;
+  }
   const meta = readBuildMeta();
   const recipe = buildRecipeObject({
     slug: entry.slug,

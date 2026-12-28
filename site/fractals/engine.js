@@ -647,15 +647,18 @@ export async function exportTiledPNG(opts) {
   const renderTile = opts.renderTile;
   const scale = opts.scale || 2;
   const tile = opts.tile || 1024;
-  const fullW = Math.max(1, Math.round(canvas.width * scale));
-  const fullH = Math.max(1, Math.round(canvas.height * scale));
+  const prevW = canvas.width;
+  const prevH = canvas.height;
+  holdFullResolution();
+  const dpr = nativeDpr();
+  const baseW = opts.baseWidth || (canvas.clientWidth > 0 ? Math.max(1, Math.round(canvas.clientWidth * dpr)) : prevW);
+  const baseH = opts.baseHeight || (canvas.clientHeight > 0 ? Math.max(1, Math.round(canvas.clientHeight * dpr)) : prevH);
+  const fullW = Math.max(1, Math.round(baseW * scale));
+  const fullH = Math.max(1, Math.round(baseH * scale));
   const out = document.createElement("canvas");
   out.width = fullW;
   out.height = fullH;
   const ctx = out.getContext("2d");
-  const prevW = canvas.width;
-  const prevH = canvas.height;
-  holdFullResolution();
 
   try {
     for (let y = 0; y < fullH; y += tile) {

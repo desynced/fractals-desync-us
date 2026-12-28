@@ -53,7 +53,7 @@ Public architecture and development notes for the static WebGL2 directory.
 17. `17` FHE Noise-Budget Cliff (`/fhe-noise-budget-cliff`)
 18. `18` Tropical Polytope and p-adic Tree (`/tropical-padic-tree`)
 
-Index tracks: Geometry and Dynamics (`01`, `02`, `03`, `04`, `05`, `06`, `08`, `10`) and Post-Quantum and ZK (`07`, `09`, `11`, `12`, `13`, `14`). The index also has a `[ Grid | Lineage ]` view toggle.
+Index tracks: Geometry and Dynamics (`01`, `02`, `03`, `04`, `05`, `06`, `08`, `10`, `18`) and Post-Quantum and ZK (`07`, `09`, `11`, `12`, `13`, `14`, `15`, `16`, `17`). The index also has a `[ Grid | Lineage ]` view toggle.
 
 ## Local development
 

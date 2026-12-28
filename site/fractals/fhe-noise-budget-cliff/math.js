@@ -23,7 +23,6 @@ export function fheNoiseAtDepth(depth = 4, baseNoise = 3.2, growth = 2.15, q = 4
     ratio,
     budgetBits,
     withinBudget,
-    decodable: withinBudget,
     wrapped: !withinBudget,
   };
 }

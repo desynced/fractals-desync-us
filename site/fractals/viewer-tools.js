@@ -365,7 +365,9 @@ function numericToSliderValue(slug, key, val, slider) {
 
 function formatNumInput(v, step) {
   if (!Number.isFinite(v)) return "";
-  const dec = step && step < 1 ? Math.min(6, Math.max(1, Math.ceil(-Math.log10(step)))) : 0;
+  const baseDec = step && step < 1 ? Math.min(6, Math.max(1, Math.ceil(-Math.log10(step)))) : 0;
+  const rounded = Number(v.toFixed(baseDec));
+  const dec = Math.abs(v - rounded) > 1e-9 ? Math.max(baseDec, 6) : baseDec;
   const s = v.toFixed(dec);
   if (s.indexOf(".") >= 0) return s.replace(/0+$/, "").replace(/\.$/, "");
   return s;
@@ -542,22 +544,68 @@ function pairNumericInputs(host, slug, on) {
     if (valSpan && valSpan.nextSibling) row.insertBefore(wrap, valSpan.nextSibling);
     else row.insertBefore(wrap, slider);
 
+    const readLiveValue = () => {
+      const hs = getActiveHashState();
+      const st = hs && hs.getState ? hs.getState() : null;
+      if (isTropicalPrimeSlider(slug, key, slider)) {
+        const idx = st && typeof st[key] === "number" ? st[key] : parseFloat(slider.value);
+        return TROPICAL_PRIMES[clampVal(Math.round(idx), 0, TROPICAL_PRIMES.length - 1)] || 3;
+      }
+      if (st && typeof st[key] === "number" && Number.isFinite(st[key])) {
+        return st[key];
+      }
+      return sliderToNumericValue(slug, key, slider);
+    };
+
     const syncFromSlider = () => {
       if (document.activeElement === num) return;
-      num.value = formatNumInput(sliderToNumericValue(slug, key, slider), bounds.step);
+      num.setCustomValidity("");
+      num.value = formatNumInput(readLiveValue(), bounds.step);
     };
 
     const commitNumeric = (clampAndNotify) => {
+      cancelGlide();
       const raw = String(num.value || "").trim();
-      if (!raw) return;
-      const parsed = Number(raw);
-      if (!Number.isFinite(parsed)) {
+      if (!raw) {
         if (clampAndNotify) {
-          showParamWarning(host, lblText + ": enter a finite number");
+          num.setCustomValidity("");
           syncFromSlider();
         }
         return;
       }
+      const parsed = Number(raw);
+      if (!Number.isFinite(parsed)) {
+        num.setCustomValidity(lblText + ": enter a finite number");
+        if (clampAndNotify) {
+          showParamWarning(host, lblText + ": enter a finite number");
+          num.setCustomValidity("");
+          num.value = formatNumInput(readLiveValue(), bounds.step);
+        }
+        return;
+      }
+      if (isTropicalPrimeSlider(slug, key, slider)) {
+        if (!Number.isInteger(parsed) || TROPICAL_PRIMES.indexOf(parsed) < 0) {
+          const currentPrime = readLiveValue();
+          num.setCustomValidity("Prime p must be 2, 3, or 5");
+          showParamWarning(host, "Prime p must be 2, 3, or 5 (got " + raw + "; kept p=" + currentPrime + ")");
+          if (clampAndNotify) {
+            num.value = formatNumInput(currentPrime, 1);
+            num.setCustomValidity("");
+          }
+          return;
+        }
+        num.setCustomValidity("");
+        showParamWarning(host, "");
+        const nextIdx = TROPICAL_PRIMES.indexOf(parsed);
+        if (Number(slider.value) !== nextIdx) {
+          slider.value = String(nextIdx);
+          slider.dispatchEvent(new Event("input", { bubbles: true }));
+          slider.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        updateReliability(host, slug);
+        return;
+      }
+      num.setCustomValidity("");
       let nextVal = parsed;
       if (parsed < bounds.min || parsed > bounds.max) {
         nextVal = clampVal(parsed, bounds.min, bounds.max);
@@ -611,9 +659,21 @@ function pairNumericInputs(host, slug, on) {
     updateReliability(host, slug);
   };
 
+  on(host, "click", (e) => {
+    const t = e && e.target ? e.target : null;
+    if (!t || !t.closest) return;
+    if (t.closest("#snapshotSeg")) return;
+    if (t.closest("#viewSeg, #qualSeg, #palPresets, #resetBtn, #resetViewBtn, #playBtn")) {
+      cancelGlide();
+    }
+  }, true);
+  on(host, "input", (e) => {
+    const t = e && e.target ? e.target : null;
+    if (t && t.tagName === "INPUT") cancelGlide();
+  }, true);
   on(window, "fractals-live-apply", syncAll);
   on(window, "fractals-sync-ui", syncAll);
-  on(window, "hashchange", () => setTimeout(syncAll, 0));
+  on(window, "hashchange", () => { cancelGlide(); setTimeout(syncAll, 0); });
   setTimeout(syncAll, 0);
   return syncAll;
 }
@@ -628,14 +688,16 @@ function buildFieldSpecs(host, slug) {
     const isInt = f.type === "int" || f.type === "enum";
     let min = null;
     let max = null;
+    if (f.min != null && Number.isFinite(f.min)) min = f.min;
+    if (f.max != null && Number.isFinite(f.max)) max = f.max;
     if (slider && slider.type === "range") {
       if (isTropicalPrimeSlider(slug, f.key, slider)) {
         min = 0;
         max = TROPICAL_PRIMES.length - 1;
-      } else {
+      } else if (min == null || max == null) {
         const b = numericBoundsForSlider(slug, f.key, slider);
-        min = b.min;
-        max = b.max;
+        if (min == null) min = b.min;
+        if (max == null) max = b.max;
       }
     }
     specs[f.key] = { type: f.type || "float", integer: isInt, min: min, max: max };
@@ -694,9 +756,10 @@ export function mountViewerTools(host, opts) {
   injectHeader(host);
   injectPanel(host);
   injectHud(host);
-  const on = (target, type, fn) => {
+  const on = (target, type, fn, capture) => {
     if (!target) return;
-    target.addEventListener(type, fn, signal ? { signal } : undefined);
+    const opts = signal ? (capture ? { signal, capture: true } : { signal }) : (capture ? { capture: true } : undefined);
+    target.addEventListener(type, fn, opts);
   };
   const sel = host.querySelector("#entrySwitch");
   on(sel, "change", () => { if (sel) jumpToSlug(sel.value); });

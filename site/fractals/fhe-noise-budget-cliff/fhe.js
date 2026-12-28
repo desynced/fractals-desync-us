@@ -557,15 +557,30 @@ void main() {
     toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1800);
   }
 
+  const reducedMotion = !!(opts.reducedMotion || (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches));
+  const hashDefaults = Object.assign({}, DEFAULTS, { anim: !reducedMotion });
+  function fmtPrec(v, minDec) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return String(v);
+    const r = Number(n.toFixed(minDec));
+    if (Math.abs(n - r) > 1e-9) {
+      return n.toFixed(Math.max(minDec, 4)).replace(/0+$/, "").replace(/\.$/, "");
+    }
+    return n.toFixed(minDec);
+  }
   const hashState = createHashState({
-    defaults: DEFAULTS,
+    defaults: hashDefaults,
     fields: [
       { key: "view", hash: "v", type: "int", min: 0, max: VIEW_PRESETS.length - 1 },
-      { key: "depth", hash: "l", type: "float", min: 0, max: 12, digits: 1 },
-      { key: "baseNoise", hash: "e0", type: "float", min: 1, max: 12, digits: 1 },
+      { key: "depth", hash: "l", type: "float", min: 0, max: 12, digits: 2 },
+      { key: "baseNoise", hash: "e0", type: "float", min: 0.5, max: 12, digits: 2 },
       { key: "bootstrap", hash: "bs", type: "float", min: 0, max: 1, digits: 2 },
       { key: "modRing", hash: "mr", type: "float", min: 0.4, max: 1.6, digits: 2 },
       { key: "zoom", hash: "z", type: "float", min: ZOOM_MIN, max: ZOOM_MAX, digits: 3 },
+      { key: "yawOff", hash: "ya", type: "float", min: -6.2832, max: 6.2832, digits: 3 },
+      { key: "pitchOff", hash: "pi", type: "float", min: -1.2, max: 1.2, digits: 3 },
+      { key: "speed", hash: "os", type: "float", min: 0, max: 2.5, digits: 2 },
+      { key: "anim", hash: "an", type: "bool" },
       { key: "pal", hash: "p", type: "int", min: 0, max: PALETTES.length - 1 },
       { key: "qual", hash: "q", type: "int", min: 0, max: 2 },
     ],
@@ -624,7 +639,7 @@ void main() {
       playBtn.textContent = state.anim ? "|| Pause" : "> Play";
     }
     
-    for (const [k, fmt] of [["depth", (v) => v.toFixed(1)], ["baseNoise", (v) => v.toFixed(1)], ["bootstrap", (v) => v.toFixed(2)], ["modRing", (v) => v.toFixed(2)]]) {
+    for (const [k, fmt] of [["depth", (v) => fmtPrec(v, 1)], ["baseNoise", (v) => fmtPrec(v, 1)], ["bootstrap", (v) => fmtPrec(v, 2)], ["modRing", (v) => fmtPrec(v, 2)]]) {
       const el = $(k); if (el) el.value = String(state[k]);
       const vl = host.querySelector('[data-val="' + k + '"]'); if (vl) vl.textContent = fmt(state[k]);
     }
@@ -823,7 +838,7 @@ void main() {
       
       const m = fheMetrics(state.depth, state.baseNoise, state.bootstrap);
       return "17 FHE Noise Cliff (BFV/CKKS)  " + (["ART","MATH","DEBUG"][visMode]) +
-        "  L=" + m.depth.toFixed(1) + " effL=" + m.effectiveDepth.toFixed(1) +
+        "  L=" + fmtPrec(m.depth, 1) + " effL=" + fmtPrec(m.effectiveDepth, 1) +
         "  budget=" + m.budgetBits.toFixed(2) + "b" +
         "  noise/(q/2)=" + m.ratio.toFixed(2) +
         "  rt=" + (m.roundTripOk ? "OK" : "FAIL") + "  decode=" + m.status + " (toy)";

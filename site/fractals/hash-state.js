@@ -55,7 +55,12 @@ function parseHash(src) {
 }
 
 function fmtNum(v, digits) {
-  let s = Number(v).toFixed(digits);
+  const n = Number(v);
+  if (!Number.isFinite(n)) return "0";
+  const dg = digits == null ? 3 : digits;
+  const r = roundTo(n, dg);
+  const useDg = Math.abs(n - r) > 1e-9 ? Math.max(dg, 6) : dg;
+  let s = n.toFixed(useDg);
   if (s.indexOf(".") >= 0) s = s.replace(/0+$/, "").replace(/\.$/, "");
   if (s === "-0") s = "0";
   return s;
@@ -115,7 +120,8 @@ export function createHashState(opts) {
         if (Math.round(v) !== Math.round(d)) parts.push(f.hash + "=" + String(Math.round(v)));
       } else {
         const dg = f.digits == null ? 3 : f.digits;
-        if (roundTo(v, dg) !== roundTo(d, dg)) parts.push(f.hash + "=" + fmtNum(v, dg));
+        const cmpDg = Math.max(dg, 6);
+        if (roundTo(v, cmpDg) !== roundTo(d, cmpDg)) parts.push(f.hash + "=" + fmtNum(v, dg));
       }
     }
     const vm = currentVisMode();

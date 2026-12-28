@@ -2,11 +2,11 @@
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25496500.svg)](https://doi.org/10.5281/zenodo.25496500)
 
-Interactive WebGL2 directory of 14 mathematical instruments by Joseph Ball.
+Interactive WebGL2 directory of 18 mathematical instruments by Joseph Ball.
 
 Live site: https://fractals.desync.us
 
-Current release target: v2.7.1 preview (maintenance remediation over released v2.7.0 at 655f85b: strict Entry 08 investigation input validation with stale guards, preserved shared parameters on /research method switch, complete r=1/2/4 refinementStudy export, short-horizon transition clarity, strict static allowlist service-worker caching, explicit /labs honest replay predictions with per-frame evidence, keyboard focus retention, and JOSS bibliography/metadata fixes).
+Current release target: v3.0.0 preview (adds Entries 15-18: SLH-DSA / SPHINCS+ Hypertree, Falcon / FN-DSA Lattice Trapdoor, FHE Noise-Budget Cliff, and Tropical Polytope and p-adic Tree, expanding the directory to 18 interactive instruments while preserving the frozen 14-entry v2.7.1 scientific baseline and historical Zenodo DOI).
 
 ## Entries
 
@@ -20,6 +20,7 @@ Geometry and Dynamics:
 6. `06` Hyperbolic H3 Modular Honeycomb (`/hyperbolic-modular-honeycomb`)
 7. `08` Delay-Differential Silk Attractor (`/delay-differential-silk-attractor`)
 8. `10` Fricke-Vogt / KKT Quasicrystal Cavity (`/fricke-vogt-quasicrystal-cavity`)
+9. `18` Tropical Polytope and p-adic Tree (`/tropical-padic-tree`)
 
 Post-Quantum and ZK:
 
@@ -29,12 +30,15 @@ Post-Quantum and ZK:
 4. `12` ZK-STARK / FRI Polynomial Folding (`/fri-polynomial-folding`)
 5. `13` Genus-2 / Superspecial Richelot Isogenies and Humbert Slice (`/genus2-richelot-humbert`)
 6. `14` Multivariate Quadratic Trapdoor (UOV / MAYO) (`/multivariate-quadric-trapdoor`)
+7. `15` SLH-DSA / SPHINCS+ Hypertree (`/slh-dsa-hypertree`)
+8. `16` Falcon / FN-DSA Lattice Trapdoor (`/falcon-fndsa-lattice`)
+9. `17` FHE Noise-Budget Cliff (`/fhe-noise-budget-cliff`)
 
 URL slugs stay stable. Index cards keep the original entry numbers.
 
 ## Classroom pages
 
-- `/teach` is the educator portal: all 14 instruments by academic subject, with demo presets, exercises, and copyable Quarto / Beamer slides.
+- `/teach` is the educator portal: 14 core classroom-mapped instruments from the 18-entry directory by academic subject, with demo presets, exercises, and copyable Quarto / Beamer slides.
 - `/verify` runs the shared invariant suite in the browser and can download a JSON report.
 - `/labs` has four printable 1-page mini-labs for entries 09, 11, 12, and 14, plus a course-alignment table.
 - `/notebooks/verify_reference.ipynb` is the downloadable independent Python reference verifier.

@@ -51,14 +51,58 @@ function isPlainObject(v) {
   return !!v && typeof v === "object" && !Array.isArray(v);
 }
 
+const TROPICAL_PRIMES = [2, 3, 5];
+
+function normalizeEntryAliases(src, slug, specs) {
+  const out = Object.assign({}, src);
+  if (slug === "tropical-padic-tree") {
+    const hasPrime = Object.prototype.hasOwnProperty.call(out, "prime");
+    const hasIdx = Object.prototype.hasOwnProperty.call(out, "primeIdx");
+    if (hasPrime) {
+      const pv = out.prime;
+      if (typeof pv !== "number" || !Number.isInteger(pv) || TROPICAL_PRIMES.indexOf(pv) < 0) {
+        return { ok: false, error: "Parameter prime must be an integer in {2, 3, 5} (got " + String(pv) + ")", params: null };
+      }
+    }
+    if (hasIdx) {
+      const iv = out.primeIdx;
+      if (typeof iv !== "number" || !Number.isInteger(iv) || iv < 0 || iv >= TROPICAL_PRIMES.length) {
+        return { ok: false, error: "Parameter primeIdx must be an integer in [0, 2] (got " + String(iv) + ")", params: null };
+      }
+    }
+    if (hasPrime && hasIdx) {
+      if (TROPICAL_PRIMES[out.primeIdx] !== out.prime) {
+        return {
+          ok: false,
+          error: "Conflicting prime (" + out.prime + ") and primeIdx (" + out.primeIdx + " -> p=" + TROPICAL_PRIMES[out.primeIdx] + ") in recipe",
+          params: null,
+        };
+      }
+    }
+    if (specs && Object.prototype.hasOwnProperty.call(specs, "primeIdx") && !Object.prototype.hasOwnProperty.call(specs, "prime")) {
+      if (hasPrime) {
+        out.primeIdx = TROPICAL_PRIMES.indexOf(out.prime);
+        delete out.prime;
+      }
+    }
+  }
+  return { ok: true, error: null, params: out };
+}
+
 function validateAndCleanParams(src, opts) {
   const out = {};
   const specs = opts && opts.fieldSpecs ? opts.fieldSpecs : null;
   const allowedKeys = opts && opts.allowedKeys ? opts.allowedKeys : null;
-  const keys = Object.keys(src);
+  const slug = opts && opts.slug ? opts.slug : null;
+
+  const aliased = normalizeEntryAliases(src, slug, specs);
+  if (!aliased.ok) return aliased;
+  const normSrc = aliased.params;
+
+  const keys = Object.keys(normSrc);
   for (let i = 0; i < keys.length; i++) {
     const k = keys[i];
-    const v = src[k];
+    const v = normSrc[k];
 
     if (specs && !Object.prototype.hasOwnProperty.call(specs, k)) {
       return { ok: false, error: "Unknown parameter key: " + k, params: null };
@@ -67,21 +111,45 @@ function validateAndCleanParams(src, opts) {
       return { ok: false, error: "Unknown parameter key: " + k, params: null };
     }
 
-    if (typeof v === "number") {
+    const spec = specs ? specs[k] : null;
+    const specType = spec && spec.type ? spec.type : null;
+    const isNumericSpec = specType === "int" || specType === "float" || specType === "num" || specType === "enum";
+    const isBoolSpec = specType === "bool" || specType === "invbool";
+    const isColorSpec = specType === "color";
+    const isStrSpec = specType === "str";
+
+    if (isNumericSpec) {
+      if (typeof v !== "number" || !Number.isFinite(v)) {
+        return { ok: false, error: "Parameter " + k + " requires a finite number (got " + typeof v + ": " + String(v) + ")", params: null };
+      }
+      if (spec.integer && !Number.isInteger(v)) {
+        return { ok: false, error: "Parameter " + k + " requires an integer value (got " + v + ")", params: null };
+      }
+      if (spec.min != null && Number.isFinite(spec.min) && v < spec.min - 1e-9) {
+        return { ok: false, error: "Parameter " + k + " (" + v + ") is below minimum " + spec.min, params: null };
+      }
+      if (spec.max != null && Number.isFinite(spec.max) && v > spec.max + 1e-9) {
+        return { ok: false, error: "Parameter " + k + " (" + v + ") exceeds maximum " + spec.max, params: null };
+      }
+      out[k] = v;
+    } else if (isBoolSpec) {
+      if (typeof v !== "boolean") {
+        return { ok: false, error: "Parameter " + k + " requires a boolean (got " + typeof v + ": " + String(v) + ")", params: null };
+      }
+      out[k] = v;
+    } else if (isColorSpec) {
+      if (typeof v !== "string" || !/^#?[0-9a-fA-F]{6}$/.test(v.trim())) {
+        return { ok: false, error: "Parameter " + k + " requires a 6-digit hex color (got " + String(v) + ")", params: null };
+      }
+      out[k] = v.trim();
+    } else if (isStrSpec) {
+      if (typeof v !== "string") {
+        return { ok: false, error: "Parameter " + k + " requires a string (got " + typeof v + ")", params: null };
+      }
+      out[k] = v;
+    } else if (typeof v === "number") {
       if (!Number.isFinite(v)) {
         return { ok: false, error: "Non-finite numeric value for parameter: " + k, params: null };
-      }
-      const spec = specs ? specs[k] : null;
-      if (spec) {
-        if (spec.integer && !Number.isInteger(v)) {
-          return { ok: false, error: "Parameter " + k + " requires an integer value (got " + v + ")", params: null };
-        }
-        if (spec.min != null && Number.isFinite(spec.min) && v < spec.min - 1e-9) {
-          return { ok: false, error: "Parameter " + k + " (" + v + ") is below minimum " + spec.min, params: null };
-        }
-        if (spec.max != null && Number.isFinite(spec.max) && v > spec.max + 1e-9) {
-          return { ok: false, error: "Parameter " + k + " (" + v + ") exceeds maximum " + spec.max, params: null };
-        }
       }
       out[k] = v;
     } else if (typeof v === "boolean") {
@@ -229,7 +297,7 @@ export function parseRecipeJson(input, opts) {
   }
 
   const mergedRaw = Object.assign({}, hasState ? obj.state : {}, hasParams ? obj.params : {});
-  const validated = validateAndCleanParams(mergedRaw, o);
+  const validated = validateAndCleanParams(mergedRaw, Object.assign({}, o, { slug: slug }));
   if (!validated.ok) {
     return { ok: false, error: validated.error, recipe: null, warnings: warnings };
   }

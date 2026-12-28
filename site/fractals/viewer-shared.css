@@ -664,3 +664,10 @@ body.paper-mode .stage .gl {
 @media (prefers-reduced-motion: reduce) {
   .stage .experiment-drawer { transition: none; }
 }
+
+@media (max-width: 360px) {
+  .stage #panelBody .seg { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stage #panelBody .seg2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stage #panelBody button { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .stage #panelBody .actions { flex-wrap: wrap; }
+}

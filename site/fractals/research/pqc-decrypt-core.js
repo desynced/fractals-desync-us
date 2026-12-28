@@ -778,6 +778,81 @@ export function projectHonestReplay(mode, seed, plaintext) {
   return { mode, seed: sd, modelVersion: HONEST_REPLAY_MODEL_VERSION, roundTripOK, frameCount: blocks.length };
 }
 
+/* Detailed frame-by-frame educational projection for honest replay UI.
+ * Reuses existing honest LWE/HQC generators without changing projectHonestReplay. */
+export function projectHonestReplayFrames(mode, seed, plaintext) {
+  if (mode !== "lwe-honest" && mode !== "hqc-honest") {
+    throw new RangeError("projectHonestReplayFrames supports only lwe-honest and hqc-honest");
+  }
+  const sd = normalizeSeed(seed);
+  const pt = plaintext == null ? DEFAULT_PLAINTEXT : plaintext;
+  const pv = validatePlaintext(pt);
+  if (!pv.ok) throw new RangeError(pv.error);
+  if (mode === "lwe-honest") {
+    const ch = generateLweHonest({ seed: sd, plaintext: pt });
+    const blocks = Array.isArray(ch.blocks) ? ch.blocks : [];
+    const expBits = asciiToBits(pt, 8);
+    const decBits = [];
+    const frames = blocks.map((b, i) => {
+      const noisyInner = modQ(b.v - dot(ch.s, b.u));
+      const recoveredBit = compress1(noisyInner);
+      decBits.push(recoveredBit);
+      const expectedBit = expBits[i] === undefined ? 0 : expBits[i];
+      return {
+        index: i + 1,
+        kind: "bit",
+        charIndex: Math.floor(i / 8),
+        bitInChar: i % 8,
+        expectedBit,
+        recoveredBit,
+        noisyInner,
+        match: expectedBit === recoveredBit,
+      };
+    });
+    const recoveredText = bitsToAscii(decBits, 8);
+    const roundTripOK = blocks.length > 0 && recoveredText === pt;
+    return {
+      mode,
+      seed: sd,
+      modelVersion: HONEST_REPLAY_MODEL_VERSION,
+      roundTripOK,
+      frameCount: blocks.length,
+      expectedText: pt,
+      recoveredText,
+      frames,
+    };
+  }
+  const ch = generateHqcHonest({ seed: sd, plaintext: pt });
+  const blocks = Array.isArray(ch.blocks) ? ch.blocks : [];
+  const frames = blocks.map((b, i) => {
+    const dec = hqcDecode(b.c);
+    const expectedChar = pt[i] || "";
+    return {
+      index: i + 1,
+      kind: "char",
+      expectedChar,
+      recoveredChar: dec.char,
+      syndrome: dec.syndrome.join(""),
+      syndromeWeight: dec.syndromeWeight,
+      correctedErrors: dec.correctedErrors,
+      beyondCorrection: dec.beyondCorrection,
+      match: expectedChar === dec.char,
+    };
+  });
+  const recoveredText = frames.map((f) => f.recoveredChar).join("");
+  const roundTripOK = blocks.length > 0 && recoveredText === pt;
+  return {
+    mode,
+    seed: sd,
+    modelVersion: HONEST_REPLAY_MODEL_VERSION,
+    roundTripOK,
+    frameCount: blocks.length,
+    expectedText: pt,
+    recoveredText,
+    frames,
+  };
+}
+
 /* Strict allowlisted { mode, seed } share serializer (never embeds plaintext, notes, or answers). */
 export function encodeSeedOnlyShareParam(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {

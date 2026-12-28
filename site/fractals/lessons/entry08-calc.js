@@ -1,4 +1,4 @@
-/* v2.7.0 Guided Investigation 02 (Entry 08) calculation adapter.
+/* v2.7.1 Guided Investigation 02 (Entry 08) calculation adapter.
  * Adapts shared custom-runner-core.js and mackey-glass-v2.js snapshots directly.
  * Zero second solver, zero DOM, zero browser storage.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
@@ -20,6 +20,58 @@ export const ENTRY08_DEFAULTS = Object.freeze({
   samples: 1,
   seed: 7,
 });
+
+export const ENTRY08_PARAM_BOUNDS = Object.freeze({
+  tau: Object.freeze({ min: 2, max: 32, label: "tau" }),
+  steps: Object.freeze({ min: 8, max: 256, label: "steps" }),
+  seed: Object.freeze({ min: 0, max: 4294967295, label: "seed" }),
+  samples: Object.freeze({ min: 1, max: 64, label: "samples" }),
+});
+
+/* Strict integer validation for raw UI/string inputs.
+ * Rejects blank, whitespace, fractional, scientific notation, negative, nonfinite,
+ * and out-of-range values without substituting defaults. */
+export function validateEntry08Inputs(raw) {
+  const input = raw && typeof raw === "object" ? raw : {};
+  const fieldErrors = {};
+  const parsed = {};
+  for (const key of ["tau", "steps", "seed", "samples"]) {
+    const b = ENTRY08_PARAM_BOUNDS[key];
+    const v = input[key];
+    const s = v === null || v === undefined ? "" : String(v).trim();
+    if (s === "") {
+      fieldErrors[key] = b.label + " is required (integer " + b.min + " to " + b.max + ").";
+      continue;
+    }
+    if (!/^\d+$/.test(s)) {
+      fieldErrors[key] = b.label + " must be a whole integer (" + b.min + " to " + b.max + ").";
+      continue;
+    }
+    const n = Number(s);
+    if (!Number.isSafeInteger(n) || n < b.min || n > b.max) {
+      fieldErrors[key] = b.label + " must be an integer between " + b.min + " and " + b.max + ".";
+      continue;
+    }
+    parsed[key] = n;
+  }
+  const errorList = Object.values(fieldErrors);
+  if (errorList.length > 0) {
+    return { ok: false, params: null, fieldErrors, errors: errorList };
+  }
+  return {
+    ok: true,
+    params: {
+      beta: ENTRY08_DEFAULTS.beta,
+      gamma: ENTRY08_DEFAULTS.gamma,
+      tau: parsed.tau,
+      steps: parsed.steps,
+      seed: parsed.seed,
+      samples: parsed.samples,
+    },
+    fieldErrors: {},
+    errors: [],
+  };
+}
 
 export function sampleX0ForSeed(seed) {
   const rng = createPrng(seed, 8);
@@ -66,6 +118,8 @@ export function buildEntry08Pair(overrides) {
   const lagSlots = baseParams.tau - 1;
   const lagTime = lagSlots * MG_BASE_STEP_H;
   const horizon = baseParams.steps * MG_BASE_STEP_H;
+  const minStepsToObserveTransition = lagSlots + 1;
+  const transitionObserved = baseParams.steps >= minStepsToObserveTransition;
 
   return {
     ok: true,
@@ -75,6 +129,9 @@ export function buildEntry08Pair(overrides) {
     lagTime,
     horizon,
     firstMovingStep: lagSlots,
+    firstEligibleStep: lagSlots,
+    minStepsToObserveTransition,
+    transitionObserved,
     legacyRun,
     hermiteRun,
     hermiteTrace,
@@ -82,8 +139,7 @@ export function buildEntry08Pair(overrides) {
     discrepancy,
     researchCompareUrl,
     cliCommands: {
-      runLegacy: "node cli/fractals-cli.mjs run-custom entry08-frozen.recipe.json > entry08-frozen.bundle.json",
-      runHermite: "node cli/fractals-cli.mjs run-custom entry08-hermite.recipe.json > entry08-hermite.bundle.json",
+      extractBundles: "node -e \"const fs=require('fs'),n=JSON.parse(fs.readFileSync('entry-08-investigation-notebook.json','utf8'));fs.writeFileSync('entry08-frozen.bundle.json',JSON.stringify(n.replayBundles.legacy,null,2));fs.writeFileSync('entry08-hermite.bundle.json',JSON.stringify(n.replayBundles.hermite,null,2));\"",
       verifyLegacy: "node cli/fractals-cli.mjs verify-receipt entry08-frozen.bundle.json",
       verifyHermite: "node cli/fractals-cli.mjs verify-receipt entry08-hermite.bundle.json",
     },
@@ -91,7 +147,8 @@ export function buildEntry08Pair(overrides) {
 }
 
 /* Hold D and T fixed and run refinement r = 1, 2, 4 via MG-HERMITE-08-v2.
- * Suppresses ratio near reporting floor (1e-11) or zero; never requires monotonicity. */
+ * Computes sample 0 finalX(T) discrepancies and suppresses ratio near reporting
+ * floor (1e-11) or zero; never requires monotonicity. */
 export function buildRefinementStudy(overrides) {
   const p = Object.assign({}, ENTRY08_DEFAULTS, overrides || {});
   const runs = {};
@@ -122,6 +179,8 @@ export function buildRefinementStudy(overrides) {
   const ratio = ratioSuppressed ? null : Number((diff12 / diff24).toPrecision(6));
   return {
     ok: true,
+    sampleIndex: 0,
+    samples: p.samples,
     lagTime: runs[1].result.summary.lagTime,
     horizon: runs[1].result.summary.horizon,
     x1, x2, x4,
@@ -133,8 +192,8 @@ export function buildRefinementStudy(overrides) {
   };
 }
 
-export function buildEntry08NotebookJson(state, pair) {
-  return {
+export function buildEntry08NotebookJson(state, pair, refinementStudy) {
+  const out = {
     lessonId: "entry-08",
     investigationId: "INV-08-002",
     methodVersion: "1.2.0",
@@ -151,6 +210,26 @@ export function buildEntry08NotebookJson(state, pair) {
       hermite: { recipe: pair.hermiteRun.recipe, receipt: pair.hermiteRun.receipt, result: pair.hermiteRun.result },
     },
   };
+  if (refinementStudy && refinementStudy.ok && refinementStudy.runs) {
+    const r1 = refinementStudy.runs[1];
+    const r2 = refinementStudy.runs[2];
+    const r4 = refinementStudy.runs[4];
+    out.refinementStudy = {
+      sampleIndex: refinementStudy.sampleIndex ?? 0,
+      lagTime: refinementStudy.lagTime,
+      horizon: refinementStudy.horizon,
+      diff12: refinementStudy.diff12,
+      diff24: refinementStudy.diff24,
+      ratio: refinementStudy.ratio,
+      ratioSuppressed: refinementStudy.ratioSuppressed,
+      replayBundles: {
+        r1: { recipe: r1.recipe, receipt: r1.receipt, result: r1.result },
+        r2: { recipe: r2.recipe, receipt: r2.receipt, result: r2.result },
+        r4: { recipe: r4.recipe, receipt: r4.receipt, result: r4.result },
+      },
+    };
+  }
+  return out;
 }
 
 export function buildEntry08NotebookCsv(pair, observationNotes) {

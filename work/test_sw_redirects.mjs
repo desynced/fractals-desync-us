@@ -175,4 +175,35 @@ await check("sw.js source no longer uses cache.addAll", () => {
   assert.ok(src.includes("function cleanResponse(res)"));
 });
 
+await check("P2-03: unrecognized paths and extra query parameters never persist in Cache Storage", async () => {
+  const env = makeEnv();
+  await install(env);
+  const store = env.stores.get(cacheName);
+  const initialKeys = new Set(store.keys());
+
+  // Unrecognized paths and extra query params must be ignored by SW (respondWith not called)
+  for (const badPath of [
+    "/unknown-route?secret=1",
+    "/nonexistent.json?note=abc",
+    "/app.js?v=70&extra=secret",
+    "/app.js?v=999",
+    "/build-meta.json?leak=1",
+  ]) {
+    const res = await navigate(env, badPath, "cors");
+    assert.equal(res, null, badPath + " must bypass SW cache");
+  }
+  await new Promise((r) => setTimeout(r, 10));
+  for (const k of store.keys()) {
+    assert.ok(initialKeys.has(k), "unexpected key written to Cache Storage: " + k);
+    assert.ok(!k.includes("secret") && !k.includes("leak") && !k.includes("note="), "user parameter leaked into Cache Storage: " + k);
+  }
+
+  // Known clean route with legacy query param serves canonical precached HTML without storing query
+  const hit = await navigate(env, "/labs?level=practitioner&challenge=abc");
+  assert.ok(hit && hit.status === 200 && hit.redirected === false);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.ok(!store.has("/labs?level=practitioner&challenge=abc"), "query string must not be cached");
+  assert.ok(store.has("/labs.html"), "canonical /labs.html remains cached");
+});
+
 console.log("PASS test_sw_redirects: " + passed + " checks");

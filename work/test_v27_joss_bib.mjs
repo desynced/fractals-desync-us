@@ -1,0 +1,63 @@
+/* v2.7.1 regression test for staged JOSS manuscript bibliography, Lean theorem
+ * accounting, and commit-bound release/DOI metadata (P2-05, P2-06, P2-07).
+ * Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
+ */
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+let passed = 0;
+function check(name, fn) {
+  fn();
+  passed++;
+  console.log("ok   " + name);
+}
+
+check("P2-05: paper/joss/paper.md citations all resolve and paper/joss/paper.bib has zero duplicate keys", () => {
+  const md = fs.readFileSync(path.join(ROOT, "paper/joss/paper.md"), "utf8");
+  const bib = fs.readFileSync(path.join(ROOT, "paper/joss/paper.bib"), "utf8");
+  const cited = [...new Set([...md.matchAll(/@([a-zA-Z0-9_:-]+)/g)].map((m) => m[1]))];
+  const counts = {};
+  for (const m of bib.matchAll(/@\w+\{([^,\s]+)\s*,/g)) {
+    counts[m[1]] = (counts[m[1]] || 0) + 1;
+  }
+  const missing = cited.filter((k) => !counts[k]);
+  const duplicates = Object.entries(counts).filter(([, n]) => n > 1).map(([k]) => k);
+  assert.deepEqual(missing, [], "unresolved citations: " + missing.join(", "));
+  assert.deepEqual(duplicates, [], "duplicate bib keys: " + duplicates.join(", "));
+  assert.ok(counts.harris2020array === 1, "harris2020array present");
+  assert.ok(counts.meurer2017sympy === 1, "meurer2017sympy present");
+  assert.ok(counts.nist2024fips203 === 1, "single nist2024fips203 record");
+});
+
+check("P2-06: paper/joss/paper.md does not double-count FINDING-04-002 theorems", () => {
+  const md = fs.readFileSync(path.join(ROOT, "paper/joss/paper.md"), "utf8");
+  assert.ok(!md.includes("Alongside 18 historical principal theorems and 6 exact integer-quaternion"), "double-count phrasing still present");
+  assert.ok(md.includes("18 principal theorems, including six exact integer-quaternion statements for FINDING-04-002"), "corrected theorem count wording missing");
+  assert.ok(md.includes("zero application telemetry and writes zero persistent user data"), "zero application telemetry wording missing");
+});
+
+check("P2-07: commit-bound v2.7.0 DOI manifest and preview build-meta consistency", () => {
+  const dois = JSON.parse(fs.readFileSync(path.join(ROOT, "work/release-dois.json"), "utf8"));
+  assert.equal(dois.conceptDoi, "10.5281/zenodo.25496500");
+  assert.equal(dois.versions["2.7.0"].versionDoi, "10.5281/zenodo.25719661");
+  assert.equal(dois.versions["2.7.0"].commit, "655f85b662495ca959d46d5e906fad2ecb151b28");
+  assert.equal(dois.versions["2.7.1"], undefined, "unreleased v2.7.1 must not claim a historical Version DOI");
+
+  const meta = JSON.parse(fs.readFileSync(path.join(ROOT, "site/build-meta.json"), "utf8"));
+  assert.equal(meta.version, "2.7.1");
+  assert.equal(meta.assetVersion, "v70");
+  assert.equal(meta.releaseStatus, "preview");
+  assert.equal(meta.commit, "stamped-at-deploy");
+  assert.equal(meta.versionDoi, null);
+
+  const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
+  assert.ok(!readme.includes("Current release target: v2.6.0 preview"), "stale v2.6.0 preview text in README");
+  assert.ok(readme.includes("10.5281/zenodo.25719661"), "v2.7.0 Version DOI missing in README");
+});
+
+console.log("PASS test_v27_joss_bib (" + passed + " checks)");

@@ -5,9 +5,15 @@
 .gd-stages button { padding: 0.45rem 0.8rem; cursor: pointer; }
 .gd-stages button[aria-current="step"] { font-weight: 700; text-decoration: underline; }
 .gd-stage { border: 1px solid var(--border, #444); border-radius: 6px; padding: 1rem; margin-bottom: 1.25rem; }
+.gd-stage button:focus-visible, .gd-stage a:focus-visible, .gd-stage input:focus-visible, .gd-stage textarea:focus-visible, .gd-stages button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .gd-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; margin: 0.9rem 0; }
 .gd-controls label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.9rem; }
 .gd-controls input { width: 100%; box-sizing: border-box; padding: 0.35rem 0.5rem; }
+.gd-controls input[aria-invalid="true"] { border-color: #c62828; outline: 1px solid #c62828; }
+.gd-field-err { font-size: 0.78rem; color: #d32f2f; min-height: 1em; }
+.gd-stale-banner { border: 1px solid #c62828; border-radius: 4px; padding: 0.55rem 0.75rem; margin: 0.6rem 0; font-size: 0.88rem; font-weight: 600; }
+.gd-stage[data-stale="true"] .gd-kpis, .gd-stage[data-stale="true"] .gd-table-wrap { opacity: 0.65; }
+.button-link[aria-disabled="true"] { opacity: 0.5; pointer-events: none; cursor: not-allowed; }
 .gd-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 0.6rem; margin: 0.85rem 0; }
 .gd-kpi { border: 1px solid var(--border, #444); border-radius: 4px; padding: 0.55rem 0.7rem; }
 .gd-kpi-label { display: block; font-size: 0.78rem; opacity: 0.8; }
@@ -19,7 +25,7 @@
 .gd-hints { display: flex; flex-direction: column; gap: 0.45rem; margin: 0.85rem 0; }
 .gd-actions { display: flex; flex-wrap: wrap; gap: 0.55rem; margin: 0.75rem 0; }
 .gd-notebook textarea { width: 100%; box-sizing: border-box; min-height: 4.5rem; font-family: inherit; padding: 0.5rem; }
-.gd-code { overflow-x: auto; padding: 0.6rem; border: 1px solid var(--border, #444); border-radius: 4px; font-family: monospace; font-size: 0.82rem; white-space: pre; }
+.gd-code { overflow-x: auto; padding: 0.6rem; border: 1px solid var(--border, #444); border-radius: 4px; font-family: monospace; font-size: 0.82rem; white-space: pre; max-width: 100%; box-sizing: border-box; }
 @media (max-width: 480px) {
   .gd-main { padding: 1rem 0.65rem 2.5rem; }
   .gd-controls, .gd-kpis { grid-template-columns: 1fr; }

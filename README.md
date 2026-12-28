@@ -6,7 +6,7 @@ Interactive WebGL2 directory of 14 mathematical instruments by Joseph Ball.
 
 Live site: https://fractals.desync.us
 
-Current release target: v2.6.0 preview (audit remediation over v2.5.0: repaired Custom Recipe Runner URL #hash sharing, draft vs. immutable lastRun stale guards, honest Entry 04 incomplete-trajectory aggregation, full Picard H3 fundamental-domain predicate on custom Entry 06, custom kernel method cards and accurate Entry 02/08/09 labels, CLI wrapped-result bundle verification, unified Entry 04 Lean proof scope, canonical SW page caching, per-kernel chart specs, mobile jump nav and 320px wrap fixes, plus the v2.5.0 PQC Decryption Workbench and 4-workflow CI).
+Current release target: v2.7.1 preview (maintenance remediation over released v2.7.0 at 655f85b: strict Entry 08 investigation input validation with stale guards, preserved shared parameters on /research method switch, complete r=1/2/4 refinementStudy export, short-horizon transition clarity, strict static allowlist service-worker caching, explicit /labs honest replay predictions with per-frame evidence, keyboard focus retention, and JOSS bibliography/metadata fixes).
 
 ## Entries
 
@@ -99,9 +99,10 @@ See `CITATION.cff`.
 - v1.7.0 Version DOI: `10.5281/zenodo.25618318` (https://doi.org/10.5281/zenodo.25618318)
 - v2.0.0 Version DOI: `10.5281/zenodo.25632520` (https://doi.org/10.5281/zenodo.25632520)
 - v2.5.0 Version DOI: `10.5281/zenodo.25661376` (https://doi.org/10.5281/zenodo.25661376)
+- v2.7.0 Version DOI: `10.5281/zenodo.25719661` (https://doi.org/10.5281/zenodo.25719661, commit `655f85b662495ca959d46d5e906fad2ecb151b28`)
 
 ## v2.7.0 Quickstart, DOIs & Staged JOSS Manuscript
 
 - **CLI custom replay example:** `node cli/fractals-cli.mjs run-custom <recipe.json> > bundle.json && node cli/fractals-cli.mjs verify-receipt bundle.json` (emits `{recipe, result, receipt}` and verifies canonical replay byte-for-byte).
-- **DOIs:** Concept DOI `10.5281/zenodo.25496500`; archived `v2.5.0` Version DOI `10.5281/zenodo.25661376`. `v2.6.0` was deployed untagged at `45b0222a522749d275107f9947645450b97b6d29` (2026-12-28); next official GitHub Release + Zenodo Version DOI will be cut at `v2.7.0`.
+- **DOIs:** Concept DOI `10.5281/zenodo.25496500` (general citation); archived `v2.7.0` Version DOI `10.5281/zenodo.25719661` (commit `655f85b662495ca959d46d5e906fad2ecb151b28`, 2026-12-28); archived `v2.5.0` Version DOI `10.5281/zenodo.25661376`. `v2.6.0` was deployed untagged at `45b0222a522749d275107f9947645450b97b6d29` (2026-12-28). Historical Version DOIs remain bound to their archived commits and are never reassigned to subsequent commits.
 - **Manuscript selection:** Root `paper.md` and `paper.bib` remain frozen in `work/frozen_baseline_manifest.sha256`. The updated v2.7.0 JOSS manuscript is staged at `paper/joss/paper.md` and `paper/joss/paper.bib`.

@@ -34,7 +34,7 @@ def fail(msg):
     return 1
 
 
-NESTED_HTML_PAGES = ["learn/pqc.html", "learn/investigate/entry-04/index.html"]
+NESTED_HTML_PAGES = ["learn/pqc.html", "learn/investigate/entry-04/index.html", "learn/investigate/entry-08/index.html"]
 
 
 def html_pages():
@@ -137,8 +137,8 @@ def main():
             errors += fail("sitemap must not include /methods redirects")
 
     pages = html_pages()
-    if len(pages) != 23:
-        errors += fail("expected 23 HTML pages, found %d" % len(pages))
+    if len(pages) != 24:
+        errors += fail("expected 24 HTML pages, found %d" % len(pages))
 
     canonicals = []
     rel_hits = 0

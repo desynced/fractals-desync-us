@@ -281,12 +281,13 @@ def main():
                     return mod.buildBibtex(mod.bibtexOptionsFromMeta(meta));
                 }""", meta)
             assert "@software" in bib, f"/verify BibTeX not produced: {bib!r}"
+            expected_ver = meta["version"]
             if release_status == "release":
-                assert "version      = {2.5.0}" in bib, f"release BibTeX must show version 1.6.0: {bib}"
+                assert f"version      = {{{expected_ver}}}" in bib, f"release BibTeX must show version {expected_ver}: {bib}"
                 assert "unreleased" not in bib, f"release BibTeX must not say unreleased: {bib}"
             else:
                 assert "unreleased-preview" in bib, f"preview BibTeX must say unreleased-preview: {bib}"
-                assert "version      = {2.5.0}" not in bib, f"preview BibTeX must not claim archived 1.6.0: {bib}"
+                assert f"version      = {{{expected_ver}}}" not in bib, f"preview BibTeX must not claim archived {expected_ver}: {bib}"
             print(f"  PASS /verify BibTeX reflects releaseStatus={release_status}")
 
             # 4. Viewer + Dropdown + Snapshot A / Live B Compare Mode (use compact viewport for fast SwiftShader)

@@ -121,7 +121,9 @@ export async function makeOracles(load) {
       });
     },
     "16": (s) => {
-      const delta = Math.hypot(1, (-6 + 13 * s.skew) / 12289);
+      // Independent 2D basis: b1 = (111, 110), b2 = (F0 + 111 s, G0 + 110 s) with
+      // F0 = -32, G0 = 79 for q = 12289, so b1 . b2 = 5138 + 24421 s.
+      const delta = Math.hypot(1, (5138 + 24421 * s.skew) / 12289);
       return { q: 12289, det: 12289, detExact: true, skew: s.skew, sigma: s.sigma,
         orthogonalityDefect: { near: delta }, anisotropy: { near: (delta - 1) / (1 + 0.65 * s.sigma) } };
     },
@@ -129,8 +131,9 @@ export async function makeOracles(load) {
       const eff = s.depth * (1 - 0.65 * s.bootstrap);
       const e = s.baseNoise * Math.exp(Math.log(2.15) * eff);
       const within = e < 2048;
-      const c = (5 * 256 + Math.round(e * 0.12)) % 4096;
-      const ok = Math.round(c / 256) % 16 === 5;
+      // Toy round trip: Q = 65536, t = 16, Delta = 4096, noise floored to an integer.
+      const c = (5 * 4096 + Math.floor(e)) % 65536;
+      const ok = Math.round(c / 4096) % 16 === 5;
       return { depth: s.depth, baseNoise: s.baseNoise, bootstrap: s.bootstrap, effectiveDepth: { near: eff }, noise: { near: e },
         ratio: { near: e / 2048 }, budgetBits: { near: Math.max(0, 11 - Math.log2(e)) }, withinBudget: within, roundTripOk: ok,
         status: !within ? "BUDGET_EXCEEDED" : ok ? "CLEAN" : "ROUND-TRIP FAIL" };

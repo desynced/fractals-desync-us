@@ -477,7 +477,7 @@ export function assessParameterReliability(slug, state) {
   } else if (slug === "fhe-noise-budget-cliff") {
     const L = finiteNum(s.depth, 4);
     sensitivity = 1 + Math.pow(1.6, Math.min(12, L));
-    if (L >= 8.5) warnings.push("Multiplicative depth L=" + L.toFixed(1) + " approaches or exceeds q/2 decoding cliff");
+    if (L >= 8.5) warnings.push("Multiplicative depth L=" + L.toFixed(1) + " approaches or exceeds the Q/(2t) decoding limit");
   } else if (slug === "tropical-padic-tree") {
     const d = finiteNum(s.depth, 4);
     sensitivity = 1 + d * 1.5;

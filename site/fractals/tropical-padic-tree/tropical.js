@@ -111,7 +111,7 @@ float sdTorus(vec3 p, vec2 t) {
 
 vec4 mapScene(vec3 p) {
   float prime = uParams.x;
-  float bend = uParams.y;
+  float bend = clamp(uParams.y, -1.0, 1.0);
   float depth = clamp(uParams.z, 2.0, 6.0);
   float blend = clamp(uParams.w, 0.0, 1.0);
 

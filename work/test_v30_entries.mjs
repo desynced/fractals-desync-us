@@ -34,22 +34,25 @@ check("Entry 17: no contradiction between decodable, roundTripOk, and status acr
       assert.equal(m.decodable, false, "depth=" + L + " must never report decodable=true when roundTripOk is false");
     }
   }
-  // Explicitly verify depth=8 (the previously contradictory boundary case)
+  // Depth 8 used to be contradictory (budget held while the round trip failed
+  // because of a hidden 0.12 scale). Both checks now use the decoding limit
+  // Q/(2t) = 2048, so the round trip succeeds while the budget holds.
   const d8 = fheMetrics(8, 3.2, 0);
   assert.equal(d8.withinBudget, true);
-  assert.equal(d8.roundTripOk, false);
-  assert.equal(d8.decodable, false);
-  assert.equal(d8.status, "ROUND-TRIP FAIL");
+  assert.equal(d8.roundTripOk, true);
+  assert.equal(d8.decodable, true);
+  assert.equal(d8.status, "CLEAN");
 });
 
 check("Entry 17: exceeded budget reports BUDGET_EXCEEDED even when toy round trip succeeds", () => {
-  const m = fheMetrics(11, 7.3, 0);
+  // After wrapping past Q = 65536 the round trip can succeed again while the budget is exceeded.
+  const m = fheMetrics(12, 6.55, 0);
   assert.equal(m.withinBudget, false);
   assert.equal(m.roundTripOk, true);
   assert.equal(m.decodable, false);
   assert.equal(m.status, "BUDGET_EXCEEDED");
   const derivation = MATH_SCOPE["fhe-noise-budget-cliff"].derivation.join(" ");
-  assert.ok(derivation.includes("does not always mean that the separate toy modular round-trip failed"));
+  assert.ok(derivation.includes("after the noise wraps past whole multiples of Q the round trip can succeed again"));
   assert.ok(derivation.includes("The status is CLEAN only when both withinBudget and roundTripOk hold."));
 });
 
@@ -63,7 +66,7 @@ check("All 18 MATH_SCOPE LaTeX strings contain zero ASCII control characters and
   }
   assert.ok(MATH_SCOPE["slh-dsa-hypertree"].latex.includes("\\parallel") && MATH_SCOPE["slh-dsa-hypertree"].latex.includes("\\qquad") && MATH_SCOPE["slh-dsa-hypertree"].latex.includes("\\text{exp}"));
   assert.ok(MATH_SCOPE["falcon-fndsa-lattice"].latex.includes("\\qquad") && MATH_SCOPE["falcon-fndsa-lattice"].latex.includes("\\delta(B)") && MATH_SCOPE["falcon-fndsa-lattice"].latex.includes("\\frac{"));
-  assert.ok(MATH_SCOPE["fhe-noise-budget-cliff"].latex.includes("\\qquad") && MATH_SCOPE["fhe-noise-budget-cliff"].latex.includes("\\max") && MATH_SCOPE["fhe-noise-budget-cliff"].latex.includes("\\frac{q/2}"));
+  assert.ok(MATH_SCOPE["fhe-noise-budget-cliff"].latex.includes("\\qquad") && MATH_SCOPE["fhe-noise-budget-cliff"].latex.includes("\\max") && MATH_SCOPE["fhe-noise-budget-cliff"].latex.includes("\\frac{Q/(2t)}"));
   assert.ok(MATH_SCOPE["tropical-padic-tree"].latex.includes("\\mathrm{trop}") && MATH_SCOPE["tropical-padic-tree"].latex.includes("\\qquad") && MATH_SCOPE["tropical-padic-tree"].latex.includes("\\le"));
 });
 
@@ -199,12 +202,12 @@ check("Entry 18 GLSL tropical coefficients match CPU TROPICAL_COEFFS and preserv
   assert.equal(tie.ridgeGap, 0);
 });
 
-check("Entry 16 formatted scientific readouts vary across slider combinations", () => {
+check("Entry 16 formatted fixed readouts vary across slider combinations", () => {
   const pairs = new Set();
   for (let k = 0; k <= 220; k += 10) {
     for (let g = 35; g <= 240; g += 15) {
       const m = falconMetrics(k / 100, g / 100);
-      pairs.add((m.orthogonalityDefect - 1).toExponential(2) + " " + m.anisotropy.toExponential(2));
+      pairs.add((m.orthogonalityDefect - 1).toFixed(3) + " " + m.anisotropy.toFixed(3));
     }
   }
   assert.ok(pairs.size > 100, "Expected >100 distinct Entry 16 readout pairs, got " + pairs.size);
@@ -212,10 +215,10 @@ check("Entry 16 formatted scientific readouts vary across slider combinations", 
 
 check("Entry 17 panel, math-scope, and tour text qualify budget vs round-trip semantics", () => {
   const panelTxt = fs.readFileSync(path.join(ROOT, "site/fractals/fhe-noise-budget-cliff/panel.js"), "utf8");
-  assert.ok(panelTxt.includes("Budget compares modeled noise with q/2."));
+  assert.ok(panelTxt.includes("Budget compares modeled noise with Q/(2t)."));
   assert.ok(panelTxt.includes("CLEAN requires both"));
   const scopeTxt = MATH_SCOPE["fhe-noise-budget-cliff"].derivation.join(" ");
-  assert.ok(scopeTxt.includes("Budget compares modeled noise with q/2."));
+  assert.ok(scopeTxt.includes("Budget compares modeled noise with the decoding limit Q/(2t) = 2048."));
   const tourSteps = TOURS["fhe-noise-budget-cliff"].steps;
   assert.ok(tourSteps[1].check.reveal.includes("CLEAN requires both"));
 });
@@ -344,27 +347,28 @@ check("All viewer CSS files have balanced braces and complete rules, and IR 8214
 
 
 // Independent Gram-Schmidt reference for Entry 16, computed from the NTRU
-// equation 3*G - 2*F = q by hand: k = round(5q/13), F0 = q - 3k, G0 = q - 2k,
-// b1 = (3, 2), b2 = (F0 + 3s, G0 + 2s). The orthogonalized second vector is
-// b2 - mu*b1 with mu = <b1, b2> / <b1, b1>; its length is |det| / |b1| = q / sqrt(13).
+// equation 111*G - 110*F = q by hand: k = round(221q/24421), F0 = q - 111k, G0 = q - 110k,
+// b1 = (111, 110), b2 = (F0 + 111s, G0 + 110s). The orthogonalized second vector is
+// b2 - mu*b1 with mu = <b1, b2> / <b1, b1>; its length is |det| / |b1| = q / sqrt(24421).
 check("Entry 16 Gram-Schmidt orthogonal component matches an independent reference", () => {
   const q = 12289;
-  const k = Math.round((5 * q) / 13);
-  const F0 = q - 3 * k;
-  const G0 = q - 2 * k;
-  assert.equal(3 * G0 - 2 * F0, q);
+  const k = Math.round((221 * q) / 24421);
+  const F0 = q - 111 * k;
+  const G0 = q - 110 * k;
+  assert.equal(111 * G0 - 110 * F0, q);
+  assert.deepEqual([F0, G0], [-32, 79]);
   for (const s of [0, 0.12, 0.5, 1.3, 2.2]) {
-    const b1 = [3, 2];
-    const b2 = [F0 + 3 * s, G0 + 2 * s];
-    const mu = (b1[0] * b2[0] + b1[1] * b2[1]) / 13;
+    const b1 = [111, 110];
+    const b2 = [F0 + 111 * s, G0 + 110 * s];
+    const mu = (b1[0] * b2[0] + b1[1] * b2[1]) / 24421;
     const orth = [b2[0] - mu * b1[0], b2[1] - mu * b1[1]];
     const want = Math.hypot(orth[0], orth[1]);
-    assert.ok(Math.abs(want - q / Math.sqrt(13)) < 1e-9, "reference length q/sqrt(13)");
+    assert.ok(Math.abs(want - q / Math.sqrt(24421)) < 1e-9, "reference length q/sqrt(13)");
     const gs = gramSchmidtStats(b1, b2);
     assert.ok(Math.abs(gs.mu - mu) < 1e-12, "mu at skew " + s + ": " + gs.mu + " vs " + mu);
     assert.ok(Math.abs(gs.n2Orth - want) < 1e-9, "n2Orth at skew " + s + ": " + gs.n2Orth + " vs " + want);
     const m = falconMetrics(s, 1.15);
-    assert.ok(Math.abs(m.gsNormMax - want) < 1e-9, "gsNormMax at skew " + s + ": " + m.gsNormMax + " vs " + want);
+    assert.ok(Math.abs(m.gsNormMax - Math.max(Math.sqrt(24421), want)) < 1e-9, "gsNormMax at skew " + s + ": " + m.gsNormMax + " vs " + want);
   }
 });
 

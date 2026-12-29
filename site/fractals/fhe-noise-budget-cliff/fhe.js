@@ -22,8 +22,8 @@ export const DEFAULTS = Object.freeze({
   "pitchOff": 0,
   "anim": true,
   "speed": 0.4,
-  "depth": 4,
-  "baseNoise": 3.2,
+  "depth": 1.5,
+  "baseNoise": 2.4,
   "bootstrap": 0,
   "modRing": 1,
   "pal": 3,
@@ -119,7 +119,7 @@ vec4 mapScene(vec3 p) {
   float ratio = clamp((baseN * pow(2.15, effL)) / 2048.0, 0.0, 2.2);
   float cliff = smoothstep(0.65, 1.15, ratio);
 
-  // Outer modulus q/2 decoding cliff ring
+  // Outer decoding limit Q/(2t) cliff ring
   float rCliff = 1.65 * modR;
   float dCliff = sdTorus(p, vec2(rCliff, 0.032));
   float dCliff2 = sdTorus(p.xzy, vec2(rCliff * 0.92, 0.022));
@@ -794,7 +794,7 @@ void main() {
       return "17 FHE Noise Cliff (BFV/CKKS)  " + (["ART","MATH","DEBUG"][visMode]) +
         "  L=" + fmtPrec(m.depth, 1) + " effL=" + fmtPrec(m.effectiveDepth, 1) +
         "  budget=" + m.budgetBits.toFixed(2) + "b" +
-        "  noise/(q/2)=" + m.ratio.toFixed(2) +
+        "  noise/(Q/(2t))=" + m.ratio.toFixed(2) +
         "  rt=" + (m.roundTripOk ? "OK" : "FAIL") + "  decode=" + m.status + " (toy)";
     },
   });

@@ -6,6 +6,10 @@
 
 export const SCOPE_BADGES = [
   "EXACT ALGEBRA",
+  "EXACT DISCRETE HASH",
+  "EXACT INTEGER IDENTITY",
+  "EXACT ULTRAMETRIC",
+  "ANALYTIC TOY MODEL",
   "NUMERICAL MODEL",
   "SCHEMATIC GEOMETRY",
   "ARTISTIC COMPOSITION",
@@ -428,8 +432,8 @@ export const MATH_SCOPE = {
     badges: ["EXACT DISCRETE HASH", "SCHEMATIC GEOMETRY", "ARTISTIC COMPOSITION"],
     equations: [
       "Merkle parent digest: H(left || right) ascending d layers to public root R.",
-      "WOTS+ chain: c_{k+1} = F(c_k, addr) for chain length w - 1.",
-      "FORS toy reuse leakage: P_exposed = 1 - (1 - 1/2^d)^(s - 1).",
+      "WOTS+ toy chain: c_{k+1} = F(c_k, k+1), where the toy F takes only the step number k+1 and the leaf index enters the seed; real WOTS+ uses a full hash address.",
+      "FORS toy reuse leakage: P_exposed = 1 - (1 - 1/2^d)^(s - 1), where s is the total number of signatures including the current one, so s - 1 counts the earlier signatures.",
     ],
     mathml: [
       "<math display=\"block\"><msub><mi>h</mi><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub><mo>=</mo><mi>H</mi><mo>(</mo><msub><mi>h</mi><mrow><mi>i</mi><mo>-</mo><mn>1</mn><mo>,</mo><mn>2</mn><mi>j</mi></mrow></msub><mo>&#x2225;</mo><msub><mi>h</mi><mrow><mi>i</mi><mo>-</mo><mn>1</mn><mo>,</mo><mn>2</mn><mi>j</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>)</mo></math>",
@@ -442,7 +446,7 @@ export const MATH_SCOPE = {
       "Reusing a small FORS leaf subset reveals more authentication paths; production FIPS 205 uses randomized indexing over huge hypertrees to keep reuse negligible.",
     ],
     exactNote: "Exact uint32 toy Merkle root and authentication-path verification in math.js and cli/kernels.mjs.",
-    numericNote: "WebGL2 float32 raymarch renders a 3D folded binary-by-binary hypertree schematic. Not production SHA-256 / SHAKE256 FIPS 205 signing.",
+    numericNote: "WebGL2 float32 raymarch renders a 3D folded hypertree schematic. The fold mirrors in both x and z, so it draws up to 4^d branch tips, while the metrics count the 2^d leaves of the binary Merkle tree. The highlighted branches use the same FORS exposure formula as the readout, 1 - (1 - 1/2^d)^round(12 * reuse); the fraction of highlighted branches follows it approximately because the branch ids are close to uniform. Not production SHA-256 / SHAKE256 FIPS 205 signing.",
     disclosure: "Toy educational values; no real-world cryptanalytic break is claimed. Contrasts stateless FIPS 205 hypertrees against stateful XMSS/LMS in NIST SP 800-208.",
     citations: [
       "NIST FIPS 205 (Aug 2024). Stateless Hash-Based Digital Signature Standard (SLH-DSA). https://csrc.nist.gov/pubs/fips/205/final",
@@ -455,9 +459,9 @@ export const MATH_SCOPE = {
     title: "Falcon / FN-DSA Lattice Trapdoor (FIPS 206 in development)",
     badges: ["EXACT INTEGER IDENTITY", "SCHEMATIC GEOMETRY", "ARTISTIC COMPOSITION"],
     equations: [
-      "NTRU trapdoor identity: f*G - g*F = q.",
+      "NTRU trapdoor identity: f*G - g*F = q, on a 2D integer toy basis with f = 111 and g = 110.",
       "Orthogonality defect: delta(B) = (||b1|| * ||b2||) / |det(B)| >= 1.",
-      "Discrete Gaussian distribution: D_{Lambda, sigma}(x) proportional to exp(-||x||^2 / (2*sigma^2)).",
+      "Discrete Gaussian distribution (background theory only; no sampler or density is evaluated): D_{Lambda, sigma}(x) proportional to exp(-||x||^2 / (2*sigma^2)). The anisotropy readout is a heuristic index from the orthogonality defect and sigma.",
     ],
     mathml: [
       "<math display=\"block\"><mi>f</mi><mi>G</mi><mo>-</mo><mi>g</mi><mi>F</mi><mo>=</mo><mi>q</mi><mo>,</mo><mspace width=\"0.6em\"/><mi>&#x03B4;</mi><mo>(</mo><mi>B</mi><mo>)</mo><mo>=</mo><mfrac><mrow><mo>&#x2225;</mo><msub><mi>b</mi><mn>1</mn></msub><mo>&#x2225;</mo><mo>&#x2225;</mo><msub><mi>b</mi><mn>2</mn></msub><mo>&#x2225;</mo></mrow><mrow><mo>|</mo><mo>det</mo><mo>(</mo><mi>B</mi><mo>)</mo><mo>|</mo></mrow></mfrac></math>",
@@ -469,7 +473,7 @@ export const MATH_SCOPE = {
       "Fast Fourier Orthogonalization (FFO) with discrete Gaussian sampling produces spherical distributions independent of the secret basis geometry.",
     ],
     exactNote: "Exact integer determinant identity f*G - g*F = q on the constructed integer NTRU basis (f, g; F, G) in math.js. Gram-Schmidt norms are evaluated in IEEE-754 Float64.",
-    numericNote: "The continuous viewer skew slider applies a schematic geometric shear (not an exact integer unimodular basis transformation at non-integer skew) in a 3D WebGL2 Float32 slice; production FN-DSA uses degree n = 512 or 1024 over Z[x]/(x^n + 1).",
+    numericNote: "The continuous viewer skew slider applies a schematic geometric shear (not an exact integer unimodular basis transformation at non-integer skew) in a 3D WebGL2 Float32 slice. The rendered scene is a 3D cubic grid of lattice points with a schematic leak shade driven by skew and sigma; it is not the 2D integer NTRU basis that the readouts measure. Production FN-DSA uses degree n = 512 or 1024 over Z[x]/(x^n + 1).",
     disclosure: "Toy educational values; no real-world cryptanalytic break is claimed. FIPS 206 (FN-DSA / FALCON) is in NIST development following selection in NIST IR 8413.",
     citations: [
       "NIST FIPS 206 (in development; selected in NIST IR 8413). FFT over NTRU-Lattice-Based Digital Signature Algorithm (FN-DSA / FALCON).",
@@ -483,20 +487,20 @@ export const MATH_SCOPE = {
     badges: ["ANALYTIC TOY MODEL", "SCHEMATIC GEOMETRY", "ARTISTIC COMPOSITION"],
     equations: [
       "Toy multiplicative noise growth: e(L) = e_0 * g^L.",
-      "Remaining noise budget (bits): B(L) = max(0, log2((q/2) / e(L))).",
-      "Illustrative budget indicator: B(L) > 0 when e(L) < q/2; clean decoding requires both withinBudget and observed toy roundTripOk.",
+      "Remaining noise budget (bits): B(L) = max(0, log2((Q/(2t)) / e(L))), with Q = 65536, t = 16, Delta = Q/t = 4096 and Q/(2t) = 2048.",
+      "Illustrative budget indicator: B(L) > 0 when e(L) < Q/(2t); clean decoding requires both withinBudget and observed toy roundTripOk.",
     ],
     mathml: [
-      "<math display=\"block\"><mi>e</mi><mo>(</mo><mi>L</mi><mo>)</mo><mo>=</mo><msub><mi>e</mi><mn>0</mn></msub><msup><mi>g</mi><mi>L</mi></msup><mo>&lt;</mo><mfrac><mi>q</mi><mn>2</mn></mfrac></math>",
+      "<math display=\"block\"><mi>e</mi><mo>(</mo><mi>L</mi><mo>)</mo><mo>=</mo><msub><mi>e</mi><mn>0</mn></msub><msup><mi>g</mi><mi>L</mi></msup><mo>&lt;</mo><mfrac><mrow><mi>Q</mi></mrow><mrow><mn>2</mn><mi>t</mi></mrow></mfrac></math>",
     ],
-    latex: String.raw`e(L) = e_0 g^L,\qquad B(L) = \max\left(0, \log_2\frac{q/2}{e(L)}\right)`,
+    latex: String.raw`e(L) = e_0 g^L,\qquad B(L) = \max\left(0, \log_2\frac{Q/(2t)}{e(L)}\right)`,
     derivation: [
       "Lattice-based FHE schemes (BFV, BGV, CKKS) hide plaintext inside noisy RLWE ciphertexts modulo q.",
       "Additions grow noise slowly, whereas homomorphic multiplications amplify noise rapidly with circuit depth L.",
-      "Budget compares modeled noise with q/2. Round trip reports the result of a separate toy decoding check. CLEAN requires both. Once modeled noise reaches or crosses q/2, the status is BUDGET_EXCEEDED; this does not always mean that the separate toy modular round-trip failed. Bootstrapping homomorphically refreshes the ciphertext. The status is CLEAN only when both withinBudget and roundTripOk hold.",
+      "Budget compares modeled noise with the decoding limit Q/(2t) = 2048. Round trip reports a separate toy decoding check with the same limit, so while the budget holds the round trip succeeds. Once modeled noise reaches or crosses Q/(2t), the status is BUDGET_EXCEEDED; after the noise wraps past whole multiples of Q the round trip can succeed again, so CLEAN requires both checks. Bootstrapping homomorphically refreshes the ciphertext. The status is CLEAN only when both withinBudget and roundTripOk hold.",
     ],
     exactNote: "Deterministic Float64 scalar noise-budget indicator and separate observed toy modular round-trip check in math.js and cli/kernels.mjs; clean decoding is reported only when both succeed.",
-    numericNote: "WebGL2 raymarch depicts the q/2 modulus boundary ring, expanding ciphertext noise shell, and wrap-around distortion.",
+    numericNote: "WebGL2 raymarch depicts the Q/(2t) decoding-limit boundary ring, expanding ciphertext noise shell, and wrap-around distortion. The wrap distortion starts visually at 0.65 of the decoding limit and is a smooth ramp up to 1.15, while the status switches exactly at 1.0.",
     disclosure: "Toy educational values; no real-world cryptanalytic break is claimed. Production FHE uses high-degree RLWE rings with RNS modulus chains.",
     citations: [
       "NIST IR 8214C (Jan 2026). NIST First Call for Multi-Party Threshold Schemes (Class S, Category S5: FHE). https://csrc.nist.gov/pubs/ir/8214/c/final",
@@ -508,7 +512,7 @@ export const MATH_SCOPE = {
   "tropical-padic-tree": {
     index: "18",
     title: "Tropical Polytope and p-adic Tree",
-    badges: ["EXACT ULTRAMETRIC", "EXACT PIECEWISE LINEAR", "ARTISTIC COMPOSITION"],
+    badges: ["EXACT ULTRAMETRIC", "NUMERICAL MODEL", "SCHEMATIC GEOMETRY", "ARTISTIC COMPOSITION"],
     equations: [
       "Tropical max-plus polynomial: f_trop(x, y) = max_i (a_i x + b_i y + c_i).",
       "p-adic norm: |n|_p = p^{-v_p(n)}, obeying |a + b|_p <= max(|a|_p, |b|_p).",
@@ -524,7 +528,7 @@ export const MATH_SCOPE = {
       "The Bruhat-Tits tree T_p is the infinite (p+1)-regular tree encoding p-adic lattice classes in PGL_2(Q_p).",
     ],
     exactNote: "Integer p-adic valuations and finite ultrametric checks. Tropical polynomial values are evaluated numerically in Float64. WebGL2 geometry uses floating-point rendering.",
-    numericNote: "The shader is a finite-depth folded visualization inspired by the (p+1)-regular Bruhat-Tits tree. CPU node counts describe the abstract truncated tree. The rendered geometry is schematic.",
+    numericNote: "The shader is a finite-depth folded visualization inspired by the (p+1)-regular Bruhat-Tits tree. Its polar fold makes p + 1 branches at every level, while the abstract tree has p + 1 branches at the root and p children below it. The CLI and HUD tropical value is one sample point (0.42, -0.31), while the shader draws the tropical surface over the plane. CPU node counts describe the abstract truncated tree. The rendered geometry is schematic.",
     disclosure: "The shader is a finite-depth folded visualization inspired by the (p+1)-regular Bruhat-Tits tree. CPU node counts describe the abstract truncated tree. The rendered geometry is schematic. Integer p-adic valuations and finite ultrametric checks are exact; tropical polynomial values are evaluated numerically in Float64.",
     citations: [
       "Maclagan, D. & Sturmfels, B. (2015). Introduction to Tropical Geometry. AMS Graduate Studies in Mathematics, Vol. 161.",

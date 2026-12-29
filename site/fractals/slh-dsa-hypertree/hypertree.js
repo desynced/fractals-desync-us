@@ -146,7 +146,10 @@ vec4 mapScene(vec3 p) {
 
     float hashNoise = hash31(floor(q * 6.0) + vec3(fi * 7.0, pathId * 13.0, 1.0));
     float dSeg = min(dBranch, dNode) - aval * 0.008 * sin(q.y * 28.0 + hashNoise * 6.28 + uTime * 1.2);
-    float isExposed = step(1.0 - forsReuse * 0.92, pathId) * step(0.04, forsReuse);
+    // Same toy FORS exposure as math.js: 1 - (1 - 1/2^d)^(s - 1), s - 1 = round(12 * reuse).
+    float forsSigs = floor(12.0 * forsReuse + 0.5);
+    float forsExposed = 1.0 - pow(1.0 - exp2(-floor(depth + 0.5)), forsSigs);
+    float isExposed = step(1.0 - forsExposed, pathId) * step(0.5, forsSigs);
     if (dSeg < dMin) {
       dMin = dSeg;
       colorT = 1.0 - fi / max(depth, 1.0);
@@ -793,7 +796,7 @@ void main() {
       return "15 SLH-DSA (FIPS 205)  " + (["ART","MATH","DEBUG"][visMode]) +
         "  d=" + m.depth + " leaves=" + m.leaves +
         "  root=0x" + m.rootHex + " auth=" + (m.authOk ? "OK" : "FAIL") +
-        "  avalanche=" + (m.rootAvalanche * 100).toFixed(0) + "%" +
+        "  rootFlip=" + (m.rootAvalanche * 100).toFixed(0) + "%" +
         "  FORS_exposed=" + (m.forsExposed * 100).toFixed(1) + "% (toy)";
     },
   });

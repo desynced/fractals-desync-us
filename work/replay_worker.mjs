@@ -53,9 +53,9 @@ Object.assign(hud, {
   "12": (r) => ["N " + r.N + " ", "deg <= " + r.D + " ", "rho 1/" + r.B + " ", "rounds " + r.R + " ", sci("apex std ", r.apexStd), "  " + r.status],
   "13": (r) => ["p " + r.p + " ", "|J| " + r.nJ + " ", "|E x E| " + r.nE + " ", "split edges " + r.splitEdges + " ", "t " + r.walkStep + " ", "H_1 mass " + (100 * r.splitMass).toFixed(1) + "%", "sum " + r.mass.toFixed(6)],
   "14": (r) => [sci("|M_OO| sec ", r.secretMOO), sci("pub ", r.publicMOO), sci("UMU ", r.hiddenMOO, 3, true), sci("|P(o)| ", r.oilResidual, 3, true), "MQ deg " + r.mqDegree + " ", "rank " + r.rank + " ", "width " + r.schematicOilWidth.toFixed(2), "dim(O) " + r.oilDimInteger],
-  "15": (r) => ["d=" + r.depth + " ", "leaves=" + r.leaves + " ", "root=0x" + r.rootHex, "auth=" + (r.authOk ? "OK" : "FAIL"), "avalanche=" + (r.rootAvalanche * 100).toFixed(0) + "%", "FORS_exposed=" + (r.forsExposed * 100).toFixed(1) + "%"],
-  "16": (r) => ["q=" + r.q, "intDet=" + r.det, sci("defect-1=", r.orthogonalityDefect - 1, 2), sci("anisotropy=", r.anisotropy, 2)],
-  "17": (r) => ["budget=" + r.budgetBits.toFixed(2) + "b", "noise/(q/2)=" + r.ratio.toFixed(2), "rt=" + (r.roundTripOk ? "OK" : "FAIL"), "decode=" + r.status],
+  "15": (r) => ["d=" + r.depth + " ", "leaves=" + r.leaves + " ", "root=0x" + r.rootHex, "auth=" + (r.authOk ? "OK" : "FAIL"), "rootFlip=" + (r.rootAvalanche * 100).toFixed(0) + "%", "FORS_exposed=" + (r.forsExposed * 100).toFixed(1) + "%"],
+  "16": (r) => ["q=" + r.q, "intDet=" + r.det, "defect-1=" + (r.orthogonalityDefect - 1).toFixed(3), "anisotropy=" + r.anisotropy.toFixed(3)],
+  "17": (r) => ["budget=" + r.budgetBits.toFixed(2) + "b", "noise/(Q/(2t))=" + r.ratio.toFixed(2), "rt=" + (r.roundTripOk ? "OK" : "FAIL"), "decode=" + r.status],
   "18": (r) => ["p=" + r.prime + " ", "deg=" + r.branchDegree + " ", "abstractNodes=" + r.treeNodes + " ", "ridgeGap=" + r.ridgeGap.toFixed(3), "ultrametric=" + (r.ultrametricOk ? "OK" : "FAIL")],
 });
 

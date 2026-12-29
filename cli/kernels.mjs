@@ -84,16 +84,16 @@ export const RESULT_SCOPE = Object.freeze({
   "06": { scope: "diagnostic", note: "folding orbit endpoint at one fixed point; not a viewer readout", unmodeled: ["group", "thick", "twist", "metric"] },
   "07": { scope: "viewer", note: "LWE basis norms shared with the viewer HUD", unmodeled: ["dualMix", "babai", "spectral"] },
   "08": { scope: "diagnostic", note: "single seeded Mackey-Glass trace; the viewer runs a GPU ensemble of the selected attractor", unmodeled: ["view", "gain", "damp", "density"] },
-  "09": { scope: "viewer", note: "isogeny graph and the TV walk from j=1728 at step " + 24, unmodeled: [] },
+  "09": { scope: "viewer", note: "isogeny graph and the TV walk from j=1728 at step " + 24, unmodeled: ["curve", "glow", "spine"] },
   "10": { scope: "diagnostic", note: "implicit residual at one fixed point; C is the stored invC before breathing", unmodeled: ["depth", "clipR", "phase", "breath"] },
-  "11": { scope: "viewer", note: "decoder run from the seeded error until LOCKED or " + MAX_ITERS + " iterations", unmodeled: [] },
-  "12": { scope: "viewer", note: "FRI folding instance shared with the viewer HUD", unmodeled: [] },
-  "13": { scope: "viewer", note: "Richelot graph and the walk from the preset impulse at step 24; mass is the measured walk total", unmodeled: [] },
-  "14": { scope: "viewer", note: "UOV/MAYO telemetry shared with the viewer HUD", unmodeled: [] },
-  "15": { scope: "viewer", note: "SLH-DSA toy metrics shared with the viewer HUD", unmodeled: [] },
-  "16": { scope: "viewer", note: "Falcon toy metrics shared with the viewer HUD", unmodeled: [] },
-  "17": { scope: "viewer", note: "FHE toy metrics shared with the viewer HUD", unmodeled: [] },
-  "18": { scope: "viewer", note: "tropical and p-adic metrics shared with the viewer HUD", unmodeled: [] },
+  "11": { scope: "viewer", note: "decoder run from the seeded error until LOCKED or " + MAX_ITERS + " iterations", unmodeled: ["ball", "chords"] },
+  "12": { scope: "viewer", note: "FRI folding instance shared with the viewer HUD", unmodeled: ["foldFocus", "butterflies", "queriesOn"] },
+  "13": { scope: "viewer", note: "Richelot graph and the walk from the preset impulse at step 24; mass is the measured walk total", unmodeled: ["glow", "opacity", "wall", "splitHi"] },
+  "14": { scope: "viewer", note: "UOV/MAYO telemetry shared with the viewer HUD", unmodeled: ["glass", "reveal", "q3", "view"] },
+  "15": { scope: "viewer", note: "SLH-DSA toy metrics shared with the viewer HUD; avalanche is echoed but changes no computed metric, it only shapes the viewer geometry and glow", unmodeled: ["spread"] },
+  "16": { scope: "viewer", note: "Falcon toy metrics shared with the viewer HUD", unmodeled: ["ortho", "rings"] },
+  "17": { scope: "viewer", note: "FHE toy metrics shared with the viewer HUD", unmodeled: ["modRing"] },
+  "18": { scope: "viewer", note: "tropical and p-adic metrics shared with the viewer HUD", unmodeled: ["blend"] },
 });
 
 // Integer domains of every discrete viewer field. CLI replay rejects values
@@ -652,8 +652,8 @@ function runKernelCore(entry, params, seed) {
     };
   }
   if (entry.entry === "17") {
-    const depth = strictNum(p.depth, 4, "Entry 17 depth", { min: 0, max: 12 });
-    const baseNoise = strictNum(p.baseNoise, 3.2, "Entry 17 baseNoise", { min: 0.5, max: 12 });
+    const depth = strictNum(p.depth, 1.5, "Entry 17 depth", { min: 0, max: 12 });
+    const baseNoise = strictNum(p.baseNoise, 2.4, "Entry 17 baseNoise", { min: 0.5, max: 12 });
     const bootstrap = strictNum(p.bootstrap, 0, "Entry 17 bootstrap", { min: 0, max: 1 });
     const m = fheMetrics(depth, baseNoise, bootstrap);
     return {

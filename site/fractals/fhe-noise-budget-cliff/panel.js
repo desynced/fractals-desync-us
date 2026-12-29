@@ -17,7 +17,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
       <div class="seg2" id="viewSeg" role="group" aria-label="View preset">
         <button type="button" data-view="0" aria-pressed="true">Fresh Ciphertext</button>
         <button type="button" data-view="1" aria-pressed="false">Mid-Depth Drift</button>
-        <button type="button" data-view="2" aria-pressed="false">At The q/2 Cliff</button>
+        <button type="button" data-view="2" aria-pressed="false">At The Decoding Limit</button>
         <button type="button" data-view="3" aria-pressed="false">Modulus Wrap Collapse</button>
         <button type="button" data-view="4" aria-pressed="false">Bootstrap Refresh</button>
       </div>
@@ -68,7 +68,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
 
     <section class="group">
       <h2>Math Notes</h2>
-      <p class="math-note">Educational toy visualization of Fully Homomorphic Encryption (BFV / CKKS) noise-budget dynamics. Each homomorphic multiplication amplifies ciphertext error against the modulus decoding cliff q/2. Budget compares modeled noise with q/2. Round trip reports the result of a separate toy decoding check. CLEAN requires both; past the cliff the budget is exceeded unless bootstrapping refreshes it. Toy educational values; no real-world cryptanalytic break is claimed.</p>
+      <p class="math-note">Educational toy visualization of Fully Homomorphic Encryption (BFV / CKKS) noise-budget dynamics. Each homomorphic multiplication amplifies ciphertext error against the decoding limit Q/(2t) = 2048, with ciphertext modulus Q = 65536, plaintext modulus t = 16 and Delta = Q/t = 4096. Budget compares modeled noise with Q/(2t). Round trip reports the result of a separate toy decoding check. CLEAN requires both; past the cliff the budget is exceeded unless bootstrapping refreshes it. Toy educational values; no real-world cryptanalytic break is claimed.</p>
     </section>
 
     <section class="group">

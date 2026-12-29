@@ -407,14 +407,14 @@ export const fractals = [
     track: "pqzk",
     slug: "fhe-noise-budget-cliff",
     title: "FHE Noise-Budget Cliff",
-    subtitle: "BFV/CKKS homomorphic multiplicative depth vs. noise budget and modulus q/2 wrap collapse with bootstrapping refresh",
+    subtitle: "BFV/CKKS homomorphic multiplicative depth vs. noise budget and decoding limit Q/(2t) wrap collapse with bootstrapping refresh",
     year: 2026,
     author: "Joseph Ball",
     family: "Post-Quantum / Homomorphic Encryption",
     tags: ["webgl2", "3d", "post-quantum", "fhe", "bfv", "ckks", "lattice", "interactive"],
     summary:
       "A 3D raymarched educational toy visualization of Fully Homomorphic Encryption (BFV / CKKS) noise-budget dynamics. " +
-      "Compare an illustrative noise-budget indicator against q/2 with a separate observed toy modular round-trip check across multiplicative depth L (CLEAN requires both; near the cliff budget can be positive while round-trip fails), or refresh the budget with bootstrapping. " +
+      "Compare an illustrative noise-budget indicator against the decoding limit Q/(2t) with a separate observed toy modular round-trip check across multiplicative depth L (both use the same limit; CLEAN requires both), or refresh the budget with bootstrapping. " +
       "Toy educational values; no real-world cryptanalytic break is claimed.",
     thumbnail: "/fractals/fhe-noise-budget-cliff/thumb.webp",
     thumbnailFallback: "/fractals/fhe-noise-budget-cliff/thumb.png",

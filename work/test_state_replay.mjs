@@ -148,7 +148,7 @@ try {
   await check("Entry 17 verdict survives hash and recipe round trips near the boundary", async () => {
     const { fheMetrics } = await load("site/fractals/fhe-noise-budget-cliff/math.js");
     const fields = [{ key: "depth", hash: "l", digits: 2, min: 0, max: 12 }, { key: "baseNoise", hash: "bn", digits: 2, min: 0.5, max: 12 }, { key: "bootstrap", hash: "bs", digits: 2, min: 0, max: 1 }];
-    const defaults = { depth: 4, baseNoise: 3.2, bootstrap: 0 };
+    const defaults = { depth: 1.5, baseNoise: 2.4, bootstrap: 0 };
     const e = entries.find((x) => x.index === "17");
     const verdict = (s) => fheMetrics(s.depth, s.baseNoise, s.bootstrap).status;
     const state = Object.assign({}, defaults);

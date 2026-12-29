@@ -125,7 +125,7 @@ vec4 mapScene(vec3 p) {
   vec3 q = sheared - cell * clamp(id, vec3(-2.0), vec3(2.0));
 
   float dCore = length(q) - 0.13;
-  float rShell = 0.26 + 0.14 * clamp(sigma, 0.35, 2.0);
+  float rShell = 0.26 + 0.14 * clamp(sigma, 0.35, 2.4);
   float dShell = abs(length(q) - rShell) - 0.024;
   dShell += sin(length(q) * (10.0 + rings * 8.0) - uTime * 1.1) * 0.014;
 
@@ -772,8 +772,8 @@ void main() {
       const m = falconMetrics(state.skew, state.sigma, 12289);
       return "16 Falcon / FN-DSA (FIPS 206 in dev)  " + (["ART","MATH","DEBUG"][visMode]) +
         "  q=" + m.q + " intDet=" + m.det + (m.detExact ? " (exact)" : "") +
-        "  defect-1=" + (m.orthogonalityDefect - 1).toExponential(2) +
-        "  anisotropy=" + m.anisotropy.toExponential(2) + " (toy)";
+        "  defect-1=" + (m.orthogonalityDefect - 1).toFixed(3) +
+        "  anisotropy=" + m.anisotropy.toFixed(3) + " (heuristic)";
     },
   });
   chrome.setTelemetry(true);

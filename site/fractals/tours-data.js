@@ -960,22 +960,22 @@ export const TOURS = {
     steps: [
       {
         hash: "v=0&l=1.5&e0=2.4&bs=0",
-        caption: "Fresh ciphertext well inside the q/2 modulus decoding boundary.",
+        caption: "Fresh ciphertext well inside the Q/(2t) decoding limit.",
         caveat: TOUR_CAVEATS["fhe-noise-budget-cliff"],
         check: {
-          prompt: "Predict: when noise/(q/2) is well below 1, does toy homomorphic decryption stay clean?",
+          prompt: "Predict: when noise/(Q/(2t)) is well below 1, does toy homomorphic decryption stay clean?",
           choices: ["Yes: decode=CLEAN with positive noise budget bits", "No: it wraps immediately", "Only after bootstrapping"],
           reveal: "Modeled noise budget and the observed toy modular round-trip are separate checks (CLEAN requires both); at fresh depth both pass, while near the cliff budget can stay positive even when round-trip fails.",
         },
       },
       {
         hash: "v=3&l=10.8&e0=4.8&bs=0",
-        caption: "Past the q/2 cliff, the modeled noise budget is exceeded and wrap-around risk dominates.",
+        caption: "Past the Q/(2t) decoding limit, the modeled noise budget is exceeded and wrap-around risk dominates.",
         caveat: TOUR_CAVEATS["fhe-noise-budget-cliff"],
         check: {
-          prompt: "Predict: what happens once multiplicative depth pushes noise past q/2?",
+          prompt: "Predict: what happens once multiplicative depth pushes noise past Q/(2t)?",
           choices: ["Noise budget hits 0 bits and status becomes BUDGET_EXCEEDED", "Noise automatically shrinks", "Modulus q doubles automatically"],
-          reveal: "Budget compares modeled noise with q/2; crossing q/2 sets BUDGET_EXCEEDED while round trip reports a separate toy decoding check. CLEAN requires both.",
+          reveal: "Budget compares modeled noise with the decoding limit Q/(2t); crossing it sets BUDGET_EXCEEDED, and the round trip uses the same limit. CLEAN requires both.",
         },
       },
       {
@@ -984,7 +984,7 @@ export const TOURS = {
         caveat: TOUR_CAVEATS["fhe-noise-budget-cliff"],
         check: {
           prompt: "Predict: what is the purpose of FHE bootstrapping?",
-          choices: ["Homomorphically refresh ciphertext noise back below q/2", "Delete the public key", "Remove the modulus q"],
+          choices: ["Homomorphically refresh ciphertext noise back below Q/(2t)", "Delete the public key", "Remove the modulus q"],
           reveal: "Bootstrapping evaluates decryption homomorphically to refresh the noise budget so deeper circuits remain decodable.",
         },
       },

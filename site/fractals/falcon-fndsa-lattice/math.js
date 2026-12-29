@@ -1,23 +1,36 @@
 /* Deterministic toy Falcon / FN-DSA (FIPS 206 in development; NIST IR 8413) NTRU lattice trapdoor math.
- * Models a 2D NTRU basis (f, g; F, G) satisfying f*G - g*F = q, Gram-Schmidt
- * orthogonalization, and discrete Gaussian vs. skewed parallelepiped sampling.
+ * Models a 2D integer NTRU toy basis (f, g; F, G) satisfying f*G - g*F = q and
+ * Gram-Schmidt orthogonalization. No discrete Gaussian sampler or density is
+ * evaluated; sigma only scales the heuristic anisotropy index.
  * Educational toy model only; no real-world cryptanalytic break is claimed.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-export function ntruToyBasis(skew = 0.0, q = 12289) {
-  const f = 3, g = 2;
-  // Find exact integer (F, G) with f*G - g*F = q (for odd q: f*G - 2*F = q)
-  // Using 3*G - 2*F = q: pick G = q, F = q -> 3q - 2q = q!
-  // Better short private basis: 3*G0 - 2*F0 = 1 -> G0 = 1, F0 = 1; scale by q then reduce by (f, g).
+// Explicit 0 is a real value and is clamped to the lower bound. Missing values
+// (undefined, null, "") and non-finite values fall back to the default.
+function finiteOr(x, fallback) {
+  if (x === undefined || x === null || x === "") return fallback;
+  const n = Number(x);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+export function ntruToyBasis(skew = 0.12, q = 12289) {
+  // Balanced short vector (111, 110), so |b1| = sqrt(24421) is close to |b2| and
+  // the skew slider visibly changes the orthogonality defect.
+  const f = 111, g = 110;
+  // Find exact integer (F, G) with f*G - g*F = q. Since f - g = 1, F = G = q
+  // solves it for every integer q: 111*q - 110*q = q. Then reduce (F, G) by
+  // multiples of (f, g), which keeps the determinant.
   const Graw = q;
   const Fraw = q;
   const k = Math.round((Graw * g + Fraw * f) / (f * f + g * g));
   const F0 = Fraw - k * f;
   const G0 = Graw - k * g;
   const det = f * G0 - g * F0; // exact integer === q
-  const s = Math.max(0, Math.min(2.5, Number(skew) || 0));
-  // Apply unimodular shear [[1, s], [0, 1]] to visualize public vs. private basis
+  // Same range as the viewer slider, hash links and CLI: skew in [0, 2.2].
+  const s = Math.max(0, Math.min(2.2, finiteOr(skew, 0)));
+  // Shear b2 <- b2 + s*b1 to visualize public vs. private basis. It is an integer
+  // basis change only at integer skew; between integers it is schematic geometry.
   const b1 = [f, g];
   const b2 = [F0 + s * f, G0 + s * g];
   return { f, g, F: F0, G: G0, q, det, b1, b2, skew: s };
@@ -35,12 +48,14 @@ export function gramSchmidtStats(b1, b2) {
   return { n1, n2, n2Orth, mu, area, defect };
 }
 
-export function falconMetrics(skew = 0.25, sigma = 1.15, q = 12289) {
-  const qInt = Math.max(17, Math.round(Number(q) || 12289));
-  const sig = Math.max(0.25, Math.min(3.0, Number(sigma) || 1.15));
+export function falconMetrics(skew = 0.12, sigma = 1.15, q = 12289) {
+  const qInt = Math.max(17, Math.round(finiteOr(q, 12289)));
+  // Same range as the viewer slider, hash links and CLI: sigma in [0.35, 2.4].
+  const sig = Math.max(0.35, Math.min(2.4, finiteOr(sigma, 1.15)));
   const basis = ntruToyBasis(skew, qInt);
   const gs = gramSchmidtStats(basis.b1, basis.b2);
-  // Toy anisotropy index: 0 for spherical discrete Gaussian, rises with basis skew / low sigma
+  // Heuristic anisotropy index, not a sampled quantity: 0 for an orthogonal basis,
+  // rises with the orthogonality defect and falls as sigma grows.
   const anisotropy = (gs.defect - 1) / (1 + sig * 0.65);
   return {
     q: qInt,

@@ -176,7 +176,7 @@ ENTRIES = [
         "slug": "fhe-noise-budget-cliff",
         "title": "FHE Noise-Budget Cliff",
         "short": "FHE Noise Cliff",
-        "blurb": "Homomorphic multiplicative depth, q/2 wrap cliff, and bootstrapping",
+        "blurb": "Homomorphic multiplicative depth, Q/(2t) decoding-limit cliff, and bootstrapping",
         "family": "Post-Quantum / Homomorphic Encryption",
         "tags": "webgl2 / 3d / post-quantum / fhe / bfv / ckks / interactive",
     },

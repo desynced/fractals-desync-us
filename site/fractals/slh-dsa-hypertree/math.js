@@ -5,6 +5,14 @@
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
+// Explicit 0 is a real value and is clamped to the lower bound. Missing values
+// (undefined, null, "") and non-finite values fall back to the default.
+function finiteOr(x, fallback) {
+  if (x === undefined || x === null || x === "") return fallback;
+  const n = Number(x);
+  return Number.isFinite(n) ? n : fallback;
+}
+
 export function toyMix32(a, b) {
   let x = (Math.imul(a | 0, 0x9e3779b1) ^ Math.imul((b | 0) + 0x7f4a7c15, 0x85ebca6b)) >>> 0;
   x ^= x >>> 16;
@@ -78,12 +86,13 @@ export function avalancheBitDiff(seed) {
 }
 
 export function forsExposure(reuse, depth) {
-  const r = Math.max(0, Math.min(1, Number(reuse) || 0));
-  const d = Math.max(2, Math.min(6, Math.round(Number(depth) || 4)));
+  const r = Math.max(0, Math.min(1, finiteOr(reuse, 0)));
+  const d = Math.max(2, Math.min(6, Math.round(finiteOr(depth, 4))));
   const leaves = 1 << d;
   const sigCount = 1 + Math.round(r * 12);
-  // Toy FORS subset-resilience leakage: probability a random target leaf was revealed
-  // in at least one of sigCount few-time signatures over a tree of size leaves.
+  // Toy FORS subset-resilience leakage: probability a random target leaf was already
+  // revealed by one of the sigCount - 1 earlier signatures, out of sigCount total
+  // signatures including the current one, over a tree of size leaves.
   const exposedFrac = 1 - Math.pow(1 - 1 / leaves, Math.max(0, sigCount - 1));
   return {
     leaves,
@@ -94,7 +103,7 @@ export function forsExposure(reuse, depth) {
 }
 
 export function slhMetrics(depth = 4, forsReuse = 0, avalanche = 0.65) {
-  const d = Math.max(2, Math.min(6, Math.round(Number(depth) || 4)));
+  const d = Math.max(2, Math.min(6, Math.round(finiteOr(depth, 4))));
   const nLeaves = 1 << d;
   const leaves = [];
   for (let i = 0; i < nLeaves; i++) leaves.push(wotsChain(0x51a70000 + i * 17, 4));
@@ -117,7 +126,7 @@ export function slhMetrics(depth = 4, forsReuse = 0, avalanche = 0.65) {
     bitAvalanche: avalancheBitDiff(0x205 + d),
     forsExposed: fors.exposedFrac,
     forsSigCount: fors.sigCount,
-    avalancheParam: Math.max(0, Math.min(1, Number(avalanche) || 0)),
+    avalancheParam: Math.max(0, Math.min(1, finiteOr(avalanche, 0))),
   };
 }
 

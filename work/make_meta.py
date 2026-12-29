@@ -184,7 +184,7 @@ ENTRIES = [
         "slug": "fhe-noise-budget-cliff",
         "title": "Multivariate Quadratic Trapdoor (UOV / MAYO)",
         "seo_title": "FHE Noise-Budget Cliff (BFV / CKKS) | Interactive WebGL2",
-        "desc": "Live WebGL2 3D raymarch of toy BFV/CKKS homomorphic multiplicative depth, noise-budget decay, q/2 modulus wrap collapse, and bootstrapping refresh.",
+        "desc": "Live WebGL2 3D raymarch of toy BFV/CKKS homomorphic multiplicative depth, noise-budget decay, decoding-limit Q/(2t) wrap collapse, and bootstrapping refresh.",
         "alt": "FHE BFV CKKS noise-budget cliff 3D preview in a green terminal frame",
         "level": "Graduate",
         "teaches": "UOV / MAYO Oil-subspace restriction"
@@ -321,7 +321,7 @@ SHELL = """<!DOCTYPE html>
           <p>14 opens a multivariate quadratic trapdoor: a real-valued R^3 / R^4 slice of a UOV / MAYO public key, with tangled intersecting quadric sheets, a secret twist T, and a gold isotropic Oil plane whose Oil-Oil block vanishes, distinct from production finite-field F_q signing.</p>
           <p>15 steps into hash-based signatures: a stateless SLH-DSA hypertree of Merkle trees with WOTS+ chains and FORS reuse leakage.</p>
           <p>16 shows the Falcon / FN-DSA NTRU lattice trapdoor, contrasting a short private basis with a skewed public basis (FIPS 206 in development).</p>
-          <p>17 tracks an FHE noise budget as multiplication depth grows toward the modulus q/2 boundary, with a bootstrap refresh.</p>
+          <p>17 tracks an FHE noise budget as multiplication depth grows toward the decoding limit Q/(2t), with a bootstrap refresh.</p>
           <p>18 pairs max-plus tropical ridges with a schematic folded canopy inspired by the p-adic Bruhat-Tits tree.</p>
         </div>
         </details>

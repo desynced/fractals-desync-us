@@ -274,7 +274,7 @@ export function runPropertySweeps(opts) {
   checks.push(pack("falcon-ntru-det-sweep", falM.detExact, Math.abs(falM.det - falM.q), 0, "NTRU det identity", seed));
   const fheLow = fheNoiseAtDepth(2, 3.2, 2.15, 4096);
   const fheHigh = fheNoiseAtDepth(10, 3.2, 2.15, 4096);
-  checks.push(pack("fhe-cliff-sweep", fheLow.withinBudget && !fheHigh.withinBudget, (fheLow.withinBudget && !fheHigh.withinBudget) ? 0 : 1, 0, "FHE q/2 cliff", seed));
+  checks.push(pack("fhe-cliff-sweep", fheLow.withinBudget && !fheHigh.withinBudget, (fheLow.withinBudget && !fheHigh.withinBudget) ? 0 : 1, 0, "FHE Q/(2t) decoding-limit cliff", seed));
   const um = checkUltrametric(18, 27, 3);
   checks.push(pack("padic-ultrametric-sweep", um.strongTriangleOk, um.strongTriangleOk ? 0 : 1, 0, "p-adic ultrametric", seed));
 

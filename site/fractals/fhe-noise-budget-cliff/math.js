@@ -1,16 +1,28 @@
 /* Deterministic toy FHE (BFV / CKKS) multiplicative depth and noise-budget model.
  * Tracks exponential error growth across homomorphic multiplications against
- * the modulus decoding boundary q/2, separately from an observed toy modular
- * round-trip check. Educational toy model only; no real-world cryptanalytic
+ * the decoding limit Q/(2t), separately from an observed toy modular
+ * round-trip check. Toy parameters: ciphertext modulus Q = 65536, plaintext
+ * modulus t = 16, Delta = Q/t = 4096, decoding limit Delta/2 = Q/(2t) = 2048. Educational toy model only; no real-world cryptanalytic
  * break is claimed.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-export function fheNoiseAtDepth(depth = 4, baseNoise = 3.2, growth = 2.15, q = 4096) {
-  const L = Math.max(0, Math.min(16, Number(depth) || 0));
-  const e0 = Math.max(0.5, Number(baseNoise) || 3.2);
-  const g = Math.max(1.05, Math.min(4.0, Number(growth) || 2.15));
-  const modQ = Math.max(64, Number(q) || 4096);
+// Explicit 0 is a real value and is clamped to the lower bound. Missing values
+// (undefined, null, "") and non-finite values fall back to the default.
+function finiteOr(x, fallback) {
+  if (x === undefined || x === null || x === "") return fallback;
+  const n = Number(x);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+export function fheNoiseAtDepth(depth = 1.5, baseNoise = 2.4, growth = 2.15, q = 4096) {
+  // Same ranges as the viewer sliders, hash links and CLI: depth in [0, 12],
+  // base noise in [0.5, 12]. The budget modulus q = 4096 is twice the decoding
+  // limit Q/(2t) = 2048 of the toy round trip (Q = 65536, t = 16).
+  const L = Math.max(0, Math.min(12, finiteOr(depth, 1.5)));
+  const e0 = Math.max(0.5, Math.min(12, finiteOr(baseNoise, 2.4)));
+  const g = Math.max(1.05, Math.min(4.0, finiteOr(growth, 2.15)));
+  const modQ = Math.max(64, finiteOr(q, 4096));
   const noise = e0 * Math.pow(g, L);
   const bound = modQ / 2;
   const ratio = noise / bound;
@@ -27,9 +39,16 @@ export function fheNoiseAtDepth(depth = 4, baseNoise = 3.2, growth = 2.15, q = 4
   };
 }
 
-export function fheRoundTrip(msg, noise, q = 4096, t = 16) {
+// Toy BFV-style round trip with ciphertext modulus Q = 65536 and plaintext
+// modulus t = 16, so Delta = Q/t = 4096 and the decoding limit is
+// Delta/2 = Q/(2t) = 2048, the same limit the noise budget uses. The noise is
+// floored to an integer so a noise just under 2048 still decodes. After the
+// noise wraps past whole multiples of Q the round trip can succeed again.
+export const FHE_Q = 65536;
+export const FHE_T = 16;
+export function fheRoundTrip(msg, noise, q = FHE_Q, t = FHE_T) {
   const delta = Math.floor(q / t);
-  const c = ((msg * delta + Math.round(noise)) % q + q) % q;
+  const c = ((msg * delta + Math.floor(finiteOr(noise, 0))) % q + q) % q;
   const decoded = Math.round((c * t) / q) % t;
   return {
     msg: ((msg % t) + t) % t,
@@ -38,19 +57,22 @@ export function fheRoundTrip(msg, noise, q = 4096, t = 16) {
   };
 }
 
-export function fheMetrics(depth = 4, baseNoise = 3.2, bootstrap = 0) {
-  const boot = Math.max(0, Math.min(1, Number(bootstrap) || 0));
-  const effDepth = Math.max(0, (Number(depth) || 0) * (1 - 0.65 * boot));
+export function fheMetrics(depth = 1.5, baseNoise = 2.4, bootstrap = 0) {
+  const boot = Math.max(0, Math.min(1, finiteOr(bootstrap, 0)));
+  const effDepth = Math.max(0, finiteOr(depth, 1.5) * (1 - 0.65 * boot));
   const st = fheNoiseAtDepth(effDepth, baseNoise, 2.15, 4096);
-  const rt = fheRoundTrip(5, st.noise * 0.12, 4096, 16);
+  const rt = fheRoundTrip(5, st.noise, FHE_Q, FHE_T);
   const withinBudget = st.withinBudget;
   const budgetPositive = st.budgetBits > 0;
   const decodable = !!(withinBudget && rt.ok);
   const status = decodable ? "CLEAN" : (withinBudget ? "ROUND-TRIP FAIL" : "BUDGET_EXCEEDED");
   return {
-    depth: Number(depth) || 0,
-    effectiveDepth: effDepth,
+    depth: finiteOr(depth, 1.5),
+    effectiveDepth: st.depth,
     noise: st.noise,
+    Q: FHE_Q,
+    t: FHE_T,
+    delta: FHE_Q / FHE_T,
     bound: st.bound,
     ratio: st.ratio,
     budgetBits: st.budgetBits,
@@ -87,7 +109,7 @@ export const VIEW_PRESETS = [
     "zoom": 1
   },
   {
-    "name": "At The q/2 Cliff",
+    "name": "At The Decoding Limit",
     "depth": 8.2,
     "baseNoise": 3.5,
     "bootstrap": 0,

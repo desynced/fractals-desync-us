@@ -4,6 +4,14 @@
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
+// Explicit 0 is a real value and is clamped to the lower bound. Missing values
+// (undefined, null, "") and non-finite values fall back to the default.
+function finiteOr(x, fallback) {
+  if (x === undefined || x === null || x === "") return fallback;
+  const n = Number(x);
+  return Number.isFinite(n) ? n : fallback;
+}
+
 export const TROPICAL_COEFFS = Object.freeze({
   b0: 0.25,
   b3: -0.2,
@@ -11,7 +19,8 @@ export const TROPICAL_COEFFS = Object.freeze({
 });
 
 export function tropicalPoly(x, y, bend = 0.0) {
-  const b = Number(bend) || 0;
+  // Same range as the viewer slider, hash links and CLI: bend in [-1, 1].
+  const b = Math.max(-1, Math.min(1, finiteOr(bend, 0)));
   const terms = [
     x + y + b * TROPICAL_COEFFS.b0,
     -x + 0.5 * y - 0.3,
@@ -35,8 +44,34 @@ export function tropicalPoly(x, y, bend = 0.0) {
   return { value: best, ridgeGap: best - second, activeFace: idx };
 }
 
+// Only the supported primes 2, 3 and 5 are accepted; anything else is rejected
+// instead of silently using 3. Callers that take user input map it to 2, 3 or 5 first.
+function supportedPrime(p) {
+  if (p === undefined) return 3;
+  if (p === 2 || p === 3 || p === 5) return p;
+  throw new RangeError("unsupported prime " + String(p) + " (expected 2, 3 or 5)");
+}
+
+// Sums must stay exact, so a and b must be safe integers.
+function exactInt(n) {
+  const k = Math.round(finiteOr(n, 0));
+  if (!Number.isSafeInteger(k)) throw new RangeError("p-adic input must be a safe integer");
+  return k;
+}
+
+function valuationOfInt(k, prime) {
+  k = Math.abs(k);
+  if (k === 0) return Infinity;
+  let v = 0;
+  while (k % prime === 0) {
+    k = k / prime;
+    v++;
+  }
+  return v;
+}
+
 export function padicValuation(n, p = 3) {
-  const prime = p === 2 || p === 3 || p === 5 ? p : 3;
+  const prime = supportedPrime(p);
   let k = Math.abs(Math.round(Number(n) || 0));
   if (k === 0) return Infinity;
   let v = 0;
@@ -48,28 +83,37 @@ export function padicValuation(n, p = 3) {
 }
 
 export function padicNorm(n, p = 3) {
-  const prime = p === 2 || p === 3 || p === 5 ? p : 3;
+  const prime = supportedPrime(p);
   const v = padicValuation(n, prime);
   return v === Infinity ? 0 : Math.pow(prime, -v);
 }
 
+// Exact integer check of v_p(a + b) >= min(v_p(a), v_p(b)), with no Float64
+// norms or tolerance. a, b and a + b must be safe integers.
 export function checkUltrametric(a, b, p = 3) {
-  const na = padicNorm(a, p);
-  const nb = padicNorm(b, p);
-  const nab = padicNorm(a + b, p);
+  const prime = supportedPrime(p);
+  const ia = exactInt(a), ib = exactInt(b);
+  const isum = ia + ib;
+  if (!Number.isSafeInteger(isum)) throw new RangeError("p-adic sum must be a safe integer");
+  const va = valuationOfInt(ia, prime), vb = valuationOfInt(ib, prime);
+  const vab = valuationOfInt(isum, prime);
+  const na = va === Infinity ? 0 : Math.pow(prime, -va);
+  const nb = vb === Infinity ? 0 : Math.pow(prime, -vb);
+  const nab = vab === Infinity ? 0 : Math.pow(prime, -vab);
   return {
     na,
     nb,
     nab,
-    strongTriangleOk: nab <= Math.max(na, nb) + 1e-15,
+    strongTriangleOk: vab >= Math.min(va, vb),
   };
 }
 
 export function tropicalPadicMetrics(prime = 3, bend = 0.35, depth = 4) {
-  const p = prime === 2 || prime === 5 ? prime : 3;
-  const d = Math.max(2, Math.min(6, Math.round(Number(depth) || 4)));
+  const p = prime === undefined ? 3 : supportedPrime(prime);
+  const d = Math.max(2, Math.min(6, Math.round(finiteOr(depth, 4))));
   const tp = tropicalPoly(0.42, -0.31, bend);
-  const um = checkUltrametric(p * p * 7, p * 5, p);
+  // Sample pair with distinct valuations: v_p(p^2 * 7) = 2 and v_p(p * 7) = 1.
+  const um = checkUltrametric(p * p * 7, p * 7, p);
   return {
     prime: p,
     branchDegree: p + 1,

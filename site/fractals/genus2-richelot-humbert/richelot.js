@@ -1309,6 +1309,20 @@ export function splitMass(g, mass) {
   return acc.value();
 }
 
+/* Start vertex of a restored walk: the Top Igusa preset starts at a split. */
+export const SPLIT_IMPULSE_VIEW = 4;
+export function presetImpulse(g, view) {
+  return (view | 0) === SPLIT_IMPULSE_VIEW ? firstProduct(g) : firstJacobian(g);
+}
+
+/* Deterministic walk from the preset impulse, as a restored viewer starts. */
+export function canonicalWalk(g, lazy, steps, view, initial) {
+  const start = presetImpulse(g, view == null ? 0 : view);
+  let mass = initial || walkInit(g, start);
+  for (let i = 0; i < steps; i++) mass = walkStep(g, mass, lazy);
+  return { start, t: steps, massSum: massSum(mass), splitMass: splitMass(g, mass) };
+}
+
 export function firstJacobian(g) {
   for (let i = 0; i < g.n; i++) if (g.verts[i].kind === "J") return i;
   return 0;

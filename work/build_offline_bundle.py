@@ -130,7 +130,7 @@ Why serve.py instead of python3 -m http.server:
   serve.py uses only the Python standard library and resolves clean routes
   (/teach -> /teach.html, /labs -> /labs.html, /research -> /research.html, /learn/pqc -> /learn/pqc.html,
   /learn/investigate/entry-04 -> /learn/investigate/entry-04/index.html,
-  /verify -> /verify.html, /benchmarks -> /benchmarks.html, and all 14 viewer
+  /verify -> /verify.html, /benchmarks -> /benchmarks.html, and all 18 viewer
   slugs such as /mandelbox-cathedral -> /mandelbox-cathedral.html).
 
 Do not open index.html as a file:// URL. The viewers use ES modules and a

@@ -1,6 +1,6 @@
 /* Shared in-viewer tools for fractals.desync.us.
  * Preset switcher, named snapshots, Reset, paired exact numeric inputs with
- * domain units, Import/Export Recipe JSON (1-to-1 with CLI), numerical
+ * domain units, Import/Export Recipe JSON (replays in the CLI), numerical
  * reliability reporting, and optional performance HUD.
  * Zero storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
@@ -9,7 +9,7 @@ import { fractals } from "./registry.js?v=71";
 import { getActiveHashState, wrapYaw, isPeriodicYaw } from "./hash-state.js?v=71";
 import { snapshotsFor } from "./snapshots.js?v=71";
 import { assessParameterReliability, unitForParam } from "./numerical.js?v=71";
-import { buildRecipeObject, parseRecipeJson, applyRecipeToState, checkRecipeCombination } from "./recipe.js?v=71";
+import { buildRecipeObject, parseRecipeJson, applyRecipeToState, checkRecipeCombination, entryForSlug, DIAGNOSTIC_CLI_ENTRIES } from "./recipe.js?v=71";
 import { mountCompareMode } from "./compare-mode.js?v=71";
 import { mountExperimentDrawer } from "./experiments/drawer.js";
 
@@ -419,8 +419,11 @@ function injectPanel(host) {
 
   const recipeRow = document.createElement("div");
   recipeRow.className = "actions recipe-actions";
+  const recipeTitle = DIAGNOSTIC_CLI_ENTRIES.indexOf(entryForSlug(slug)) >= 0
+    ? "Export Recipe JSON (the CLI runs a separate diagnostic probe for this entry)"
+    : "Export Recipe JSON (the CLI replays the same model result)";
   recipeRow.innerHTML =
-    '<button type="button" class="btn" id="exportRecipeBtn" title="Export 1-to-1 CLI/viewer Recipe JSON">[ export recipe ]</button>' +
+    '<button type="button" class="btn" id="exportRecipeBtn" title="' + recipeTitle + '">[ export recipe ]</button>' +
     '<button type="button" class="btn" id="importRecipeBtn" title="Import Recipe JSON from file or clipboard">[ import recipe ]</button>' +
     '<input type="file" id="importRecipeFile" accept="application/json,.json" hidden>';
   section.appendChild(recipeRow);
@@ -570,6 +573,46 @@ function pairNumericInputs(host, slug, on) {
 
     let dirty = false;
     let shown = num.value;
+    // State when this edit began. Each entry is judged against it, so typing,
+    // pasting and programmatic entry of one final text agree.
+    let origin = null;
+    let writing = false;
+
+    const beginEdit = () => {
+      if (origin) return;
+      cancelGlide();
+      origin = { state: readMath(), value: readLiveValue(), touched: null };
+    };
+
+    // Undo what an earlier keystroke of this edit applied.
+    const rollback = () => {
+      if (!origin || !origin.touched) return;
+      const now = readMath();
+      const back = {};
+      let changed = false;
+      for (const k of Object.keys(origin.touched)) {
+        if (!Object.is(now[k], origin.state[k])) { back[k] = origin.state[k]; changed = true; }
+      }
+      origin.touched = null;
+      writing = true;
+      try {
+        const hs = getActiveHashState();
+        if (changed && Object.keys(back).length === 1 && key in back) {
+          applyValue(origin.value);
+          delete back[key];
+          changed = !Object.is(readMath()[key], origin.state[key]);
+          if (changed) back[key] = origin.state[key];
+        }
+        if (changed && hs && hs.applyLive) {
+          hs.applyLive(back);
+          if (hs.schedule) hs.schedule();
+        }
+        if (readLiveValue() !== origin.value) applyValue(origin.value);
+      } finally {
+        writing = false;
+      }
+      updateReliability(host, slug);
+    };
 
     const paint = (v) => {
       num.value = formatNumInput(v);
@@ -577,6 +620,7 @@ function pairNumericInputs(host, slug, on) {
     };
 
     const syncFromSlider = () => {
+      if (writing) return;
       if (dirty && document.activeElement === num) return;
       num.setCustomValidity("");
       dirty = false;
@@ -585,7 +629,7 @@ function pairNumericInputs(host, slug, on) {
 
     // Write the validated value to canonical state, then project it onto the
     // slider. The slider event runs viewer-specific handlers first.
-    const writeCanonical = (nextVal) => {
+    const applyValue = (nextVal) => {
       const hs = getActiveHashState();
       if (field && hs && hs.getState && readLiveValue() === nextVal) return;
       // Dispatch through the viewer's own handler while the slider briefly
@@ -601,10 +645,16 @@ function pairNumericInputs(host, slug, on) {
         if (nextVal > parseFloat(slider.max)) slider.max = String(nextVal);
       }
       slider.value = String(linear ? nextVal : sv);
+      // Range inputs can round their value; hand the exact number to the handler.
+      const exact = linear && parseFloat(slider.value) !== nextVal;
+      if (exact) Object.defineProperty(slider, "value", { configurable: true, get: () => String(nextVal), set: () => {} });
+      if (hs && isLogZoomSlider(slug, key, slider)) hs.exact = { key, value: nextVal };
       try {
         slider.dispatchEvent(new Event("input", { bubbles: true }));
         slider.dispatchEvent(new Event("change", { bubbles: true }));
       } finally {
+        if (hs) hs.exact = null;
+        if (exact) { delete slider.value; slider.value = String(nextVal); }
         if (prevStep == null) slider.removeAttribute("step"); else slider.step = prevStep;
         if (linear && prevMin != null) slider.min = prevMin;
         if (linear && prevMax != null && parseFloat(slider.max) === nextVal) slider.max = prevMax;
@@ -621,11 +671,43 @@ function pairNumericInputs(host, slug, on) {
       }
     };
 
+    const writeCanonical = (nextVal) => {
+      const before = readMath();
+      writing = true;
+      try { applyValue(nextVal); } finally { writing = false; }
+      if (origin) {
+        const after = readMath();
+        origin.touched = origin.touched || {};
+        for (const k of Object.keys(after)) if (!Object.is(before[k], after[k])) origin.touched[k] = true;
+      }
+    };
+
     const commitNumeric = (clampAndNotify) => {
-      if (!dirty) return;
+      if (!dirty) { if (clampAndNotify) origin = null; return; }
       cancelGlide();
+      beginEdit();
+      // Final commit of the value already applied is a no-op.
+      if (clampAndNotify && origin.touched && Object.keys(origin.touched).length === 1 && key in origin.touched
+          && num.value !== "" && Number(num.value) === readLiveValue()) {
+        showParamWarning(host, "");
+        dirty = false;
+        origin = null;
+        paint(readLiveValue());
+        return;
+      }
+      rollback();
+      try {
+        judgeNumeric(clampAndNotify);
+      } finally {
+        if (clampAndNotify) origin = null;
+      }
+    };
+
+    const judgeNumeric = (clampAndNotify) => {
       const raw = String(num.value || "").trim();
+      if (!raw || !Number.isFinite(Number(raw))) showParamWarning(host, "");
       if (!raw) {
+        num.setCustomValidity("");
         if (clampAndNotify) {
           num.setCustomValidity("");
           dirty = false;
@@ -698,6 +780,7 @@ function pairNumericInputs(host, slug, on) {
     };
 
     on(slider, "input", () => {
+      if (writing) { updateReliability(host, slug); return; }
       syncFromSlider();
       showParamWarning(host, "");
       updateReliability(host, slug);
@@ -706,6 +789,7 @@ function pairNumericInputs(host, slug, on) {
       syncFromSlider();
       updateReliability(host, slug);
     });
+    on(num, "beforeinput", () => { beginEdit(); });
     on(num, "input", () => {
       dirty = true;
       commitNumeric(false);
@@ -719,10 +803,12 @@ function pairNumericInputs(host, slug, on) {
         dirty = true;
         commitNumeric(true);
       } else {
+        origin = null;
         syncFromSlider();
       }
     });
     on(num, "keydown", (e) => {
+      if (e.key.length === 1 || e.key === "Backspace" || e.key === "Delete") beginEdit();
       if (e.key === "ArrowUp" || e.key === "ArrowDown") {
         e.preventDefault();
         const typed = Number(num.value);
@@ -737,6 +823,7 @@ function pairNumericInputs(host, slug, on) {
         } else {
           nextVal = clampVal(Number((base + dir * bounds.step).toPrecision(12)), bounds.min, bounds.max);
         }
+        beginEdit();
         num.value = formatNumInput(nextVal);
         dirty = true;
         commitNumeric(false);
@@ -749,6 +836,9 @@ function pairNumericInputs(host, slug, on) {
       } else if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
+        rollback();
+        origin = null;
+        showParamWarning(host, "");
         dirty = false;
         num.setCustomValidity("");
         paint(readLiveValue());
@@ -782,6 +872,8 @@ function pairNumericInputs(host, slug, on) {
   on(window, "keydown", interruptGlide, true);
   on(window, "fractals-live-apply", syncAll);
   on(window, "fractals-sync-ui", syncAll);
+  const activeHash = getActiveHashState();
+  if (activeHash) activeHash.onChange = syncAll;
   on(window, "hashchange", () => { cancelGlide(); setTimeout(syncAll, 0); });
   setTimeout(syncAll, 0);
   return syncAll;
@@ -833,6 +925,9 @@ function applyImportedRecipe(host, slug, rawText, syncAll, mode = "restore") {
   const defaults = defaultState();
   const current = readMath();
   const dest = applyRecipeToState(defaults, current, params, mode);
+  if (mode !== "patch" && parsed.viewerSeed != null && "seed" in dest) dest.seed = parsed.viewerSeed;
+  // The receiving device's reduced-motion preference wins over a playing recipe.
+  if (prefersReducedMotion() && "anim" in dest && (mode !== "patch" || "anim" in params)) dest.anim = false;
   const comboError = checkRecipeCombination(slug, params, dest);
   if (comboError) {
     if (status) {
@@ -843,6 +938,7 @@ function applyImportedRecipe(host, slug, rawText, syncAll, mode = "restore") {
   }
   if (hs && typeof hs.applyLive === "function") {
     cancelGlide();
+    if (hs.setClock && (mode !== "patch" || parsed.recipe.clock != null)) hs.setClock(parsed.recipe.clock || 0);
     hs.applyLive(dest);
     if (hs.flush) hs.flush();
     try { window.dispatchEvent(new Event("fractals-live-apply")); } catch (_) {}
@@ -930,6 +1026,7 @@ export function mountViewerTools(host, opts) {
       slug: slug,
       state: state,
       params: state,
+      clock: hs && hs.pausedClock ? hs.pausedClock() : 0,
       assetVersion: meta.assetVersion || "v58",
       commit: meta.commit || null,
       hash: location.hash === "#" ? "" : (location.hash || ""),

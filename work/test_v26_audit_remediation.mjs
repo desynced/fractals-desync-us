@@ -176,7 +176,7 @@ check("Carryover #1-5 & Low #11: labs-decrypt fixes, Zenodo v2.5.0 DOI, docs syn
   assert.equal(dois.versions["2.5.0"].versionDoi, "10.5281/zenodo.25661376");
   assert.ok(read("CITATION.cff").includes("10.5281/zenodo.25661376"));
   assert.ok(read("README.md").includes("10.5281/zenodo.25661376"));
-  assert.ok(read("README.md").includes("50 Node test suites"));
+  assert.ok(read("README.md").includes(fs.readdirSync(path.join(ROOT, "work")).filter((f) => /^test_.*\.mjs$/.test(f)).length + " Node test suites"));
   assert.ok(/\b\d+ Node test suites\b/.test(read("HANDOFF.md")));
   assert.ok(read("lean/FractalsProofs.lean").includes("Entries 04, 07, 10, 11, and 14"));
 

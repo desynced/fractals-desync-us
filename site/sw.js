@@ -139,7 +139,7 @@ const PRECACHE = [
   "/fractals/experiments/entries/exp14_uov_mayo.js",
   "/doc-theme.css?v=71",
   "/silo-nav.css?v=71",
-  // H2: full ES module import graph (bare and versioned module URLs) plus all 14 viewer pages,
+  // H2: full ES module import graph (bare and versioned module URLs) plus all 18 viewer pages,
   // so cold offline navigation works before any route has been visited online.
   "/apollonian-crystal-tunnel.html",
   "/delay-differential-silk-attractor.html",

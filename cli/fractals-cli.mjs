@@ -11,8 +11,8 @@ import { fileURLToPath } from "url";
 import { dirname, join } from "path";
 import { INVARIANTS, runAllInvariants, runInvariant } from "../site/fractals/invariants.js";
 import { runPropertySweeps } from "../site/fractals/property-sweeps.js";
-import { catalogRows, resolveEntry, runKernel, flattenRow, assertKernelParam, assertKernelDomain, toKernelParams, recipeFieldSpecs } from "./kernels.mjs";
-import { buildRecipeObject, parseRecipeJson, recipeToCliParams, CLI_VIEWER_ALIASES } from "../site/fractals/recipe.js";
+import { catalogRows, resolveEntry, runKernel, flattenRow, assertKernelParam, toKernelParams, recipeInputs, parseModelFlag, isModelFlag, checkSeed } from "./kernels.mjs";
+import { buildRecipeObject, CLI_VIEWER_ALIASES, hasViewerSeed, VIEWER_SEED_DEFAULTS } from "../site/fractals/recipe.js";
 import { listAllExperiments, getExperimentById, createDefaultRecipe } from "../site/fractals/experiments/registry.js";
 import { validateExperimentReportStructure, verifyExperimentReportIntegrity } from "../site/fractals/experiments/schema.js";
 import { runExperiment } from "../site/fractals/experiments/runner.js";
@@ -57,6 +57,8 @@ function printHelp() {
     "  node cli/fractals-cli.mjs --verify-receipt <receipt.json>",
     "",
     "Entries accept 01..18 or a slug. Output is plain ASCII.",
+    "resultScope is viewer when the row replays the viewer model, or diagnostic",
+    "when the kernel is a separate probe. unmodeledViewerFields lists inputs it ignores.",
   ];
   process.stdout.write(lines.join("\n") + "\n");
 }
@@ -75,9 +77,19 @@ function parseFlagParams(entry, flags) {
   const out = {};
   for (const k of Object.keys(flags)) {
     assertKernelParam(entry, k);
-    out[k] = parseDecimal(flags[k], "parameter " + k);
+    const typed = parseModelFlag(entry, k, flags[k]);
+    out[k] = typed !== undefined ? typed : parseDecimal(flags[k], "parameter " + k);
   }
   return out;
+}
+
+// --seed and --param seed=n name the same input.
+function takeFlagSeed(entry, flags, seed) {
+  if (!hasViewerSeed(entry.slug) || flags.seed == null) return seed;
+  const s = flags.seed;
+  delete flags.seed;
+  if (seed != null && seed !== s) throw new Error("Conflicting --seed (" + seed + ") and --param seed (" + s + ")");
+  return s;
 }
 
 // Names that set the same kernel input (primary name and its alias).
@@ -93,8 +105,13 @@ function dropAliases(entry, target, incoming) {
 
 function parseArgs(argv) {
   const out = { _: [], param: {}, recipe: null, out: null, includeSmoke: false, values: null, json: false, format: null, seed: null, from: null, to: null, steps: null, sweepParam: null, profile: "quick" };
+  out.seen = new Set();
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
+    if (a.startsWith("--") && a !== "--param" && a !== "--help" && a !== "--verify-receipt") {
+      if (out.seen.has(a)) throw new Error("Duplicate flag " + a);
+      out.seen.add(a);
+    }
     if (a === "--help" || a === "-h") out.help = true;
     else if (a === "--verify-receipt") out._.push(a);
     else if (a === "--json") out.json = true;
@@ -190,33 +207,25 @@ function cmdRun(opts) {
   }
   let recipeEntry = null;
   let params = {};
+  let recipeSeed = null;
   if (opts.recipe !== null) {
     if (!opts.recipe) throw new Error("--recipe needs a file path");
-    const raw = readFileSync(opts.recipe, "utf8");
-    const head = parseRecipeJson(raw);
-    if (!head.ok) throw new Error(head.error);
-    const recipeToken = head.recipe.slug || head.recipe.entry;
-    recipeEntry = resolveEntry(recipeToken);
-    if (!recipeEntry) throw new Error("unknown recipe entry: " + String(recipeToken));
-    if (explicitEntry && explicitEntry.entry !== recipeEntry.entry) {
-      throw new Error(
-        "entry conflict: CLI entry '" + String(explicitToken) + "' (" + explicitEntry.entry + " " + explicitEntry.slug +
-        ") does not match --recipe entry '" + String(recipeToken) + "' (" + recipeEntry.entry + " " + recipeEntry.slug + ")"
-      );
-    }
-    const parsed = parseRecipeJson(raw, { fieldSpecs: recipeFieldSpecs(recipeEntry) });
-    if (!parsed.ok) throw new Error(parsed.error);
-    assertKernelDomain(recipeEntry, parsed.recipe.params);
-    params = recipeToCliParams(parsed.recipe);
-    if (seed == null && parsed.recipe.seed != null) seed = parsed.recipe.seed;
+    const inputs = recipeInputs(readFileSync(opts.recipe, "utf8"), explicitEntry, explicitToken);
+    for (const w of inputs.warnings) if (w.startsWith("legacy export")) process.stderr.write(w + "\n");
+    recipeEntry = inputs.entry;
+    params = inputs.params;
+    recipeSeed = inputs.seed;
   }
   const entry = explicitEntry || recipeEntry;
   if (!entry) throw new Error("unknown entry");
-  const flags = parseFlagParams(entry, opts.param);
-  const mapped = toKernelParams(entry, flags);
-  dropAliases(entry, params, flags);
+  const flagInput = parseFlagParams(entry, opts.param);
+  seed = takeFlagSeed(entry, flagInput, seed);
+  if (seed == null && recipeSeed != null) seed = recipeSeed;
+  const mapped = toKernelParams(entry, flagInput);
+  dropAliases(entry, params, flagInput);
   Object.assign(params, mapped);
   const format = opts.format || "json";
+  if (opts.json && format !== "json") throw new Error("--json conflicts with --format " + format);
   if (format !== "json" && format !== "csv") throw new Error("unknown --format " + format);
   const row = flattenRow(runKernel(entry, params, seed));
   if (format === "csv") writeOut(toCsv([row]));
@@ -229,10 +238,13 @@ function cmdRecipe(opts) {
   if (!entry) throw new Error("unknown entry");
   if (opts.sweepParam !== null) throw new Error("recipe --param needs key=value (got " + opts.sweepParam + ")");
   const params = parseFlagParams(entry, opts.param);
+  let seed = takeFlagSeed(entry, params, opts.seed);
+  if (seed == null) seed = hasViewerSeed(entry.slug) ? VIEWER_SEED_DEFAULTS[entry.slug] : 1;
   // Validate parameters against the kernel before emitting a recipe
-  runKernel(entry, toKernelParams(entry, params), opts.seed == null ? 1 : opts.seed);
+  runKernel(entry, toKernelParams(entry, params), seed);
   const meta = readBuildMeta();
   const recipeParams = Object.assign({}, params);
+  if (hasViewerSeed(entry.slug)) recipeParams.seed = seed;
   if (entry.entry === "18" && Object.prototype.hasOwnProperty.call(recipeParams, "prime") && Object.prototype.hasOwnProperty.call(recipeParams, "primeIdx")) {
     delete recipeParams.primeIdx;
   }
@@ -243,7 +255,7 @@ function cmdRecipe(opts) {
     slug: entry.slug,
     entry: entry.entry,
     params: recipeParams,
-    seed: opts.seed == null ? 1 : opts.seed,
+    seed: seed,
     assetVersion: meta.assetVersion || "v57",
     commit: meta.commit && meta.commit !== "stamped-at-deploy" ? meta.commit : null,
   });
@@ -251,11 +263,20 @@ function cmdRecipe(opts) {
   return 0;
 }
 
+const MAX_SWEEP_STEPS = 10000;
+
 function sweepValues(opts) {
-  if (opts.values && opts.values.length) return opts.values.slice();
-  const steps = Math.max(1, Math.round(opts.steps || 0));
-  if (!Number.isFinite(opts.from) || !Number.isFinite(opts.to) || steps < 1) {
+  const hasRange = opts.from !== null || opts.to !== null || opts.steps !== null;
+  if (opts.values && opts.values.length) {
+    if (hasRange) throw new Error("sweep takes either --values or --from --to --steps, not both");
+    return opts.values.slice();
+  }
+  if (opts.from === null || opts.to === null || opts.steps === null) {
     throw new Error("sweep needs --values or --from --to --steps");
+  }
+  const steps = opts.steps;
+  if (!Number.isInteger(steps) || steps < 1 || steps > MAX_SWEEP_STEPS) {
+    throw new Error("--steps must be an integer in [1, " + MAX_SWEEP_STEPS + "] (got " + steps + ")");
   }
   if (steps === 1) return [opts.from];
   const out = [];
@@ -266,18 +287,39 @@ function sweepValues(opts) {
 function cmdSweep(opts) {
   const entry = resolveEntry(opts._[1]);
   if (!entry) throw new Error("unknown entry");
-  const name = opts.sweepParam !== null ? opts.sweepParam : Object.keys(opts.param)[0];
+  const name = opts.sweepParam;
   if (!name) throw new Error("sweep needs --param name");
   assertKernelParam(entry, name);
   const format = opts.format || (opts.json ? "json" : "csv");
+  if (opts.json && format !== "json") throw new Error("--json conflicts with --format " + format);
   if (format !== "json" && format !== "csv") throw new Error("unknown --format " + format);
-  const base = toKernelParams(entry, parseFlagParams(entry, opts.param));
+  const spec = isModelFlag(entry, name);
+  if (spec && spec.type === "str") throw new Error("sweep cannot vary the text parameter " + name);
+  const flagInput = parseFlagParams(entry, opts.param);
+  for (const k of Object.keys(flagInput)) {
+    if (aliasesOf(entry, name).includes(k)) throw new Error("--param " + k + "=" + flagInput[k] + " conflicts with the swept parameter " + name);
+  }
+  const seed = takeFlagSeed(entry, flagInput, opts.seed);
+  if (seed != null) checkSeed(entry, seed);
+  if (hasViewerSeed(entry.slug) && name === "seed" && seed != null) throw new Error("--seed conflicts with a sweep over seed");
+  const base = toKernelParams(entry, flagInput);
   dropAliases(entry, base, { [name]: 0 });
   const values = sweepValues(opts);
+  const runs = [];
+  for (let i = 0; i < values.length; i++) {
+    let v = values[i];
+    if (spec && spec.type === "bool") {
+      if (v !== 0 && v !== 1) throw new Error("sweep values for " + name + " must be 0 or 1 (got " + v + ")");
+      v = v === 1;
+    }
+    const seedSweep = hasViewerSeed(entry.slug) && name === "seed";
+    const params = seedSweep ? Object.assign({}, base) : Object.assign({}, base, toKernelParams(entry, { [name]: v }));
+    if (seedSweep) checkSeed(entry, v);
+    runs.push([params, seedSweep ? v : seed]);
+  }
   const rows = [];
   for (let i = 0; i < values.length; i++) {
-    const params = Object.assign({}, base, toKernelParams(entry, { [name]: values[i] }));
-    const row = flattenRow(runKernel(entry, params, opts.seed));
+    const row = flattenRow(runKernel(entry, runs[i][0], runs[i][1]));
     row.sweepParam = name;
     row.sweepValue = values[i];
     rows.push(row);
@@ -330,7 +372,8 @@ function cmdVerify(opts) {
   if (opts.profile && opts.profile !== "quick" && opts.profile !== "extended") {
     throw new Error("profile must be quick or extended");
   }
-  const seed = opts.seed == null || !Number.isFinite(opts.seed) ? 1 : (opts.seed >>> 0);
+  const seed = opts.seed == null ? 1 : opts.seed;
+  if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error("--seed must be an integer in [0, 4294967295] (got " + seed + ")");
   const t0 = Date.now();
   const token = opts._[1];
   let results;
@@ -692,6 +735,43 @@ function cmdVerifyReceipt(file) {
   return ok ? 0 : 1;
 }
 
+const COMMAND_FLAGS = {
+  list: ["--json"],
+  run: ["--recipe", "--seed", "--format", "--json"],
+  recipe: ["--seed"],
+  sweep: ["--from", "--to", "--steps", "--values", "--seed", "--format", "--json"],
+  verify: ["--profile", "--seed", "--json"],
+  experiments: ["--include-smoke"],
+  experiment: ["--recipe", "--out", "--format"],
+  "run-custom": [],
+  "verify-receipt": [],
+  "--verify-receipt": [],
+};
+const SUBCOMMAND_FLAGS = {
+  "experiments list": [["--include-smoke"], 2],
+  "experiments describe": [[], 3],
+  "experiment run": [["--recipe", "--out"], 2],
+  "experiment validate": [[], 3],
+  "experiment export": [["--format", "--out"], 3],
+};
+const COMMAND_ARGS = { list: 1, run: 2, recipe: 2, sweep: 2, verify: 2, experiments: 3, experiment: 3 };
+
+function checkCommandFlags(cmd, opts) {
+  if (!Object.prototype.hasOwnProperty.call(COMMAND_FLAGS, cmd)) return;
+  const sub = cmd + " " + opts._[1];
+  const allowed = Object.prototype.hasOwnProperty.call(SUBCOMMAND_FLAGS, sub) ? SUBCOMMAND_FLAGS[sub] : null;
+  for (const f of opts.seen) {
+    if (!COMMAND_FLAGS[cmd].includes(f)) throw new Error(cmd + " does not accept " + f);
+    if (allowed && !allowed[0].includes(f)) throw new Error(sub + " does not accept " + f);
+  }
+  if (allowed && opts._.length > allowed[1]) throw new Error("unexpected argument for " + sub + ": " + opts._[allowed[1]]);
+  if (opts.seen.has("--format") && !opts.format) throw new Error("--format needs a value");
+  if (opts.seen.has("--out") && !opts.out) throw new Error("--out needs a value");
+  if (opts.seen.has("--recipe") && !opts.recipe) throw new Error("--recipe needs a file path");
+  const max = COMMAND_ARGS[cmd] || 2;
+  if (opts._.length > max) throw new Error("unexpected argument for " + cmd + ": " + opts._[max]);
+}
+
 function main() {
   let opts;
   try {
@@ -709,6 +789,7 @@ function main() {
     if (!["run", "recipe", "sweep"].includes(cmd) && (opts.sweepParam !== null || Object.keys(opts.param).length)) {
       throw new Error(cmd + " does not accept --param");
     }
+    checkCommandFlags(cmd, opts);
     if (cmd === "run-custom") return cmdRunCustom(opts._[1]);
     if (cmd === "verify-receipt") return cmdVerifyReceipt(opts._[1]);
     if (cmd === "--verify-receipt") return cmdVerifyReceipt(opts._[1]);

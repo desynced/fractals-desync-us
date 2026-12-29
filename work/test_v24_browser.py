@@ -77,7 +77,9 @@ def main():
             pg.on("pageerror", lambda e: errs.append(str(e)))
             pg.on("console", lambda m: errs.append("console:" + m.text) if m.type == "error" else None)
             pg.goto(base + path, wait_until="load")
-            pg.wait_for_timeout(1200)
+            pg.wait_for_function("() => !!document.documentElement.getAttribute('data-level') && document.readyState === 'complete'", timeout=10000)
+            pg.evaluate("() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))")
+            pg.wait_for_timeout(150)
             return ctx, pg, errs
 
         hubs = ["/", "/learn/pqc", "/labs", "/research", "/verify", "/findings"]

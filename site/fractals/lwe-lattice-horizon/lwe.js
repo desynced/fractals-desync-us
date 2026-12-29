@@ -1290,6 +1290,7 @@ void main() {
 
   // URL hash state (shared helper): compact, defaults omitted, debounced replaceState.
   const hashState = createHashState({
+    clock: { get: () => simTime, set: (t) => { simTime = t; }, held: () => state.mode !== 0 },
     defaults: DEFAULTS,
     getState: () => state,
     delay: 200,

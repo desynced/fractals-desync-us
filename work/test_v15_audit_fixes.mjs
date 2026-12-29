@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* v1.5.0 Astra 6.3 pre-release audit fixes (Commit 1) regression suite.
+/* v1.5.0 independent audit pre-release fixes (Commit 1) regression suite.
  * Covers B1 (EXP-12 controls, 6 cell keys, reasons vs raw outcomes),
  * B2 (Lean declaration resolver against lean/FractalsProofs.lean),
  * B3 (68/68 shared InvenioRDM exports), H1 (receipt validation states),

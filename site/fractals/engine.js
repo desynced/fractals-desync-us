@@ -4,9 +4,9 @@
  * and a 5-second 30fps loop recorder. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { bindVisModeHash, scheduleActiveHash } from "./hash-state.js?v=71";
+import { bindVisModeHash, getActiveHashState, scheduleActiveHash } from "./hash-state.js?v=71";
 import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=71";
-import { mountA11yChrome, prefersReducedMotion, announce } from "./a11y.js?v=71";
+import { mountA11yChrome, prefersReducedMotion, announce, applyReducedMotionDefaults } from "./a11y.js?v=71";
 import { mountViewerTools, togglePerfHud, viewerToolsHotkeys } from "./viewer-tools.js?v=71";
 import { GLSL_SAFEGUARDED_BISECT, GLSL_DOUBLE_FLOAT, kahanSum, createKahanAccumulator, safeguardedBisect, assessParameterReliability } from "./numerical.js?v=71";
 
@@ -1066,6 +1066,38 @@ export function mountChrome(host, opts) {
   applyEmbedMode();
   mountAcademicChrome(host, opts);
   mountA11yChrome(host, opts);
+  // A full reset keeps reduced motion paused and refreshes the view clock in the link.
+  host.addEventListener("click", (e) => {
+    if (!e.target || !e.target.closest || !e.target.closest("#resetAllBtn, #resetBtn")) return;
+    const hs = getActiveHashState();
+    if (!hs) return;
+    if (prefersReducedMotion()) applyReducedMotionDefaults(host);
+    hs.schedule();
+  }, signal ? { signal } : false);
+  // Reduced motion starts with speed 0. Pressing play restarts at the default speed.
+  if (prefersReducedMotion()) {
+    const resume = () => {
+      const before = getActiveHashState();
+      const st0 = before && before.getState ? before.getState() : null;
+      if (!st0 || st0.anim || st0.speed !== 0) return;
+      setTimeout(() => {
+        if (signal && signal.aborted) return;
+        const hs = getActiveHashState();
+        const st = hs && hs.getState ? hs.getState() : null;
+        if (!st || !st.anim || st.speed !== 0 || !(hs.defaults.speed > 0)) return;
+        const slider = host.querySelector('[data-range="speed"], #speed');
+        if (!slider) return;
+        slider.value = String(hs.defaults.speed);
+        slider.dispatchEvent(new Event("input", { bubbles: true }));
+        slider.dispatchEvent(new Event("change", { bubbles: true }));
+        if (st.speed !== hs.defaults.speed && hs.applyLive) hs.applyLive({ speed: hs.defaults.speed });
+        hs.schedule();
+      }, 0);
+    };
+    const so = signal ? { signal, capture: true } : true;
+    host.addEventListener("click", (e) => { if (e.target && e.target.closest && e.target.closest("#playBtn")) resume(); }, so);
+    window.addEventListener("keydown", (e) => { if (e.code === "Space" && !e.repeat && !isFormField(e.target)) resume(); }, so);
+  }
   mountViewerTools(host, opts);
   bindVisModeHash({
     get: () => visMode,
@@ -1138,24 +1170,21 @@ export function frobeniusNorm(m) {
 }
 
 export function largestSingularValue(m) {
-  const mt = mat3Transpose(m);
-  const ata = mat3Mul(mt, m);
-  let v = [1, 0.3, 0.2];
-  for (let i = 0; i < 18; i++) {
-    const nv = [
-      ata[0] * v[0] + ata[3] * v[1] + ata[6] * v[2],
-      ata[1] * v[0] + ata[4] * v[1] + ata[7] * v[2],
-      ata[2] * v[0] + ata[5] * v[1] + ata[8] * v[2],
-    ];
-    const n = Math.hypot(nv[0], nv[1], nv[2]) || 1;
-    v = [nv[0] / n, nv[1] / n, nv[2] / n];
-  }
-  const av = [
-    ata[0] * v[0] + ata[3] * v[1] + ata[6] * v[2],
-    ata[1] * v[0] + ata[4] * v[1] + ata[7] * v[2],
-    ata[2] * v[0] + ata[5] * v[1] + ata[8] * v[2],
-  ];
-  const lambda = av[0] * v[0] + av[1] * v[1] + av[2] * v[2];
+  const ata = mat3Mul(mat3Transpose(m), m);
+  // Largest eigenvalue of the symmetric Gram matrix in closed form. Near
+  // skew 0 the eigenvalues nearly coincide, where a short power iteration
+  // has not converged.
+  const a = ata[0], b = ata[4], c = ata[8];
+  const d = ata[1], e = ata[5], f = ata[2];
+  const q = (a + b + c) / 3;
+  const off = d * d + e * e + f * f;
+  if (off === 0) return Math.sqrt(Math.max(a, b, c, 1e-12));
+  const p = Math.sqrt(((a - q) ** 2 + (b - q) ** 2 + (c - q) ** 2 + 2 * off) / 6);
+  const x = (a - q) / p, y = (b - q) / p, z = (c - q) / p;
+  const xy = d / p, yz = e / p, xz = f / p;
+  const det = x * (y * z - yz * yz) - xy * (xy * z - yz * xz) + xz * (xy * yz - y * xz);
+  const phi = Math.acos(Math.max(-1, Math.min(1, det / 2))) / 3;
+  const lambda = q + 2 * p * Math.cos(phi);
   return Math.sqrt(Math.max(lambda, 1e-12));
 }
 

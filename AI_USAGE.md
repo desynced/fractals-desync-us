@@ -4,7 +4,7 @@ This note is written for JOSE / JOSS review of fractals.desync.us.
 
 ## Human oversight
 
-Joseph Ball is the author of record. He set the mathematical scope, the 14 instrument definitions, the classroom claims, and the verification standards. Architectural decisions, index copy, and the distinction between exact algebra and schematic rendering remain under that human oversight.
+Joseph Ball is the author of record. He set the mathematical scope, the 18 instrument definitions, the classroom claims, and the verification standards. Architectural decisions, index copy, and the distinction between exact algebra and schematic rendering remain under that human oversight.
 
 ORCID: https://orcid.org/0009-0007-3980-6895
 

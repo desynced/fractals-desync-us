@@ -116,6 +116,47 @@ export const CLI_ONLY_PARAMS = Object.freeze({
   "delay-differential-silk-attractor": ["steps"],
 });
 
+// Entries whose viewer state carries the generator seed. For these entries the
+// state field and the top-level recipe seed are one value. Defaults match the
+// viewer DEFAULT_SEED constants (checked by work/test_result_replay.mjs).
+export const VIEWER_SEED_DEFAULTS = Object.freeze({
+  "hqc-syndrome-decoding": 3,
+  "fri-polynomial-folding": 7,
+});
+
+// Entries whose camera moves with the animation clock. A paused view stores
+// that clock in the link (clk) and at the top level of a recipe (clock).
+export const MAX_VIEW_CLOCK = 1e7;
+export const VIEW_CLOCK_SLUGS = Object.freeze([
+  "mandelbox-cathedral",
+  "quaternion-julia-4d",
+  "apollonian-crystal-tunnel",
+  "hyperbolic-modular-honeycomb",
+  "lwe-lattice-horizon",
+  "delay-differential-silk-attractor",
+  "fricke-vogt-quasicrystal-cavity",
+  "fri-polynomial-folding",
+  "multivariate-quadric-trapdoor",
+  "slh-dsa-hypertree",
+  "falcon-fndsa-lattice",
+  "fhe-noise-budget-cliff",
+  "tropical-padic-tree",
+]);
+export function hasViewClock(slug) {
+  return VIEW_CLOCK_SLUGS.indexOf(slug || "") >= 0;
+}
+export function isViewClock(v) {
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= MAX_VIEW_CLOCK;
+}
+
+// Entries whose CLI kernel is a standalone diagnostic probe rather than the
+// viewer readout. CLI output marks these with resultScope "diagnostic".
+export const DIAGNOSTIC_CLI_ENTRIES = Object.freeze(["01", "02", "03", "04", "05", "06", "08", "10"]);
+
+export function hasViewerSeed(slug) {
+  return Object.prototype.hasOwnProperty.call(VIEWER_SEED_DEFAULTS, slug || "");
+}
+
 // Earlier builds exported these boolean viewer fields as the numbers 0 and 1.
 const LEGACY_NUMERIC_BOOLS = {
   "henon-atanh-bifolium-totem": ["cuts"],
@@ -299,10 +340,11 @@ export function buildRecipeObject(opts) {
   const rawState = isPlainObject(o.state) ? o.state : (isPlainObject(o.params) ? o.params : {});
   const cleaned = validateAndCleanParams(rawState, {});
   const state = cleaned.ok ? cleaned.params : {};
-  const seed = o.seed == null || !Number.isFinite(Number(o.seed)) ? 1 : (Number(o.seed) >>> 0);
+  let seed = o.seed == null || !Number.isFinite(Number(o.seed)) ? (hasViewerSeed(slug) ? VIEWER_SEED_DEFAULTS[slug] : 1) : (Number(o.seed) >>> 0);
+  if (hasViewerSeed(slug) && typeof state.seed === "number" && Number.isFinite(state.seed)) seed = state.seed >>> 0;
   const assetVersion = o.assetVersion || "v58";
   const commit = o.commit || null;
-  return {
+  const out = {
     schema: RECIPE_SCHEMA,
     recipeSchemaVersion: RECIPE_SCHEMA_VERSION,
     version: assetVersion,
@@ -316,6 +358,8 @@ export function buildRecipeObject(opts) {
     params: Object.assign({}, state),
     state: Object.assign({}, state),
   };
+  if (hasViewClock(slug) && isViewClock(o.clock) && o.clock > 0) out.clock = o.clock;
+  return out;
 }
 
 export function parseRecipeJson(input, opts) {
@@ -435,18 +479,59 @@ export function parseRecipeJson(input, opts) {
     return { ok: false, error: "Recipe seed must be a finite number", recipe: null, warnings: warnings };
   }
 
+  if (obj.seed != null && !hasViewerSeed(slug) && (!Number.isInteger(obj.seed) || obj.seed < 0 || obj.seed > 0xffffffff)) {
+    return { ok: false, error: "Recipe seed must be an integer in [0, 4294967295] (got " + obj.seed + ")", recipe: null, warnings: warnings };
+  }
+  let seed = obj.seed == null ? 1 : obj.seed;
+  if (hasViewerSeed(slug)) {
+    const top = obj.seed;
+    if (hasOwn(params, "seed")) {
+      const inner = params.seed;
+      if (typeof inner !== "number" || !Number.isInteger(inner) || inner < 1 || inner > 0xffffffff) {
+        return { ok: false, error: "Parameter seed must be an integer in [1, 4294967295] (got " + String(inner) + ")", recipe: null, warnings: warnings };
+      }
+      if (top != null && top !== inner) {
+        // Older viewer exports always wrote 1 at the top level while the
+        // viewer state held the seed that produced the result.
+        const legacyExport = top === 1 && obj.schema === RECIPE_SCHEMA && hasParams && hasState &&
+          hasOwn(obj.params, "seed") && hasOwn(obj.state, "seed");
+        if (!legacyExport) {
+          return { ok: false, error: "Conflicting seed (" + top + ") and state seed (" + inner + ") in recipe", recipe: null, warnings: warnings };
+        }
+        warnings.push("legacy export: using state seed " + inner + " instead of top-level seed 1");
+      }
+      seed = inner;
+    } else if (top != null) {
+      if (!Number.isInteger(top) || top < 1 || top > 0xffffffff) {
+        return { ok: false, error: "Recipe seed must be an integer in [1, 4294967295] for " + slug + " (got " + top + ")", recipe: null, warnings: warnings };
+      }
+      seed = top;
+    } else {
+      seed = VIEWER_SEED_DEFAULTS[slug];
+    }
+  }
+
+  if (obj.clock !== undefined) {
+    if (!hasViewClock(slug)) return { ok: false, error: "Recipe clock is not used by " + slug, recipe: null, warnings: warnings };
+    if (!isViewClock(obj.clock)) return { ok: false, error: "Recipe clock must be a number in [0, " + MAX_VIEW_CLOCK + "] (got " + String(obj.clock) + ")", recipe: null, warnings: warnings };
+  }
+
   const recipe = buildRecipeObject({
     slug: slug,
+    clock: obj.clock,
     entry: entryForSlug(slug),
     params: params,
     state: params,
-    seed: obj.seed == null ? 1 : obj.seed,
+    seed: seed,
     hash: obj.hash || "",
     timestamp: obj.timestamp || new Date().toISOString(),
     assetVersion: obj.assetVersion || obj.version || "v58",
     commit: obj.commit || null,
   });
-  return { ok: true, error: null, recipe: recipe, warnings: warnings };
+  const result = { ok: true, error: null, recipe: recipe, warnings: warnings };
+  // A recipe that only names the top-level seed still selects that seed.
+  if (hasViewerSeed(slug) && !hasOwn(params, "seed") && obj.seed != null) result.viewerSeed = seed;
+  return result;
 }
 
 // Explicit Restore Experiment (default: clean defaults + recipe overrides)
@@ -484,6 +569,7 @@ export function recipeToCliParams(recipe) {
     const k = keys[i];
     const v = src[k];
     if (typeof v === "number" && Number.isFinite(v)) out[k] = v;
+    else if (typeof v === "boolean" || typeof v === "string") out[k] = v;
   }
   const slug = recipe ? (slugForEntry(recipe.slug || recipe.entry) || recipe.slug) : null;
   // Map viewer field names to CLI kernel parameter aliases where they differ

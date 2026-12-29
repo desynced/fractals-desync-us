@@ -10,7 +10,7 @@ All text is plain ASCII.
 
 | Path | Role |
 |---|---|
-| `site/` | Static site deployed to Cloudflare Pages: `index.html`, 14 viewer pages, `/verify`, `/benchmarks`, `/labs`, `/teach`, `/research`, service worker `sw.js`, `_headers`, `_redirects`, `build-meta.json` |
+| `site/` | Static site deployed to Cloudflare Pages: `index.html`, 18 viewer pages, `/verify`, `/benchmarks`, `/labs`, `/teach`, `/research`, service worker `sw.js`, `_headers`, `_redirects`, `build-meta.json` |
 | `site/fractals/` | Shared viewer and math modules, plus one folder per directory entry |
 | `site/fractals/experiments/` | Headless experiment engine (v1.4) and the `[ experiment ]` drawer |
 | `cli/fractals-cli.mjs`, `cli/kernels.mjs` | Graphics-free Node CLI |

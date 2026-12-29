@@ -514,7 +514,9 @@ void main() {
     return n.toFixed(minDec);
   }
   const hashState = createHashState({
+    clock: { get: () => simTime, set: (t) => { simTime = t; } },
     defaults: hashDefaults,
+    reducedMotion: reducedMotion,
     fields: [
       { key: "view", hash: "v", type: "int", min: 0, max: VIEW_PRESETS.length - 1 },
       { key: "depth", hash: "l", type: "float", min: 0, max: 12, digits: 2 },

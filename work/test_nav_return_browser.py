@@ -2,7 +2,7 @@
 """v2.1.1 navigation regression: returning to the index from every viewer.
 
 Checks, in headless Chromium against local site/:
-  A. Direct load of each of the 14 viewer URLs, then the viewer's <- index
+  A. Direct load of each of the 18 viewer URLs, then the viewer's <- index
      button: URL becomes / and the home page shows the same elements as a
      direct load of / (silo nav, Start Here, flagship link, theme toggle,
      skip link, PQC Academy link, cards).
@@ -36,6 +36,7 @@ SLUGS = [
     "apollonian-crystal-tunnel", "hyperbolic-modular-honeycomb", "lwe-lattice-horizon", "delay-differential-silk-attractor",
     "supersingular-isogeny-expander", "fricke-vogt-quasicrystal-cavity", "hqc-syndrome-decoding", "fri-polynomial-folding",
     "genus2-richelot-humbert", "multivariate-quadric-trapdoor",
+    "slh-dsa-hypertree", "falcon-fndsa-lattice", "fhe-noise-budget-cliff", "tropical-padic-tree",
 ]
 HUBS = ["/findings", "/research", "/teach", "/learn/pqc", "/learn/investigate/entry-04/", "/labs", "/verify", "/benchmarks"]
 

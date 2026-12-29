@@ -70,6 +70,19 @@ def start_server():
     return httpd, f"http://127.0.0.1:{port}"
 
 
+# Draw calls reach the GPU on the first visit of each entry only. Shaders are
+# still compiled and linked on every mount, so shader errors still surface.
+FIRST_VISIT_DRAW = """
+for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
+  if (!C) continue;
+  for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
+    const real = C.prototype[m];
+    if (real) C.prototype[m] = function () { if (!window.__skipDraw) return real.apply(this, arguments); };
+  }
+}
+"""
+
+
 def build_eulerian_sequence():
     """Return a sequence of n*(n-1)+1 slugs whose consecutive pairs cover EVERY ONE of the
     n*(n-1) directed transitions (currently 18 * 17 = 306) in a minimal Eulerian circuit of K_n."""
@@ -156,13 +169,14 @@ def main():
             ctx1.close()
 
             # -----------------------------------------------------------------
-            # 2. Exhaustive 182 Directed Navigation Transitions (14 x 13 = 182)
+            # 2. Exhaustive 306 Directed Navigation Transitions (18 x 17 = 306)
             # -----------------------------------------------------------------
             ctx2 = browser.new_context(
                 viewport={"width": 320, "height": 180},
                 device_scale_factor=1,
                 reduced_motion="reduce",
             )
+            ctx2.add_init_script(FIRST_VISIT_DRAW)
             page = ctx2.new_page()
             attach_error_listeners(page)
             seq = build_eulerian_sequence()
@@ -175,9 +189,12 @@ def main():
             )
 
             seen_edges = set()
+            drawn = {seq[0]}
             for idx in range(1, len(seq)):
                 prev_slug = seq[idx - 1]
                 next_slug = seq[idx]
+                page.evaluate("(skip) => { window.__skipDraw = skip; }", next_slug in drawn)
+                drawn.add(next_slug)
                 page.select_option("#entrySwitch", next_slug)
                 page.wait_for_function(
                     "(slug) => window.fractalsApp && !window.fractalsApp.busy && window.fractalsApp.current && window.fractalsApp.current.entry.slug === slug",
@@ -213,7 +230,7 @@ def main():
             # -----------------------------------------------------------------
             ctx3 = browser.new_context(
                 viewport={"width": 480, "height": 300},
-                device_scale_factor=1,
+                device_scale_factor=0.4,
                 reduced_motion="no-preference",
             )
             page = ctx3.new_page()

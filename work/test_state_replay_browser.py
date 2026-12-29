@@ -23,6 +23,7 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "work"))
 from test_browser_acceptance import start_server, SLUGS  # noqa: E402
+from replay_browser_checks import Suite, WATCH, SEED  # noqa: E402
 
 FAILURES = []
 
@@ -80,9 +81,19 @@ window.__rt = {
 NO_DRAW = r"""
 for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
   if (!C) continue;
+  const P = C.prototype;
   for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
-    if (C.prototype[m]) C.prototype[m] = function () {};
+    if (P[m]) P[m] = function () {};
   }
+  // Shaders are compiled by the navigation and lifecycle suites.
+  P.compileShader = function () {};
+  P.linkProgram = function () {};
+  const gsp = P.getShaderParameter, gpp = P.getProgramParameter;
+  P.getShaderParameter = function (s, k) { return k === 0x8B81 ? true : gsp.call(this, s, k); };
+  P.getProgramParameter = function (p, k) { return k === 0x8B82 ? true : gpp.call(this, p, k); };
+  P.getUniformLocation = function () { return {}; };
+  P.getAttribLocation = function () { return 0; };
+  for (const m of Object.getOwnPropertyNames(P)) if (m.startsWith('uniform')) P[m] = function () {};
 }
 """
 
@@ -248,6 +259,30 @@ async () => {
 """
 
 
+READBACK = r"""
+async ([k, vals]) => {
+  const t = window.__rt, cv = document.querySelector('canvas.gl'), gl = cv.getContext('webgl2');
+  const w = cv.width, h = cv.height, hs = await t.hs();
+  const draw = async (v) => {
+    t.imp(t.rec({ anim: false, [k]: v }));
+    const rec = await window.fractalsViewerTools.exportRecipe();
+    hs.setClock(0);
+    window.fractalsApp.current.instance.render();
+    const a = new Uint8Array(w * h * 4);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a);
+    return { a, rec, got: t.state()[k] };
+  };
+  const count = (x, y) => { let d = 0; for (let i = 0; i < x.length; i += 4) if (x[i] !== y[i] || x[i + 1] !== y[i + 1] || x[i + 2] !== y[i + 2]) d++; return d; };
+  const one = await draw(vals[0]), two = await draw(vals[1]);
+  t.imp(one.rec);
+  window.fractalsApp.current.instance.render();
+  const back = new Uint8Array(w * h * 4);
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, back);
+  return { applied: [one.got, two.got], size: cv.width === w && cv.height === h, same: count(one.a, back), diff: count(one.a, two.a), err: gl.getError() };
+}
+"""
+
+
 def main():
     meta = node_eval(
         "import {fractals} from './site/fractals/registry.js';"
@@ -268,8 +303,10 @@ def main():
             ctx = browser.new_context(viewport={"width": 320, "height": 400}, service_workers="block",
                                       reduced_motion="no-preference", permissions=["clipboard-read", "clipboard-write"])
             ctx.add_init_script(HELPERS)
-            # State checks do not read pixels, so skip GPU draw submission.
+            # State checks do not read pixels, so skip shader compilation and GPU draw submission.
             ctx.add_init_script(NO_DRAW)
+            ctx.add_init_script(WATCH)
+            suite = Suite(browser, base, (HELPERS, NO_DRAW), check, [])
             page = ctx.new_page()
             page.set_default_timeout(45000)
             errors = []
@@ -444,7 +481,12 @@ def main():
                             d = {k: (jb.get(k), jc.get(k)) for k in set(jb) | set(jc) if k not in skip and jb.get(k) != jc.get(k)}
                             check(tag + " CLI replay agrees", not d, d)
                         counts["cli"] += 1
+                suite.entry(page, slug)
                 counts["entries"] += 1
+
+            suite_counts = dict(suite.counts)
+            check("no page errors in reduced-motion checks", not suite.errors, suite.errors[:5])
+            suite.close()
 
             if not only or "17" in only.split(","):
                 ctx.close()
@@ -483,6 +525,35 @@ def main():
                 go(link[len(base):], slug)
                 check("17 exact share", page.evaluate("window.__rt.state().depth") == 7.5838967 and hud == page.locator("#telemetryBar").text_content() and "CLEAN" in hud, link)
 
+            # Shader readback near the range limits: a replayed recipe draws the
+            # same frame and distinct parameter values draw distinct frames.
+            if not only:
+                page.set_viewport_size({"width": 160, "height": 200})
+                pick = suite.rand
+                go("/supersingular-isogeny-expander#anim=0", "supersingular-isogeny-expander")
+                lazy = pick.choice([0.0, 0.85, round(pick.random() * 0.85, 6)])
+                g = page.evaluate("""async (lazy) => {
+                  const t = window.__rt, h = window.supersingularExpander;
+                  t.imp(t.rec({ anim: false, prime: 0, lazy }));
+                  if (h.step() !== 0) h.dropImpulse(h.impulse(), false);
+                  while (h.step() < 24) h.stepWalk();
+                  const gpu = h.gpuProb(), pi = h.graph().pi;
+                  let tv = 0;
+                  if (gpu) for (let i = 0; i < gpu.length; i++) tv += Math.abs(gpu[i] - pi[i]) / 2;
+                  return { gpu: !!gpu, tv, err: h.glError() };
+                }""", lazy)
+                row = json.loads(cli("run", "09", "--param", "primeIndex=0", "--param", "lazy=%r" % lazy).stdout)
+                check("09 GPU diffusion readback agrees with CLI TV", g["gpu"] and g["err"] == 0 and abs(g["tv"] - row["tv"]) < 1e-4, [SEED, lazy, g, row["tv"]])
+                for idx, keys in (("15", ("forsReuse", "avalanche")), ("16", ("skew", "sigma")), ("18", ("bend",))):
+                    slug = next(s for s in SLUGS if entries[s] == idx)
+                    go("/" + slug + "#an=0&vm=1", slug)
+                    for k in keys:
+                        f = page.evaluate("async (k) => (await window.__rt.hs()).fields.filter((x) => x.key === k).map((x) => [x.min, x.max])[0]", k)
+                        span = f[1] - f[0]
+                        vals = [f[0] + span * (0.01 + 0.08 * pick.random()), f[1] - span * (0.01 + 0.08 * pick.random())]
+                        r = page.evaluate(READBACK, [k, vals])
+                        check("%s %s shader readback" % (idx, k), r["size"] and r["err"] == 0 and r["same"] == 0 and r["diff"] > 0 and r["applied"] == vals, [SEED, vals, r])
+
             check("no page errors", not errors, errors[:5])
             browser.close()
     finally:
@@ -491,6 +562,7 @@ def main():
     if FAILURES:
         print("FAILED", len(FAILURES), "replay checks")
         sys.exit(1)
+    print("PASS result replay in the browser: %(results)d results, %(inputs)d input controls, %(steps)d interaction steps, %(playback)d playback cases" % suite_counts, "seed", SEED)
     print("PASS state replay: %(entries)d entries, %(controls)d numeric controls, %(cli)d CLI kernels; Entry 17 sub-1 noise render" % counts)
 
 

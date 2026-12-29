@@ -435,7 +435,7 @@ await check("plain ASCII (fail-closed): 0 non-ASCII bytes in all v1.6.0 new/modi
 });
 
 // ---------------------------------------------------------------------------
-// Independent audit regression probes for PR #40 (ChatGPT adversarial audit of
+// Independent audit regression probes for PR #40 (adversarial audit of
 // 6f6bd76, pr40-svd-regression.mjs). All 17 checks are integrated here so CI
 // runs them automatically. Predicates mirror the audit script.
 // ---------------------------------------------------------------------------

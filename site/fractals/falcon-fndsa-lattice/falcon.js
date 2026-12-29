@@ -495,7 +495,9 @@ void main() {
   const reducedMotion = !!(opts.reducedMotion || (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches));
   const hashDefaults = Object.assign({}, DEFAULTS, { anim: !reducedMotion });
   const hashState = createHashState({
+    clock: { get: () => simTime, set: (t) => { simTime = t; } },
     defaults: hashDefaults,
+    reducedMotion: reducedMotion,
     fields: [
       { key: "view", hash: "v", type: "int", min: 0, max: VIEW_PRESETS.length - 1 },
       { key: "skew", hash: "sk", type: "float", min: 0, max: 2.2, digits: 2 },

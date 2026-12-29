@@ -718,6 +718,7 @@ void main() {
   on(window, "blur", () => { keysHeld.clear(); });
 
   const hashState = createHashState({
+    clock: { get: () => simTime, set: (t) => { simTime = t; } },
     defaults: DEFAULTS,
     getState: () => state,
     delay: 200,
@@ -765,6 +766,7 @@ void main() {
   function resetView() {
     state.zoom = 1.0; state.yawOff = 0.0; state.pitchOff = 0.0;
     simTime = 0;
+    hashState.schedule();
     syncUI(); render();
   }
   function applyView(idx) {

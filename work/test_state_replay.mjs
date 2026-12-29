@@ -34,6 +34,7 @@ const recipe = await load("site/fractals/recipe.js");
 const hashState = await load("site/fractals/hash-state.js");
 const kernels = await load("cli/kernels.mjs");
 const snapshots = await load("site/fractals/snapshots.js");
+const { viewerContract } = await load("work/replay_support.mjs");
 
 function viewerSource(slug) {
   const dir = path.join(ROOT, "site/fractals", slug);
@@ -287,7 +288,11 @@ try {
       const fieldSpecs = specsOf(e);
       const aliases = (recipe.CLI_VIEWER_ALIASES || {})[k.slug] || [];
       const only = (recipe.CLI_ONLY_PARAMS || {})[k.slug] || [];
-      const full = recipe.buildRecipeObject({ slug: e.slug, params: sample(e, "mid"), seed: 5 });
+      // Resolve symbolic bounds so the sample is a state the viewer can export.
+      const contract = await viewerContract(e.slug);
+      const sampled = sample(Object.assign({}, e, { fields: contract.fields }), "mid");
+      if ("ss" in sampled) sampled.ss = 4;
+      const full = recipe.buildRecipeObject({ slug: e.slug, params: sampled, seed: 5 });
       const replay = cli("run", "--recipe", tmpRecipe(full));
       assert.equal(replay.status, 0, k.entry + " full browser export: " + replay.stderr);
       const params = {};

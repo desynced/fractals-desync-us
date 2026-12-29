@@ -609,6 +609,7 @@ ${PANEL_HTML}
   let autoWait = 0;
   let walkRows = [];
   let builtPrime = -1;
+  let walkLazy = null;
   let posTex = null, metaTex = null, edgeTex = null, loopTex = null;
   let inTex0 = null, inTex1 = null;
   let probTex = [null, null];
@@ -738,6 +739,7 @@ ${PANEL_HTML}
     if (randomize) id = (Math.random() * graph.n) | 0;
     if (id == null || id < 0) id = graph.j1728;
     impulseIndex = id;
+    walkLazy = state.lazy;
     prob.fill(0);
     prob[id] = 1;
     stepT = 0;
@@ -1049,6 +1051,7 @@ ${PANEL_HTML}
   hashState.listen(() => {
     decodeHash();
     if ((state.prime | 0) !== builtPrime) rebuildGraph();
+    else if (graph && state.lazy !== walkLazy) dropImpulse(graph.j1728, false);
     syncUI();
     resize();
     render();
@@ -1167,7 +1170,7 @@ ${PANEL_HTML}
     };
     bindRange("zoom", (v) => { state.zoom = sliderToZoom(v); });
     bindRange("stepRate", (v) => { state.stepRate = v; });
-    bindRange("lazy", (v) => { state.lazy = v; });
+    bindRange("lazy", (v) => { state.lazy = v; dropImpulse(impulseIndex, false); });
     bindRange("curve", (v) => { state.curve = v; });
     bindRange("glow", (v) => { state.glow = v; });
     on($("spineToggle"), "change", () => { state.spine = $("spineToggle").checked; syncUI(); });

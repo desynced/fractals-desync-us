@@ -65,7 +65,7 @@ python3 -m http.server 8000 --directory site
 
 Open `http://127.0.0.1:8000/`. Asset URLs use `?v=71` (service worker cache `desync-v73`).
 
-Runtime floor: Node >= 20 for the headless CLI and the 50 Node test suites (`work/test_*.mjs`). Python 3 is used for the reference verifiers and bundle checks.
+Runtime floor: Node >= 20 for the headless CLI and the 60 Node test suites (`work/test_*.mjs`). Python 3 is used for the reference verifiers and bundle checks.
 
 Headless CLI (no graphics):
 
@@ -76,6 +76,8 @@ node cli/fractals-cli.mjs sweep 07 --param skew --from 0 --to 1.2 --steps 5 --fo
 node cli/fractals-cli.mjs verify --profile quick --json
 node cli/fractals-cli.mjs verify --profile extended --json
 ```
+
+`node cli/fractals-cli.mjs run --recipe <file>` replays an exported viewer recipe. For Entries 07, 09 and 11-18 it computes the same model result as the viewer HUD (`resultScope: viewer`). For Entries 01-06, 08 and 10 it runs a separate diagnostic probe (`resultScope: diagnostic`). See [docs/VERIFICATION.md](docs/VERIFICATION.md) for replay scope and playback link behavior.
 
 Invariant CI:
 

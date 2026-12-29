@@ -12,7 +12,7 @@ import {
 import {
   DOMAIN_SIZES, BLOWUPS, DEFAULT_N, DEFAULT_B, DEFAULT_SEED, DEFAULT_QUERY_SEED,
   DEFAULT_FRAUD_INDEX, DEFAULT_ALPHA_PHASE, DEFAULT_FRAUD_AMP, QUERY_COUNT,
-  nFromIndex, bFromIndex, foldRounds, buildInstance, queryPath,
+  nFromIndex, bFromIndex, foldRounds, fraudMaskFromState, buildViewerInstance, queryPath,
   telemetry, cAbs, complexMean, friCsv,
 } from "./fri.js?v=71";
 
@@ -694,7 +694,6 @@ ${PANEL_HTML}
   let fraudMask = null;
   let simTime = 0;
   let apexMeanRe = 0;
-  let orbitYaw = 0;
 
   function destroyGpu() {
     const drop = (t) => { if (t) gl.deleteTexture(t); };
@@ -714,13 +713,12 @@ ${PANEL_HTML}
   }
 
   function applyFraudList(list, N) {
-    fraudMask = new Uint8Array(N);
-    const raw = String(list || "");
-    if (!raw) return;
-    raw.split(",").forEach((part) => {
-      const i = Number(part);
-      if (Number.isInteger(i) && i >= 0 && i < N) fraudMask[i] = 1;
-    });
+    fraudMask = fraudMaskFromState(N, list, false, state.fraudIdx);
+  }
+
+  function loadFraudMask(N) {
+    fraudMask = fraudMaskFromState(N, state.fraudList, state.fraudOn, state.fraudIdx);
+    syncFraudState();
   }
 
   function syncFraudState() {
@@ -739,14 +737,6 @@ ${PANEL_HTML}
     return ids;
   }
 
-  function currentFrauds() {
-    const frauds = [];
-    if (!fraudMask || !fraudAmpLive()) return frauds;
-    for (let i = 0; i < fraudMask.length; i++) {
-      if (fraudMask[i]) frauds.push({ index: i, amp: state.fraudAmp });
-    }
-    return frauds;
-  }
 
   function uploadScene() {
     if (!inst) return;
@@ -866,11 +856,7 @@ ${PANEL_HTML}
       fraudMask[idx] = 1;
     }
     syncFraudState();
-    inst = buildInstance({
-      N: N, B: B, seed: state.seed >>> 0, querySeed: state.querySeed >>> 0,
-      alphaPhase: state.alphaPhase, highDegree: !!state.highDegree,
-      frauds: currentFrauds(), queryCount: QUERY_COUNT,
-    });
+    inst = buildViewerInstance(N, B, state, fraudMask);
     destroyGpu();
     uploadScene();
   }
@@ -903,7 +889,7 @@ ${PANEL_HTML}
 
   function cameraNow() {
     const preset = CAMERA_PRESETS[state.cam] || CAMERA_PRESETS[0];
-    const yaw = preset.yaw + state.yawOff + orbitYaw;
+    const yaw = preset.yaw + state.yawOff + simTime * 0.11;
     const pitch = clamp(preset.pitch + state.pitchOff, -1.25, 1.25);
     const dist = preset.dist / Math.max(state.zoom, 0.2);
     const eye = [
@@ -1063,7 +1049,6 @@ ${PANEL_HTML}
     }
     if (state.anim) simTime += dt;
     drs.tick(now);
-    if (state.anim) orbitYaw += dt * 0.11;
     render();
   }
 
@@ -1186,6 +1171,7 @@ ${PANEL_HTML}
   on(canvas, "dblclick", () => { resetView(); toast("View reset"); });
 
   const hashState = createHashState({
+    clock: { get: () => simTime, set: (t) => { simTime = t; } },
     defaults: DEFAULTS,
     getState: () => state,
     delay: 200,
@@ -1218,12 +1204,7 @@ ${PANEL_HTML}
   hashState.listen(() => {
     decodeHash();
     const N = nFromIndex(state.nIdx);
-    if (state.fraudList) applyFraudList(state.fraudList, N);
-    else {
-      fraudMask = new Uint8Array(N);
-      if (state.fraudOn) fraudMask[state.fraudIdx % N] = 1;
-    }
-    syncFraudState();
+    loadFraudMask(N);
     rebuildScene();
     syncUI();
     resize();
@@ -1270,6 +1251,7 @@ ${PANEL_HTML}
   }
   function resetAll() {
     Object.assign(state, DEFAULTS);
+    simTime = 0;
     fraudMask = new Uint8Array(nFromIndex(state.nIdx));
     syncFraudState();
     rebuildScene();
@@ -1340,13 +1322,7 @@ ${PANEL_HTML}
     host.querySelectorAll("#viewSeg button").forEach((b) => on(b, "click", () => applyPreset(Number(b.dataset.view))));
     host.querySelectorAll("#nSeg button").forEach((b) => on(b, "click", () => {
       state.nIdx = Number(b.dataset.n);
-      const N = nFromIndex(state.nIdx);
-      if (state.fraudList) applyFraudList(state.fraudList, N);
-      else {
-        fraudMask = new Uint8Array(N);
-        if (state.fraudOn) fraudMask[state.fraudIdx % N] = 1;
-      }
-      syncFraudState();
+      loadFraudMask(nFromIndex(state.nIdx));
       rebuildScene();
       syncUI();
     }));
@@ -1444,15 +1420,7 @@ ${PANEL_HTML}
   };
 
   decodeHash();
-  {
-    const N0 = nFromIndex(state.nIdx);
-    if (state.fraudList) applyFraudList(state.fraudList, N0);
-    else {
-      fraudMask = new Uint8Array(N0);
-      if (state.fraudOn) fraudMask[state.fraudIdx % N0] = 1;
-    }
-    syncFraudState();
-  }
+  loadFraudMask(nFromIndex(state.nIdx));
   bindUI();
   rebuildScene();
   syncUI();

@@ -292,7 +292,7 @@ def main():
 
             # 4. Viewer + Dropdown + Snapshot A / Live B Compare Mode (use compact viewport for fast SwiftShader)
             print("Step 3/3: Viewer load + dropdown switch + Snapshot A / Live B Compare Mode...")
-            v_ctx = browser.new_context(viewport={"width": 1024, "height": 640})
+            v_ctx = browser.new_context(viewport={"width": 1024, "height": 640}, device_scale_factor=0.4)
             v_page = v_ctx.new_page()
             v_page.on("pageerror", lambda err: page_errors.append(str(err)))
             v_page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)

@@ -251,6 +251,12 @@ export function buildRecipe(slug) {
   const blocked = {};
   const keys = tourPresentationKeys();
   for (let i = 0; i < keys.length; i++) blocked[keys[i]] = 1;
+  // A declared viewer field (for example phase) is part of the recipe even
+  // when it shares a name with tour metadata.
+  const declared = (hs && hs.fields) || [];
+  for (let i = 0; i < declared.length; i++) delete blocked[declared[i].key];
+  // The visualization mode lives in the link only; recipes do not carry it.
+  blocked.vm = 1;
   Object.keys(raw).forEach((k) => {
     if (!blocked[k]) state[k] = raw[k];
   });
@@ -258,6 +264,7 @@ export function buildRecipe(slug) {
     slug: slug || currentSlug(),
     state: state,
     params: state,
+    clock: hs && hs.pausedClock ? hs.pausedClock() : 0,
     hash: hash,
     assetVersion: RECIPE_VERSION,
   });

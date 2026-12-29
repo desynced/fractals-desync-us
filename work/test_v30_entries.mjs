@@ -9,7 +9,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { fheMetrics, fheNoiseAtDepth } from "../site/fractals/fhe-noise-budget-cliff/math.js";
-import { falconMetrics } from "../site/fractals/falcon-fndsa-lattice/math.js";
+import { falconMetrics, gramSchmidtStats } from "../site/fractals/falcon-fndsa-lattice/math.js";
 import { TROPICAL_COEFFS, tropicalPoly, tropicalPadicMetrics } from "../site/fractals/tropical-padic-tree/math.js";
 import { parseRecipeJson, recipeToCliParams } from "../site/fractals/recipe.js";
 import { MATH_SCOPE } from "../site/fractals/math-scope.js";
@@ -340,6 +340,64 @@ check("All viewer CSS files have balanced braces and complete rules, and IR 8214
   assert.equal("decodable" in st, false, "fheNoiseAtDepth should expose withinBudget, not composite decodable");
   const cite = MATH_SCOPE["fhe-noise-budget-cliff"].citations[0];
   assert.ok(cite.includes("Category S5: FHE)"), "IR 8214C citation should list S5: FHE separately");
+});
+
+
+// Independent Gram-Schmidt reference for Entry 16, computed from the NTRU
+// equation 3*G - 2*F = q by hand: k = round(5q/13), F0 = q - 3k, G0 = q - 2k,
+// b1 = (3, 2), b2 = (F0 + 3s, G0 + 2s). The orthogonalized second vector is
+// b2 - mu*b1 with mu = <b1, b2> / <b1, b1>; its length is |det| / |b1| = q / sqrt(13).
+check("Entry 16 Gram-Schmidt orthogonal component matches an independent reference", () => {
+  const q = 12289;
+  const k = Math.round((5 * q) / 13);
+  const F0 = q - 3 * k;
+  const G0 = q - 2 * k;
+  assert.equal(3 * G0 - 2 * F0, q);
+  for (const s of [0, 0.12, 0.5, 1.3, 2.2]) {
+    const b1 = [3, 2];
+    const b2 = [F0 + 3 * s, G0 + 2 * s];
+    const mu = (b1[0] * b2[0] + b1[1] * b2[1]) / 13;
+    const orth = [b2[0] - mu * b1[0], b2[1] - mu * b1[1]];
+    const want = Math.hypot(orth[0], orth[1]);
+    assert.ok(Math.abs(want - q / Math.sqrt(13)) < 1e-9, "reference length q/sqrt(13)");
+    const gs = gramSchmidtStats(b1, b2);
+    assert.ok(Math.abs(gs.mu - mu) < 1e-12, "mu at skew " + s + ": " + gs.mu + " vs " + mu);
+    assert.ok(Math.abs(gs.n2Orth - want) < 1e-9, "n2Orth at skew " + s + ": " + gs.n2Orth + " vs " + want);
+    const m = falconMetrics(s, 1.15);
+    assert.ok(Math.abs(m.gsNormMax - want) < 1e-9, "gsNormMax at skew " + s + ": " + m.gsNormMax + " vs " + want);
+  }
+});
+
+// Independent tropical max-plus reference for Entry 18: the five affine terms
+// are written out here, and the value, ridge gap and active face are taken
+// from a sorted copy.
+check("Entry 18 tropical polynomial matches an independent term reference", () => {
+  const ref = (x, y, b) => {
+    const terms = [
+      x + y + 0.25 * b,
+      -x + 0.5 * y - 0.3,
+      0.4 * x - y + 0.2,
+      -0.8 * x - 0.7 * y + 0.45 - 0.2 * b,
+      0.15 + 0.35 * b,
+    ];
+    const order = terms.map((v, i) => [v, i]).sort((p, r) => r[0] - p[0]);
+    return { value: order[0][0], ridgeGap: order[0][0] - order[1][0], activeFace: order[0][1] };
+  };
+  let n = 0;
+  for (const b of [-1, -0.5, 0, 0.35, 1]) {
+    for (let i = 0; i <= 12; i++) {
+      for (let j = 0; j <= 12; j++) {
+        const x = -1.5 + 0.25 * i, y = -1.5 + 0.25 * j;
+        const got = tropicalPoly(x, y, b);
+        const want = ref(x, y, b);
+        assert.ok(Math.abs(got.value - want.value) < 1e-12, "value at " + [x, y, b] + ": " + got.value + " vs " + want.value);
+        assert.ok(Math.abs(got.ridgeGap - want.ridgeGap) < 1e-12, "ridgeGap at " + [x, y, b] + ": " + got.ridgeGap + " vs " + want.ridgeGap);
+        if (want.ridgeGap > 1e-9) assert.equal(got.activeFace, want.activeFace, "activeFace at " + [x, y, b]);
+        n++;
+      }
+    }
+  }
+  assert.equal(n, 845);
 });
 
 console.log("PASS test_v30_entries (" + passed + " checks)");

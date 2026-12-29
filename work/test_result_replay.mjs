@@ -65,6 +65,9 @@ function legal(c, s) {
     const N = [64, 128, 256][s.nIdx], B = [2, 4, 8][s.bIdx];
     s.foldFocus = Math.min(s.foldFocus, Math.log2(N / B));
     if (s.fraudList) s.fraudList = s.fraudList.split(",").map((x) => Number(x) % N).filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b).join(",");
+    // The viewer wraps a single fraud leaf into N when it loads, so an
+    // exported recipe never carries fraudIdx >= N while the fraud is on.
+    else if (s.fraudOn && s.fraudIdx >= N) s.fraudIdx = s.fraudIdx % N;
   }
   return s;
 }

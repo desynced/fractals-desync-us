@@ -9,6 +9,7 @@ import { mountGuidedTour } from "./guided-tour.js?v=71";
 import { tourPresentationKeys } from "./tour-engine.js?v=71";
 import { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION, buildRecipeObject } from "./recipe.js?v=71";
 import { bySlug } from "./registry.js";
+import { commitPairedNumericText, pairedNumericText } from "./viewer-tools.js?v=71";
 import { encodeRecipeToUrlParam } from "./research/custom-runner-core.js";
 
 export { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION };
@@ -374,11 +375,22 @@ function mountNumericEntry(host, slug, signal) {
     if (!editing) return;
     const { el, key, slider, prev } = editing;
     const input = el.querySelector("input.val-input");
-    const typed = parseTypedNumber(input ? input.value : "");
+    const rawText = input ? String(input.value) : "";
+    const typed = parseTypedNumber(rawText);
     editing = null;
     skipBlur = true;
     if (!Number.isFinite(typed) || !slider) {
       restore(el, prev);
+      return;
+    }
+    // Route through the paired numeric box so the typed text is judged in the
+    // units the readout shows (prime p, zoom factor, plain numbers).
+    if (commitPairedNumericText(host, key, rawText.trim().replace(/x$/i, "").trim())) {
+      el.classList.remove("editing");
+      // When the value did not change, the viewer does not repaint the
+      // readout, so drop the inline input and put the label back.
+      const left = el.querySelector("input.val-input");
+      if (left) restore(el, prev);
       return;
     }
     const bounds = shaderBounds(slug, key, slider);
@@ -397,7 +409,8 @@ function mountNumericEntry(host, slug, signal) {
     if (!slider) return;
     cancel();
     const prev = el.textContent;
-    const shown = parseDisplayed(prev);
+    const paired = pairedNumericText(host, key);
+    const shown = paired != null && paired !== "" && Number.isFinite(Number(paired)) ? Number(paired) : parseDisplayed(prev);
     el.classList.add("editing");
     el.textContent = "";
     const input = document.createElement("input");

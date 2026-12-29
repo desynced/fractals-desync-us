@@ -253,6 +253,41 @@ async (rec) => {
 SETTLE = "async (n) => { for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame); }"
 
 
+READOUTS = r"""
+() => {
+  const bad = [];
+  let count = 0;
+  const snap = () => JSON.stringify(window.__rt.state());
+  for (const el of document.querySelectorAll('[data-val]')) {
+    const k = el.getAttribute('data-val');
+    const num = document.querySelector('input.num-input[data-num-for="' + k + '"]');
+    if (!num) { bad.push([k, 'no numeric box']); continue; }
+    count++;
+    const before = snap();
+    el.click();
+    const inp = el.querySelector('input.val-input');
+    const pre = inp ? inp.value : null;
+    if (pre === null || pre === '' || Math.abs(Number(pre) - Number(num.value)) > 1e-9) bad.push([k, 'prefill', pre, num.value, el.textContent]);
+    if (inp) inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    if (el.querySelector('input.val-input')) bad.push([k, 'inline input left open']);
+    if (snap() !== before) bad.push([k, 'state changed on unchanged Enter', before, snap()]);
+  }
+  return { bad, count };
+}
+"""
+
+READOUT_TYPE = r"""
+([k, text]) => {
+  const el = document.querySelector('[data-val="' + k + '"]');
+  el.click();
+  const inp = el.querySelector('input.val-input');
+  inp.value = text;
+  inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  const w = document.querySelector('#paramWarn');
+  return { primeIdx: window.__rt.state().primeIdx, label: el.textContent, warn: w && !w.hidden ? w.textContent : '', open: !!el.querySelector('input.val-input') };
+}
+"""
+
 class Worker:
     def __init__(self):
         self.p = subprocess.Popen(["node", "work/replay_worker.mjs"], cwd=str(ROOT), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
@@ -372,6 +407,7 @@ class Suite:
         self.check(tag + " typed, pasted and scripted input agree", not i["bad"], i["bad"][:2])
         self.counts["inputs"] += i["count"]
         self.regressions(page, slug, idx, tag)
+        self.readouts(page, slug, idx, tag)
         self.sequence(page, slug, idx, tag)
         self.playback(page, slug, idx, tag, plan)
 
@@ -390,6 +426,27 @@ class Suite:
             b = self.capture(page, idx, "decoder after a finished run")
             self.check(tag + " alpha restarts decoding", restarted["iter"] == 0 and (locked["live"]["status"] != "LOCKED" or restarted["status"] != "LOCKED"), restarted)
             self.results(tag, [c, a, b])
+            # A run ends at LOCKED or 48 iterations, as the CLI replay does. Playing
+            # on, or pressing Step, must not carry the decoder past that end.
+            tel = "() => { const x = window.hqcSyndromeDecoding.telemetry(); return [x.iter, x.sres, x.err, x.status]; }"
+            ev("() => window.__rt.imp(window.__rt.rec({anim: false, nIdx: 1, errT: 38, decoder: 0, alpha: 0.8, stepRate: 1.15, seed: 99}))")
+            ev("() => window.__live.setPlay(true)")
+            played = []
+            for _ in range(600):
+                page.wait_for_timeout(25)
+                played.append(ev(tel))
+                if played[-1][0] >= 48 or played[-1][3] == "LOCKED":
+                    break
+            page.wait_for_timeout(1500)
+            after_play = ev(tel)
+            ev("() => window.__live.setPlay(false)")
+            for _ in range(5):
+                ev("() => window.hqcSyndromeDecoding.stepOnce()")
+            after_steps = ev(tel)
+            end_play = self.capture(page, idx, "played to the end of the run")
+            self.check(tag + " playback stops at the end of the run", max(t[0] for t in played + [after_play]) <= 48 and after_play[0] == 48, (max(t[0] for t in played), after_play))
+            self.check(tag + " Step does not go past the end of the run", after_steps == after_play, (after_play, after_steps))
+            self.results(tag, [end_play])
         if idx == "12":
             seen, cases = [], []
             for n in (0, 2, 0):
@@ -461,6 +518,41 @@ class Suite:
                 got = ev("() => { const w = document.querySelector('#paramWarn'); return [window.__rt.state().primeIdx, w && !w.hidden ? w.textContent : '']; }")
                 ok = seen == "2.5" and got[0] == 2 and box.input_value() == "5" and bool(got[1]) == (how != "escape")
                 self.check(tag + " prime 2.5 via " + how, ok, [seen, got, box.input_value()])
+
+    def readouts(self, page, slug, idx, tag):
+        """Inline readout edits prefill and judge the value the numeric box shows."""
+        ev = page.evaluate
+        ev("() => window.__live.openPanel()")
+        r = ev(READOUTS)
+        self.check(tag + " inline readouts prefill the numeric-box value and keep state on Enter", not r["bad"], r["bad"][:3])
+        self.counts["readouts"] = self.counts.get("readouts", 0) + r["count"]
+        if idx == "18":
+            for typed, want, rejected in (("2", 0, False), ("3", 1, False), ("5", 2, False), ("4", 1, True),
+                                          ("1", 1, True), ("0", 1, True), ("2.5", 1, True), ("abc", 1, False), ("", 1, False)):
+                self.remount(page, "/" + slug, slug)
+                ev(SETTLE, 3)
+                ev("() => window.__live.openPanel()")
+                got = ev(READOUT_TYPE, ["primeIdx", typed])
+                ok = got["primeIdx"] == want and got["label"] == "p=" + str([2, 3, 5][want]) and (not rejected or "must be 2, 3, or 5" in got["warn"])
+                self.check(tag + " inline prime readout typed " + repr(typed), ok, got)
+        if idx == "12":
+            for h, want in (("#n=0&fr=1&fi=100", 36), ("#n=0&fr=1&fi=64", 0), ("#n=1&fr=1&fi=200", 72)):
+                self.remount(page, "/" + slug + h, slug)
+                ev(SETTLE, 3)
+                st = ev("() => window.__rt.state()")
+                self.check(tag + " old link " + h + " opens at the wrapped leaf and exports a recipe the CLI accepts",
+                           st["fraudIdx"] == want and st["fraudOn"] is True, st)
+            self.remount(page, "/" + slug + "#n=1&fr=1&fi=100", slug)
+            ev(SETTLE, 3)
+            page.eval_on_selector('#nSeg [data-n="0"]', "b => b.click()")
+            c = self.capture(page, idx, "fraud leaf dropped after shrinking N")
+            self.results(tag, [c])
+            good = ev("async () => JSON.stringify(await window.fractalsViewerTools.exportRecipe())")
+            padded = ev("(g) => { const a = window.__rt.imp(g + ' '.repeat(16384 - g.length)); const b = window.__rt.imp(g + ' '.repeat(16385 - g.length)); return [a, b]; }", good)
+            self.check(tag + " recipe import accepts 16384 bytes and rejects 16385 bytes", padded[0]["ok"] and not padded[1]["ok"] and "exceeds 16384 bytes" in str(padded[1]["error"]), padded)
+            o = ev("(r) => window.__rt.imp(r)", {"recipeSchemaVersion": 1, "entry": "12", "seed": 7,
+                                              "params": {"nIdx": 0, "fraudOn": True, "fraudIdx": 100}})
+            self.check(tag + " recipe import rejects fraudIdx outside N", (not o["ok"]) and "outside N=64" in str(o["error"]), o)
 
     def sequence(self, page, slug, idx, tag):
         rnd, ev = self.rand, page.evaluate

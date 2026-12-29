@@ -604,6 +604,9 @@ function runKernelCore(entry, params, seed) {
         if (leaf >= N) throw new Error("Entry 12 fraudList leaf " + leaf + " is outside N=" + N);
       }
     }
+    if (st.fraudOn && !st.fraudList && st.fraudIdx >= N) {
+      throw new Error("Entry 12 fraudIdx " + st.fraudIdx + " is outside N=" + N);
+    }
     const inst = buildViewerInstance(N, B, st, fraudMaskFromState(N, st.fraudList, st.fraudOn, st.fraudIdx));
     return {
       entry: entry.entry, slug: entry.slug, kernel: entry.kernel, seed: inst.seed,

@@ -9,6 +9,7 @@ import { fractals } from "./registry.js?v=71";
 import { getActiveHashState, wrapYaw, isPeriodicYaw } from "./hash-state.js?v=71";
 import { snapshotsFor } from "./snapshots.js?v=71";
 import { assessParameterReliability, unitForParam } from "./numerical.js?v=71";
+import { MAX_RECIPE_BYTES } from "./research/custom-runner-core.js";
 import { buildRecipeObject, parseRecipeJson, applyRecipeToState, checkRecipeCombination, entryForSlug, DIAGNOSTIC_CLI_ENTRIES } from "./recipe.js?v=71";
 import { mountCompareMode } from "./compare-mode.js?v=71";
 import { mountExperimentDrawer } from "./experiments/drawer.js";
@@ -513,6 +514,23 @@ function showParamWarning(host, text) {
   el.textContent = text;
 }
 
+// Inline readout edits share the paired numeric box, so both apply the same
+// parsing, bounds and rejection rules (for example Entry 18 accepts only the
+// primes 2, 3 and 5, never the slider index).
+export function commitPairedNumericText(host, key, text) {
+  const num = host.querySelector('input.num-input[data-num-for="' + key + '"]');
+  if (!num) return false;
+  num.value = String(text);
+  num.dispatchEvent(new Event("input", { bubbles: true }));
+  num.dispatchEvent(new Event("change", { bubbles: true }));
+  return true;
+}
+
+export function pairedNumericText(host, key) {
+  const num = host.querySelector('input.num-input[data-num-for="' + key + '"]');
+  return num ? String(num.value) : null;
+}
+
 function pairNumericInputs(host, slug, on) {
   const sliders = host.querySelectorAll('.slider-row input[type="range"]');
   const pairs = [];
@@ -908,6 +926,14 @@ function buildFieldSpecs(host, slug) {
 
 function applyImportedRecipe(host, slug, rawText, syncAll, mode = "restore") {
   const status = host.querySelector("#recipeStatus");
+  if (typeof rawText === "string" && rawText.length > MAX_RECIPE_BYTES) {
+    const tooBig = "Recipe JSON exceeds " + MAX_RECIPE_BYTES + " bytes";
+    if (status) {
+      status.textContent = "Error: " + tooBig;
+      status.className = "recipe-status is-error";
+    }
+    return { ok: false, error: tooBig };
+  }
   if (currentSlug() !== slug) {
     return { ok: false, error: "Active instrument changed before recipe could be applied" };
   }
@@ -1062,6 +1088,15 @@ export function mountViewerTools(host, opts) {
   on(fileInput, "change", () => {
     const file = fileInput && fileInput.files && fileInput.files[0];
     if (!file) return;
+    if (file.size > MAX_RECIPE_BYTES) {
+      const status = host.querySelector("#recipeStatus");
+      if (status) {
+        status.textContent = "Error: Recipe file exceeds " + MAX_RECIPE_BYTES + " bytes";
+        status.className = "recipe-status is-error";
+      }
+      fileInput.value = "";
+      return;
+    }
     const reader = new FileReader();
     const onAbort = () => {
       try { if (reader.readyState === 1) reader.abort(); } catch (_) {}

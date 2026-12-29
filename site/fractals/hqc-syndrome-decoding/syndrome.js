@@ -13,7 +13,7 @@ import {
 import {
   BLOCK_LENGTHS, TAP_WEIGHT, DEFAULT_N, DEFAULT_T, DEFAULT_SEED, CHAOS_SEED, EDGE_SEED,
   nFromIndex, blockIndex, buildCode, createDecoder, createHqcRun, MAX_ERROR_WEIGHT, stepDecoder,
-  flipErrorBit, telemetry,
+  flipErrorBit, telemetry, MAX_ITERS,
   hammingWeight, xorWeight,
 } from "./code.js?v=71";
 
@@ -897,8 +897,13 @@ ${PANEL_HTML}
     if (chrome) chrome.paintTelemetry();
   }
 
+  // A run ends at LOCKED or after MAX_ITERS steps, as the CLI replay does.
+  function runEnded() {
+    return !!dec && (dec.status === "LOCKED" || dec.iter >= MAX_ITERS);
+  }
+
   function stepOnce() {
-    if (!dec) return;
+    if (!dec || runEnded()) return;
     stepDecoder(dec);
     uploadAttr();
   }
@@ -920,7 +925,7 @@ ${PANEL_HTML}
     }
     if (state.anim) simTime += dt;
     drs.tick(now);
-    if (state.anim && dec && dec.status !== "LOCKED") {
+    if (state.anim && dec && !runEnded()) {
       stepAccum += dt * state.stepRate * 4.0;
       while (stepAccum >= 1) {
         stepOnce();

@@ -554,6 +554,14 @@ export function checkRecipeCombination(slug, recipeParams, dest) {
       if (p.foldFocus > R) return "Parameter foldFocus (" + p.foldFocus + ") exceeds maximum " + R + " for N=" + N + ", B=" + B;
     }
   }
+  // Entry 12: a single fraud leaf must lie inside the domain N. The viewer
+  // keeps fraudIdx inside N, so an exported recipe always passes this check.
+  if (slug === "fri-polynomial-folding" && dest && dest.fraudOn && !String(dest.fraudList || "")) {
+    const N = [64, 128, 256][dest.nIdx];
+    if (N && Number.isFinite(dest.fraudIdx) && dest.fraudIdx >= N) {
+      return "Parameter fraudIdx (" + dest.fraudIdx + ") is outside N=" + N;
+    }
+  }
   const ssChoices = slug === "twin-spiral-kleinian-column" ? [1, 4] : slug === "henon-atanh-bifolium-totem" ? [0, 1, 4] : null;
   if (ssChoices && hasOwn(p, "ss") && ssChoices.indexOf(p.ss) < 0) {
     return "Parameter ss must be one of " + ssChoices.join(", ") + " (got " + String(p.ss) + ")";

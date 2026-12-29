@@ -210,7 +210,7 @@ function cmdRun(opts) {
   let recipeSeed = null;
   if (opts.recipe !== null) {
     if (!opts.recipe) throw new Error("--recipe needs a file path");
-    const inputs = recipeInputs(readFileSync(opts.recipe, "utf8"), explicitEntry, explicitToken);
+    const inputs = recipeInputs(readCappedFile(opts.recipe, "recipe", MAX_RECIPE_BYTES), explicitEntry, explicitToken);
     for (const w of inputs.warnings) if (w.startsWith("legacy export")) process.stderr.write(w + "\n");
     recipeEntry = inputs.entry;
     params = inputs.params;
@@ -269,6 +269,9 @@ function sweepValues(opts) {
   const hasRange = opts.from !== null || opts.to !== null || opts.steps !== null;
   if (opts.values && opts.values.length) {
     if (hasRange) throw new Error("sweep takes either --values or --from --to --steps, not both");
+    if (opts.values.length > MAX_SWEEP_STEPS) {
+      throw new Error("--values must list at most " + MAX_SWEEP_STEPS + " values (got " + opts.values.length + ")");
+    }
     return opts.values.slice();
   }
   if (opts.from === null || opts.to === null || opts.steps === null) {
@@ -498,21 +501,39 @@ function cmdExperiments(opts) {
   throw new Error("experiments needs list or describe");
 }
 
-function readJsonFile(path, label) {
+// Read a file only after its size is known to be within maxBytes, so an
+// oversized file is rejected before it is loaded or parsed.
+function readCappedFile(path, label, maxBytes) {
+  let size;
+  try {
+    size = statSync(path).size;
+  } catch (err) {
+    throw new Error("cannot read " + label + " " + path + ": " + (err && err.code ? err.code : err));
+  }
+  if (size > maxBytes) throw new Error(label + " file exceeds size cap (" + maxBytes + " bytes)");
   let raw;
   try {
     raw = readFileSync(path, "utf8");
   } catch (err) {
     throw new Error("cannot read " + label + " " + path + ": " + (err && err.code ? err.code : err));
   }
+  if (Buffer.byteLength(raw, "utf8") > maxBytes) throw new Error(label + " file exceeds size cap (" + maxBytes + " bytes)");
   return raw;
+}
+
+// Experiment recipes are small; reports carry full sample data, so they get a
+// larger cap (the same one verify-receipt uses).
+const MAX_EXPERIMENT_FILE_BYTES = MAX_RECIPE_BYTES * 64;
+
+function readJsonFile(path, label, maxBytes) {
+  return readCappedFile(path, label, maxBytes == null ? MAX_EXPERIMENT_FILE_BYTES : maxBytes);
 }
 
 async function cmdExperiment(opts) {
   const sub = opts._[1];
   if (sub === "run") {
     if (!opts.recipe) throw new Error("experiment run needs --recipe <file>");
-    const raw = readJsonFile(opts.recipe, "recipe");
+    const raw = readJsonFile(opts.recipe, "recipe", MAX_RECIPE_BYTES);
     const meta = readBuildMeta();
     const res = await runExperiment(raw, {
       throwOnInvalidRecipe: false,

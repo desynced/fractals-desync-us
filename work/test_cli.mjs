@@ -204,4 +204,65 @@ if (fail) {
   check(lines.slice(1).every((l) => l.trim().split(/\s{2,}/).length === 5), "all 18 list rows keep >= 2-space column gaps");
 }
 
+
+// Entry 12: fraudIdx outside N is rejected like an out-of-range fraudList leaf
+// when the single-leaf fraud is on, instead of wrapping modulo N.
+{
+  const { mkdtempSync, writeFileSync, rmSync } = await import("fs");
+  const { tmpdir } = await import("os");
+  const tmp = mkdtempSync(join(tmpdir(), "fractals-cli-limits-"));
+  for (const n of [64, 128]) {
+    const bad = run(["run", "12", "--param", "N=" + n, "--param", "fraudOn=true", "--param", "fraudIdx=" + n]);
+    check(bad.status === 2 && bad.stderr.includes("fraudIdx " + n + " is outside N=" + n), "run 12 fraudIdx=" + n + " with fraud on is rejected for N=" + n);
+  }
+  const ok = run(["run", "12", "--param", "N=64", "--param", "fraudOn=true", "--param", "fraudIdx=63"]);
+  let okRow = null;
+  try { okRow = JSON.parse(ok.stdout); } catch (_) {}
+  check(ok.status === 0 && okRow && okRow.fraudLeaves === "63", "run 12 fraudIdx=63 stays valid for N=64");
+  const off = run(["run", "12", "--param", "N=64", "--param", "fraudOn=false", "--param", "fraudIdx=100"]);
+  check(off.status === 0, "run 12 fraudIdx=100 with fraud off is unused and accepted");
+  const listed = run(["run", "12", "--param", "N=64", "--param", "fraudOn=true", "--param", "fraudIdx=100", "--param", "fraudList=5"]);
+  check(listed.status === 0 && JSON.parse(listed.stdout).fraudLeaves === "5", "run 12 fraudList wins over an unused fraudIdx");
+  const badRecipe = run(["recipe", "12", "--param", "nIdx=0", "--param", "fraudOn=true", "--param", "fraudIdx=100"]);
+  check(badRecipe.status === 2, "recipe 12 refuses fraudIdx=100 for N=64");
+  for (const params of [{ nIdx: 0, fraudOn: true, fraudIdx: 100 }, { N: 64, fraudOn: true, fraudIdx: 200 }]) {
+    const p = join(tmp, "fraud.json");
+    writeFileSync(p, JSON.stringify({ schema: "fractals.desync.us/recipe/v1", recipeSchemaVersion: 1, entry: "12", slug: "fri-polynomial-folding", seed: 7, params }));
+    const rr = run(["run", "--recipe", p]);
+    check(rr.status === 2 && rr.stderr.includes("outside N=64"), "run --recipe rejects " + JSON.stringify(params));
+  }
+  const good = join(tmp, "good.json");
+  writeFileSync(good, run(["recipe", "12", "--param", "nIdx=0", "--param", "fraudOn=true", "--param", "fraudIdx=36"]).stdout);
+  check(run(["run", "--recipe", good]).status === 0, "run --recipe replays a valid Entry 12 fraud recipe");
+
+  // sweep --values shares the 10,000 limit of --steps, checked before any run.
+  const vals = (n) => Array.from({ length: n }, () => "0").join(",");
+  const big = run(["sweep", "01", "--param", "cx", "--values", vals(10001), "--format", "csv"]);
+  check(big.status === 2 && big.stderr.includes("--values must list at most 10000") && big.stdout === "", "sweep --values with 10001 values is rejected before running");
+  const edge = spawnSync(process.execPath, [cli, "sweep", "01", "--param", "cx", "--values", vals(10000), "--format", "csv"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  check(edge.status === 0 && edge.stdout.trim().split("\n").length === 10001, "sweep --values with 10000 values still runs");
+  const steps = run(["sweep", "01", "--param", "cx", "--from", "0", "--to", "1", "--steps", "10001"]);
+  check(steps.status === 2, "sweep --steps 10001 is rejected");
+
+  // Recipe files are size-checked before they are read or parsed.
+  const base = run(["recipe", "01"]).stdout;
+  const pad = (n) => base + " ".repeat(Math.max(0, n - Buffer.byteLength(base)));
+  const small = join(tmp, "small.json");
+  writeFileSync(small, pad(16384));
+  check(run(["run", "--recipe", small]).status === 0, "run --recipe accepts a valid recipe padded to 16384 bytes");
+  const large = join(tmp, "large.json");
+  writeFileSync(large, pad(16385));
+  const lr = run(["run", "--recipe", large]);
+  check(lr.status === 2 && lr.stderr.includes("exceeds size cap (16384 bytes)"), "run --recipe rejects a recipe file above 16384 bytes");
+  const huge = join(tmp, "huge.json");
+  writeFileSync(huge, pad(2 * 1024 * 1024));
+  const hr = run(["run", "--recipe", huge]);
+  check(hr.status === 2 && hr.stderr.includes("exceeds size cap"), "run --recipe rejects a 2 MB recipe file");
+  const badJson = join(tmp, "bad.json");
+  writeFileSync(badJson, "{".padEnd(20000, " "));
+  const bj = run(["run", "--recipe", badJson]);
+  check(bj.status === 2 && bj.stderr.includes("exceeds size cap"), "oversized recipe is rejected for size before JSON parsing");
+  rmSync(tmp, { recursive: true, force: true });
+}
+
 console.log("all cli checks passed");

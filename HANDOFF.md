@@ -1,4 +1,4 @@
-# HANDOFF (Updated for v3.0.0 Preview)
+# HANDOFF (Updated for v3.0.0)
 
 - **v2.7.0 live release (tagged & archived):** `655f85b662495ca959d46d5e906fad2ecb151b28` (2026-12-28), `v69`, `desync-v71`, Zenodo Version DOI `10.5281/zenodo.25719661`, Concept DOI `10.5281/zenodo.25496500`.
 - **v2.6.0 historical deployment (untagged):** `45b0222a522749d275107f9947645450b97b6d29` (2026-12-28), `v68`, `desync-v70`, verified 11/11 in `docs/audits/v2.6.0-live.md`.

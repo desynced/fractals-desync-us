@@ -6,7 +6,7 @@ Interactive WebGL2 directory of 18 mathematical instruments by Joseph Ball.
 
 Live site: https://fractals.desync.us
 
-Current release target: v3.0.0 preview (adds Entries 15-18: SLH-DSA / SPHINCS+ Hypertree, Falcon / FN-DSA Lattice Trapdoor, FHE Noise-Budget Cliff, and Tropical Polytope and p-adic Tree, expanding the directory to 18 interactive instruments while preserving the frozen 14-entry v2.7.1 scientific baseline and historical Zenodo DOI).
+Current release: v3.0.0 (adds Entries 15-18: SLH-DSA / SPHINCS+ Hypertree, Falcon / FN-DSA Lattice Trapdoor, FHE Noise-Budget Cliff, and Tropical Polytope and p-adic Tree, expanding the directory to 18 interactive instruments while preserving the frozen 14-entry v2.7.1 scientific baseline and historical Zenodo DOI).
 
 ## Entries
 

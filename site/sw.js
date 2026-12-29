@@ -8,7 +8,7 @@
  * is read only from this build's own CACHE_NAME cache.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-const CACHE_NAME = "desync-v73";
+const CACHE_NAME = "desync-v74";
 const PRECACHE = [
   "/",
   "/index.html",
@@ -279,6 +279,7 @@ const PRECACHE = [
   "/favicon.png",
   "/apple-touch-icon.png",
   "/og/index.png",
+  "/404.html",
 ];
 
 /* iOS Safari rejects a navigation response whose redirected flag is true
@@ -296,6 +297,34 @@ function cleanResponse(res) {
   }));
 }
 
+/* A missing file must never be stored or served as a script, style, or data
+ * asset. If a response for a non-HTML cache key carries an HTML content type
+ * (for example a host fallback page answered with HTTP 200), treat it as a
+ * failure: never cache it, never serve it, and answer with a plain 404. */
+function isHtmlCacheKey(cacheKey) {
+  // "/" and directory routes such as "/learn/investigate/entry-04" are HTML pages.
+  const leaf = cacheKey.slice(cacheKey.lastIndexOf("/") + 1);
+  return leaf === "" || leaf.indexOf(".") < 0 || /\.html$/.test(leaf);
+}
+
+function isHtmlResponse(res) {
+  if (!res || !res.headers || typeof res.headers.get !== "function") return false;
+  const type = String(res.headers.get("content-type") || "").toLowerCase();
+  return type.indexOf("text/html") !== -1 || type.indexOf("application/xhtml+xml") !== -1;
+}
+
+function htmlForAsset(res, cacheKey) {
+  return Boolean(res) && !isHtmlCacheKey(cacheKey) && isHtmlResponse(res);
+}
+
+function assetNotFound() {
+  return new Response("Not found\n", {
+    status: 404,
+    statusText: "Not Found",
+    headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+  });
+}
+
 const INSTALL_CONCURRENCY = 10;
 
 function precacheWithPool(cache, paths, limit) {
@@ -305,6 +334,7 @@ function precacheWithPool(cache, paths, limit) {
     const path = paths[index++];
     return fetch(path, { cache: "no-store" }).then((res) => {
       if (!res || !res.ok) throw new Error("precache failed for " + path + ": " + (res ? res.status : "no response"));
+      if (htmlForAsset(res, path)) throw new Error("precache got HTML for asset " + path);
       return cleanResponse(res).then((cleaned) => cache.put(path, cleaned));
     }).then(worker);
   }
@@ -446,16 +476,20 @@ self.addEventListener("fetch", (event) => {
               Promise.resolve(undefined)
             );
           })();
-      return lookup.then((hit) => {
+      return lookup.then((cached) => {
+        // Drop a cached HTML page stored under a script/style/data key.
+        const hit = htmlForAsset(cached, cacheKey) ? undefined : cached;
         const fetched = fetch(netReq).then((res) => {
-          const cacheable = Boolean(res && res.ok && res.type === "basic");
+          const badHtml = htmlForAsset(res, cacheKey);
+          const cacheable = Boolean(res && res.ok && res.type === "basic") && !badHtml;
           return cleanResponse(res).then((cleaned) => {
             if (cacheable) {
               cache.put(cacheKey, cleaned.clone());
             }
+            if (badHtml) return hit ? cleanResponse(hit) : assetNotFound();
             return cleaned;
           });
-        }).catch(() => cleanResponse(hit));
+        }).catch(() => hit ? cleanResponse(hit) : Response.error());
         return hit ? cleanResponse(hit) : fetched;
       });
     }))

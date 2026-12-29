@@ -20,7 +20,7 @@ All text is plain ASCII.
 | `.github/workflows/` | `ci.yml`, `verify-lean.yml`, `verify-sagemath.yml` |
 | `docs/` | Reference documentation |
 
-There is no application backend, database, or build step for the site: `site/` is served as static files. `site/_redirects` maps unknown paths to `/index.html` (SPA fallback), and `site/_headers` sets security headers including a Content-Security-Policy with `default-src 'self'` and `connect-src 'self'`.
+There is no application backend, database, or build step for the site: `site/` is served as static files. `site/_redirects` keeps only the `/methods` and `/methods/` 301 redirects to `/verify`. There is no catch-all rewrite, and the top-level `site/404.html` makes Cloudflare Pages answer missing files and unknown paths with HTTP 404 and `Cache-Control: no-store` instead of the homepage with HTTP 200. `site/_headers` sets security headers including a Content-Security-Policy with `default-src 'self'` and `connect-src 'self'`.
 
 ## 2. Static site and WebGL2 viewer engine
 

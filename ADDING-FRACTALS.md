@@ -68,7 +68,7 @@ Append an entry to `site/fractals/registry.js`:
 ```
 
 The index count (`15 indexed`), keyboard navigation, transitions and the
-`/<slug>` route (Cloudflare Pages SPA fallback via `site/_redirects`) all update
+`/<slug>` route (Cloudflare Pages serves `<slug>.html` at `/<slug>`) all update
 automatically. Only list real fractals -- no placeholder cards.
 
 ## Deploy

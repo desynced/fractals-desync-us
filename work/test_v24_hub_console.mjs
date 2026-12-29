@@ -1,7 +1,7 @@
 /* v2.4.0 regression suite (static): progressive-disclosure console layout, ?level= surface
  * density via <details class="advanced-drawer">, (Toy) status pill guardrail,
  * doc-level.js on every hub, Booth Mode precedence CSS, precache, and the
- * single 2.4.1 / v66 / desync-v73 stamp.
+ * single 2.4.1 / v66 / desync-v74 stamp.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
 import assert from "node:assert/strict";
@@ -78,9 +78,9 @@ check("Booth Mode CSS precedence hides hub console chrome and drawer summaries",
   assert.ok(css.includes('html[data-level="intuitive"] [data-for-level]'));
 });
 
-check("SW precaches hub console files; single 2.4.1 / v66 / desync-v73 stamp", () => {
+check("SW precaches hub console files; single 2.4.1 / v66 / desync-v74 stamp", () => {
   const sw = read("site/sw.js");
-  assert.ok(sw.includes('const CACHE_NAME = "desync-v73";'));
+  assert.ok(sw.includes('const CACHE_NAME = "desync-v74";'));
   for (const p of ['"/hub-console.js?v=71"', '"/hub-console.css?v=71"', '"/doc-level.js?v=71"']) assert.ok(sw.includes(p), "precache missing " + p);
   const meta = JSON.parse(read("site/build-meta.json"));
   assert.equal(meta.version, "3.0.0");

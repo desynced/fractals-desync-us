@@ -67,8 +67,8 @@ def main() -> int:
     page_routes = set()
     for dirpath, _, names in os.walk(SITE):
         for name in names:
-            if not name.endswith(".html"):
-                continue
+            if not name.endswith(".html") or name == "404.html":
+                continue  # 404.html is the not-found page, not a sitemap page
             rel = os.path.relpath(os.path.join(dirpath, name), SITE).replace(os.sep, "/")
             if rel == "index.html":
                 page_routes.add("/")

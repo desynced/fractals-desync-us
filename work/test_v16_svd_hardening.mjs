@@ -279,9 +279,9 @@ await check("zero frozen-hash drift (fail-closed): repo-local SHA-256 manifest o
   assert.ok(/15\/15 frozen hashes verified/.test(atlas.stdout), atlas.stdout);
 });
 
-await check("SW precache: desync-v73, svd-lyapunov.js and svd-compare.js?v=71 precached", () => {
+await check("SW precache: desync-v74, svd-lyapunov.js and svd-compare.js?v=71 precached", () => {
   const sw = read("site/sw.js");
-  assert.ok(sw.includes('const CACHE_NAME = "desync-v73";'));
+  assert.ok(sw.includes('const CACHE_NAME = "desync-v74";'));
   assert.ok(sw.includes('"/fractals/research/svd-lyapunov.js"'));
   assert.ok(sw.includes('"/learn/investigate/entry-04/svd-compare.js?v=71"'));
   const html = read("site/learn/investigate/entry-04/index.html");

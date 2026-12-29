@@ -58,6 +58,7 @@ All text is plain ASCII.
 | `work/test_index_return.mjs` | v2.1.1 viewer page shells match the index and bind the back button once for all 18 entries |
 | `work/test_result_replay.mjs` | Browser and CLI result agreement for every entry, seeded differential replay (`REPLAY_SEED`, `REPLAY_BUDGET`), CLI input and sweep validation, playback links |
 | `work/test_sw_redirects.mjs` | Service worker never caches or serves redirected responses |
+| `work/test_missing_asset_404.mjs` | `site/_redirects` has no 200 catch-all rewrite, `site/404.html` exists, and `/methods` redirects stay; when `wrangler` is available (`WRANGLER_BIN` or `npx wrangler`), serves `site/` with `wrangler pages dev` and checks that every sitemap route, clean URL, trailing-slash form and `/methods` redirect still resolves, while missing scripts, styles and unknown paths return HTTP 404 with an HTML content type that is not cached (`no-store`) |
 | `work/test_v18_custom_runner.mjs` | v1.8.0 Custom Recipe Runner determinism and schema rejection |
 | `work/test_v20_custom_runner_all14.mjs` | v2.0.0 Custom Recipe Runner parity and hardening for the frozen 14-experiment set |
 | `work/test_v21_pqc_labs.mjs` | v2.1.0 PQC Failure Labs toy models and seeded checks |
@@ -157,3 +158,7 @@ The research experiments and the Custom Recipe Runner cover Entries 01 through 1
 - **Numerical reference:** `work/check_dde08.py` (60-digit `Decimal` node-by-node comparison within `1e-11*(1+|ref|)`, analytical first-interval `O(h^4)` check, fine `r=32, 64` reference) wired into `work/run_extended_checks.sh`.
 - **Formal proofs:** `lean/FractalsProofs/Hermite08.lean` adds 4 audited integer-scaled identities (`left_scaled`, `right_scaled`, `midpoint_scaled`, `history_causal`) without altering the 18 historical principal theorem count.
 - **Hygiene & privacy:** `work/test_v27_ascii.mjs` scans all tracked text files (0 non-ASCII, 0 brand hits); `work/test_v27_labs.mjs` enforces strict `{mode, seed}` `#challenge=` privacy.
+
+### Post-deploy module and page check
+
+`python3 work/check_deployed_modules.py --base-url https://fractals.desync.us` fetches every `.js`, `.mjs`, `.css` and `.json` file under `site/` (bare and with the current `?v=` query) with an `Origin: https://fractals.desync.us` request header, and fails if any response is not HTTP 200, has an HTML content type, or starts with `<`. It also requests a missing script under `/fractals/` and an unknown path and requires HTTP 404. It then loads every `sitemap.xml` page in Chrome through Playwright and fails on any non-200 document, failed or HTML-typed script or stylesheet response, missing canvas on a viewer page, or console error. Use `--skip-browser` for the fetch checks only.

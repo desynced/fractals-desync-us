@@ -257,7 +257,7 @@ check("page wiring: booth target, tabs, CSP-safe DOM, zero storage", () => {
   assert.ok(sw.includes("/learn/pqc-failure-labs.js?v=71"));
   assert.ok(sw.includes("/learn/pqc-failure-labs-model.js"));
   assert.ok(sw.includes("const INSTALL_CONCURRENCY = 10;"));
-  assert.ok(sw.includes('const CACHE_NAME = "desync-v73";') || sw.includes('const CACHE_NAME = "desync-v73";'));
+  assert.ok(sw.includes('const CACHE_NAME = "desync-v74";') || sw.includes('const CACHE_NAME = "desync-v74";'));
 });
 
 check("H2: Lab 5 Oil-block entry is the Oil y^2 block", () => {

@@ -148,7 +148,7 @@ check("worker, UI wiring, CSP safety, caps, and version stamps", () => {
   assert.ok(!/<script(?![^>]*\bsrc=)(?![^>]*ld\+json)/.test(html), "no inline script");
   assert.ok(!/\sonclick=/.test(html), "no inline handlers");
   const sw = read("site/sw.js");
-  assert.ok(sw.includes('const CACHE_NAME = "desync-v73";'));
+  assert.ok(sw.includes('const CACHE_NAME = "desync-v74";'));
   for (const p of ["custom-runner-core.js", "custom-runner-worker.js", "custom-runner-ui.js?v=71"]) assert.ok(sw.includes(p), "precached " + p);
   const meta = JSON.parse(read("site/build-meta.json"));
   assert.equal(meta.version, "3.0.0");

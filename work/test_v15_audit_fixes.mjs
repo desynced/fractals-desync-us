@@ -711,9 +711,9 @@ await check("H2: /build-meta.json is network-first with bounded fallback tied to
   assert.ok(sw.includes("caches.open(CACHE_NAME).then((cache) => buildMetaNetworkFirst(req, cache))"), "fallback must use this build's CACHE_NAME");
 });
 
-await check("B4: v1.6.0 release stamp consistent (asset v57, desync-v73, CITATION 2026-12-24); baseline v1.4.0 and DATA-ATLAS-001 v1.0.0 preserved", () => {
+await check("B4: v1.6.0 release stamp consistent (asset v57, desync-v74, CITATION 2026-12-24); baseline v1.4.0 and DATA-ATLAS-001 v1.0.0 preserved", () => {
   assert.ok(readText("site/fractals/engine.js").includes('export const ASSET_V = "71";'));
-  assert.ok(readText("site/sw.js").includes('const CACHE_NAME = "desync-v73";'));
+  assert.ok(readText("site/sw.js").includes('const CACHE_NAME = "desync-v74";'));
   assert.ok(readText("work/stamp_build_meta.mjs").includes('const RELEASE_VERSION = "3.0.0";'));
   const meta = readJson("site/build-meta.json");
   assert.equal(meta.version, "3.0.0");

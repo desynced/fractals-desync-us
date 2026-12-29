@@ -38,7 +38,8 @@ NESTED_HTML_PAGES = ["learn/pqc.html", "learn/investigate/entry-04/index.html", 
 
 
 def html_pages():
-    names = sorted(n for n in os.listdir(SITE) if n.endswith(".html"))
+    # 404.html is the not-found page served with HTTP 404, not a sitemap page.
+    names = sorted(n for n in os.listdir(SITE) if n.endswith(".html") and n != "404.html")
     return [os.path.join(SITE, n) for n in names] + [os.path.join(SITE, n) for n in NESTED_HTML_PAGES]
 
 
@@ -311,6 +312,7 @@ def main():
 
     redirects = open(os.path.join(SITE, "_redirects"), encoding="ascii").read().splitlines()
     splat = None
+    spa_rewrites = []
     self_redirects = []
     for i, line in enumerate(redirects):
         stripped = line.strip()
@@ -318,6 +320,9 @@ def main():
             continue
         if stripped.startswith("/*"):
             splat = i
+        parts_rw = stripped.split()
+        if len(parts_rw) >= 3 and parts_rw[2] == "200":
+            spa_rewrites.append(stripped)
         parts = stripped.split()
         if len(parts) >= 2 and parts[0] == parts[1] and parts[0] in ("/robots.txt", "/sitemap.xml"):
             self_redirects.append(stripped)
@@ -325,10 +330,13 @@ def main():
         errors += fail("site/robots.txt and site/sitemap.xml must exist as static files")
     elif self_redirects:
         errors += fail("_redirects must not contain self-referencing robots.txt or sitemap.xml rules")
-    elif splat is None:
-        errors += fail("_redirects must keep the /* SPA fallback after static files")
+    elif spa_rewrites:
+        errors += fail("_redirects must not rewrite unmatched paths to a page with status 200: " + "; ".join(spa_rewrites))
+    elif not os.path.isfile(os.path.join(SITE, "404.html")):
+        errors += fail("site/404.html must exist so missing files and unknown paths return HTTP 404")
     else:
         print("PASS static robots.txt and sitemap.xml are present without self-redirect rules")
+        print("PASS _redirects has no 200 rewrite fallback and site/404.html exists")
 
     if errors:
         print("FAIL %d SEO checks" % errors)

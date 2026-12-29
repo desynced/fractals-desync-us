@@ -50,7 +50,19 @@ class FakeResponse {
 }
 FakeResponse.error = () => { const r = new FakeResponse("", { status: 0 }); r.type = "error"; r.ok = false; return r; };
 
-function makeEnv() {
+// Content types as served by the static host, keyed by file extension.
+function contentTypeFor(pathname) {
+  const leaf = pathname.slice(pathname.lastIndexOf("/") + 1);
+  const ext = leaf.indexOf(".") >= 0 ? leaf.slice(leaf.lastIndexOf(".") + 1) : "";
+  const types = {
+    "": "text/html", html: "text/html", js: "application/javascript", mjs: "application/javascript",
+    css: "text/css; charset=utf-8", json: "application/json", png: "image/png", svg: "image/svg+xml",
+    webp: "image/webp", txt: "text/plain; charset=utf-8", csv: "text/csv", ipynb: "application/json",
+  };
+  return types[ext] || "application/octet-stream";
+}
+
+function makeEnv(options = {}) {
   const listeners = {};
   const stores = new Map();
   const keyOf = (k) => (typeof k === "string" ? new URL(k, "https://fractals.desync.us").pathname + new URL(k, "https://fractals.desync.us").search : new URL(k.url).pathname + new URL(k.url).search);
@@ -80,8 +92,12 @@ function makeEnv() {
       const raw = typeof req === "string" ? req : req.url;
       const url = new URL(raw, "https://fractals.desync.us");
       fetches.push(url.pathname);
+      if (typeof options.respond === "function") {
+        const custom = options.respond(url);
+        if (custom) return custom;
+      }
       const redirected = url.pathname.endsWith(".html") && url.pathname !== "/index.html" ? true : url.pathname === "/learn/investigate/entry-04";
-      return new FakeResponse("body of " + url.pathname, { status: 200, headers: { "content-type": "text/html" }, type: "basic" }, redirected, url.pathname);
+      return new FakeResponse("body of " + url.pathname, { status: 200, headers: { "content-type": contentTypeFor(url.pathname) }, type: "basic" }, redirected, url.pathname);
     } finally {
       inFlight--;
     }
@@ -204,6 +220,77 @@ await check("P2-03: unrecognized paths and extra query parameters never persist 
   await new Promise((r) => setTimeout(r, 10));
   assert.ok(!store.has("/labs?level=practitioner&challenge=abc"), "query string must not be cached");
   assert.ok(store.has("/labs.html"), "canonical /labs.html remains cached");
+});
+
+// Missing-file regression: a host fallback page answered with HTTP 200 and
+// text/html must never be cached or served for a script, style, or data asset.
+const SCRIPT = "/fractals/registry.js?v=71";
+const htmlFallback = () => new FakeResponse("<!DOCTYPE html><title>index</title>", { status: 200, headers: { "content-type": "text/html; charset=utf-8" }, type: "basic" }, false, "/");
+
+await check("install rejects an HTML fallback page served for a precached script", async () => {
+  const env = makeEnv({ respond: (url) => (url.pathname === "/fractals/registry.js" ? htmlFallback() : null) });
+  let failed = false;
+  try { await install(env); } catch (_) { failed = true; }
+  assert.equal(failed, true, "install must fail instead of precaching HTML as a script");
+  const store = env.stores.get(cacheName);
+  assert.ok(!store || !store.has(SCRIPT) || !/DOCTYPE/.test(await store.get(SCRIPT).clone().text()), "HTML stored under script key");
+});
+
+await check("HTML fallback served for a script request is not cached or served as the script", async () => {
+  let serveHtml = false;
+  const env = makeEnv({ respond: (url) => (serveHtml && url.pathname === "/fractals/registry.js" ? htmlFallback() : null) });
+  await install(env);
+  const store = env.stores.get(cacheName);
+  store.delete(SCRIPT);
+  serveHtml = true;
+  const res = await navigate(env, SCRIPT, "cors");
+  assert.ok(res, "script request handled");
+  assert.equal(res.status, 404, "HTML fallback for a script must become a 404");
+  assert.ok(!/html/i.test(res.headers.get("content-type") || ""), "404 must not be HTML");
+  await new Promise((r) => setTimeout(r, 10));
+  assert.ok(!store.has(SCRIPT), "HTML fallback must not be cached under the script key");
+  serveHtml = false;
+  const again = await navigate(env, SCRIPT, "cors");
+  assert.equal(again.status, 200, "real script served once the host recovers");
+  assert.equal(await again.clone().text(), "body of /fractals/registry.js");
+});
+
+await check("HTML fallback already cached under a script key is not served", async () => {
+  const env = makeEnv();
+  await install(env);
+  const store = env.stores.get(cacheName);
+  store.set(SCRIPT, htmlFallback());
+  const res = await navigate(env, SCRIPT, "cors");
+  assert.equal(res.status, 200);
+  assert.equal(await res.clone().text(), "body of /fractals/registry.js", "poisoned cache entry must be bypassed");
+});
+
+await check("non-OK responses for a script are passed through and never cached", async () => {
+  const env = makeEnv({ respond: (url) => (url.pathname === "/fractals/registry.js" ? new FakeResponse("Not found", { status: 404, headers: { "content-type": "text/html" } }, false, url.pathname) : null) });
+  await install(env).catch(() => {});
+  const env2 = makeEnv();
+  await install(env2);
+  const store = env2.stores.get(cacheName);
+  store.delete(SCRIPT);
+  // Swap the network for env2 by re-creating with a 404 responder after install.
+  const env3 = makeEnv({ respond: (url) => (url.pathname === "/fractals/registry.js" && installed3 ? new FakeResponse("missing", { status: 404, headers: { "content-type": "text/plain" } }, false, url.pathname) : null) });
+  let installed3 = false;
+  await install(env3);
+  installed3 = true;
+  const store3 = env3.stores.get(cacheName);
+  store3.delete(SCRIPT);
+  const res = await navigate(env3, SCRIPT, "cors");
+  assert.equal(res.status, 404);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.ok(!store3.has(SCRIPT), "404 must not be cached");
+});
+
+await check("HTML pages still cache and serve normally", async () => {
+  const env = makeEnv();
+  await install(env);
+  const res = await navigate(env, "/learn/investigate/entry-04/");
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("content-type") || "", /text\/html/);
 });
 
 console.log("PASS test_sw_redirects: " + passed + " checks");

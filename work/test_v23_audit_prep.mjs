@@ -224,10 +224,10 @@ await check("boundary vector generator is deterministic with a verifiable SHA-25
   assert.ok(uov.vectors.some((v) => !v.invertible), "includes rank-deficient mixing");
 });
 
-await check("SW precaches new v2.3.0 files; single 2.3.0 / v66 / desync-v73 stamp", () => {
+await check("SW precaches new v2.3.0 files; single 2.3.0 / v66 / desync-v74 stamp", () => {
   const sw = read("site/sw.js");
   for (const f of ["custom-runner-compare.js", "verify-trust.js", "labs-audit-kit.js"]) assert.ok(sw.includes(f), "precached " + f);
-  assert.ok(sw.includes('const CACHE_NAME = "desync-v73";'));
+  assert.ok(sw.includes('const CACHE_NAME = "desync-v74";'));
   const meta = JSON.parse(read("site/build-meta.json"));
   assert.equal(meta.version, "3.0.0");
   assert.equal(meta.assetVersion, "v71");

@@ -8,11 +8,11 @@ export const TRACKS = [
   { id: "pqzk", label: "Post-Quantum & ZK" },
 ];
 
-/* Index lineage map: node layout and mathematical threads for 01-14.
+/* Index lineage map: node layout and mathematical threads for every entry.
  * Coordinates are SVG user units. Node size is LINEAGE_NODE.
  */
 export const LINEAGE_NODE = { w: 200, h: 50 };
-export const LINEAGE_VIEW = { w: 1000, h: 568 };
+export const LINEAGE_VIEW = { w: 1000, h: 646 };
 export const LINEAGE_BANDS = [
   { id: "spine", label: "Modular and Isogeny Spine", x: 28, y: 28 },
   { id: "escape", label: "Escape-Time / Folding Geometry", x: 28, y: 214 },
@@ -34,6 +34,10 @@ export const LINEAGE_NODES = {
   "11": { x: 276, y: 474, short: "HQC Syndrome Decode" },
   "12": { x: 524, y: 474, short: "ZK STARK FRI Fold" },
   "14": { x: 772, y: 474, short: "UOV / MAYO Quadric" },
+  "16": { x: 28, y: 564, short: "Falcon Lattice" },
+  "17": { x: 276, y: 564, short: "FHE Noise Cliff" },
+  "15": { x: 524, y: 564, short: "SLH-DSA Hypertree" },
+  "18": { x: 772, y: 564, short: "Tropical / p-adic" },
 };
 export const LINEAGE_EDGES = [
   { a: "01", b: "06", route: "h", why: "Kleinian Mobius limit sets continue into Picard modular H3 reflections." },
@@ -49,6 +53,14 @@ export const LINEAGE_EDGES = [
   { a: "12", b: "14", route: "h", why: "Algebraic proof folding sits beside multivariate quadric trapdoors." },
   { a: "09", b: "07", route: "bridge-09-07", why: "Isogeny expanders and LWE lattices are the two core PQ hardness families." },
   { a: "13", b: "14", route: "v", why: "Genus-2 isogeny walks and UOV / MAYO quadrics are algebraic PQ trapdoors." },
+];
+// Additional threads drawn on the index map. LINEAGE_EDGES stays unchanged for
+// the frozen research relationship registry.
+export const LINEAGE_MAP_EXTRA_EDGES = [
+  { a: "07", b: "16", route: "v", why: "LWE lattices and Falcon's NTRU trapdoor basis are both lattice constructions." },
+  { a: "16", b: "17", route: "h", why: "Both rest on structured lattices: an NTRU trapdoor basis and a BFV/CKKS noise budget." },
+  { a: "12", b: "15", route: "v", why: "Hash-based commitments in the FRI family of proofs sit beside the hash-based SLH-DSA hypertree." },
+  { a: "14", b: "18", route: "v", why: "Quadric algebraic surfaces meet the piecewise-linear surfaces of tropical geometry." },
 ];
 
 export const fractals = [

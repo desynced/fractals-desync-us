@@ -575,7 +575,7 @@ function syncEntrySwitch() {
 
 /* v2.4.0: the index hub console (opener, goal cards, level toggle, status pills,
  * Next Step trail) is injected only while the directory is shown, and only on
- * the directory routes, so the 14 viewer shells keep the same <body> as /. */
+ * the directory routes, so every viewer shell keeps the same <body> as /. */
 let indexConsoleStarted = false;
 function ensureIndexConsole() {
   if (indexConsoleStarted) return;

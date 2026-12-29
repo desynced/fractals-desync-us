@@ -53,6 +53,90 @@ function isPlainObject(v) {
 
 const TROPICAL_PRIMES = [2, 3, 5];
 
+// Viewer field types for every registered entry, so headless CLI replay can
+// validate full browser exports with the same contract as the viewer.
+// work/test_state_replay.mjs checks this table against each viewer module.
+const VIEWER_FIELD_TYPES = {
+  "twin-spiral-kleinian-column": { int: "view maxIter ss", float: "zoom panX panY animSpeed breath cjRe cjIm stipStrength gamma cycleSpeed phase", bool: "symmetry stip cycle anim", color: "c0 c1 c2 c3" },
+  "henon-atanh-bifolium-totem": { int: "view sym pal ss viz", float: "zoom panX panY morph warp gain trap palShift speed", bool: "cuts anim" },
+  "mandelbox-cathedral": { int: "view pal qual mat", float: "zoom yawOff pitchOff scale twist minR glow speed", bool: "anim" },
+  "quaternion-julia-4d": { int: "view pal qual", float: "zoom yawOff pitchOff phase wslice twist glass rotXW rotYW rotZW absorb speed", bool: "anim" },
+  "apollonian-crystal-tunnel": { int: "mode view pal qual", float: "zoom yawOff pitchOff zFree invScale twist bloom dispersion aperture focusDist speed", invbool: "anim" },
+  "hyperbolic-modular-honeycomb": { int: "view group pal qual mat", float: "zoom yawOff pitchOff thick cusp twist metric glow speed", bool: "anim" },
+  "lwe-lattice-horizon": { int: "mode preset pal qual", float: "dualMix zoom yawOff pitchOff zFree sigma skew modQ bloom speed", bool: "babai spectral anim" },
+  "delay-differential-silk-attractor": { int: "view pal qual", float: "zoom yawOff pitchOff tau gain damp density splat exposure speed", bool: "anim" },
+  "supersingular-isogeny-expander": { int: "prime cam pal qual", float: "zoom yawOff pitchOff stepRate lazy curve glow", bool: "spine autoImpulse anim" },
+  "fricke-vogt-quasicrystal-cavity": { int: "view depth pal qual", float: "zoom yawOff pitchOff invC clipR phase glass speed", bool: "singul breath anim" },
+  "hqc-syndrome-decoding": { int: "view nIdx errT decoder seed cam pal qual", float: "alpha stepRate zoom yawOff pitchOff", bool: "chords ball anim" },
+  "fri-polynomial-folding": { int: "view nIdx bIdx foldFocus seed querySeed cam pal qual fraudIdx", float: "alphaPhase fraudAmp zoom yawOff pitchOff", bool: "butterflies queriesOn anim fraudOn highDegree", str: "fraudList" },
+  "genus2-richelot-humbert": { int: "view prime cam pal qual", float: "zoom yawOff pitchOff stepRate lazy glow opacity", bool: "wall splitHi anim" },
+  "multivariate-quadric-trapdoor": { int: "view pal qual", float: "zoom yawOff pitchOff twist vinegar vAnchor whip glass speed", bool: "reveal q3 anim" },
+  "slh-dsa-hypertree": { int: "view depth pal qual", float: "forsReuse avalanche spread zoom yawOff pitchOff speed", bool: "anim" },
+  "falcon-fndsa-lattice": { int: "view pal qual", float: "skew sigma ortho rings zoom yawOff pitchOff speed", bool: "anim" },
+  "fhe-noise-budget-cliff": { int: "view pal qual", float: "depth baseNoise bootstrap modRing zoom yawOff pitchOff speed", bool: "anim" },
+  "tropical-padic-tree": { int: "view primeIdx depth pal qual", float: "bend blend zoom yawOff pitchOff speed", bool: "anim" },
+};
+
+export function viewerFieldTypes(slug) {
+  const spec = VIEWER_FIELD_TYPES[slug];
+  if (!spec) return null;
+  const out = {};
+  for (const type of Object.keys(spec)) {
+    for (const key of spec[type].split(" ")) out[key] = { type: type, integer: type === "int" };
+  }
+  return out;
+}
+
+// CLI kernel names that correspond to a differently named viewer field.
+export const CLI_VIEWER_ALIASES = Object.freeze({
+  "twin-spiral-kleinian-column": [
+    { cli: "cx", viewer: "cjRe" },
+    { cli: "cy", viewer: "cjIm" },
+  ],
+  "supersingular-isogeny-expander": [{ cli: "primeIndex", viewer: "prime" }],
+  "fricke-vogt-quasicrystal-cavity": [{ cli: "C", viewer: "invC" }],
+  "hqc-syndrome-decoding": [
+    { cli: "t", viewer: "errT" },
+    { cli: "n", viewer: "nIdx", table: [67, 101, 139, 199] },
+  ],
+  "fri-polynomial-folding": [
+    { cli: "N", viewer: "nIdx", table: [64, 128, 256] },
+    { cli: "B", viewer: "bIdx", table: [2, 4, 8] },
+  ],
+  "genus2-richelot-humbert": [{ cli: "primeIndex", viewer: "prime" }],
+});
+
+// Kernel computation budgets with no viewer control. Accepted by the CLI only.
+export const CLI_ONLY_PARAMS = Object.freeze({
+  "henon-atanh-bifolium-totem": ["maxIter"],
+  "mandelbox-cathedral": ["iters"],
+  "quaternion-julia-4d": ["maxIter"],
+  "apollonian-crystal-tunnel": ["iters"],
+  "hyperbolic-modular-honeycomb": ["iters"],
+  "delay-differential-silk-attractor": ["steps"],
+});
+
+// Earlier builds exported these boolean viewer fields as the numbers 0 and 1.
+const LEGACY_NUMERIC_BOOLS = {
+  "henon-atanh-bifolium-totem": ["cuts"],
+  "lwe-lattice-horizon": ["babai", "spectral"],
+};
+
+function hasOwn(o, k) {
+  return Object.prototype.hasOwnProperty.call(o, k);
+}
+
+function aliasToViewer(a, v) {
+  if (!a.table) return v;
+  const i = a.table.indexOf(v);
+  return i < 0 ? undefined : i;
+}
+
+function aliasToCli(a, v) {
+  if (!a.table) return v;
+  return Number.isInteger(v) && v >= 0 && v < a.table.length ? a.table[v] : undefined;
+}
+
 function normalizeEntryAliases(src, slug, specs) {
   const out = Object.assign({}, src);
   if (slug === "tropical-padic-tree") {
@@ -86,6 +170,34 @@ function normalizeEntryAliases(src, slug, specs) {
       }
     }
   }
+  const aliases = CLI_VIEWER_ALIASES[slug] || [];
+  for (let i = 0; i < aliases.length; i++) {
+    const a = aliases[i];
+    if (!hasOwn(out, a.cli)) continue;
+    const cv = out[a.cli];
+    if (typeof cv !== "number" || !Number.isFinite(cv)) {
+      return { ok: false, error: "Parameter " + a.cli + " requires a finite number (got " + typeof cv + ": " + String(cv) + ")", params: null };
+    }
+    const mapped = aliasToViewer(a, cv);
+    if (hasOwn(out, a.viewer) && mapped !== out[a.viewer]) {
+      return { ok: false, error: "Conflicting " + a.cli + " (" + cv + ") and " + a.viewer + " (" + String(out[a.viewer]) + ") in recipe", params: null };
+    }
+    if (specs && hasOwn(specs, a.viewer) && !hasOwn(specs, a.cli)) {
+      if (mapped === undefined) {
+        return { ok: false, error: "Parameter " + a.cli + " (" + cv + ") has no viewer equivalent; supported values: " + a.table.join(", "), params: null };
+      }
+      out[a.viewer] = mapped;
+      delete out[a.cli];
+    }
+  }
+  if (specs) {
+    const only = CLI_ONLY_PARAMS[slug] || [];
+    for (let i = 0; i < only.length; i++) {
+      if (hasOwn(out, only[i]) && !hasOwn(specs, only[i])) {
+        return { ok: false, error: "Parameter " + only[i] + " is a CLI-only computation setting that the viewer cannot represent", params: null };
+      }
+    }
+  }
   return { ok: true, error: null, params: out };
 }
 
@@ -113,7 +225,7 @@ function validateAndCleanParams(src, opts) {
 
     const spec = specs ? specs[k] : null;
     const specType = spec && spec.type ? spec.type : null;
-    const isNumericSpec = specType === "int" || specType === "float" || specType === "num" || specType === "enum";
+    const isNumericSpec = !!spec && (specType === null || specType === "int" || specType === "float" || specType === "num" || specType === "enum");
     const isBoolSpec = specType === "bool" || specType === "invbool";
     const isColorSpec = specType === "color";
     const isStrSpec = specType === "str";
@@ -121,6 +233,14 @@ function validateAndCleanParams(src, opts) {
     if (isNumericSpec) {
       if (typeof v !== "number" || !Number.isFinite(v)) {
         return { ok: false, error: "Parameter " + k + " requires a finite number (got " + typeof v + ": " + String(v) + ")", params: null };
+      }
+      if (k === "yawOff" && spec.min != null && spec.max != null && (v < spec.min || v > spec.max)) {
+        const tau = 2 * Math.PI;
+        let w = v % tau;
+        if (w > Math.PI) w -= tau;
+        else if (w < -Math.PI) w += tau;
+        out[k] = w;
+        continue;
       }
       if (spec.integer && !Number.isInteger(v)) {
         return { ok: false, error: "Parameter " + k + " requires an integer value (got " + v + ")", params: null };
@@ -133,6 +253,11 @@ function validateAndCleanParams(src, opts) {
       }
       out[k] = v;
     } else if (isBoolSpec) {
+      const legacy = LEGACY_NUMERIC_BOOLS[slug];
+      if (legacy && legacy.indexOf(k) >= 0 && (v === 0 || v === 1)) {
+        out[k] = v === 1;
+        continue;
+      }
       if (typeof v !== "boolean") {
         return { ok: false, error: "Parameter " + k + " requires a boolean (got " + typeof v + ": " + String(v) + ")", params: null };
       }
@@ -333,6 +458,24 @@ export function applyRecipeToState(defaults, currentState, recipeParams, mode = 
   return Object.assign(base, recipeParams || {});
 }
 
+// Cross-field constraints checked on the resulting state before it is applied.
+export function checkRecipeCombination(slug, recipeParams, dest) {
+  const p = recipeParams || {};
+  if (slug === "fri-polynomial-folding" && hasOwn(p, "foldFocus") && dest) {
+    const N = [64, 128, 256][dest.nIdx];
+    const B = [2, 4, 8][dest.bIdx];
+    if (N && B) {
+      const R = Math.round(Math.log2(N / B));
+      if (p.foldFocus > R) return "Parameter foldFocus (" + p.foldFocus + ") exceeds maximum " + R + " for N=" + N + ", B=" + B;
+    }
+  }
+  const ssChoices = slug === "twin-spiral-kleinian-column" ? [1, 4] : slug === "henon-atanh-bifolium-totem" ? [0, 1, 4] : null;
+  if (ssChoices && hasOwn(p, "ss") && ssChoices.indexOf(p.ss) < 0) {
+    return "Parameter ss must be one of " + ssChoices.join(", ") + " (got " + String(p.ss) + ")";
+  }
+  return null;
+}
+
 export function recipeToCliParams(recipe) {
   const src = (recipe && (recipe.params || recipe.state)) || {};
   const out = {};
@@ -341,15 +484,17 @@ export function recipeToCliParams(recipe) {
     const k = keys[i];
     const v = src[k];
     if (typeof v === "number" && Number.isFinite(v)) out[k] = v;
-    else if (typeof v === "boolean") out[k] = v ? 1 : 0;
-    else if (typeof v === "string") out[k] = v;
   }
+  const slug = recipe ? (slugForEntry(recipe.slug || recipe.entry) || recipe.slug) : null;
   // Map viewer field names to CLI kernel parameter aliases where they differ
-  if (out.invC != null && out.C == null) out.C = out.invC;
-  if (out.errT != null && out.t == null) out.t = out.errT;
-  if (out.prime != null && out.primeIndex == null) out.primeIndex = out.prime;
-  if (out.cjRe != null && out.cx == null) out.cx = out.cjRe;
-  if (out.cjIm != null && out.cy == null) out.cy = out.cjIm;
+  const aliases = (slug && CLI_VIEWER_ALIASES[slug]) || [];
+  for (let i = 0; i < aliases.length; i++) {
+    const a = aliases[i];
+    if (out[a.viewer] != null && out[a.cli] == null) {
+      const mapped = aliasToCli(a, out[a.viewer]);
+      if (mapped !== undefined) out[a.cli] = mapped;
+    }
+  }
   const isEntry18 = !!(recipe && (recipe.slug === "tropical-padic-tree" || String(recipe.entry) === "18"));
   if (isEntry18 && out.prime == null && out.primeIdx != null) {
     const idx = Math.round(Number(out.primeIdx));

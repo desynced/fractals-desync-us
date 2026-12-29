@@ -1,6 +1,16 @@
-/* Curated camera and parameter snapshots for the 14 fractals.desync.us viewers.
+/* Curated camera and parameter snapshots for every fractals.desync.us viewer.
+ * Entries 15-18 reuse the complete viewer preset, including the orbit reset.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
+
+import { VIEW_PRESETS as P15, viewPresetState as S15 } from "./slh-dsa-hypertree/math.js?v=71";
+import { VIEW_PRESETS as P16, viewPresetState as S16 } from "./falcon-fndsa-lattice/math.js?v=71";
+import { VIEW_PRESETS as P17, viewPresetState as S17 } from "./fhe-noise-budget-cliff/math.js?v=71";
+import { VIEW_PRESETS as P18, viewPresetState as S18 } from "./tropical-padic-tree/math.js?v=71";
+
+function fromPreset(id, presets, stateFor, idx) {
+  return { id: id, name: presets[idx].name, state: stateFor(idx) };
+}
 
 export const SNAPSHOTS = {
   "twin-spiral-kleinian-column": [
@@ -74,24 +84,24 @@ export const SNAPSHOTS = {
     { id: "edge", name: "MAYO Whipped", state: { view: 3, twist: 0.70, whip: 0.84, reveal: true, zoom: 1.0 } },
   ],
   "slh-dsa-hypertree": [
-    { id: "overview", name: "Intact Hypertree", state: { view: 0, depth: 4, forsReuse: 0.0, zoom: 1.0 } },
-    { id: "detail", name: "FORS Reuse Leak", state: { view: 1, depth: 4, forsReuse: 0.82, zoom: 1.05 } },
-    { id: "edge", name: "Avalanche Canopy", state: { view: 3, depth: 6, forsReuse: 0.35, zoom: 0.95 } },
+    fromPreset("overview", P15, S15, 0),
+    fromPreset("detail", P15, S15, 1),
+    fromPreset("edge", P15, S15, 3),
   ],
   "falcon-fndsa-lattice": [
-    { id: "overview", name: "Short Private Basis", state: { view: 0, skew: 0.12, sigma: 1.15, zoom: 1.0 } },
-    { id: "detail", name: "Skewed Public Basis", state: { view: 1, skew: 1.85, sigma: 0.95, zoom: 1.0 } },
-    { id: "edge", name: "FFO Orthogonal Rings", state: { view: 2, skew: 0.0, sigma: 1.35, zoom: 1.08 } },
+    fromPreset("overview", P16, S16, 0),
+    fromPreset("detail", P16, S16, 1),
+    fromPreset("edge", P16, S16, 2),
   ],
   "fhe-noise-budget-cliff": [
-    { id: "overview", name: "Fresh Ciphertext", state: { view: 0, depth: 1.5, baseNoise: 2.4, bootstrap: 0.0, modRing: 1.0, zoom: 1.0 } },
-    { id: "detail", name: "Modulus Wrap Collapse", state: { view: 3, depth: 10.8, baseNoise: 4.8, bootstrap: 0.0, modRing: 1.1, zoom: 1.0 } },
-    { id: "edge", name: "Bootstrap Refresh", state: { view: 4, depth: 10.8, baseNoise: 4.8, bootstrap: 0.92, modRing: 1.0, zoom: 1.04 } },
+    fromPreset("overview", P17, S17, 0),
+    fromPreset("detail", P17, S17, 3),
+    fromPreset("edge", P17, S17, 4),
   ],
   "tropical-padic-tree": [
-    { id: "overview", name: "Balanced Dual (p=3)", state: { view: 0, primeIdx: 1, bend: 0.35, zoom: 1.0 } },
-    { id: "detail", name: "Tropical Spine", state: { view: 1, primeIdx: 1, bend: 0.72, zoom: 1.05 } },
-    { id: "edge", name: "p=5 Pentadic Canopy", state: { view: 3, primeIdx: 2, bend: -0.25, zoom: 0.96 } },
+    fromPreset("overview", P18, S18, 0),
+    fromPreset("detail", P18, S18, 1),
+    fromPreset("edge", P18, S18, 3),
   ],
 };
 

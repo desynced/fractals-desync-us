@@ -10,7 +10,9 @@ Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import subprocess
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -294,6 +296,29 @@ def make_entry_card(entry):
     return out
 
 
+def index_row_counts(n):
+    """Balanced rows covering all n entries (at most 6 per row)."""
+    if n <= 0:
+        raise SystemExit("no entries for the directory card")
+    rows = max(1, -(-n // 6))
+    base, extra = divmod(n, rows)
+    return [base + (1 if r < extra else 0) for r in range(rows)]
+
+
+def registry_slugs():
+    src = "import { fractals } from './site/fractals/registry.js'; console.log(JSON.stringify(fractals.map(f => f.slug)));"
+    out = subprocess.check_output(["node", "--input-type=module", "-e", src], cwd=ROOT, text=True)
+    return json.loads(out)
+
+
+def check_registry_coverage():
+    want = registry_slugs()
+    have = [e["slug"] for e in ENTRIES]
+    if want != have:
+        gone = ", ".join(s for s in want if s not in have)
+        raise SystemExit("make_og.py ENTRIES out of sync with site/fractals/registry.js: " + (gone or "order or extra mismatch"))
+
+
 def make_index_card(entries):
     im = Image.new("RGB", (1200, 630), BLACK)
     draw = ImageDraw.Draw(im)
@@ -307,13 +332,12 @@ def make_index_card(entries):
     draw.text((36, 68), sub, font=sub_font, fill=GREEN_DIM)
     draw.line([(36, 96), (1164, 96)], fill=GREEN, width=1)
 
-    # 14 entries: rows of 5, 5, and 4.
     gap = 12
     left, right = 36, 1164
     top, bot = 112, 608
     label_h = 20
     row_gap = 12
-    row_counts = [5, 5, 4]
+    row_counts = index_row_counts(n)
     rows = len(row_counts)
 
     def row_boxes(count, y0, y1):
@@ -333,7 +357,9 @@ def make_index_card(entries):
         y0 = top + r * (row_h + row_gap)
         boxes.extend(row_boxes(count, y0, y0 + row_h))
 
-    lab_font = font(12, bold=True)
+    lab_font = font(12 if max(row_counts) <= 5 else 11, bold=True)
+    if len(boxes) != n:
+        raise SystemExit("directory card layout covers %d of %d entries" % (len(boxes), n))
     for entry, box in zip(entries, boxes):
         x0, y0, x1, y1 = box
         thumb = Image.open(thumb_path(entry["slug"])).convert("RGB")
@@ -357,6 +383,7 @@ def main():
     parser.add_argument("--only", help="slug to rebuild, or 'index'")
     parser.add_argument("--all-entries", action="store_true", help="rebuild every entry card")
     args = parser.parse_args()
+    check_registry_coverage()
     os.makedirs(OG, exist_ok=True)
 
     written = []

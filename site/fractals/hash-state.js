@@ -54,20 +54,28 @@ function parseHash(src) {
   return map;
 }
 
-function fmtNum(v, digits) {
+// Lossless number serialization: the shortest decimal that round-trips to the
+// exact same IEEE-754 double. Rounding belongs to display text only.
+export function fmtNum(v) {
   const n = Number(v);
   if (!Number.isFinite(n)) return "0";
-  const dg = digits == null ? 3 : digits;
-  const r = roundTo(n, dg);
-  const useDg = Math.abs(n - r) > 1e-9 ? Math.max(dg, 6) : dg;
-  let s = n.toFixed(useDg);
-  if (s.indexOf(".") >= 0) s = s.replace(/0+$/, "").replace(/\.$/, "");
-  if (s === "-0") s = "0";
-  return s;
+  return n === 0 ? "0" : String(n);
 }
 
-function roundTo(v, digits) {
-  return Number(Number(v).toFixed(digits));
+// Periodic camera yaw (radians). Values inside the declared range are kept
+// bit-for-bit; multi-turn values wrap modulo 2*pi so the view is preserved.
+export function wrapYaw(v, lo, hi) {
+  if (typeof v !== "number" || !Number.isFinite(v)) return v;
+  if ((lo == null || v >= lo) && (hi == null || v <= hi)) return v;
+  const tau = 2 * Math.PI;
+  let w = v % tau;
+  if (w > Math.PI) w -= tau;
+  else if (w < -Math.PI) w += tau;
+  return w;
+}
+
+export function isPeriodicYaw(f) {
+  return !!f && (f.key === "yawOff" || f.periodic === true);
 }
 
 function clamp(v, lo, hi) {
@@ -81,6 +89,7 @@ export function createHashState(opts) {
   const defaults = opts.defaults;
   const delay = opts.delay || 200;
   const keys = new Set(fields.map((f) => f.key));
+  const periodic = new Map(fields.filter(isPeriodicYaw).map((f) => [f.key, f]));
   let timer = 0;
   let pending = false;
   let disposed = false;
@@ -101,7 +110,10 @@ export function createHashState(opts) {
     const parts = [];
     for (const f of fields) {
       const v = state[f.key];
-      const d = defaults[f.key];
+      // fallback(state) is what a missing key decodes to when afterDecode
+      // derives it from another field (for example a preset zoom).
+      const fb = typeof f.fallback === "function" ? f.fallback(state) : undefined;
+      const d = fb !== undefined ? fb : defaults[f.key];
       const t = f.type || "num";
       if (t === "bool") {
         if (!!v !== !!d) parts.push(f.hash + "=" + (v ? "1" : "0"));
@@ -119,9 +131,8 @@ export function createHashState(opts) {
       } else if (t === "int") {
         if (Math.round(v) !== Math.round(d)) parts.push(f.hash + "=" + String(Math.round(v)));
       } else {
-        const dg = f.digits == null ? 3 : f.digits;
-        const cmpDg = Math.max(dg, 6);
-        if (roundTo(v, cmpDg) !== roundTo(d, cmpDg)) parts.push(f.hash + "=" + fmtNum(v, dg));
+        const val = isPeriodicYaw(f) ? wrapYaw(v, f.min, f.max) : v;
+        if (val !== d && fmtNum(val) !== fmtNum(d)) parts.push(f.hash + "=" + encodeURIComponent(fmtNum(val)));
       }
     }
     const vm = currentVisMode();
@@ -153,7 +164,7 @@ export function createHashState(opts) {
       } else {
         const n = parseFloat(raw);
         if (!Number.isFinite(n)) continue;
-        let v = clamp(n, f.min, f.max);
+        let v = isPeriodicYaw(f) ? wrapYaw(n, f.min, f.max) : clamp(n, f.min, f.max);
         if (t === "int") v = Math.round(v);
         state[f.key] = v;
       }
@@ -202,7 +213,7 @@ export function createHashState(opts) {
       } else {
         const n = parseFloat(raw);
         if (!Number.isFinite(n)) continue;
-        let v = clamp(n, f.min, f.max);
+        let v = isPeriodicYaw(f) ? wrapYaw(n, f.min, f.max) : clamp(n, f.min, f.max);
         if (t === "int") v = Math.round(v);
         state[f.key] = v;
       }
@@ -284,6 +295,10 @@ export function createHashState(opts) {
     return new Proxy(state, {
       set(target, key, value) {
         const prev = target[key];
+        if (typeof value === "number") {
+          const pf = periodic.get(key);
+          if (pf) value = wrapYaw(value, pf.min, pf.max);
+        }
         const ok = Reflect.set(target, key, value);
         if (prev !== value && keys.has(key)) schedule();
         return ok;

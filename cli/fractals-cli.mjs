@@ -11,8 +11,8 @@ import { fileURLToPath } from "url";
 import { dirname, join } from "path";
 import { INVARIANTS, runAllInvariants, runInvariant } from "../site/fractals/invariants.js";
 import { runPropertySweeps } from "../site/fractals/property-sweeps.js";
-import { catalogRows, resolveEntry, runKernel, flattenRow } from "./kernels.mjs";
-import { buildRecipeObject, parseRecipeJson, recipeToCliParams } from "../site/fractals/recipe.js";
+import { catalogRows, resolveEntry, runKernel, flattenRow, assertKernelParam, assertKernelDomain, toKernelParams, recipeFieldSpecs } from "./kernels.mjs";
+import { buildRecipeObject, parseRecipeJson, recipeToCliParams, CLI_VIEWER_ALIASES } from "../site/fractals/recipe.js";
 import { listAllExperiments, getExperimentById, createDefaultRecipe } from "../site/fractals/experiments/registry.js";
 import { validateExperimentReportStructure, verifyExperimentReportIntegrity } from "../site/fractals/experiments/schema.js";
 import { runExperiment } from "../site/fractals/experiments/runner.js";
@@ -61,6 +61,36 @@ function printHelp() {
   process.stdout.write(lines.join("\n") + "\n");
 }
 
+const DECIMAL = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+function parseDecimal(raw, label) {
+  const s = raw == null ? "" : String(raw).trim();
+  if (s === "") throw new Error("Empty value for " + label);
+  const n = DECIMAL.test(s) ? Number(s) : NaN;
+  if (!Number.isFinite(n)) throw new Error("Invalid numeric value for " + label + ": " + s);
+  return n;
+}
+
+function parseFlagParams(entry, flags) {
+  const out = {};
+  for (const k of Object.keys(flags)) {
+    assertKernelParam(entry, k);
+    out[k] = parseDecimal(flags[k], "parameter " + k);
+  }
+  return out;
+}
+
+// Names that set the same kernel input (primary name and its alias).
+function aliasesOf(entry, name) {
+  if (entry.entry === "18" && (name === "prime" || name === "primeIdx")) return ["prime", "primeIdx"];
+  for (const a of CLI_VIEWER_ALIASES[entry.slug] || []) if (a.cli === name || a.viewer === name) return [a.cli, a.viewer];
+  return [name];
+}
+
+function dropAliases(entry, target, incoming) {
+  for (const k of Object.keys(incoming)) for (const n of aliasesOf(entry, k)) delete target[n];
+}
+
 function parseArgs(argv) {
   const out = { _: [], param: {}, recipe: null, out: null, includeSmoke: false, values: null, json: false, format: null, seed: null, from: null, to: null, steps: null, sweepParam: null, profile: "quick" };
   for (let i = 0; i < argv.length; i++) {
@@ -72,17 +102,25 @@ function parseArgs(argv) {
     else if (a === "--recipe") out.recipe = argv[++i];
     else if (a === "--out") out.out = argv[++i];
     else if (a === "--include-smoke") out.includeSmoke = true;
-    else if (a === "--seed") out.seed = Number(argv[++i]);
+    else if (a === "--seed") out.seed = parseDecimal(argv[++i], "--seed");
     else if (a === "--profile") out.profile = String(argv[++i] || "quick");
-    else if (a === "--from") out.from = Number(argv[++i]);
-    else if (a === "--to") out.to = Number(argv[++i]);
-    else if (a === "--steps") out.steps = Number(argv[++i]);
-    else if (a === "--values") out.values = String(argv[++i] || "").split(",").map((s) => s.trim()).filter(Boolean);
+    else if (a === "--from") out.from = parseDecimal(argv[++i], "--from");
+    else if (a === "--to") out.to = parseDecimal(argv[++i], "--to");
+    else if (a === "--steps") out.steps = parseDecimal(argv[++i], "--steps");
+    else if (a === "--values") out.values = String(argv[++i] || "").split(",").map((s) => parseDecimal(s, "--values"));
     else if (a === "--param") {
       const raw = String(argv[++i] || "");
+      if (!raw || raw.startsWith("--")) throw new Error("--param needs a value");
       const eq = raw.indexOf("=");
-      if (eq >= 0) out.param[raw.slice(0, eq)] = raw.slice(eq + 1);
-      else out.sweepParam = raw;
+      if (eq >= 0) {
+        const key = raw.slice(0, eq);
+        if (!key) throw new Error("--param needs key=value (got " + raw + ")");
+        if (Object.prototype.hasOwnProperty.call(out.param, key)) throw new Error("Duplicate --param " + key);
+        Object.defineProperty(out.param, key, { value: raw.slice(eq + 1), enumerable: true, configurable: true, writable: true });
+      } else {
+        if (out.sweepParam !== null) throw new Error("--param needs key=value (got " + out.sweepParam + " and " + raw + ")");
+        out.sweepParam = raw;
+      }
     } else if (a.startsWith("-")) {
       throw new Error("unknown flag " + a);
     } else out._.push(a);
@@ -142,8 +180,8 @@ function cmdList(opts) {
 }
 
 function cmdRun(opts) {
+  if (opts.sweepParam !== null) throw new Error("run --param needs key=value (got " + opts.sweepParam + ")");
   const explicitToken = opts._[1];
-  let params = Object.assign({}, opts.param);
   let seed = opts.seed;
   let explicitEntry = null;
   if (explicitToken !== undefined && explicitToken !== null && String(explicitToken).trim() !== "") {
@@ -151,11 +189,13 @@ function cmdRun(opts) {
     if (!explicitEntry) throw new Error("unknown entry: " + String(explicitToken));
   }
   let recipeEntry = null;
-  if (opts.recipe) {
+  let params = {};
+  if (opts.recipe !== null) {
+    if (!opts.recipe) throw new Error("--recipe needs a file path");
     const raw = readFileSync(opts.recipe, "utf8");
-    const parsed = parseRecipeJson(raw);
-    if (!parsed.ok) throw new Error(parsed.error);
-    const recipeToken = parsed.recipe.slug || parsed.recipe.entry;
+    const head = parseRecipeJson(raw);
+    if (!head.ok) throw new Error(head.error);
+    const recipeToken = head.recipe.slug || head.recipe.entry;
     recipeEntry = resolveEntry(recipeToken);
     if (!recipeEntry) throw new Error("unknown recipe entry: " + String(recipeToken));
     if (explicitEntry && explicitEntry.entry !== recipeEntry.entry) {
@@ -164,18 +204,21 @@ function cmdRun(opts) {
         ") does not match --recipe entry '" + String(recipeToken) + "' (" + recipeEntry.entry + " " + recipeEntry.slug + ")"
       );
     }
-    const fromRecipe = recipeToCliParams(parsed.recipe);
-    if (recipeEntry.entry === "18") {
-      if (Object.prototype.hasOwnProperty.call(params, "prime")) delete fromRecipe.primeIdx;
-      if (Object.prototype.hasOwnProperty.call(params, "primeIdx")) delete fromRecipe.prime;
-    }
-    params = Object.assign({}, fromRecipe, params);
+    const parsed = parseRecipeJson(raw, { fieldSpecs: recipeFieldSpecs(recipeEntry) });
+    if (!parsed.ok) throw new Error(parsed.error);
+    assertKernelDomain(recipeEntry, parsed.recipe.params);
+    params = recipeToCliParams(parsed.recipe);
     if (seed == null && parsed.recipe.seed != null) seed = parsed.recipe.seed;
   }
   const entry = explicitEntry || recipeEntry;
   if (!entry) throw new Error("unknown entry");
+  const flags = parseFlagParams(entry, opts.param);
+  const mapped = toKernelParams(entry, flags);
+  dropAliases(entry, params, flags);
+  Object.assign(params, mapped);
+  const format = opts.format || "json";
+  if (format !== "json" && format !== "csv") throw new Error("unknown --format " + format);
   const row = flattenRow(runKernel(entry, params, seed));
-  const format = opts.format || (opts.json ? "json" : "json");
   if (format === "csv") writeOut(toCsv([row]));
   else writeOut(JSON.stringify(row, null, 2) + "\n");
   return 0;
@@ -184,27 +227,22 @@ function cmdRun(opts) {
 function cmdRecipe(opts) {
   const entry = resolveEntry(opts._[1]);
   if (!entry) throw new Error("unknown entry");
-  const params = {};
-  Object.keys(opts.param).forEach((k) => {
-    const v = opts.param[k];
-    const s = String(v).trim();
-    if (s === "") throw new Error("Empty value for parameter: " + k);
-    const n = Number(s);
-    if (Number.isFinite(n)) params[k] = n;
-    else if (s === "true") params[k] = true;
-    else if (s === "false") params[k] = false;
-    else params[k] = v;
-  });
+  if (opts.sweepParam !== null) throw new Error("recipe --param needs key=value (got " + opts.sweepParam + ")");
+  const params = parseFlagParams(entry, opts.param);
   // Validate parameters against the kernel before emitting a recipe
-  runKernel(entry, params, opts.seed == null ? 1 : opts.seed);
-  if (entry.entry === "18" && Object.prototype.hasOwnProperty.call(params, "prime") && Object.prototype.hasOwnProperty.call(params, "primeIdx")) {
-    delete params.primeIdx;
-  }
+  runKernel(entry, toKernelParams(entry, params), opts.seed == null ? 1 : opts.seed);
   const meta = readBuildMeta();
+  const recipeParams = Object.assign({}, params);
+  if (entry.entry === "18" && Object.prototype.hasOwnProperty.call(recipeParams, "prime") && Object.prototype.hasOwnProperty.call(recipeParams, "primeIdx")) {
+    delete recipeParams.primeIdx;
+  }
+  for (const a of CLI_VIEWER_ALIASES[entry.slug] || []) {
+    if (recipeParams[a.cli] != null && recipeParams[a.viewer] != null) delete recipeParams[a.cli];
+  }
   const recipe = buildRecipeObject({
     slug: entry.slug,
     entry: entry.entry,
-    params: params,
+    params: recipeParams,
     seed: opts.seed == null ? 1 : opts.seed,
     assetVersion: meta.assetVersion || "v57",
     commit: meta.commit && meta.commit !== "stamped-at-deploy" ? meta.commit : null,
@@ -214,7 +252,7 @@ function cmdRecipe(opts) {
 }
 
 function sweepValues(opts) {
-  if (opts.values && opts.values.length) return opts.values.map(Number);
+  if (opts.values && opts.values.length) return opts.values.slice();
   const steps = Math.max(1, Math.round(opts.steps || 0));
   if (!Number.isFinite(opts.from) || !Number.isFinite(opts.to) || steps < 1) {
     throw new Error("sweep needs --values or --from --to --steps");
@@ -228,19 +266,22 @@ function sweepValues(opts) {
 function cmdSweep(opts) {
   const entry = resolveEntry(opts._[1]);
   if (!entry) throw new Error("unknown entry");
-  const name = opts.sweepParam || Object.keys(opts.param)[0];
+  const name = opts.sweepParam !== null ? opts.sweepParam : Object.keys(opts.param)[0];
   if (!name) throw new Error("sweep needs --param name");
+  assertKernelParam(entry, name);
+  const format = opts.format || (opts.json ? "json" : "csv");
+  if (format !== "json" && format !== "csv") throw new Error("unknown --format " + format);
+  const base = toKernelParams(entry, parseFlagParams(entry, opts.param));
+  dropAliases(entry, base, { [name]: 0 });
   const values = sweepValues(opts);
   const rows = [];
   for (let i = 0; i < values.length; i++) {
-    const params = Object.assign({}, opts.param);
-    params[name] = values[i];
+    const params = Object.assign({}, base, toKernelParams(entry, { [name]: values[i] }));
     const row = flattenRow(runKernel(entry, params, opts.seed));
     row.sweepParam = name;
     row.sweepValue = values[i];
     rows.push(row);
   }
-  const format = opts.format || (opts.json ? "json" : "csv");
   if (format === "json") writeOut(JSON.stringify(rows, null, 2) + "\n");
   else writeOut(toCsv(rows));
   return 0;
@@ -665,6 +706,9 @@ function main() {
   }
   const cmd = opts._[0];
   try {
+    if (!["run", "recipe", "sweep"].includes(cmd) && (opts.sweepParam !== null || Object.keys(opts.param).length)) {
+      throw new Error(cmd + " does not accept --param");
+    }
     if (cmd === "run-custom") return cmdRunCustom(opts._[1]);
     if (cmd === "verify-receipt") return cmdVerifyReceipt(opts._[1]);
     if (cmd === "--verify-receipt") return cmdVerifyReceipt(opts._[1]);

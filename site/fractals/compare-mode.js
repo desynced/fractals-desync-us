@@ -30,7 +30,7 @@ export const CAMERA_SYNC_KEYS = Object.freeze([
   "view", "zoom", "panX", "panY", "yawOff", "pitchOff", "zFree",
 ]);
 
-// Curated scientific A/B comparison pairs across all 14 instruments (same camera, distinct math).
+// Curated scientific A/B comparison pairs across every instrument (same camera, distinct math).
 export const SCIENTIFIC_COMPARE_PAIRS = Object.freeze({
   "twin-spiral-kleinian-column": {
     labelA: "Symmetric Mobius",

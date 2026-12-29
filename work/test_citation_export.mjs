@@ -38,6 +38,12 @@ assert.ok(bibDefault.includes("unreleased-preview (commit deadbee)"), "default B
 assert.ok(!bibDefault.includes("version      = {1.4.0}"), "default BibTeX must not claim archived 1.4.0");
 assert.ok(bibDefault.includes(CITATION_META.conceptDoi));
 assert.ok(bibDefault.includes("Source commit: deadbeef1234"));
+{
+  const { fractals } = await import("../site/fractals/registry.js");
+  const title = bibDefault.split("\n").find((l) => l.trim().startsWith("title")) || "";
+  assert.ok(title.includes("Directory of " + fractals.length + " Mathematical Instruments"), "BibTeX title uses the registry size: " + title);
+  assert.equal(/doi\s*=\s*\{10\.5281\/zenodo\.(?!25496500)/.test(bibDefault), false, "preview BibTeX has no version DOI");
+}
 
 const bibPreview = buildBibtex({ isRelease: false, commit: "deadbeef1234" });
 assert.ok(bibPreview.includes("unreleased-preview (commit deadbee)"));

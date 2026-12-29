@@ -3,10 +3,11 @@
 Covers:
   1. Live WebGL2 GPU differential verification on /verify (5/5 kernels PASS, 0 skipped)
      + 5/5 GPU fault-injection mutations killed in real WebGL2 (P9, P10, P11, P12, P13)
-  2. All 182 directed navigation transitions (14 x 13) via #entrySwitch dropdown (P2)
+  2. All 306 directed navigation transitions (18 x 17) via #entrySwitch dropdown (P2)
   3. Normal-motion rapid multi-select race, Back/Forward, and canvas/WebGL teardown (P2)
   4. Browser -> CLI -> Browser Recipe JSON round-trip with dirty-state reset (P3, P8)
   5. Zero console errors and zero uncaught pageerrors
+  6. Chained browser suites, including work/test_state_replay_browser.py for every entry
 Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
 """
 import functools
@@ -365,6 +366,8 @@ def main():
     subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_v26_browser.py")], check=True)
     subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_v27_browser.py")], check=True)
     subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_v30_browser.py")], check=True)
+    # Registry-driven save, share and replay checks for every entry
+    subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_state_replay_browser.py")], check=True)
 
 
 if __name__ == "__main__":

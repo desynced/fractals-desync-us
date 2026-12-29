@@ -20,7 +20,7 @@ Public architecture and development notes for the static WebGL2 directory.
 - Independent Python verifier: `notebooks/verify_reference.py` and `notebooks/verify_reference.ipynb`, also served at `/notebooks/verify_reference.ipynb`.
 - Independent isogeny cross-check: `notebooks/fp2_isogeny_crosscheck.py` and `notebooks/verify_isogenies.sage`.
 - Offline cache: `site/sw.js` with cache name `desync-v73`.
-- Runtime floor: Node >= 20. CI runs all 57 Node test suites (`work/test_*.mjs`).
+- Runtime floor: Node >= 20. CI runs all 59 Node test suites (`work/test_*.mjs`).
 - Interactive tours: Presenter Mode (`P` while a tour is open), clicker `PageDown` / `PageUp`, Return to Step, and non-blocking Predict -> Manipulate -> Check checkpoints. Tour presentation state never enters recipe JSON or URL hashes.
 - Viewer tools: `[` and `]` jump between entries, named snapshots glide unless reduced motion is on, and `P` toggles the optional performance HUD when no tour is open.
 

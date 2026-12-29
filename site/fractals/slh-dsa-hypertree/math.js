@@ -120,3 +120,68 @@ export function slhMetrics(depth = 4, forsReuse = 0, avalanche = 0.65) {
     avalancheParam: Math.max(0, Math.min(1, Number(avalanche) || 0)),
   };
 }
+
+// Shared by the viewer preset buttons and the named snapshots.
+export const VIEW_PRESETS = [
+  {
+    "name": "Intact Hypertree",
+    "depth": 4,
+    "forsReuse": 0,
+    "avalanche": 0.65,
+    "spread": 0.95,
+    "dist": 5.8,
+    "yaw": 0.52,
+    "pitch": 0.28,
+    "zoom": 1
+  },
+  {
+    "name": "FORS Reuse Leak",
+    "depth": 4,
+    "forsReuse": 0.82,
+    "avalanche": 0.72,
+    "spread": 1.05,
+    "dist": 5.6,
+    "yaw": 0.88,
+    "pitch": 0.24,
+    "zoom": 1.05
+  },
+  {
+    "name": "WOTS+ Hash Chains",
+    "depth": 5,
+    "forsReuse": 0.18,
+    "avalanche": 0.92,
+    "spread": 0.82,
+    "dist": 5.4,
+    "yaw": 0.32,
+    "pitch": 0.42,
+    "zoom": 1.1
+  },
+  {
+    "name": "Avalanche Canopy",
+    "depth": 6,
+    "forsReuse": 0.35,
+    "avalanche": 1,
+    "spread": 1.28,
+    "dist": 6.2,
+    "yaw": 1.1,
+    "pitch": 0.55,
+    "zoom": 0.95
+  },
+  {
+    "name": "Root Auth Path",
+    "depth": 4,
+    "forsReuse": 0.45,
+    "avalanche": 0.5,
+    "spread": 0.9,
+    "dist": 5,
+    "yaw": 0.15,
+    "pitch": 0.12,
+    "zoom": 1.15
+  }
+];
+
+export function viewPresetState(idx) {
+  const vp = VIEW_PRESETS[idx];
+  const out = { view: idx, depth: vp.depth, forsReuse: vp.forsReuse, avalanche: vp.avalanche, spread: vp.spread, yawOff: 0, pitchOff: 0, zoom: vp.zoom || 1.0 };
+  return out;
+}

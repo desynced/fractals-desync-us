@@ -10,65 +10,10 @@ import {
   stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
 } from "../engine.js?v=71";
-import { tropicalPadicMetrics } from "./math.js?v=71";
+import { tropicalPadicMetrics, VIEW_PRESETS, viewPresetState } from "./math.js?v=71";
 
-export const VIEW_PRESETS = [
-  {
-    "name": "Balanced Dual (p=3)",
-    "primeIdx": 1,
-    "bend": 0.35,
-    "depth": 4,
-    "blend": 0.52,
-    "dist": 5.8,
-    "yaw": 0.62,
-    "pitch": 0.44,
-    "zoom": 1
-  },
-  {
-    "name": "Tropical Spine",
-    "primeIdx": 1,
-    "bend": 0.72,
-    "depth": 3,
-    "blend": 0.12,
-    "dist": 5.4,
-    "yaw": 0.4,
-    "pitch": 0.58,
-    "zoom": 1.05
-  },
-  {
-    "name": "p=2 Dyadic Tree",
-    "primeIdx": 0,
-    "bend": 0.1,
-    "depth": 5,
-    "blend": 0.88,
-    "dist": 5.9,
-    "yaw": 0.85,
-    "pitch": 0.32,
-    "zoom": 1
-  },
-  {
-    "name": "p=5 Pentadic Canopy",
-    "primeIdx": 2,
-    "bend": -0.25,
-    "depth": 4,
-    "blend": 0.82,
-    "dist": 6.1,
-    "yaw": 1.05,
-    "pitch": 0.4,
-    "zoom": 0.96
-  },
-  {
-    "name": "ReLU Polytope Cut",
-    "primeIdx": 1,
-    "bend": -0.78,
-    "depth": 3,
-    "blend": 0.22,
-    "dist": 5.2,
-    "yaw": 0.22,
-    "pitch": 0.65,
-    "zoom": 1.12
-  }
-];
+export { VIEW_PRESETS };
+
 
 export const DEFAULTS = Object.freeze({
   "view": 0,
@@ -605,6 +550,7 @@ void main() {
     getState: () => state,
     signal,
   });
+  state = hashState.watch(state);
   hashState.listen(() => {
     if (!hashState.isLiveApply()) hashState.decode();
     if (accum) accum.reset();
@@ -614,14 +560,18 @@ void main() {
     if (gpuLoop) gpuLoop.wake();
   }, signal);
 
+  let lastSpeed = DEFAULTS.speed > 0 ? DEFAULTS.speed : 0.4;
+  function togglePlay() {
+    if (state.speed > 0) lastSpeed = state.speed;
+    state.anim = !state.anim;
+    if (state.anim && !(state.speed > 0)) state.speed = lastSpeed;
+    if (!state.anim && !keysHeld.size && !dragActive) { interacting = false; drs.markSettle(); }
+    syncUI(); hashState.schedule(); render(); if (gpuLoop) gpuLoop.wake();
+  }
+
   function applyView(idx) {
     const i = clamp(idx | 0, 0, VIEW_PRESETS.length - 1);
-    const vp = VIEW_PRESETS[i];
-    state.view = i;
-    state.primeIdx = vp.primeIdx; state.bend = vp.bend; state.depth = vp.depth; state.blend = vp.blend;
-    state.yawOff = 0;
-    state.pitchOff = 0;
-    state.zoom = vp.zoom || 1.0;
+    Object.assign(state, viewPresetState(i));
     if (accum) accum.reset();
     syncUI();
     hashState.schedule();
@@ -710,17 +660,21 @@ void main() {
     const zEl = $("zoom");
     if (zEl) on(zEl, "input", () => { state.zoom = sliderToZoom(Number(zEl.value)); if (accum) accum.reset(); syncUI(); hashState.schedule(); render(); });
     const sEl = $("speed");
-    if (sEl) on(sEl, "input", () => { state.speed = Number(sEl.value); syncUI(); hashState.schedule(); });
+    if (sEl) on(sEl, "input", () => { state.speed = Number(sEl.value); if (state.speed > 0) lastSpeed = state.speed; syncUI(); hashState.schedule(); if (gpuLoop) gpuLoop.wake(); });
     const playBtn = $("playBtn");
-    if (playBtn) on(playBtn, "click", () => {
-      state.anim = !state.anim;
-      if (!state.anim && !keysHeld.size && !dragActive) { interacting = false; drs.markSettle(); }
-      syncUI(); render(); if (gpuLoop) gpuLoop.wake();
-    });
+    if (playBtn) on(playBtn, "click", togglePlay);
     const rvBtn = $("resetViewBtn");
     if (rvBtn) on(rvBtn, "click", () => { resetView(); toast("View reset"); });
     const rAll = $("resetBtn");
-    if (rAll) on(rAll, "click", () => { Object.assign(state, DEFAULTS); simTime = 0; if (accum) accum.reset(); syncUI(); hashState.schedule(); render(); toast("Reset to defaults"); });
+    if (rAll) on(rAll, "click", () => {
+      Object.assign(state, hashDefaults);
+      if (reducedMotion) { state.anim = false; state.speed = 0; }
+      simTime = 0;
+      if (!(state.anim && state.speed > 0) && !keysHeld.size && !dragActive) { interacting = false; drs.markSettle(); }
+      if (accum) accum.reset(); resize(); syncUI(); hashState.schedule(); render();
+      if (gpuLoop) gpuLoop.wake();
+      toast("Reset to defaults");
+    });
     const shotBtn = $("shotBtn");
     if (shotBtn) on(shotBtn, "click", () => saveHiRes());
     const copyBtn = $("copyBtn");
@@ -806,11 +760,7 @@ void main() {
 
   bindStandardHotkeys({
     signal,
-    onSpace: () => {
-      state.anim = !state.anim;
-      if (!state.anim && !keysHeld.size && !dragActive) { interacting = false; drs.markSettle(); }
-      syncUI(); render(); if (gpuLoop) gpuLoop.wake();
-    },
+    onSpace: () => togglePlay(),
     onR: () => { resetView(); toast("View reset"); },
     onH: () => { setUIVisible(!uiVisible); },
     onF: () => { toggleFullscreen(host); },

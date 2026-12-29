@@ -38,8 +38,8 @@ export const DEFAULTS = Object.freeze({
   bloom: 1.05,
   pal: 0,
   qual: 0,
-  babai: 0,
-  spectral: 0,
+  babai: false,
+  spectral: false,
 });
 
 const MAX_SAMPLES = 32;
@@ -1297,7 +1297,7 @@ void main() {
       { key: "mode", hash: "m", type: "int", min: 0, max: 1 },
       { key: "dualMix", hash: "dm", digits: 2, min: 0, max: 1 },
       { key: "preset", hash: "pr", type: "int", min: 0, max: PRESETS.length - 1 },
-      { key: "zoom", hash: "z", digits: 3, min: ZOOM_MIN, max: ZOOM_MAX },
+      { key: "zoom", hash: "z", digits: 3, min: ZOOM_MIN, max: ZOOM_MAX, fallback: (s) => (PRESETS[s.preset] || PRESETS[0]).zoom },
       { key: "yawOff", hash: "yo", digits: 3, min: -6.28, max: 6.28 },
       { key: "pitchOff", hash: "po", digits: 3, min: -1.1, max: 1.1 },
       { key: "zFree", hash: "zf", digits: 3 },
@@ -1475,8 +1475,8 @@ void main() {
       toast("All settings reset");
     });
     on($("saveBtn"), "click", () => { saveHiRes(); });
-    if ($("babai")) on($("babai"), "change", () => { state.babai = $("babai").checked ? 1 : 0; syncUI(); resetAccum(); render(false); });
-    if ($("spectral")) on($("spectral"), "change", () => { state.spectral = $("spectral").checked ? 1 : 0; syncUI(); resetAccum(); render(false); });
+    if ($("babai")) on($("babai"), "change", () => { state.babai = !!$("babai").checked; syncUI(); resetAccum(); render(false); });
+    if ($("spectral")) on($("spectral"), "change", () => { state.spectral = !!$("spectral").checked; syncUI(); resetAccum(); render(false); });
     hashState.bindCopy($("shareBtn"), signal);
 
     on($("collapseBtn"), "click", () => setCollapsed(!panel.classList.contains("collapsed")));

@@ -61,3 +61,68 @@ export function fheMetrics(depth = 4, baseNoise = 3.2, bootstrap = 0) {
     status,
   };
 }
+
+// Shared by the viewer preset buttons and the named snapshots.
+export const VIEW_PRESETS = [
+  {
+    "name": "Fresh Ciphertext",
+    "depth": 1.5,
+    "baseNoise": 2.4,
+    "bootstrap": 0,
+    "modRing": 1,
+    "dist": 5.5,
+    "yaw": 0.55,
+    "pitch": 0.35,
+    "zoom": 1
+  },
+  {
+    "name": "Mid-Depth Drift",
+    "depth": 5.5,
+    "baseNoise": 3.2,
+    "bootstrap": 0,
+    "modRing": 1,
+    "dist": 5.6,
+    "yaw": 0.78,
+    "pitch": 0.3,
+    "zoom": 1
+  },
+  {
+    "name": "At The q/2 Cliff",
+    "depth": 8.2,
+    "baseNoise": 3.5,
+    "bootstrap": 0,
+    "modRing": 1.05,
+    "dist": 5.4,
+    "yaw": 0.95,
+    "pitch": 0.28,
+    "zoom": 1.05
+  },
+  {
+    "name": "Modulus Wrap Collapse",
+    "depth": 10.8,
+    "baseNoise": 4.8,
+    "bootstrap": 0,
+    "modRing": 1.1,
+    "dist": 5.7,
+    "yaw": 1.15,
+    "pitch": 0.4,
+    "zoom": 1
+  },
+  {
+    "name": "Bootstrap Refresh",
+    "depth": 10.8,
+    "baseNoise": 4.8,
+    "bootstrap": 0.92,
+    "modRing": 1,
+    "dist": 5.5,
+    "yaw": 0.4,
+    "pitch": 0.32,
+    "zoom": 1.04
+  }
+];
+
+export function viewPresetState(idx) {
+  const vp = VIEW_PRESETS[idx];
+  const out = { view: idx, depth: vp.depth, baseNoise: vp.baseNoise, bootstrap: vp.bootstrap, modRing: vp.modRing, yawOff: 0, pitchOff: 0, zoom: vp.zoom || 1.0 };
+  return out;
+}

@@ -6,10 +6,10 @@
  */
 
 import { fractals } from "./registry.js?v=71";
-import { getActiveHashState } from "./hash-state.js?v=71";
+import { getActiveHashState, wrapYaw, isPeriodicYaw } from "./hash-state.js?v=71";
 import { snapshotsFor } from "./snapshots.js?v=71";
 import { assessParameterReliability, unitForParam } from "./numerical.js?v=71";
-import { buildRecipeObject, parseRecipeJson, applyRecipeToState } from "./recipe.js?v=71";
+import { buildRecipeObject, parseRecipeJson, applyRecipeToState, checkRecipeCombination } from "./recipe.js?v=71";
 import { mountCompareMode } from "./compare-mode.js?v=71";
 import { mountExperimentDrawer } from "./experiments/drawer.js";
 
@@ -133,6 +133,7 @@ function cancelGlide() {
     glidePausedWrites = false;
     const hs = getActiveHashState();
     if (hs && hs.pauseWrites) hs.pauseWrites(false);
+    if (hs && hs.schedule) hs.schedule();
   }
 }
 
@@ -363,14 +364,18 @@ function numericToSliderValue(slug, key, val, slider) {
   return clampVal(val, Number.isFinite(mn) ? mn : val, Number.isFinite(mx) ? mx : val);
 }
 
-function formatNumInput(v, step) {
+// The numeric box is an editable view of canonical state, so it carries the
+// exact value. Rounded text stays in the slider readout labels.
+function formatNumInput(v) {
   if (!Number.isFinite(v)) return "";
-  const baseDec = step && step < 1 ? Math.min(6, Math.max(1, Math.ceil(-Math.log10(step)))) : 0;
-  const rounded = Number(v.toFixed(baseDec));
-  const dec = Math.abs(v - rounded) > 1e-9 ? Math.max(baseDec, 6) : baseDec;
-  const s = v.toFixed(dec);
-  if (s.indexOf(".") >= 0) return s.replace(/0+$/, "").replace(/\.$/, "");
-  return s;
+  return v === 0 ? "0" : String(v);
+}
+
+function stateField(key) {
+  const hs = getActiveHashState();
+  const fields = (hs && hs.fields) || [];
+  for (let i = 0; i < fields.length; i++) if (fields[i].key === key) return fields[i];
+  return null;
 }
 
 function downloadJson(obj, filename) {
@@ -514,6 +519,12 @@ function pairNumericInputs(host, slug, on) {
     if (!row || row.querySelector("input.num-input")) return;
     const key = slider.getAttribute("data-range") || slider.id || "";
     const bounds = numericBoundsForSlider(slug, key, slider);
+    const field = stateField(key);
+    const integerOnly = !!field && (field.type === "int" || field.type === "enum");
+    if (field && !isTropicalPrimeSlider(slug, key, slider)) {
+      if (field.min != null && Number.isFinite(field.min)) bounds.min = Math.min(bounds.min, field.min);
+      if (field.max != null && Number.isFinite(field.max)) bounds.max = Math.max(bounds.max, field.max);
+    }
     const unit = unitForParam(key);
 
     const wrap = document.createElement("span");
@@ -525,7 +536,7 @@ function pairNumericInputs(host, slug, on) {
     num.inputMode = "decimal";
     num.min = String(bounds.min);
     num.max = String(bounds.max);
-    num.step = String(bounds.step);
+    num.step = integerOnly || isTropicalPrimeSlider(slug, key, slider) ? "1" : "any";
     num.setAttribute("data-num-for", key);
     const lbl = row.querySelector("label");
     const lblText = lbl ? lbl.textContent.trim() : key;
@@ -557,19 +568,68 @@ function pairNumericInputs(host, slug, on) {
       return sliderToNumericValue(slug, key, slider);
     };
 
+    let dirty = false;
+    let shown = num.value;
+
+    const paint = (v) => {
+      num.value = formatNumInput(v);
+      shown = num.value;
+    };
+
     const syncFromSlider = () => {
-      if (document.activeElement === num) return;
+      if (dirty && document.activeElement === num) return;
       num.setCustomValidity("");
-      num.value = formatNumInput(readLiveValue(), bounds.step);
+      dirty = false;
+      paint(readLiveValue());
+    };
+
+    // Write the validated value to canonical state, then project it onto the
+    // slider. The slider event runs viewer-specific handlers first.
+    const writeCanonical = (nextVal) => {
+      const hs = getActiveHashState();
+      if (field && hs && hs.getState && readLiveValue() === nextVal) return;
+      // Dispatch through the viewer's own handler while the slider briefly
+      // holds the exact value instead of its snapped grid position.
+      const prevStep = slider.getAttribute("step");
+      const prevMin = slider.getAttribute("min");
+      const prevMax = slider.getAttribute("max");
+      const sv = numericToSliderValue(slug, key, nextVal, slider);
+      const linear = !isLogZoomSlider(slug, key, slider) && !isTropicalPrimeSlider(slug, key, slider);
+      slider.step = "any";
+      if (linear) {
+        if (nextVal < parseFloat(slider.min)) slider.min = String(nextVal);
+        if (nextVal > parseFloat(slider.max)) slider.max = String(nextVal);
+      }
+      slider.value = String(linear ? nextVal : sv);
+      try {
+        slider.dispatchEvent(new Event("input", { bubbles: true }));
+        slider.dispatchEvent(new Event("change", { bubbles: true }));
+      } finally {
+        if (prevStep == null) slider.removeAttribute("step"); else slider.step = prevStep;
+        if (linear && prevMin != null) slider.min = prevMin;
+        if (linear && prevMax != null && parseFloat(slider.max) === nextVal) slider.max = prevMax;
+      }
+      if (field && hs && hs.applyLive) {
+        const st = hs.getState();
+        const target = isTropicalPrimeSlider(slug, key, slider) ? TROPICAL_PRIMES.indexOf(nextVal) : nextVal;
+        if (st[key] !== target) {
+          const patch = {};
+          patch[key] = target;
+          hs.applyLive(patch);
+          if (hs.schedule) hs.schedule();
+        }
+      }
     };
 
     const commitNumeric = (clampAndNotify) => {
+      if (!dirty) return;
       cancelGlide();
       const raw = String(num.value || "").trim();
       if (!raw) {
         if (clampAndNotify) {
           num.setCustomValidity("");
-          syncFromSlider();
+          dirty = false;
+          paint(readLiveValue());
         }
         return;
       }
@@ -579,7 +639,8 @@ function pairNumericInputs(host, slug, on) {
         if (clampAndNotify) {
           showParamWarning(host, lblText + ": enter a finite number");
           num.setCustomValidity("");
-          num.value = formatNumInput(readLiveValue(), bounds.step);
+          dirty = false;
+          paint(readLiveValue());
         }
         return;
       }
@@ -589,39 +650,49 @@ function pairNumericInputs(host, slug, on) {
           num.setCustomValidity("Prime p must be 2, 3, or 5");
           showParamWarning(host, "Prime p must be 2, 3, or 5 (got " + raw + "; kept p=" + currentPrime + ")");
           if (clampAndNotify) {
-            num.value = formatNumInput(currentPrime, 1);
+            dirty = false;
+            paint(currentPrime);
             num.setCustomValidity("");
           }
           return;
         }
         num.setCustomValidity("");
+        writeCanonical(parsed);
         showParamWarning(host, "");
-        const nextIdx = TROPICAL_PRIMES.indexOf(parsed);
-        if (Number(slider.value) !== nextIdx) {
-          slider.value = String(nextIdx);
-          slider.dispatchEvent(new Event("input", { bubbles: true }));
-          slider.dispatchEvent(new Event("change", { bubbles: true }));
-        }
+        if (clampAndNotify) { dirty = false; paint(readLiveValue()); }
         updateReliability(host, slug);
+        return;
+      }
+      if (integerOnly && !Number.isInteger(parsed)) {
+        const msg = lblText + ": enter a whole number (got " + raw + ")";
+        num.setCustomValidity(msg);
+        showParamWarning(host, msg);
+        if (clampAndNotify) {
+          num.setCustomValidity("");
+          dirty = false;
+          paint(readLiveValue());
+        }
         return;
       }
       num.setCustomValidity("");
       let nextVal = parsed;
-      if (parsed < bounds.min || parsed > bounds.max) {
-        nextVal = clampVal(parsed, bounds.min, bounds.max);
-        showParamWarning(
-          host,
-          lblText + " clamped from " + parsed + " to [" + bounds.min + ", " + bounds.max + "]"
-        );
-        if (clampAndNotify) num.value = formatNumInput(nextVal, bounds.step);
-      } else {
-        showParamWarning(host, "");
+      let warning = "";
+      let hi = bounds.max;
+      if (integerOnly && slug === "fri-polynomial-folding" && key === "foldFocus") hi = parseFloat(slider.max);
+      if (parsed < bounds.min || parsed > hi) {
+        nextVal = clampVal(parsed, bounds.min, hi);
+        warning = lblText + " clamped from " + parsed + " to [" + bounds.min + ", " + hi + "]";
+        // Wait for blur or Enter so intermediate keystrokes do not jump to a bound.
+        if (!clampAndNotify) {
+          showParamWarning(host, warning);
+          return;
+        }
       }
-      const nextSlider = numericToSliderValue(slug, key, nextVal, slider);
-      if (Number(slider.value) !== nextSlider) {
-        slider.value = String(nextSlider);
-        slider.dispatchEvent(new Event("input", { bubbles: true }));
-        slider.dispatchEvent(new Event("change", { bubbles: true }));
+      writeCanonical(nextVal);
+      showParamWarning(host, warning);
+      if (clampAndNotify) {
+        dirty = false;
+        paint(readLiveValue());
       }
       updateReliability(host, slug);
     };
@@ -635,10 +706,42 @@ function pairNumericInputs(host, slug, on) {
       syncFromSlider();
       updateReliability(host, slug);
     });
-    on(num, "input", () => commitNumeric(false));
-    on(num, "change", () => commitNumeric(true));
-    on(num, "blur", () => commitNumeric(true));
+    on(num, "input", () => {
+      dirty = true;
+      commitNumeric(false);
+    });
+    on(num, "change", () => {
+      if (!dirty && num.value !== shown) dirty = true;
+      commitNumeric(true);
+    });
+    on(num, "blur", () => {
+      if (dirty || num.value !== shown) {
+        dirty = true;
+        commitNumeric(true);
+      } else {
+        syncFromSlider();
+      }
+    });
     on(num, "keydown", (e) => {
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+        e.preventDefault();
+        const typed = Number(num.value);
+        const base = num.value !== "" && Number.isFinite(typed) ? typed : readLiveValue();
+        const dir = e.key === "ArrowUp" ? 1 : -1;
+        let nextVal;
+        if (isTropicalPrimeSlider(slug, key, slider)) {
+          const i = TROPICAL_PRIMES.indexOf(base);
+          nextVal = TROPICAL_PRIMES[clampVal((i < 0 ? 1 : i) + dir, 0, TROPICAL_PRIMES.length - 1)];
+        } else if (integerOnly) {
+          nextVal = clampVal(Math.round(base) + dir, bounds.min, bounds.max);
+        } else {
+          nextVal = clampVal(Number((base + dir * bounds.step).toPrecision(12)), bounds.min, bounds.max);
+        }
+        num.value = formatNumInput(nextVal);
+        dirty = true;
+        commitNumeric(false);
+        return;
+      }
       if (e.key === "Enter") {
         e.preventDefault();
         commitNumeric(true);
@@ -646,7 +749,9 @@ function pairNumericInputs(host, slug, on) {
       } else if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
-        syncFromSlider();
+        dirty = false;
+        num.setCustomValidity("");
+        paint(readLiveValue());
         num.blur();
       }
     });
@@ -659,18 +764,22 @@ function pairNumericInputs(host, slug, on) {
     updateReliability(host, slug);
   };
 
-  on(host, "click", (e) => {
+  // Any newer user action on the viewer wins over a pending snapshot glide.
+  // Capture phase runs before the viewer's own handler changes state.
+  const interruptGlide = (e) => {
+    if (!glideRaf) return;
     const t = e && e.target ? e.target : null;
-    if (!t || !t.closest) return;
-    if (t.closest("#snapshotSeg")) return;
-    if (t.closest("#viewSeg, #qualSeg, #palPresets, #resetBtn, #resetViewBtn, #playBtn")) {
-      cancelGlide();
-    }
-  }, true);
-  on(host, "input", (e) => {
-    const t = e && e.target ? e.target : null;
-    if (t && t.tagName === "INPUT") cancelGlide();
-  }, true);
+    if (t && t.closest && t.closest("#snapshotSeg") && e.type !== "keydown") return;
+    if (e.type === "keydown" && ["Shift", "Control", "Alt", "Meta", "Tab", "CapsLock"].indexOf(e.key) >= 0) return;
+    if (e.type === "keydown" && t && t.closest && t.closest("#snapshotSeg") && (e.key === "Enter" || e.key === " ")) return;
+    cancelGlide();
+  };
+  on(host, "click", interruptGlide, true);
+  on(host, "input", interruptGlide, true);
+  on(host, "change", interruptGlide, true);
+  on(host, "pointerdown", interruptGlide, true);
+  on(host, "wheel", interruptGlide, true);
+  on(window, "keydown", interruptGlide, true);
   on(window, "fractals-live-apply", syncAll);
   on(window, "fractals-sync-ui", syncAll);
   on(window, "hashchange", () => { cancelGlide(); setTimeout(syncAll, 0); });
@@ -724,6 +833,14 @@ function applyImportedRecipe(host, slug, rawText, syncAll, mode = "restore") {
   const defaults = defaultState();
   const current = readMath();
   const dest = applyRecipeToState(defaults, current, params, mode);
+  const comboError = checkRecipeCombination(slug, params, dest);
+  if (comboError) {
+    if (status) {
+      status.textContent = "Error: " + comboError;
+      status.className = "recipe-status is-error";
+    }
+    return { ok: false, error: comboError };
+  }
   if (hs && typeof hs.applyLive === "function") {
     cancelGlide();
     hs.applyLive(dest);
@@ -775,7 +892,11 @@ export function mountViewerTools(host, opts) {
       }
     });
   });
-  on(host.querySelector("#resetSnapBtn"), "click", () => { glideToState(defaultState()); });
+  on(host.querySelector("#resetSnapBtn"), "click", () => {
+    const d = defaultState();
+    if (prefersReducedMotion() && host.dataset.reducedMotion === "1" && d.anim === false && typeof d.speed === "number") d.speed = 0;
+    glideToState(d);
+  });
   on(host.querySelector("#perfHudBtn"), "click", () => { togglePerfHud(host); });
 
   const syncAll = pairNumericInputs(host, slug, on);
@@ -800,6 +921,10 @@ export function mountViewerTools(host, opts) {
     const hs = getActiveHashState();
     if (hs && hs.flush) hs.flush();
     const state = readMath();
+    for (const f of (hs && hs.fields) || []) {
+      if (f.type === "bool" || f.type === "invbool") state[f.key] = !!state[f.key];
+      else if (isPeriodicYaw(f)) state[f.key] = wrapYaw(state[f.key], f.min, f.max);
+    }
     const meta = metaOverride || cachedBuildMeta || { assetVersion: "v58", commit: null };
     return buildRecipeObject({
       slug: slug,

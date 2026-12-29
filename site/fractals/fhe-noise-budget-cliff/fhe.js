@@ -10,65 +10,10 @@ import {
   stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
 } from "../engine.js?v=71";
-import { fheMetrics } from "./math.js?v=71";
+import { fheMetrics, VIEW_PRESETS, viewPresetState } from "./math.js?v=71";
 
-export const VIEW_PRESETS = [
-  {
-    "name": "Fresh Ciphertext",
-    "depth": 1.5,
-    "baseNoise": 2.4,
-    "bootstrap": 0,
-    "modRing": 1,
-    "dist": 5.5,
-    "yaw": 0.55,
-    "pitch": 0.35,
-    "zoom": 1
-  },
-  {
-    "name": "Mid-Depth Drift",
-    "depth": 5.5,
-    "baseNoise": 3.2,
-    "bootstrap": 0,
-    "modRing": 1,
-    "dist": 5.6,
-    "yaw": 0.78,
-    "pitch": 0.3,
-    "zoom": 1
-  },
-  {
-    "name": "At The q/2 Cliff",
-    "depth": 8.2,
-    "baseNoise": 3.5,
-    "bootstrap": 0,
-    "modRing": 1.05,
-    "dist": 5.4,
-    "yaw": 0.95,
-    "pitch": 0.28,
-    "zoom": 1.05
-  },
-  {
-    "name": "Modulus Wrap Collapse",
-    "depth": 10.8,
-    "baseNoise": 4.8,
-    "bootstrap": 0,
-    "modRing": 1.1,
-    "dist": 5.7,
-    "yaw": 1.15,
-    "pitch": 0.4,
-    "zoom": 1
-  },
-  {
-    "name": "Bootstrap Refresh",
-    "depth": 10.8,
-    "baseNoise": 4.8,
-    "bootstrap": 0.92,
-    "modRing": 1,
-    "dist": 5.5,
-    "yaw": 0.4,
-    "pitch": 0.32,
-    "zoom": 1.04
-  }
-];
+export { VIEW_PRESETS };
+
 
 export const DEFAULTS = Object.freeze({
   "view": 0,
@@ -166,7 +111,7 @@ float sdTorus(vec3 p, vec2 t) {
 
 vec4 mapScene(vec3 p) {
   float depth = clamp(uParams.x, 0.0, 12.0);
-  float baseN = clamp(uParams.y, 1.0, 12.0);
+  float baseN = clamp(uParams.y, 0.5, 12.0);
   float boot = clamp(uParams.z, 0.0, 1.0);
   float modR = clamp(uParams.w, 0.4, 1.6);
 
@@ -587,6 +532,7 @@ void main() {
     getState: () => state,
     signal,
   });
+  state = hashState.watch(state);
   hashState.listen(() => {
     if (!hashState.isLiveApply()) hashState.decode();
     if (accum) accum.reset();
@@ -596,14 +542,18 @@ void main() {
     if (gpuLoop) gpuLoop.wake();
   }, signal);
 
+  let lastSpeed = DEFAULTS.speed > 0 ? DEFAULTS.speed : 0.4;
+  function togglePlay() {
+    if (state.speed > 0) lastSpeed = state.speed;
+    state.anim = !state.anim;
+    if (state.anim && !(state.speed > 0)) state.speed = lastSpeed;
+    if (!state.anim && !keysHeld.size && !dragActive) { interacting = false; drs.markSettle(); }
+    syncUI(); hashState.schedule(); render(); if (gpuLoop) gpuLoop.wake();
+  }
+
   function applyView(idx) {
     const i = clamp(idx | 0, 0, VIEW_PRESETS.length - 1);
-    const vp = VIEW_PRESETS[i];
-    state.view = i;
-    state.depth = vp.depth; state.baseNoise = vp.baseNoise; state.bootstrap = vp.bootstrap; state.modRing = vp.modRing;
-    state.yawOff = 0;
-    state.pitchOff = 0;
-    state.zoom = vp.zoom || 1.0;
+    Object.assign(state, viewPresetState(i));
     if (accum) accum.reset();
     syncUI();
     hashState.schedule();
@@ -652,6 +602,8 @@ void main() {
     const sVal = host.querySelector('[data-val="speed"]');
     if (sVal) sVal.textContent = state.speed.toFixed(2);
     if (chrome) chrome.paintTelemetry();
+    const bar = host.querySelector("#telemetryBar");
+    if (bar) bar.title = "Exact inputs: L=" + state.depth + " e0=" + state.baseNoise + " bootstrap=" + state.bootstrap;
     try { window.dispatchEvent(new Event("fractals-sync-ui")); } catch (_) {}
   }
 
@@ -689,17 +641,21 @@ void main() {
     const zEl = $("zoom");
     if (zEl) on(zEl, "input", () => { state.zoom = sliderToZoom(Number(zEl.value)); if (accum) accum.reset(); syncUI(); hashState.schedule(); render(); });
     const sEl = $("speed");
-    if (sEl) on(sEl, "input", () => { state.speed = Number(sEl.value); syncUI(); hashState.schedule(); });
+    if (sEl) on(sEl, "input", () => { state.speed = Number(sEl.value); if (state.speed > 0) lastSpeed = state.speed; syncUI(); hashState.schedule(); if (gpuLoop) gpuLoop.wake(); });
     const playBtn = $("playBtn");
-    if (playBtn) on(playBtn, "click", () => {
-      state.anim = !state.anim;
-      if (!state.anim && !keysHeld.size && !dragActive) { interacting = false; drs.markSettle(); }
-      syncUI(); render(); if (gpuLoop) gpuLoop.wake();
-    });
+    if (playBtn) on(playBtn, "click", togglePlay);
     const rvBtn = $("resetViewBtn");
     if (rvBtn) on(rvBtn, "click", () => { resetView(); toast("View reset"); });
     const rAll = $("resetBtn");
-    if (rAll) on(rAll, "click", () => { Object.assign(state, DEFAULTS); simTime = 0; if (accum) accum.reset(); syncUI(); hashState.schedule(); render(); toast("Reset to defaults"); });
+    if (rAll) on(rAll, "click", () => {
+      Object.assign(state, hashDefaults);
+      if (reducedMotion) { state.anim = false; state.speed = 0; }
+      simTime = 0;
+      if (!(state.anim && state.speed > 0) && !keysHeld.size && !dragActive) { interacting = false; drs.markSettle(); }
+      if (accum) accum.reset(); resize(); syncUI(); hashState.schedule(); render();
+      if (gpuLoop) gpuLoop.wake();
+      toast("Reset to defaults");
+    });
     const shotBtn = $("shotBtn");
     if (shotBtn) on(shotBtn, "click", () => saveHiRes());
     const copyBtn = $("copyBtn");
@@ -785,11 +741,7 @@ void main() {
 
   bindStandardHotkeys({
     signal,
-    onSpace: () => {
-      state.anim = !state.anim;
-      if (!state.anim && !keysHeld.size && !dragActive) { interacting = false; drs.markSettle(); }
-      syncUI(); render(); if (gpuLoop) gpuLoop.wake();
-    },
+    onSpace: () => togglePlay(),
     onR: () => { resetView(); toast("View reset"); },
     onH: () => { setUIVisible(!uiVisible); },
     onF: () => { toggleFullscreen(host); },

@@ -53,3 +53,68 @@ export function falconMetrics(skew = 0.25, sigma = 1.15, q = 12289) {
     anisotropy,
   };
 }
+
+// Shared by the viewer preset buttons and the named snapshots.
+export const VIEW_PRESETS = [
+  {
+    "name": "Short Private Basis",
+    "skew": 0.12,
+    "sigma": 1.15,
+    "ortho": 0.65,
+    "rings": 0.95,
+    "dist": 5.6,
+    "yaw": 0.64,
+    "pitch": 0.34,
+    "zoom": 1
+  },
+  {
+    "name": "Skewed Public Basis",
+    "skew": 1.85,
+    "sigma": 0.95,
+    "ortho": 0.25,
+    "rings": 1.05,
+    "dist": 5.9,
+    "yaw": 0.85,
+    "pitch": 0.26,
+    "zoom": 1
+  },
+  {
+    "name": "FFO Orthogonal Rings",
+    "skew": 0,
+    "sigma": 1.35,
+    "ortho": 1,
+    "rings": 1.2,
+    "dist": 5.3,
+    "yaw": 0.42,
+    "pitch": 0.48,
+    "zoom": 1.08
+  },
+  {
+    "name": "Narrow Sigma Leak",
+    "skew": 1.45,
+    "sigma": 0.45,
+    "ortho": 0.4,
+    "rings": 1.1,
+    "dist": 5.2,
+    "yaw": 1.02,
+    "pitch": 0.22,
+    "zoom": 1.12
+  },
+  {
+    "name": "Wide Spherical Cloud",
+    "skew": 0.35,
+    "sigma": 2.15,
+    "ortho": 0.8,
+    "rings": 0.75,
+    "dist": 6.1,
+    "yaw": 0.28,
+    "pitch": 0.36,
+    "zoom": 0.96
+  }
+];
+
+export function viewPresetState(idx) {
+  const vp = VIEW_PRESETS[idx];
+  const out = { view: idx, skew: vp.skew, sigma: vp.sigma, ortho: vp.ortho, rings: vp.rings, yawOff: 0, pitchOff: 0, zoom: vp.zoom || 1.0 };
+  return out;
+}

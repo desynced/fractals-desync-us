@@ -376,7 +376,8 @@ function cli(args) {
   eq(cli(["list", "--json"]).status, 0, "legacy list json");
   eq(cli(["run", "01", "--format", "json"]).status, 0, "legacy run");
   eq(cli(["recipe", "03"]).status, 0, "legacy recipe");
-  eq(cli(["sweep", "02", "--param", "a", "--from", "0", "--to", "1", "--steps", "3"]).status, 0, "legacy sweep");
+  eq(cli(["sweep", "02", "--param", "gain", "--from", "0", "--to", "1", "--steps", "3"]).status, 0, "legacy sweep");
+  eq(cli(["sweep", "02", "--param", "a", "--from", "0", "--to", "1", "--steps", "3"]).status, 2, "sweep rejects an unknown parameter");
   const ver = cli(["verify", "--json"]);
   ok(ver.status === 0 || ver.status === 1, "legacy verify runs");
   eq(cli(["--help"]).status, 0, "legacy help");

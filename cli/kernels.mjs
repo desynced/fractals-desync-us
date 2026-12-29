@@ -27,6 +27,7 @@ import { fheMetrics } from "../site/fractals/fhe-noise-budget-cliff/math.js";
 import { tropicalPadicMetrics } from "../site/fractals/tropical-padic-tree/math.js";
 import { INVARIANTS } from "../site/fractals/invariants.js";
 import { createKahanAccumulator, assessParameterReliability } from "../site/fractals/numerical.js";
+import { CLI_VIEWER_ALIASES, viewerFieldTypes, recipeToCliParams } from "../site/fractals/recipe.js";
 
 export const CATALOG = [
   { entry: "01", slug: "twin-spiral-kleinian-column", track: "geometry", kernel: "julia-escape", params: ["cx", "cy", "maxIter"] },
@@ -230,6 +231,62 @@ export function resolveEntry(token) {
     if (CATALOG[i].entry === pad || CATALOG[i].slug === raw) return CATALOG[i];
   }
   return null;
+}
+
+// Kernel parameter names plus the viewer aliases that map onto them.
+export function kernelParamNames(entry) {
+  const names = entry.params.slice();
+  for (const a of CLI_VIEWER_ALIASES[entry.slug] || []) if (!names.includes(a.viewer)) names.push(a.viewer);
+  if (entry.entry === "18") names.push("primeIdx");
+  return names;
+}
+
+// Full recipe contract for CLI replay: kernel parameters plus viewer-only fields.
+export function recipeFieldSpecs(entry) {
+  const specs = viewerFieldTypes(entry.slug) || {};
+  for (const k of kernelParamNames(entry)) {
+    if (!Object.prototype.hasOwnProperty.call(specs, k)) specs[k] = { type: "float", integer: false };
+    else if (entry.params.includes(k)) specs[k] = { type: "float", integer: false };
+  }
+  return specs;
+}
+
+export function assertKernelParam(entry, name) {
+  const names = kernelParamNames(entry);
+  if (!names.includes(name)) {
+    throw new Error("Unknown parameter '" + name + "' for entry " + entry.entry + " (" + entry.slug + "); expected one of: " + names.join(", "));
+  }
+}
+
+// Map validated kernel parameters and aliases to the names the kernel reads.
+export function toKernelParams(entry, params) {
+  const p = Object.assign({}, params || {});
+  for (const k of Object.keys(p)) assertKernelParam(entry, k);
+  for (const a of CLI_VIEWER_ALIASES[entry.slug] || []) {
+    if (p[a.viewer] == null) continue;
+    const mapped = recipeToCliParams({ slug: entry.slug, params: { [a.viewer]: p[a.viewer] } })[a.cli];
+    if (mapped === undefined) throw new Error("Invalid value for " + a.viewer + ": " + String(p[a.viewer]));
+    if (p[a.cli] != null && p[a.cli] !== mapped) throw new Error("Conflicting " + a.cli + " (" + p[a.cli] + ") and " + a.viewer + " (" + p[a.viewer] + ")");
+    p[a.cli] = mapped;
+  }
+  assertKernelDomain(entry, p);
+  return p;
+}
+
+// Discrete kernel inputs that the kernel itself would silently replace.
+export function assertKernelDomain(entry, p) {
+  if (entry.entry === "09" || entry.entry === "13") {
+    const n = (entry.entry === "09" ? ISO_PRIMES : G2_PRIMES).length;
+    const v = p.primeIndex;
+    if (v != null && (!Number.isInteger(v) || v < 0 || v >= n)) throw new Error("Entry " + entry.entry + " primeIndex must be an integer in [0, " + (n - 1) + "] (got " + v + ")");
+  }
+  if (entry.entry === "11" && p.n != null && BLOCK_LENGTHS.indexOf(p.n) < 0) {
+    throw new Error("Entry 11 n must be one of " + BLOCK_LENGTHS.join(", ") + " (got " + p.n + ")");
+  }
+  if (entry.entry === "18" && p.prime == null && p.primeIdx != null && (p.primeIdx < 0 || p.primeIdx > 2 || !Number.isInteger(p.primeIdx))) {
+    throw new Error("Entry 18 primeIdx must be an integer in [0, 2] (got " + p.primeIdx + ")");
+  }
+  return p;
 }
 
 export function runKernel(entry, params, seed) {

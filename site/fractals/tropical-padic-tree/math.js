@@ -80,3 +80,68 @@ export function tropicalPadicMetrics(prime = 3, bend = 0.35, depth = 4) {
     padicSumNorm: um.nab,
   };
 }
+
+// Shared by the viewer preset buttons and the named snapshots.
+export const VIEW_PRESETS = [
+  {
+    "name": "Balanced Dual (p=3)",
+    "primeIdx": 1,
+    "bend": 0.35,
+    "depth": 4,
+    "blend": 0.52,
+    "dist": 5.8,
+    "yaw": 0.62,
+    "pitch": 0.44,
+    "zoom": 1
+  },
+  {
+    "name": "Tropical Spine",
+    "primeIdx": 1,
+    "bend": 0.72,
+    "depth": 3,
+    "blend": 0.12,
+    "dist": 5.4,
+    "yaw": 0.4,
+    "pitch": 0.58,
+    "zoom": 1.05
+  },
+  {
+    "name": "p=2 Dyadic Tree",
+    "primeIdx": 0,
+    "bend": 0.1,
+    "depth": 5,
+    "blend": 0.88,
+    "dist": 5.9,
+    "yaw": 0.85,
+    "pitch": 0.32,
+    "zoom": 1
+  },
+  {
+    "name": "p=5 Pentadic Canopy",
+    "primeIdx": 2,
+    "bend": -0.25,
+    "depth": 4,
+    "blend": 0.82,
+    "dist": 6.1,
+    "yaw": 1.05,
+    "pitch": 0.4,
+    "zoom": 0.96
+  },
+  {
+    "name": "ReLU Polytope Cut",
+    "primeIdx": 1,
+    "bend": -0.78,
+    "depth": 3,
+    "blend": 0.22,
+    "dist": 5.2,
+    "yaw": 0.22,
+    "pitch": 0.65,
+    "zoom": 1.12
+  }
+];
+
+export function viewPresetState(idx) {
+  const vp = VIEW_PRESETS[idx];
+  const out = { view: idx, primeIdx: vp.primeIdx, bend: vp.bend, depth: vp.depth, blend: vp.blend, yawOff: 0, pitchOff: 0, zoom: vp.zoom || 1.0 };
+  return out;
+}

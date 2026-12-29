@@ -34,6 +34,8 @@ All text is plain ASCII.
 | `work/test_perf_hud.mjs` | Performance HUD idle snap regression |
 | `work/test_property_sweeps.mjs` | Seeded property and edge-case sweeps |
 | `work/test_recipe_tour.mjs` | Settled tour recipes keep math parameters and drop tour metadata |
+| `work/test_state_replay.mjs` | Registry-driven recipe, URL hash, camera yaw and CLI replay contract for every entry |
+| `work/test_state_replay_browser.py` | Browser half of the state replay contract, run from `work/test_browser_acceptance.py` |
 | `work/test_uov_mayo_quadric.mjs` | Entry 14 UOV / MAYO quadric math |
 | `work/test_v13_scientific.mjs` | v1.3 scientific engine features (Kahan summation, safeguarded bisection, double-float emulation) |
 | `work/test_entry04_discovery.mjs` | Entry 04 Guided Discovery pilot (`/learn/investigate/entry-04`, `INV-04-002`): lesson engine, 6 stages, hints, notebook export, CSP and offline wiring |

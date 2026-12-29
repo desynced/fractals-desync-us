@@ -10,65 +10,10 @@ import {
   stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
 } from "../engine.js?v=71";
-import { falconMetrics } from "./math.js?v=71";
+import { falconMetrics, VIEW_PRESETS, viewPresetState } from "./math.js?v=71";
 
-export const VIEW_PRESETS = [
-  {
-    "name": "Short Private Basis",
-    "skew": 0.12,
-    "sigma": 1.15,
-    "ortho": 0.65,
-    "rings": 0.95,
-    "dist": 5.6,
-    "yaw": 0.64,
-    "pitch": 0.34,
-    "zoom": 1
-  },
-  {
-    "name": "Skewed Public Basis",
-    "skew": 1.85,
-    "sigma": 0.95,
-    "ortho": 0.25,
-    "rings": 1.05,
-    "dist": 5.9,
-    "yaw": 0.85,
-    "pitch": 0.26,
-    "zoom": 1
-  },
-  {
-    "name": "FFO Orthogonal Rings",
-    "skew": 0,
-    "sigma": 1.35,
-    "ortho": 1,
-    "rings": 1.2,
-    "dist": 5.3,
-    "yaw": 0.42,
-    "pitch": 0.48,
-    "zoom": 1.08
-  },
-  {
-    "name": "Narrow Sigma Leak",
-    "skew": 1.45,
-    "sigma": 0.45,
-    "ortho": 0.4,
-    "rings": 1.1,
-    "dist": 5.2,
-    "yaw": 1.02,
-    "pitch": 0.22,
-    "zoom": 1.12
-  },
-  {
-    "name": "Wide Spherical Cloud",
-    "skew": 0.35,
-    "sigma": 2.15,
-    "ortho": 0.8,
-    "rings": 0.75,
-    "dist": 6.1,
-    "yaw": 0.28,
-    "pitch": 0.36,
-    "zoom": 0.96
-  }
-];
+export { VIEW_PRESETS };
+
 
 export const DEFAULTS = Object.freeze({
   "view": 0,
@@ -568,6 +513,7 @@ void main() {
     getState: () => state,
     signal,
   });
+  state = hashState.watch(state);
   hashState.listen(() => {
     if (!hashState.isLiveApply()) hashState.decode();
     if (accum) accum.reset();
@@ -577,14 +523,18 @@ void main() {
     if (gpuLoop) gpuLoop.wake();
   }, signal);
 
+  let lastSpeed = DEFAULTS.speed > 0 ? DEFAULTS.speed : 0.4;
+  function togglePlay() {
+    if (state.speed > 0) lastSpeed = state.speed;
+    state.anim = !state.anim;
+    if (state.anim && !(state.speed > 0)) state.speed = lastSpeed;
+    if (!state.anim && !keysHeld.size && !dragActive) { interacting = false; drs.markSettle(); }
+    syncUI(); hashState.schedule(); render(); if (gpuLoop) gpuLoop.wake();
+  }
+
   function applyView(idx) {
     const i = clamp(idx | 0, 0, VIEW_PRESETS.length - 1);
-    const vp = VIEW_PRESETS[i];
-    state.view = i;
-    state.skew = vp.skew; state.sigma = vp.sigma; state.ortho = vp.ortho; state.rings = vp.rings;
-    state.yawOff = 0;
-    state.pitchOff = 0;
-    state.zoom = vp.zoom || 1.0;
+    Object.assign(state, viewPresetState(i));
     if (accum) accum.reset();
     syncUI();
     hashState.schedule();
@@ -670,17 +620,21 @@ void main() {
     const zEl = $("zoom");
     if (zEl) on(zEl, "input", () => { state.zoom = sliderToZoom(Number(zEl.value)); if (accum) accum.reset(); syncUI(); hashState.schedule(); render(); });
     const sEl = $("speed");
-    if (sEl) on(sEl, "input", () => { state.speed = Number(sEl.value); syncUI(); hashState.schedule(); });
+    if (sEl) on(sEl, "input", () => { state.speed = Number(sEl.value); if (state.speed > 0) lastSpeed = state.speed; syncUI(); hashState.schedule(); if (gpuLoop) gpuLoop.wake(); });
     const playBtn = $("playBtn");
-    if (playBtn) on(playBtn, "click", () => {
-      state.anim = !state.anim;
-      if (!state.anim && !keysHeld.size && !dragActive) { interacting = false; drs.markSettle(); }
-      syncUI(); render(); if (gpuLoop) gpuLoop.wake();
-    });
+    if (playBtn) on(playBtn, "click", togglePlay);
     const rvBtn = $("resetViewBtn");
     if (rvBtn) on(rvBtn, "click", () => { resetView(); toast("View reset"); });
     const rAll = $("resetBtn");
-    if (rAll) on(rAll, "click", () => { Object.assign(state, DEFAULTS); simTime = 0; if (accum) accum.reset(); syncUI(); hashState.schedule(); render(); toast("Reset to defaults"); });
+    if (rAll) on(rAll, "click", () => {
+      Object.assign(state, hashDefaults);
+      if (reducedMotion) { state.anim = false; state.speed = 0; }
+      simTime = 0;
+      if (!(state.anim && state.speed > 0) && !keysHeld.size && !dragActive) { interacting = false; drs.markSettle(); }
+      if (accum) accum.reset(); resize(); syncUI(); hashState.schedule(); render();
+      if (gpuLoop) gpuLoop.wake();
+      toast("Reset to defaults");
+    });
     const shotBtn = $("shotBtn");
     if (shotBtn) on(shotBtn, "click", () => saveHiRes());
     const copyBtn = $("copyBtn");
@@ -766,11 +720,7 @@ void main() {
 
   bindStandardHotkeys({
     signal,
-    onSpace: () => {
-      state.anim = !state.anim;
-      if (!state.anim && !keysHeld.size && !dragActive) { interacting = false; drs.markSettle(); }
-      syncUI(); render(); if (gpuLoop) gpuLoop.wake();
-    },
+    onSpace: () => togglePlay(),
     onR: () => { resetView(); toast("View reset"); },
     onH: () => { setUIVisible(!uiVisible); },
     onF: () => { toggleFullscreen(host); },

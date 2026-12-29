@@ -89,8 +89,9 @@ the three required implementation steps above.
 2. Create `site/<slug>.html`: copy `site/index.html` and replace the title, description,
    canonical URL, `og:*` and `twitter:*` tags with the fractal's own, pointing
    `og:image` / `twitter:image` at `https://fractals.desync.us/og/<slug>.png`.
-   (`work/make_meta.py` regenerates `index.html`, `twin-spiral-kleinian-column.html`
-   and `henon-atanh-bifolium-totem.html` together.)
+   (`work/make_meta.py` regenerates `index.html` and `<slug>.html` for every entry in
+   `site/fractals/registry.js` from one shared shell, using the current `ASSET_V`.
+   Add the new entry's metadata to `ENTRIES` there first; `--check` reports drift.)
    Cloudflare Pages serves `/<slug>` from `<slug>.html` with HTTP 200, and the SPA
    router inside opens the fractal from the path.
 3. When adding a fractal, also refresh `site/og/index.png` so the directory preview

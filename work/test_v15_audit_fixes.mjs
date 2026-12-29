@@ -719,7 +719,7 @@ await check("B4: v1.6.0 release stamp consistent (asset v57, desync-v73, CITATIO
   assert.equal(meta.version, "3.0.0");
   assert.equal(meta.assetVersion, "v71");
   const cff = readText("CITATION.cff");
-  assert.ok(cff.includes('version: "3.0.0"') && cff.includes('date-released: "2026-12-28"'));
+  assert.ok(cff.includes('version: "3.0.0"') && cff.includes('date-released: "2026-12-29"'));
   assert.ok(cff.includes("0009-0007-3980-6895") && cff.includes("10.5281/zenodo.25496500"));
   assert.ok(readText("site/fractals/citation-export.js").includes('version: "3.0.0"'));
   assert.ok(readText("site/app.js").includes("version 2.5.0}"));

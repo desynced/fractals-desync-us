@@ -1,16 +1,16 @@
 /* FHE Noise-Budget Cliff (17) - WebGL2 interactive raymarched viewer.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=71";
-import { createHashState } from "../hash-state.js?v=71";
+import { PANEL_HTML } from "./panel.js?v=72";
+import { createHashState } from "../hash-state.js?v=72";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady,
   createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum,
   nativeDpr, applyCanvasSize, bindStandardHotkeys, exportTiledPNG,
   stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=71";
-import { fheMetrics, VIEW_PRESETS, viewPresetState } from "./math.js?v=71";
+} from "../engine.js?v=72";
+import { fheMetrics, VIEW_PRESETS, viewPresetState } from "./math.js?v=72";
 
 export { VIEW_PRESETS };
 

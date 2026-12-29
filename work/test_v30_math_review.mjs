@@ -203,6 +203,85 @@ check("Entries 15-18 treat explicit 0 as 0 and missing or NaN as the default", (
   assert.equal(trop.tropicalPadicMetrics(3, 0.35, undefined).treeNodes, trop.tropicalPadicMetrics(3, 0.35, 4).treeNodes);
 });
 
+// ---------- direct API edge cases ----------
+check("Entry 17 fheMetrics clamps depth to [0, 12] before effective depth and returned depth", () => {
+  for (const boot of [0, 0.5, 1]) {
+    for (const d of [12.5, 13, 20, 1e6]) {
+      const m = fhe.fheMetrics(d, 2.4, boot);
+      const ref = fhe.fheMetrics(12, 2.4, boot);
+      assert.equal(m.depth, 12, "depth " + d);
+      assert.equal(m.effectiveDepth, ref.effectiveDepth, "effDepth " + d + " boot " + boot);
+      assert.equal(m.effectiveDepth, 12 * (1 - 0.65 * boot));
+      assert.equal(m.noise, ref.noise);
+      assert.equal(m.status, ref.status);
+    }
+    for (const d of [-0.5, -3, -1e6]) {
+      const m = fhe.fheMetrics(d, 2.4, boot);
+      const ref = fhe.fheMetrics(0, 2.4, boot);
+      assert.equal(m.depth, 0, "depth " + d);
+      assert.equal(m.effectiveDepth, ref.effectiveDepth);
+      assert.equal(m.noise, ref.noise);
+    }
+  }
+  // In-range depths and defaults are unchanged.
+  assert.equal(fhe.fheMetrics(1.5, 2.4, 0).depth, 1.5);
+  assert.equal(fhe.fheMetrics(undefined).depth, 1.5);
+  assert.equal(fhe.fheMetrics(null).depth, 1.5);
+  assert.equal(fhe.fheMetrics(0).depth, 0);
+  assert.equal(fhe.fheMetrics(12).depth, 12);
+  assert.equal(fhe.fheMetrics(6, 2.4, 1).effectiveDepth, 6 * (1 - 0.65));
+});
+
+check("Entries 15 and 16 fall back to documented defaults for null, empty and NaN, keeping a real 0", () => {
+  for (const missing of [undefined, null, "", NaN, "abc"]) {
+    assert.equal(slh.slhMetrics(4, 0, missing).avalancheParam, 0.65, "avalanche " + String(missing));
+    assert.equal(fal.falconMetrics(missing, 1.15).skew, 0.12, "skew " + String(missing));
+    assert.equal(fal.ntruToyBasis(missing).skew, 0.12, "basis skew " + String(missing));
+  }
+  assert.equal(slh.slhMetrics(4, 0).avalancheParam, 0.65);
+  assert.equal(fal.falconMetrics().skew, 0.12);
+  assert.equal(slh.slhMetrics(4, 0, 0).avalancheParam, 0);
+  assert.equal(slh.slhMetrics(4, 0, "0").avalancheParam, 0);
+  assert.equal(fal.falconMetrics(0, 1.15).skew, 0);
+  assert.equal(fal.falconMetrics("0", 1.15).skew, 0);
+  assert.equal(fal.falconMetrics(0.5, 1.15).skew, 0.5);
+  assert.equal(slh.slhMetrics(4, 0, 0.3).avalancheParam, 0.3);
+  assert.equal(slh.slhMetrics(4, 0, 5).avalancheParam, 1);
+  assert.equal(fal.falconMetrics(9, 1.15).skew, 2.2);
+  // Missing skew now matches the default skew result.
+  assert.equal(fal.falconMetrics(null, 1.15).orthogonalityDefect, fal.falconMetrics(0.12, 1.15).orthogonalityDefect);
+});
+
+check("Entry 18 padicValuation and padicNorm enforce safe integers like checkUltrametric", () => {
+  const unsafe = [2 ** 53, -(2 ** 53), 2 ** 60, 1e21, 2 ** 53 + 4];
+  for (const n of unsafe) {
+    for (const p of [2, 3, 5]) {
+      assert.throws(() => trop.padicValuation(n, p), RangeError, "valuation " + n);
+      assert.throws(() => trop.padicNorm(n, p), RangeError, "norm " + n);
+      assert.throws(() => trop.checkUltrametric(n, 1, p), RangeError, "ultrametric " + n);
+    }
+  }
+  // Safe inputs keep their previous results, including rounding like checkUltrametric.
+  assert.equal(trop.padicValuation(0), Infinity);
+  assert.equal(trop.padicNorm(0), 0);
+  assert.equal(trop.padicValuation(undefined), Infinity);
+  // Non-finite input falls back to 0, the same as checkUltrametric.
+  assert.equal(trop.padicValuation(Infinity), Infinity);
+  assert.equal(trop.checkUltrametric(Infinity, 0, 3).na, 0);
+  assert.equal(trop.padicValuation(null), Infinity);
+  assert.equal(trop.padicValuation(9, 3), 2);
+  assert.equal(trop.padicValuation(-45, 3), 2);
+  assert.equal(trop.padicValuation(9.2, 3), 2);
+  assert.equal(trop.padicValuation(Number.MAX_SAFE_INTEGER, 2), 0);
+  assert.equal(trop.padicNorm(45, 3), 1 / 9);
+  assert.equal(trop.padicNorm(7, 5), 1);
+  for (const p of [2, 3, 5]) for (let a = -400; a <= 400; a++) {
+    let k = 0;
+    if (a !== 0) while (a % p ** (k + 1) === 0) k++;
+    assert.equal(trop.padicValuation(a, p), a === 0 ? Infinity : k);
+  }
+});
+
 // ---------- badges ----------
 check("every math scope badge is registered in SCOPE_BADGES", () => {
   for (const [slug, sc] of Object.entries(MATH_SCOPE)) {

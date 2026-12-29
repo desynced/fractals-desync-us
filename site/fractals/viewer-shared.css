@@ -230,6 +230,15 @@ body.projector-mode .stage .math-hud,
     border-left: 0; border-right: 0; border-bottom: 0;
   }
   .stage .telemetry { bottom: 68px; font-size: 13px; }
+  /* Phone and tablet widths: wrap the bottom readout onto extra lines instead
+     of cutting it off with an ellipsis. The strip is anchored at the bottom,
+     so extra lines grow upward and stay clear of the controls below it. */
+  .stage .telemetry {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
   .stage .hud,
   .stage .math-hud {
     top: var(--hud-top, calc(var(--topbar-h) + 148px));

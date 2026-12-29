@@ -126,7 +126,7 @@ export function slhMetrics(depth = 4, forsReuse = 0, avalanche = 0.65) {
     bitAvalanche: avalancheBitDiff(0x205 + d),
     forsExposed: fors.exposedFrac,
     forsSigCount: fors.sigCount,
-    avalancheParam: Math.max(0, Math.min(1, finiteOr(avalanche, 0))),
+    avalancheParam: Math.max(0, Math.min(1, finiteOr(avalanche, 0.65))),
   };
 }
 

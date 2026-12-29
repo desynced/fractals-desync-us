@@ -43,6 +43,7 @@ URL slugs stay stable. Index cards keep the original entry numbers.
 - `/labs` has four printable 1-page mini-labs for entries 09, 11, 12, and 14, plus a course-alignment table.
 - `/notebooks/verify_reference.ipynb` is the downloadable independent Python reference verifier.
 - `/notebooks/verify_isogenies.sage` is the downloadable SageMath isogeny cross-check for entries 09 and 13.
+- The research experiments on `/research` and the Custom Recipe Runner cover Entries 01 through 14; Entries 15 through 18 have the interactive viewer, the CLI, and unit tests.
 - `/teach`, `/labs`, and `/verify` default to the Slate document theme. Switch with the header toggle or `?theme=slate`, `?theme=paper`, or `?theme=terminal`. Theme state is in-memory plus the query string only.
 
 ## Offline classroom mode
@@ -65,7 +66,7 @@ python3 -m http.server 8000 --directory site
 
 Open `http://127.0.0.1:8000/`. Asset URLs use `?v=71` (service worker cache `desync-v73`).
 
-Runtime floor: Node >= 20 for the headless CLI and the 60 Node test suites (`work/test_*.mjs`). Python 3 is used for the reference verifiers and bundle checks.
+Runtime floor: Node >= 20 for the headless CLI and the 61 Node test suites (`work/test_*.mjs`). Python 3 is used for the reference verifiers and bundle checks.
 
 Headless CLI (no graphics):
 

@@ -385,6 +385,8 @@ def main():
     subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_v30_browser.py")], check=True)
     # Registry-driven save, share and replay checks for every entry
     subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_state_replay_browser.py")], check=True)
+    # Offline bundle: serve.py clean routes for every sitemap route, viewer links, SW precache
+    subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_offline_bundle_serve.py")], check=True)
 
 
 if __name__ == "__main__":

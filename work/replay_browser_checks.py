@@ -519,6 +519,67 @@ class Suite:
                 ok = seen == "2.5" and got[0] == 2 and box.input_value() == "5" and bool(got[1]) == (how != "escape")
                 self.check(tag + " prime 2.5 via " + how, ok, [seen, got, box.input_value()])
 
+    def recipe_bytes(self, page, slug, tag):
+        """Recipe size limits count UTF-8 bytes on viewer paste, viewer file import and custom runner import."""
+        ev = page.evaluate
+        units = (("ASCII", " "), ("2-byte", "\u00e9"), ("3-byte", "\u20ac"), ("4-byte", "\U0001f600"))
+        build = """([text, field, unit, target]) => {
+          const o = JSON.parse(text); o[field] = '';
+          o[field] = unit === ' ' ? '' : unit.repeat(8);
+          const t = JSON.stringify(o);
+          const n = new TextEncoder().encode(t).length;
+          return t + ' '.repeat(target - n);
+        }"""
+        nbytes = "async (t) => new TextEncoder().encode(t).length"
+        status = "() => { const s = document.querySelector('#recipeStatus'); return s ? s.textContent : ''; }"
+
+        def paste(text):
+            ev("""(t) => { window.__live.openPanel(); const b = document.querySelector('#importRecipeBtn'); const box = document.querySelector('#recipeImportBox');
+              if (box && box.hidden && b) b.click(); document.querySelector('#recipeJsonText').value = t; document.querySelector('#applyRecipeBtn').click(); }""", text)
+            page.wait_for_timeout(50)
+            return ev(status)
+
+        def upload(selector, text):
+            page.set_input_files(selector, {"name": "recipe.json", "mimeType": "application/json", "buffer": text.encode("utf-8")})
+            page.wait_for_timeout(250)
+
+        good = ev("async () => JSON.stringify(await window.fractalsViewerTools.exportRecipe())")
+        for name, unit in units:
+            for target in (16384, 16385):
+                want = target == 16384
+                text = ev(build, [good, "hash", unit, target])
+                assert ev(nbytes, text) == target
+                st = paste(text)
+                ok = ("exceeds 16384 bytes" not in st) and ("Error" not in st) if want else "exceeds 16384 bytes" in st
+                self.check(tag + " viewer paste " + name + " recipe of " + str(target) + " bytes is " + ("accepted" if want else "rejected"), ok, st)
+                ev("() => { const s = document.querySelector('#recipeStatus'); if (s) s.textContent = ''; }")
+                upload("#importRecipeFile", text)
+                st = ev(status)
+                ok = ("exceeds 16384 bytes" not in st) and ("Error" not in st) if want else "exceeds 16384 bytes" in st
+                self.check(tag + " viewer file import " + name + " recipe of " + str(target) + " bytes is " + ("accepted" if want else "rejected"), ok, st)
+        # Custom runner on /research: pasted text and file import.
+        page.goto(self.base + "/research", wait_until="domcontentloaded")
+        page.wait_for_selector("#customRecipeJson", state="attached")
+        cgood = json.dumps({"kernel": "entry-01", "params": {}, "label": ""})
+        cstatus = "() => { const s = document.querySelector('#customStatus'); const e = document.querySelector('#customErrors'); return (s ? s.textContent : '') + ' | ' + (e && !e.hidden ? e.textContent : ''); }"
+        for name, unit in units:
+            for target in (16384, 16385):
+                want = target == 16384
+                text = ev(build, [cgood, "label", unit, target])
+                assert ev(nbytes, text) == target
+                ev("(t) => { document.querySelector('#customRecipeJson').value = t; document.querySelector('#customImportBtn').click(); }", text)
+                page.wait_for_timeout(50)
+                st = ev(cstatus)
+                rejected = "exceeds " in st and "bytes" in st
+                ok = (not rejected and "INVALID" not in st) if want else rejected
+                self.check("research custom runner paste " + name + " recipe of " + str(target) + " bytes is " + ("accepted" if want else "rejected"), ok, st)
+                upload("#customImportFile", text)
+                st = ev(cstatus)
+                rejected = "exceeds " in st and "bytes" in st
+                ok = (not rejected and "INVALID" not in st) if want else rejected
+                self.check("research custom runner file import " + name + " recipe of " + str(target) + " bytes is " + ("accepted" if want else "rejected"), ok, st)
+        self.go(page, "/" + slug, slug)
+
     def readouts(self, page, slug, idx, tag):
         """Inline readout edits prefill and judge the value the numeric box shows."""
         ev = page.evaluate
@@ -550,6 +611,7 @@ class Suite:
             good = ev("async () => JSON.stringify(await window.fractalsViewerTools.exportRecipe())")
             padded = ev("(g) => { const a = window.__rt.imp(g + ' '.repeat(16384 - g.length)); const b = window.__rt.imp(g + ' '.repeat(16385 - g.length)); return [a, b]; }", good)
             self.check(tag + " recipe import accepts 16384 bytes and rejects 16385 bytes", padded[0]["ok"] and not padded[1]["ok"] and "exceeds 16384 bytes" in str(padded[1]["error"]), padded)
+            self.recipe_bytes(page, slug, tag)
             o = ev("(r) => window.__rt.imp(r)", {"recipeSchemaVersion": 1, "entry": "12", "seed": 7,
                                               "params": {"nIdx": 0, "fraudOn": True, "fraudIdx": 100}})
             self.check(tag + " recipe import rejects fraudIdx outside N", (not o["ok"]) and "outside N=64" in str(o["error"]), o)

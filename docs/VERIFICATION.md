@@ -8,7 +8,7 @@ All text is plain ASCII.
 
 ## 1. Automated suites
 
-### 1.1 Node suites (`work/test_*.mjs`, 60 files)
+### 1.1 Node suites (`work/test_*.mjs`, 61 files)
 
 `.github/workflows/ci.yml` runs every `work/test_*.mjs` file with Node 20. Node >= 20 is the runtime floor.
 
@@ -30,7 +30,7 @@ All text is plain ASCII.
 | `work/test_js_syntax.mjs` | JS syntax gate across every `.js` file under `site/` |
 | `work/test_lab_csv.mjs` | Deterministic lab CSV exports (Entries 09, 12, 14) |
 | `work/test_mutations.mjs` | Dependency-injected mutation tests against the production `runInvariant()` runner (7 / 7 caught) |
-| `work/test_notebooks.mjs` | Notebook files are plain ASCII, valid JSON, nbformat >= 4 |
+| `work/test_notebooks.mjs` | Notebook files are plain ASCII, valid JSON, nbformat >= 4; files shared by `notebooks/` and `site/notebooks/` are byte-identical |
 | `work/test_perf_hud.mjs` | Performance HUD idle snap regression |
 | `work/test_property_sweeps.mjs` | Seeded property and edge-case sweeps |
 | `work/test_recipe_tour.mjs` | Settled tour recipes keep math parameters and drop tour metadata |
@@ -89,6 +89,7 @@ All text is plain ASCII.
 | `notebooks/fp2_isogeny_crosscheck.py` | Independent F_p^2 cross-check for Entries 09 and 13 |
 | `work/run_notebooks.py` | Executes every code cell of every notebook in `notebooks/` |
 | `work/build_offline_bundle.py --check` | Offline classroom bundle matches `site/` |
+| `work/test_offline_bundle_serve.py` | Offline bundle `serve.py` serves every `sitemap.xml` route (the sitemap is compared with the site page set), viewer links and every SW precache URL; run from `work/test_browser_acceptance.py` |
 
 ### 1.3 Replay scope and playback links
 
@@ -149,6 +150,8 @@ Benchmark rows preserve separate suite-level and row-level resolution fields (`s
 - `--check` verifies the committed build-meta: placeholder commit `stamped-at-deploy`, preview builds without a version DOI, and any version DOI matching the manifest DOI with commit agreement.
 
 ## 7. Experiment engine verification
+
+The research experiments and the Custom Recipe Runner cover Entries 01 through 14; Entries 15 through 18 have the interactive viewer, the CLI, and unit tests.
 ## v2.7.0 Verification Additions
 
 - **Numerical reference:** `work/check_dde08.py` (60-digit `Decimal` node-by-node comparison within `1e-11*(1+|ref|)`, analytical first-interval `O(h^4)` check, fine `r=32, 64` reference) wired into `work/run_extended_checks.sh`.

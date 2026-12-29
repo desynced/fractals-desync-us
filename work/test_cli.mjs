@@ -189,10 +189,6 @@ function verifyReceipt(path) {
   }
 }
 
-if (fail) {
-  console.log("FAILED", fail);
-  process.exit(1);
-}
 
 // Regression: dynamic column widths keep >= 2-space separation even for longest invariant ID
 {
@@ -265,4 +261,62 @@ if (fail) {
   rmSync(tmp, { recursive: true, force: true });
 }
 
+// Recipe size limits count UTF-8 bytes, not UTF-16 code units. Each payload is
+// a valid recipe whose string field holds 2-byte, 3-byte or 4-byte characters,
+// padded with spaces to exactly 16384 or 16385 bytes.
+{
+  const { mkdtempSync, writeFileSync, rmSync } = await import("fs");
+  const { tmpdir } = await import("os");
+  const core = await import("../site/fractals/research/custom-runner-core.js");
+  const tmp = mkdtempSync(join(tmpdir(), "fractals-cli-utf8-"));
+  const units = { "ASCII": " ", "2-byte": "\u00e9", "3-byte": "\u20ac", "4-byte": "\ud83d\ude00" };
+  const bytesOf = (t) => Buffer.byteLength(t, "utf8");
+  const fill = (obj, field, unit, target) => {
+    const o = JSON.parse(JSON.stringify(obj));
+    o[field] = "";
+    const base = JSON.stringify(o);
+    const n = unit === " " ? 0 : 8;
+    o[field] = unit.repeat(n);
+    const text = JSON.stringify(o);
+    const out = text + " ".repeat(target - bytesOf(text));
+    if (bytesOf(out) !== target) throw new Error("pad failed");
+    return out;
+  };
+  const viewerBase = JSON.parse(run(["recipe", "01"]).stdout);
+  const customBase = { kernel: "entry-01", params: {}, label: "" };
+  let i = 0;
+  for (const [name, unit] of Object.entries(units)) {
+    for (const target of [16384, 16385]) {
+      const want = target === 16384;
+      const vText = fill(viewerBase, "hash", unit, target);
+      const cText = fill(customBase, "label", unit, target);
+      const vPath = join(tmp, "v" + (i) + ".json");
+      const cPath = join(tmp, "c" + (i++) + ".json");
+      writeFileSync(vPath, vText);
+      writeFileSync(cPath, cText);
+      const vr = run(["run", "--recipe", vPath]);
+      check(want ? vr.status === 0 : vr.status === 2 && vr.stderr.includes("exceeds size cap (16384 bytes)"),
+        "run --recipe " + name + " recipe of " + target + " bytes is " + (want ? "accepted" : "rejected"));
+      const cr = run(["run-custom", cPath]);
+      check(want ? cr.status === 0 : cr.status === 2 && cr.stderr.includes("exceeds size cap (16384 bytes)"),
+        "run-custom " + name + " recipe of " + target + " bytes is " + (want ? "accepted" : "rejected"));
+      const cv = core.validateCustomRecipe(cText);
+      check(want ? cv.ok : !cv.ok && cv.errors.join("; ").includes("exceeds " + core.MAX_RECIPE_BYTES + " bytes"),
+        "custom runner import " + name + " recipe text of " + target + " bytes is " + (want ? "accepted" : "rejected"));
+    }
+  }
+  check(core.utf8ByteLength("\u20ac".repeat(9000)) === 27000 && core.utf8ByteLength("\ud83d\ude00") === 4 && core.utf8ByteLength("\u00e9") === 2,
+    "utf8ByteLength counts UTF-8 bytes");
+  const obj = Object.assign({}, customBase, { label: "\u20ac".repeat(6000) });
+  check(JSON.stringify(obj).length < 16384 && bytesOf(JSON.stringify(obj)) > 16384, "object recipe is under 16384 code units but over 16384 bytes");
+  const ov = core.validateCustomRecipe(obj);
+  check(!ov.ok && ov.errors.join("; ").includes("exceeds 16384 bytes"), "custom runner object recipe over 16384 bytes is rejected");
+  rmSync(tmp, { recursive: true, force: true });
+}
+
 console.log("all cli checks passed");
+
+if (fail) {
+  console.log("FAILED", fail);
+  process.exit(1);
+}

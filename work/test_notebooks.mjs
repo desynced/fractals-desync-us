@@ -49,4 +49,14 @@ for (const name of files) {
   }
 }
 
-console.log("PASS notebooks (" + files.length + " .ipynb files, " + totalCells + " cells, plain ASCII)");
+// Files published under site/notebooks/ must be byte-identical to their notebooks/ source.
+const SITE_NB_DIR = join(ROOT, "site/notebooks");
+const shared = readdirSync(SITE_NB_DIR).filter((f) => readdirSync(NB_DIR).includes(f)).sort();
+assert(shared.length > 0, "no shared notebook files found");
+for (const name of shared) {
+  const a = readFileSync(join(NB_DIR, name));
+  const b = readFileSync(join(SITE_NB_DIR, name));
+  assert(a.equals(b), "notebooks/" + name + " and site/notebooks/" + name + " differ");
+}
+
+console.log("PASS notebooks (" + files.length + " .ipynb files, " + totalCells + " cells, plain ASCII, " + shared.length + " shared files identical in site/notebooks)");

@@ -9,7 +9,7 @@ import { fractals } from "./registry.js?v=71";
 import { getActiveHashState, wrapYaw, isPeriodicYaw } from "./hash-state.js?v=71";
 import { snapshotsFor } from "./snapshots.js?v=71";
 import { assessParameterReliability, unitForParam } from "./numerical.js?v=71";
-import { MAX_RECIPE_BYTES } from "./research/custom-runner-core.js";
+import { MAX_RECIPE_BYTES, utf8ByteLength } from "./research/custom-runner-core.js";
 import { buildRecipeObject, parseRecipeJson, applyRecipeToState, checkRecipeCombination, entryForSlug, DIAGNOSTIC_CLI_ENTRIES } from "./recipe.js?v=71";
 import { mountCompareMode } from "./compare-mode.js?v=71";
 import { mountExperimentDrawer } from "./experiments/drawer.js";
@@ -926,7 +926,7 @@ function buildFieldSpecs(host, slug) {
 
 function applyImportedRecipe(host, slug, rawText, syncAll, mode = "restore") {
   const status = host.querySelector("#recipeStatus");
-  if (typeof rawText === "string" && rawText.length > MAX_RECIPE_BYTES) {
+  if (typeof rawText === "string" && utf8ByteLength(rawText) > MAX_RECIPE_BYTES) {
     const tooBig = "Recipe JSON exceeds " + MAX_RECIPE_BYTES + " bytes";
     if (status) {
       status.textContent = "Error: " + tooBig;

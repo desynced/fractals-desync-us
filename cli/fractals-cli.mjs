@@ -19,7 +19,7 @@ import { runExperiment } from "../site/fractals/experiments/runner.js";
 import { exportReportCsv, exportReportLatex, exportReportJson } from "../site/fractals/experiments/export.js";
 import {
   CUSTOM_ORIGIN, CUSTOM_RUNNER_VERSION, CUSTOM_RUNNER_HERMITE_VERSION, CUSTOM_RUNNER_VERSIONS,
-  MG_HERMITE_METHOD_ID, MAX_RECIPE_BYTES, runCustomRecipe, canonicalJson,
+  MG_HERMITE_METHOD_ID, MAX_RECIPE_BYTES, utf8ByteLength, runCustomRecipe, canonicalJson,
 } from "../site/fractals/research/custom-runner-core.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -615,7 +615,7 @@ function cmdRunCustom(file) {
   if (size > MAX_RECIPE_BYTES) return fail("file exceeds size cap (" + MAX_RECIPE_BYTES + " bytes)", 2);
   let raw;
   try { raw = readFileSync(file, "utf8"); } catch (err) { return fail("cannot read " + file + ": " + err.message, 2); }
-  if (raw.length > MAX_RECIPE_BYTES) return fail("file exceeds size cap (" + MAX_RECIPE_BYTES + " bytes)", 2);
+  if (utf8ByteLength(raw) > MAX_RECIPE_BYTES) return fail("file exceeds size cap (" + MAX_RECIPE_BYTES + " bytes)", 2);
   let doc;
   try { doc = JSON.parse(raw); } catch (_) { return fail("invalid schema: not valid JSON", 2); }
   if (!isReceiptObject(doc)) return fail("invalid schema: top level must be a JSON object", 2);
@@ -640,7 +640,7 @@ function cmdVerifyReceipt(file) {
   if (size > MAX_RECIPE_BYTES * 64) return fail("file exceeds size cap", 2);
   let raw;
   try { raw = readFileSync(file, "utf8"); } catch (err) { return fail("cannot read " + file + ": " + err.message, 2); }
-  if (raw.length > MAX_RECIPE_BYTES * 64) return fail("file exceeds size cap", 2);
+  if (utf8ByteLength(raw) > MAX_RECIPE_BYTES * 64) return fail("file exceeds size cap", 2);
   let doc;
   try { doc = JSON.parse(raw); } catch (_) { return fail("invalid schema: not valid JSON", 2); }
   if (!isReceiptObject(doc)) return fail("invalid schema: top level must be a JSON object", 2);

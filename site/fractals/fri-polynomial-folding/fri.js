@@ -505,7 +505,7 @@ export function telemetry(inst, visMode, heatOn) {
     "  " + inst.status;
 }
 
-export const LAB_BUILD = "v1.8.0 / ?v=70";
+export const LAB_BUILD = "v1.8.0 / ?v=71";
 
 export function friModeName(inst) {
   if (!inst) return "unknown";
@@ -573,4 +573,39 @@ export function friCsv(inst, version) {
     ].join(","));
   }
   return lines.join("\n") + "\n";
+}
+
+/* Corruption mask for a restored viewer state. A nonempty list wins over
+ * fraudOn; fraudOn with an empty list marks fraudIdx. */
+export function fraudMaskFromState(N, fraudList, fraudOn, fraudIdx) {
+  const mask = new Uint8Array(N);
+  const raw = String(fraudList || "");
+  if (raw) {
+    raw.split(",").forEach((part) => {
+      const i = Number(part);
+      if (Number.isInteger(i) && i >= 0 && i < N) mask[i] = 1;
+    });
+  } else if (fraudOn) {
+    const i = fraudIdx == null ? DEFAULT_FRAUD_INDEX : fraudIdx;
+    mask[((i % N) + N) % N] = 1;
+  }
+  return mask;
+}
+
+export function fraudsFromMask(mask, amp) {
+  const frauds = [];
+  if (!mask || !((Number(amp) || 0) > 0)) return frauds;
+  for (let i = 0; i < mask.length; i++) {
+    if (mask[i]) frauds.push({ index: i, amp: amp });
+  }
+  return frauds;
+}
+
+/* Shared instance setup for the viewer and the CLI kernel. */
+export function buildViewerInstance(N, B, state, mask) {
+  return buildInstance({
+    N: N, B: B, seed: state.seed >>> 0, querySeed: state.querySeed >>> 0,
+    alphaPhase: state.alphaPhase, highDegree: !!state.highDegree,
+    frauds: fraudsFromMask(mask, state.fraudAmp), queryCount: QUERY_COUNT,
+  });
 }

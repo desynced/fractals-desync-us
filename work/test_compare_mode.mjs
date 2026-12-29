@@ -1,6 +1,6 @@
 /* Deterministic Node tests for site/fractals/compare-mode.js.
  * Validates wipe ratio clamping/stepping, default A/B snapshot pairs across
- * all 14 entries, state capture/swap, and idempotent cleanup teardown.
+ * all 18 entries, state capture/swap, and idempotent cleanup teardown.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 import assert from "node:assert/strict";
@@ -29,8 +29,8 @@ assert.ok(Math.abs(stepWipeRatio(0.5, -0.10) - 0.40) < 1e-9);
 assert.equal(stepWipeRatio(0.03, -0.10), MIN_WIPE_RATIO);
 assert.equal(stepWipeRatio(0.95, 0.10), MAX_WIPE_RATIO);
 
-// 2. Default A/B compare pair across all 14 registry entries
-assert.equal(fractals.length, 14);
+// 2. Default A/B compare pair across all 18 registry entries
+assert.equal(fractals.length, 18);
 for (const entry of fractals) {
   const pair = defaultComparePair(entry.slug);
   assert.ok(pair.labelA && pair.labelB, "labels exist for " + entry.slug);
@@ -69,8 +69,8 @@ assert.equal(cleaned, 1);
 ctrl.destroy();
 assert.equal(cleaned, 1, "destroy cleanup is idempotent");
 
-// 4. Phase 3 safeguards: scientific A/B pairs for all 14 entries, synchronized cameras, zero cross-contamination
-assert.equal(Object.keys(SCIENTIFIC_COMPARE_PAIRS).length, 14, "scientific A/B pair for every entry");
+// 4. Phase 3 safeguards: scientific A/B pairs for all 18 entries, synchronized cameras, zero cross-contamination
+assert.equal(Object.keys(SCIENTIFIC_COMPARE_PAIRS).length, 18, "scientific A/B pair for every entry");
 assert.equal(SCIENTIFIC_COMPARE_PAIRS["lwe-lattice-horizon"].stateA.sigma, 0);
 assert.ok(SCIENTIFIC_COMPARE_PAIRS["lwe-lattice-horizon"].stateB.sigma > 0.2);
 assert.equal(SCIENTIFIC_COMPARE_PAIRS["fri-polynomial-folding"].stateA.fraudAmp, 0);
@@ -106,4 +106,4 @@ assert.equal(snapState.capturedCameraA.zoom, 1.8);
 assert.equal(snapState.capturedCameraA.yawOff, 0.25);
 assert.ok(typeof snapState.capturedAtA === "string" && snapState.capturedAtA.length > 0);
 
-console.log("PASS compare-mode: wipe clamping/stepping, 14 scientific A/B pairs, synced cameras, zero cross-contamination, teardown verified");
+console.log("PASS compare-mode: wipe clamping/stepping, " + Object.keys(SCIENTIFIC_COMPARE_PAIRS).length + " scientific A/B pairs, synced cameras, zero cross-contamination, teardown verified");

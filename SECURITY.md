@@ -43,7 +43,7 @@ Include when possible: the affected page or file, the commit SHA or version (see
 
 In scope:
 
-- The static site in `site/`, including all 14 viewers, `/verify`, `/benchmarks`, `/labs`, `/teach`, and `/research`.
+- The static site in `site/`, including all 18 viewers, `/verify`, `/benchmarks`, `/labs`, `/teach`, and `/research`.
 - The Node CLI in `cli/`, the experiment engine in `site/fractals/experiments/`, and the offline classroom bundle.
 - Verification assets: `work/` test suites, `notebooks/`, `lean/`, and CI workflows.
 - Documentation and metadata, including `docs/`, `README.md`, `CITATION.cff`, and `CHANGELOG.md`.

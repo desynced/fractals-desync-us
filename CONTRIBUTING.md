@@ -44,7 +44,7 @@ Use plain ASCII punctuation only in `site/`, `work/`, `notebooks/`, `.github/`, 
 ## Pull requests
 
 - Target `main` directly.
-- Keep all 14 entries and URL slugs intact.
+- Keep all 18 entries and URL slugs intact.
 - Keep verification lean: Node, Python, SageMath, and static checks. Do not rely on slow headless Chrome retry loops.
 - Bump `?v=` asset query strings together, including `site/sw.js`.
 - Do not put theme, tour step, or Presenter Mode metadata into mathematical recipes, JSON verification reports, or CSV exports.

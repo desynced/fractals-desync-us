@@ -3,10 +3,13 @@ import FractalsProofs.Hermite08
 
 /-
   Pure Lean 4 core formal proofs of core algebraic identities for
-  fractals.desync.us (Entries 04, 07, 10, 11, and 14).
+  fractals.desync.us (Entries 04, 07, 08, 10, 11, and 14).
   18 principal displayed theorems (24 theorem declarations in FractalsProofs.lean
   plus helper module FractalsProofs.Finding04002 for Entry 04 integer quaternions).
-  Domains: Int (Entries 04, 07, 10, 14) and Bool / List Bool (Entry 11).
+  AxiomAudit.lean prints axioms for 26 theorems: the 12 principal theorems of
+  Entries 07, 10, 11 and 14, 4 helper theorems, 6 finding04 theorems in
+  FractalsProofs.Finding04002, and 4 Entry 08 theorems in FractalsProofs.Hermite08.
+  Domains: Int (Entries 04, 07, 08, 10, 14) and Bool / List Bool (Entry 11).
   Zero external dependencies (no Mathlib), complete machine-checked proofs.
   Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
 -/

@@ -3,19 +3,19 @@
  * message-passing chords, and a central Hamming error ball.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=70";
-import { createHashState } from "../hash-state.js?v=70";
+import { PANEL_HTML } from "./panel.js?v=71";
+import { createHashState } from "../hash-state.js?v=71";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=70";
+} from "../engine.js?v=71";
 import {
   BLOCK_LENGTHS, TAP_WEIGHT, DEFAULT_N, DEFAULT_T, DEFAULT_SEED, CHAOS_SEED, EDGE_SEED,
-  nFromIndex, blockIndex, buildCode, randomError, createDecoder, stepDecoder,
-  flipErrorBit, setAlpha, setDecoderKind, resetDecoderMessages, telemetry,
+  nFromIndex, blockIndex, buildCode, createDecoder, createHqcRun, MAX_ERROR_WEIGHT, stepDecoder,
+  flipErrorBit, telemetry, MAX_ITERS,
   hammingWeight, xorWeight,
-} from "./code.js?v=70";
+} from "./code.js?v=71";
 
 export const VIEW_PRESETS = [
   { name: "Clean Decode (t=6)", t: 6, decoder: 0, seed: DEFAULT_SEED, cam: 0 },
@@ -692,12 +692,13 @@ ${PANEL_HTML}
   function rebuildScene(keepError) {
     const n = nFromIndex(state.nIdx);
     code = buildCode(n, TAP_WEIGHT);
-    const t = clamp(state.errT | 0, 0, 48);
+    const t = clamp(state.errT | 0, 0, MAX_ERROR_WEIGHT);
     state.errT = t;
-    let err;
-    if (keepError && dec && dec.e && dec.code.n === n && hammingWeight(dec.e) === t) err = dec.e;
-    else err = randomError(code, t, state.seed >>> 0);
-    dec = createDecoder(code, err, { decoder: state.decoder, alpha: state.alpha });
+    if (keepError && dec && dec.e && dec.code.n === n && hammingWeight(dec.e) === t) {
+      dec = createDecoder(code, dec.e, { decoder: state.decoder, alpha: state.alpha });
+    } else {
+      dec = createHqcRun(code, t, state.seed >>> 0, state.decoder, state.alpha);
+    }
     selectedVar = 0;
     destroyGpu();
 
@@ -896,8 +897,13 @@ ${PANEL_HTML}
     if (chrome) chrome.paintTelemetry();
   }
 
+  // A run ends at LOCKED or after MAX_ITERS steps, as the CLI replay does.
+  function runEnded() {
+    return !!dec && (dec.status === "LOCKED" || dec.iter >= MAX_ITERS);
+  }
+
   function stepOnce() {
-    if (!dec) return;
+    if (!dec || runEnded()) return;
     stepDecoder(dec);
     uploadAttr();
   }
@@ -919,7 +925,7 @@ ${PANEL_HTML}
     }
     if (state.anim) simTime += dt;
     drs.tick(now);
-    if (state.anim && dec && dec.status !== "LOCKED") {
+    if (state.anim && dec && !runEnded()) {
       stepAccum += dt * state.stepRate * 4.0;
       while (stepAccum >= 1) {
         stepOnce();
@@ -1161,8 +1167,7 @@ ${PANEL_HTML}
     host.querySelectorAll("#decSeg button").forEach((b) => on(b, "click", () => {
       state.decoder = Number(b.dataset.dec);
       if (dec) {
-        setDecoderKind(dec, state.decoder);
-        resetDecoderMessages(dec);
+        dec = createDecoder(dec.code, dec.e, { decoder: state.decoder, alpha: state.alpha });
         uploadAttr();
       }
       syncUI();
@@ -1176,7 +1181,11 @@ ${PANEL_HTML}
     };
     bindRange("zoom", (v) => { state.zoom = sliderToZoom(v); });
     bindRange("errT", (v) => { state.errT = clamp(Math.round(v), 0, 48); rebuildScene(false); });
-    bindRange("alpha", (v) => { state.alpha = v; if (dec) setAlpha(dec, v); });
+    // Restart decoding so the live run matches a replay of the same state.
+    bindRange("alpha", (v) => {
+      state.alpha = v;
+      if (dec) { dec = createDecoder(dec.code, dec.e, { decoder: state.decoder, alpha: state.alpha }); uploadAttr(); }
+    });
     bindRange("stepRate", (v) => { state.stepRate = v; });
     on($("chordToggle"), "change", () => { state.chords = $("chordToggle").checked; syncUI(); });
     on($("ballToggle"), "change", () => { state.ball = $("ballToggle").checked; syncUI(); });

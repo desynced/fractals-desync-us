@@ -6,12 +6,14 @@ import {
   fractals,
   LINEAGE_BANDS,
   LINEAGE_EDGES,
+  LINEAGE_MAP_EXTRA_EDGES,
   LINEAGE_NODE,
   LINEAGE_NODES,
   LINEAGE_VIEW,
-} from "./registry.js?v=70";
+} from "./registry.js?v=71";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
+const MAP_EDGES = LINEAGE_EDGES.concat(LINEAGE_MAP_EXTRA_EDGES);
 const DEFAULT_LEGEND = "Hover or focus a node to read why connected entries relate.";
 let previewIndex = null;
 let legendHost = null;
@@ -137,7 +139,7 @@ function edgePath(edge) {
 }
 
 function connectedWhy(index) {
-  return LINEAGE_EDGES.filter((e) => e.a === index || e.b === index).map((e) => {
+  return MAP_EDGES.filter((e) => e.a === index || e.b === index).map((e) => {
     const other = e.a === index ? e.b : e.a;
     return index + " -> " + other + ": " + e.why;
   });
@@ -146,11 +148,12 @@ function connectedWhy(index) {
 export function renderLineageMap(host, legendEl) {
   if (!host) return null;
   host.replaceChildren();
+  const viewH = LINEAGE_VIEW.h;
   const svg = svgEl("svg", {
     class: "lineage-map",
-    viewBox: "0 0 " + LINEAGE_VIEW.w + " " + LINEAGE_VIEW.h,
+    viewBox: "0 0 " + LINEAGE_VIEW.w + " " + viewH,
     role: "img",
-    "aria-label": "Math lineage map of entries 01 through 14",
+    "aria-label": "Math lineage map of entries " + fractals[0].index + " through " + fractals[fractals.length - 1].index,
   });
   svg.dataset.track = "all";
 
@@ -167,7 +170,7 @@ export function renderLineageMap(host, legendEl) {
   svg.appendChild(bands);
 
   const edges = svgEl("g", { class: "lineage-edges" });
-  LINEAGE_EDGES.forEach((edge, i) => {
+  MAP_EDGES.forEach((edge, i) => {
     const path = svgEl("path", {
       class: "lineage-edge" + (edge.route.indexOf("bridge") === 0 ? " is-bridge" : ""),
       d: edgePath(edge),

@@ -10,7 +10,7 @@ All text is plain ASCII.
 
 | Path | Role |
 |---|---|
-| `site/` | Static site deployed to Cloudflare Pages: `index.html`, 14 viewer pages, `/verify`, `/benchmarks`, `/labs`, `/teach`, `/research`, service worker `sw.js`, `_headers`, `_redirects`, `build-meta.json` |
+| `site/` | Static site deployed to Cloudflare Pages: `index.html`, 18 viewer pages, `/verify`, `/benchmarks`, `/labs`, `/teach`, `/research`, service worker `sw.js`, `_headers`, `_redirects`, `build-meta.json` |
 | `site/fractals/` | Shared viewer and math modules, plus one folder per directory entry |
 | `site/fractals/experiments/` | Headless experiment engine (v1.4) and the `[ experiment ]` drawer |
 | `cli/fractals-cli.mjs`, `cli/kernels.mjs` | Graphics-free Node CLI |
@@ -24,7 +24,7 @@ There is no application backend, database, or build step for the site: `site/` i
 
 ## 2. Static site and WebGL2 viewer engine
 
-- `site/app.js` drives the directory index and client-side navigation between the 14 entries listed in `site/fractals/registry.js`.
+- `site/app.js` drives the directory index and client-side navigation between the 18 entries listed in `site/fractals/registry.js`.
 - `site/fractals/engine.js`: shared viewer engine (dynamic resolution scaling, settle accumulation helpers, chrome, hotkeys, tiled PNG export, mobile drawer, projector mode, guided tours, loop recorder).
 - `site/fractals/viewer-tools.js`: shared in-viewer tools (preset switcher, snapshots, paired numeric inputs, Recipe JSON import and export shared with the CLI, numerical reliability reporting, performance HUD). It also mounts the `[ experiment ]` drawer.
 - `site/fractals/benchmarks.js`: benchmark presets, timing statistics, GPU timer-query filtering, and P29 sub-resolution timing censoring with the B11 structured frame clock resolution (see [VERIFICATION.md](VERIFICATION.md)).

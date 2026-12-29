@@ -3,17 +3,17 @@
  * elliptic-product nodes on H_1 and gold splitting bridges.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=70";
-import { createHashState } from "../hash-state.js?v=70";
+import { PANEL_HTML } from "./panel.js?v=71";
+import { createHashState } from "../hash-state.js?v=71";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=70";
+} from "../engine.js?v=71";
 import {
   PRIMES, buildGraph, walkInit, walkStep, massSum, splitMass,
-  firstJacobian, firstProduct, humbertHeight,
-} from "./richelot.js?v=70";
+  firstJacobian, firstProduct, presetImpulse, humbertHeight,
+} from "./richelot.js?v=71";
 
 export const VIEW_PRESETS = [
   { name: "Humbert Wall Overview", prime: 1, cam: 0, opacity: 0.52, wall: true, splitHi: true, impulse: "jac" },
@@ -741,7 +741,7 @@ ${PANEL_HTML}
     ringTex = makeTex(ringCount, 1, ringData);
     const blank = new Float32Array(n * 4);
     probTex = makeTex(n, 1, blank);
-    dropImpulse(firstJacobian(graph), false);
+    dropImpulse(presetImpulse(graph, state.view), false);
   }
 
   function dropImpulse(idx, randomize) {
@@ -955,8 +955,6 @@ ${PANEL_HTML}
     state.pitchOff = 0;
     state.zoom = 1;
     rebuildGraph();
-    if (p.impulse === "split") dropImpulse(firstProduct(graph), false);
-    else dropImpulse(firstJacobian(graph), false);
     syncUI();
   }
 
@@ -1105,7 +1103,7 @@ ${PANEL_HTML}
     };
     bindRange("zoom", (v) => { state.zoom = sliderToZoom(v); });
     bindRange("opacity", (v) => { state.opacity = v; });
-    bindRange("lazy", (v) => { state.lazy = v; });
+    bindRange("lazy", (v) => { state.lazy = v; dropImpulse(impulseIndex, false); });
     bindRange("stepRate", (v) => { state.stepRate = v; });
     bindRange("glow", (v) => { state.glow = v; });
     on($("wallToggle"), "change", () => { state.wall = $("wallToggle").checked; syncUI(); });

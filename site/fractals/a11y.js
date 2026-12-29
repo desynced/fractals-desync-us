@@ -3,7 +3,7 @@
  */
 
 export const ASSET_V = "59";
-export const SW_URL = "/sw.js?v=70";
+export const SW_URL = "/sw.js?v=71";
 
 let cbPaletteOn = false;
 let paperModeOn = false;
@@ -88,16 +88,18 @@ export function stopStatusWatch() {
   }
 }
 
-export function applyReducedMotionDefaults(host) {
+// keepLinked: a shared link opened here keeps its speed and breath settings;
+// playback is still paused.
+export function applyReducedMotionDefaults(host, keepLinked) {
   if (!host || !prefersReducedMotion()) return false;
   const speed = host.querySelector('[data-range="speed"], #speed');
-  if (speed) {
+  if (speed && !keepLinked) {
     speed.value = speed.min != null && speed.min !== "" ? String(speed.min) : "0";
     speed.dispatchEvent(new Event("input", { bubbles: true }));
     speed.dispatchEvent(new Event("change", { bubbles: true }));
   }
   const breath = host.querySelector("#breathToggle");
-  if (breath && breath.checked) {
+  if (breath && breath.checked && !keepLinked) {
     breath.checked = false;
     breath.dispatchEvent(new Event("change", { bubbles: true }));
   }
@@ -108,6 +110,8 @@ export function applyReducedMotionDefaults(host) {
     const playing = pressed === "true" || label.indexOf("pause") >= 0;
     if (playing) play.click();
   }
+  const animBox = host.querySelector("#anim");
+  if (!play && animBox && animBox.checked) animBox.click();
   host.dataset.reducedMotion = "1";
   announce("Reduced motion: auto animation paused");
   return true;
@@ -429,8 +433,9 @@ export function mountA11yChrome(host, opts) {
   });
 
   const relayout = () => layoutTopLeft(host);
+  const sharedLink = (location.hash || "").replace(/^#/, "").split("&").some((kv) => kv && !/^vm=/.test(kv));
   const afterPaint = () => {
-    applyReducedMotionDefaults(host);
+    applyReducedMotionDefaults(host, sharedLink);
     collapseMobileDrawer(host);
     watchStatusTelemetry(host);
     relayout();

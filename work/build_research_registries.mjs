@@ -57,7 +57,8 @@ function pad3(numStr) {
 export function buildRegistryBundle() {
   const experimentsList = listResearchExperiments();
 
-  const instruments = fractals.map((f) => ({
+  const baselineFractals = fractals.filter((f) => Number(f.index) <= 14);
+  const instruments = baselineFractals.map((f) => ({
     id: "INS-" + pad3(f.index),
     artifactClass: "instrument",
     entryNumber: f.index,
@@ -90,7 +91,7 @@ export function buildRegistryBundle() {
     version: PLATFORM_METADATA.baselineVersion,
   }));
 
-  const scenes = fractals.map((f) => ({
+  const scenes = baselineFractals.map((f) => ({
     id: "SCN-" + pad3(f.index) + "-001",
     artifactClass: "scene",
     instrumentId: "INS-" + pad3(f.index),

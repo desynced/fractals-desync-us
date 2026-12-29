@@ -91,7 +91,8 @@ def run_stress(base_url):
         if not os.path.exists(p.chromium.executable_path) and os.path.exists("/usr/bin/google-chrome"):
             launch_kwargs["executable_path"] = "/usr/bin/google-chrome"
         browser = p.chromium.launch(**launch_kwargs)
-        context = browser.new_context(viewport={"width": 1280, "height": 800})
+        # Desktop layout at a reduced pixel ratio keeps software WebGL2 fast.
+        context = browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=0.3)
         page = context.new_page()
         page.on("pageerror", lambda err: page_errors.append(str(err)))
         page.on(

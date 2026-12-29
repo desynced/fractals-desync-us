@@ -2,7 +2,7 @@
 """v2.1.1 navigation regression: returning to the index from every viewer.
 
 Checks, in headless Chromium against local site/:
-  A. Direct load of each of the 14 viewer URLs, then the viewer's <- index
+  A. Direct load of each of the 18 viewer URLs, then the viewer's <- index
      button: URL becomes / and the home page shows the same elements as a
      direct load of / (silo nav, Start Here, flagship link, theme toggle,
      skip link, PQC Academy link, cards).
@@ -36,6 +36,7 @@ SLUGS = [
     "apollonian-crystal-tunnel", "hyperbolic-modular-honeycomb", "lwe-lattice-horizon", "delay-differential-silk-attractor",
     "supersingular-isogeny-expander", "fricke-vogt-quasicrystal-cavity", "hqc-syndrome-decoding", "fri-polynomial-folding",
     "genus2-richelot-humbert", "multivariate-quadric-trapdoor",
+    "slh-dsa-hypertree", "falcon-fndsa-lattice", "fhe-noise-budget-cliff", "tropical-padic-tree",
 ]
 HUBS = ["/findings", "/research", "/teach", "/learn/pqc", "/learn/investigate/entry-04/", "/labs", "/verify", "/benchmarks"]
 
@@ -74,7 +75,7 @@ SNAP = """() => {
   return out;
 }"""
 
-HOME_READY = "() => location.pathname === '/' && !document.body.classList.contains('in-viewer') && document.querySelectorAll('#dirGroups a.card').length === 14 && !!document.querySelector('.silo-nav')"
+HOME_READY = "() => location.pathname === '/' && !document.body.classList.contains('in-viewer') && document.querySelectorAll('#dirGroups a.card').length === 18 && !!document.querySelector('.silo-nav')"
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -144,7 +145,7 @@ def main():
             home = pg.evaluate(SNAP)
             for sel in ['.silo-nav', '.dir-start-here', '.dir-flagship', '.index-theme-toggle', '.skip-link']:
                 assert home[sel] == 'visible', "baseline home missing " + sel
-            assert home['cards'] == 14, "baseline home card count %r" % home['cards']
+            assert home['cards'] == 18, "baseline home card count %r" % home['cards']
 
             def compare(label, snap):
                 diffs = [k for k in home if k != 'path' and snap.get(k) != home[k]]

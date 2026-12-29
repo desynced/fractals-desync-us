@@ -1,6 +1,16 @@
-/* Curated camera and parameter snapshots for the 14 fractals.desync.us viewers.
+/* Curated camera and parameter snapshots for every fractals.desync.us viewer.
+ * Entries 15-18 reuse the complete viewer preset, including the orbit reset.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
+
+import { VIEW_PRESETS as P15, viewPresetState as S15 } from "./slh-dsa-hypertree/math.js?v=71";
+import { VIEW_PRESETS as P16, viewPresetState as S16 } from "./falcon-fndsa-lattice/math.js?v=71";
+import { VIEW_PRESETS as P17, viewPresetState as S17 } from "./fhe-noise-budget-cliff/math.js?v=71";
+import { VIEW_PRESETS as P18, viewPresetState as S18 } from "./tropical-padic-tree/math.js?v=71";
+
+function fromPreset(id, presets, stateFor, idx) {
+  return { id: id, name: presets[idx].name, state: stateFor(idx) };
+}
 
 export const SNAPSHOTS = {
   "twin-spiral-kleinian-column": [
@@ -72,6 +82,26 @@ export const SNAPSHOTS = {
     { id: "overview", name: "Public Key", state: { view: 0, twist: 1.08, reveal: false, zoom: 1.0 } },
     { id: "detail", name: "Reveal Oil Plane", state: { view: 1, twist: 0.0, reveal: true, zoom: 1.0 } },
     { id: "edge", name: "MAYO Whipped", state: { view: 3, twist: 0.70, whip: 0.84, reveal: true, zoom: 1.0 } },
+  ],
+  "slh-dsa-hypertree": [
+    fromPreset("overview", P15, S15, 0),
+    fromPreset("detail", P15, S15, 1),
+    fromPreset("edge", P15, S15, 3),
+  ],
+  "falcon-fndsa-lattice": [
+    fromPreset("overview", P16, S16, 0),
+    fromPreset("detail", P16, S16, 1),
+    fromPreset("edge", P16, S16, 2),
+  ],
+  "fhe-noise-budget-cliff": [
+    fromPreset("overview", P17, S17, 0),
+    fromPreset("detail", P17, S17, 3),
+    fromPreset("edge", P17, S17, 4),
+  ],
+  "tropical-padic-tree": [
+    fromPreset("overview", P18, S18, 0),
+    fromPreset("detail", P18, S18, 1),
+    fromPreset("edge", P18, S18, 3),
   ],
 };
 

@@ -3,17 +3,17 @@
  * Oil subspace. Analytic gradients, clamped Newton / bisection hits,
  * and Entry 10 silhouette lighting. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=70";
-import { createHashState } from "../hash-state.js?v=70";
+import { PANEL_HTML } from "./panel.js?v=71";
+import { createHashState } from "../hash-state.js?v=71";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, GLSL_SAFEGUARDED_BISECT, GLSL_DOUBLE_FLOAT, halton2,
-} from "../engine.js?v=70";
+} from "../engine.js?v=71";
 import {
   CENTRAL, twistMatrix, mat4Inverse, mat4Vec, telemetry, formatSci,
   linearOilSystem, solveOil2, publicFromSecret, embedSlice, uovCsv,
-} from "./math.js?v=70";
+} from "./math.js?v=71";
 
 export const VIEW_PRESETS = [
   { name: "Public Key (Twisted)", twist: 1.08, vinegar: 0.46, vAnchor: 0.18, whip: 0.00, reveal: false, q3: true, dist: 6.85, yaw: 0.74, pitch: 0.36, zoom: 1.00 },
@@ -1091,6 +1091,7 @@ void main() {
   on(canvas, "dblclick", () => { resetView(); toast("View reset"); });
 
   const hashState = createHashState({
+    clock: { get: () => simTime, set: (t) => { simTime = t; } },
     defaults: DEFAULTS,
     getState: () => state,
     delay: 200,
@@ -1143,6 +1144,7 @@ void main() {
     state.zoom = VIEW_PRESETS[state.view] ? VIEW_PRESETS[state.view].zoom : 1.0;
     state.yawOff = 0.0; state.pitchOff = 0.0;
     simTime = 0;
+    hashState.schedule();
     syncUI(); render();
   }
   function applyView(idx) {

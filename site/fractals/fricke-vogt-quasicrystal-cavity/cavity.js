@@ -4,14 +4,14 @@
  * and accumulate a local Lyapunov stretch of the surface-tangent Jacobian.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=70";
-import { GLSL_KERNEL_FRICKE_VOGT } from "../glsl-kernels.js?v=70";
-import { createHashState } from "../hash-state.js?v=70";
+import { PANEL_HTML } from "./panel.js?v=71";
+import { GLSL_KERNEL_FRICKE_VOGT } from "../glsl-kernels.js?v=71";
+import { createHashState } from "../hash-state.js?v=71";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_SAFEGUARDED_BISECT, GLSL_DOUBLE_FLOAT, halton2,
-} from "../engine.js?v=70";
+} from "../engine.js?v=71";
 
 export const VIEW_PRESETS = [
   { name: "Cayley Pinch (V = 0)", invC: 0.00, clipR: 2.45, dist: 4.55, yaw: 0.72, pitch: 0.38, target: [0.00, 0.00, 0.00], zoom: 1.00 },
@@ -763,6 +763,7 @@ void main() {
   on(window, "blur", () => { keysHeld.clear(); });
 
   const hashState = createHashState({
+    clock: { get: () => simTime, set: (t) => { simTime = t; } },
     defaults: DEFAULTS,
     getState: () => state,
     delay: 200,
@@ -811,6 +812,7 @@ void main() {
     state.zoom = VIEW_PRESETS[state.view] ? VIEW_PRESETS[state.view].zoom : 1.0;
     state.yawOff = 0.0; state.pitchOff = 0.0;
     simTime = 0;
+    hashState.schedule();
     syncUI(); render();
   }
   function applyView(idx) {

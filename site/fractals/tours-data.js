@@ -11,6 +11,14 @@ export const TOUR_CAVEATS = {
     "This low-degree folding demonstration is NOT the complete STARK proof protocol.",
   "multivariate-quadric-trapdoor":
     "Revealing a known trapdoor subspace is NOT a practical cryptanalytic key-recovery attack.",
+  "slh-dsa-hypertree":
+    "Toy educational visualization; production FIPS 205 uses randomized indexing over vast trees.",
+  "falcon-fndsa-lattice":
+    "Toy 3D lattice slice; FIPS 206 (FN-DSA, in development; selected in NIST IR 8413) operates in degree 512 or 1024 over NTRU rings.",
+  "fhe-noise-budget-cliff":
+    "Toy scalar noise-budget model; not a production RLWE/RNS homomorphic encryption library.",
+  "tropical-padic-tree":
+    "Finite-depth geometric slice of the infinite (p+1)-regular Bruhat-Tits tree and tropical spine.",
 };
 
 export const TOURS = {
@@ -884,6 +892,128 @@ export const TOURS = {
             "Yes: the whip animation is a complete reconciliation attack",
           ],
           reveal: "Revealing a known trapdoor subspace is NOT a practical cryptanalytic key-recovery attack. The viewer is a real-valued R^3 / R^4 teaching slice, not production F_q signing.",
+        },
+      },
+    ],
+  },
+  "slh-dsa-hypertree": {
+    id: "slh-dsa-hypertree",
+    title: "SLH-DSA / SPHINCS+ Hypertree (FIPS 205)",
+    arc: "Stateless Hypertree vs Reuse",
+    caveat: TOUR_CAVEATS["slh-dsa-hypertree"],
+    steps: [
+      {
+        hash: "v=0&d=4&fr=0&av=0.65",
+        caption: "Intact Merkle/XMSS hypertree converging to a single public root halo.",
+        caveat: TOUR_CAVEATS["slh-dsa-hypertree"],
+        check: {
+          prompt: "Predict: with FORS reuse at 0, does every Merkle authentication path reconstruct the public root?",
+          choices: ["Yes: auth=OK and exposed FORS fraction is 0%", "No: the root changes on every leaf", "Only when depth is 2"],
+          reveal: "All 16 toy leaves verify cleanly against the public Merkle root (auth=OK) with 0% FORS reuse exposure.",
+        },
+      },
+      {
+        hash: "v=1&d=4&fr=0.82&av=0.72",
+        caption: "High FORS reuse highlights exposed authentication paths in a toy tree.",
+        caveat: TOUR_CAVEATS["slh-dsa-hypertree"],
+        check: {
+          prompt: "Predict: why does FIPS 205 use huge randomized hypertrees instead of a tiny 16-leaf FORS tree?",
+          choices: ["To keep few-time leaf-subset reuse probability negligible", "To avoid hashing altogether", "To make signatures stateful"],
+          reveal: "Stateless FIPS 205 avoids mutable state by randomizing across vast FORS/XMSS hypertrees so few-time reuse stays negligible.",
+        },
+      },
+    ],
+  },
+  "falcon-fndsa-lattice": {
+    id: "falcon-fndsa-lattice",
+    title: "Falcon / FN-DSA Lattice Trapdoor (FIPS 206 in development)",
+    arc: "Private Basis vs Skewed Leak",
+    caveat: TOUR_CAVEATS["falcon-fndsa-lattice"],
+    steps: [
+      {
+        hash: "v=0&sk=0.12&sg=1.15&or=0.65",
+        caption: "Short private NTRU basis with spherical discrete Gaussian rings.",
+        caveat: TOUR_CAVEATS["falcon-fndsa-lattice"],
+        check: {
+          prompt: "Predict: does the NTRU determinant identity f*G - g*F = q hold exactly in the short private basis?",
+          choices: ["Yes: det = q = 12289 exactly", "No: det depends on sigma", "Only when skew > 1"],
+          reveal: "The exact integer NTRU identity f*G - g*F = q holds across every unimodular basis shear.",
+        },
+      },
+      {
+        hash: "v=1&sk=1.85&sg=0.95&or=0.25",
+        caption: "Skewed public basis elongates naive rounding clouds and raises orthogonality defect.",
+        caveat: TOUR_CAVEATS["falcon-fndsa-lattice"],
+        check: {
+          prompt: "Predict: what happens to the orthogonality defect when basis skew rises from 0.12 to 1.85?",
+          choices: ["Orthogonality defect rises above 1, elongating naive sampling clouds", "Defect drops to 0", "Determinant stops equaling q"],
+          reveal: "Unimodular shear preserves det = q while raising orthogonality defect, motivating Fast Fourier Orthogonalization discrete Gaussian sampling.",
+        },
+      },
+    ],
+  },
+  "fhe-noise-budget-cliff": {
+    id: "fhe-noise-budget-cliff",
+    title: "FHE Noise-Budget Cliff (BFV / CKKS)",
+    arc: "Depth vs Bootstrapping",
+    caveat: TOUR_CAVEATS["fhe-noise-budget-cliff"],
+    steps: [
+      {
+        hash: "v=0&l=1.5&e0=2.4&bs=0",
+        caption: "Fresh ciphertext well inside the Q/(2t) decoding limit.",
+        caveat: TOUR_CAVEATS["fhe-noise-budget-cliff"],
+        check: {
+          prompt: "Predict: when noise/(Q/(2t)) is well below 1, does toy homomorphic decryption stay clean?",
+          choices: ["Yes: decode=CLEAN with positive noise budget bits", "No: it wraps immediately", "Only after bootstrapping"],
+          reveal: "Modeled noise budget and the observed toy modular round-trip are separate checks (CLEAN requires both); at fresh depth both pass, while near the cliff budget can stay positive even when round-trip fails.",
+        },
+      },
+      {
+        hash: "v=3&l=10.8&e0=4.8&bs=0",
+        caption: "Past the Q/(2t) decoding limit, the modeled noise budget is exceeded and wrap-around risk dominates.",
+        caveat: TOUR_CAVEATS["fhe-noise-budget-cliff"],
+        check: {
+          prompt: "Predict: what happens once multiplicative depth pushes noise past Q/(2t)?",
+          choices: ["Noise budget hits 0 bits and status becomes BUDGET_EXCEEDED", "Noise automatically shrinks", "Modulus q doubles automatically"],
+          reveal: "Budget compares modeled noise with the decoding limit Q/(2t); crossing it sets BUDGET_EXCEEDED, and the round trip uses the same limit. CLEAN requires both.",
+        },
+      },
+      {
+        hash: "v=4&l=10.8&e0=4.8&bs=0.92",
+        caption: "Bootstrapping refreshes the noise budget back inside the clean decoding shell.",
+        caveat: TOUR_CAVEATS["fhe-noise-budget-cliff"],
+        check: {
+          prompt: "Predict: what is the purpose of FHE bootstrapping?",
+          choices: ["Homomorphically refresh ciphertext noise back below Q/(2t)", "Delete the public key", "Remove the modulus q"],
+          reveal: "Bootstrapping evaluates decryption homomorphically to refresh the noise budget so deeper circuits remain decodable.",
+        },
+      },
+    ],
+  },
+  "tropical-padic-tree": {
+    id: "tropical-padic-tree",
+    title: "Tropical Polytope and p-adic Tree",
+    arc: "Max-Plus Ridges & Ultrametric Canopy",
+    caveat: TOUR_CAVEATS["tropical-padic-tree"],
+    steps: [
+      {
+        hash: "v=0&pr=1&bd=0.35&d=4&bl=0.52",
+        caption: "Balanced dual view of tropical max-plus ridges and the p=3 Bruhat-Tits tree.",
+        caveat: TOUR_CAVEATS["tropical-padic-tree"],
+        check: {
+          prompt: "Predict: what is the vertex branching degree of the p=3 Bruhat-Tits tree?",
+          choices: ["p + 1 = 4", "p = 3", "2*p = 6"],
+          reveal: "The Bruhat-Tits tree T_p is (p + 1)-regular, so p = 3 gives branching degree 4.",
+        },
+      },
+      {
+        hash: "v=3&pr=2&bd=-0.25&d=4&bl=0.82",
+        caption: "Prime p=5 increases the ultrametric branching degree to p+1 = 6.",
+        caveat: TOUR_CAVEATS["tropical-padic-tree"],
+        check: {
+          prompt: "Predict: does the p-adic strong triangle inequality |a + b|_p <= max(|a|_p, |b|_p) hold for p=5?",
+          choices: ["Yes: ultrametric=OK for every prime p", "No: only for p=2", "Only when bend=0"],
+          reveal: "Every p-adic norm satisfies the exact ultrametric strong triangle inequality |a + b|_p <= max(|a|_p, |b|_p).",
         },
       },
     ],

@@ -9,13 +9,13 @@
  * and a DEBUG density heatmap complete the viewer.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=70";
-import { createHashState } from "../hash-state.js?v=70";
+import { PANEL_HTML } from "./panel.js?v=71";
+import { createHashState } from "../hash-state.js?v=71";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=70";
+} from "../engine.js?v=71";
 
 export const ATTRACTOR_PRESETS = [
   { name: "Mackey-Glass Silk",       kind: 0, tau: 1.85, gain: 1.00, damp: 1.00, yaw: 0.42, pitch: 0.28, dist: 3.35 },
@@ -1087,6 +1087,7 @@ ${PANEL_HTML}
   on(window, "blur", () => { keysHeld.clear(); });
 
   const hashState = createHashState({
+    clock: { get: () => simTime, set: (t) => { simTime = t; } },
     defaults: DEFAULTS,
     getState: () => state,
     delay: 200,
@@ -1134,6 +1135,7 @@ ${PANEL_HTML}
   function resetView() {
     state.zoom = 1.0; state.yawOff = 0.0; state.pitchOff = 0.0;
     simTime = 0;
+    hashState.schedule();
     needClear = true;
     syncUI(); render();
   }

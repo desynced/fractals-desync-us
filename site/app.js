@@ -1,9 +1,9 @@
 /* fractals.desync.us - directory index + SPA router with FLIP transitions. */
-import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=70";
-import { clearHash } from "./fractals/hash-state.js?v=70";
-import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=70";
-import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=70";
-import { registerServiceWorker } from "./fractals/a11y.js?v=70";
+import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=71";
+import { clearHash } from "./fractals/hash-state.js?v=71";
+import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=71";
+import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=71";
+import { registerServiceWorker } from "./fractals/a11y.js?v=71";
 import { FINDINGS } from "./fractals/research/catalog-data.js";
 
 const BIBTEX = [
@@ -575,7 +575,7 @@ function syncEntrySwitch() {
 
 /* v2.4.0: the index hub console (opener, goal cards, level toggle, status pills,
  * Next Step trail) is injected only while the directory is shown, and only on
- * the directory routes, so the 14 viewer shells keep the same <body> as /. */
+ * the directory routes, so every viewer shell keeps the same <body> as /. */
 let indexConsoleStarted = false;
 function ensureIndexConsole() {
   if (indexConsoleStarted) return;
@@ -583,7 +583,7 @@ function ensureIndexConsole() {
   if (path !== "/" && path !== "/index.html") return;
   if (document.body.classList.contains("in-viewer")) return;
   indexConsoleStarted = true;
-  Promise.all([import("./doc-level.js?v=70"), import("./hub-console.js?v=70")])
+  Promise.all([import("./doc-level.js?v=71"), import("./hub-console.js?v=71")])
     .then(([lvl, hub]) => {
       hub.mountHubConsole("/");
       lvl.applyLevel(lvl.readLevelFromUrl(), { writeQuery: lvl.isLevelExplicitInUrl() });

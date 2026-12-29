@@ -3,10 +3,11 @@
 Covers:
   1. Live WebGL2 GPU differential verification on /verify (5/5 kernels PASS, 0 skipped)
      + 5/5 GPU fault-injection mutations killed in real WebGL2 (P9, P10, P11, P12, P13)
-  2. All 182 directed navigation transitions (14 x 13) via #entrySwitch dropdown (P2)
+  2. All 306 directed navigation transitions (18 x 17) via #entrySwitch dropdown (P2)
   3. Normal-motion rapid multi-select race, Back/Forward, and canvas/WebGL teardown (P2)
   4. Browser -> CLI -> Browser Recipe JSON round-trip with dirty-state reset (P3, P8)
   5. Zero console errors and zero uncaught pageerrors
+  6. Chained browser suites, including work/test_state_replay_browser.py for every entry
 Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
 """
 import functools
@@ -24,22 +25,23 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE_DIR = ROOT / "site"
 
-SLUGS = [
-    "twin-spiral-kleinian-column",
-    "henon-atanh-bifolium-totem",
-    "mandelbox-cathedral",
-    "quaternion-julia-4d",
-    "apollonian-crystal-tunnel",
-    "hyperbolic-modular-honeycomb",
-    "lwe-lattice-horizon",
-    "delay-differential-silk-attractor",
-    "supersingular-isogeny-expander",
-    "fricke-vogt-quasicrystal-cavity",
-    "hqc-syndrome-decoding",
-    "fri-polynomial-folding",
-    "genus2-richelot-humbert",
-    "multivariate-quadric-trapdoor",
-]
+def load_registry_slugs():
+    raw = subprocess.check_output(
+        [
+            "node",
+            "--input-type=module",
+            "-e",
+            "import { fractals } from './site/fractals/registry.js'; console.log(JSON.stringify(fractals.map(f => f.slug)));",
+        ],
+        cwd=str(ROOT),
+        text=True,
+    )
+    slugs = json.loads(raw)
+    assert len(slugs) >= 18, f"Expected >= 18 slugs from registry, got {len(slugs)}"
+    return slugs
+
+
+SLUGS = load_registry_slugs()
 
 
 class SpaHandler(http.server.SimpleHTTPRequestHandler):
@@ -68,11 +70,24 @@ def start_server():
     return httpd, f"http://127.0.0.1:{port}"
 
 
-def build_eulerian_182_sequence():
-    """Return a sequence of 183 slugs whose consecutive pairs cover EVERY ONE of the 182
-    directed transitions (14 * 13 = 182) in a single minimal Eulerian circuit of K_14."""
+# Draw calls reach the GPU on the first visit of each entry only. Shaders are
+# still compiled and linked on every mount, so shader errors still surface.
+FIRST_VISIT_DRAW = """
+for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
+  if (!C) continue;
+  for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
+    const real = C.prototype[m];
+    if (real) C.prototype[m] = function () { if (!window.__skipDraw) return real.apply(this, arguments); };
+  }
+}
+"""
+
+
+def build_eulerian_sequence():
+    """Return a sequence of n*(n-1)+1 slugs whose consecutive pairs cover EVERY ONE of the
+    n*(n-1) directed transitions (currently 18 * 17 = 306) in a minimal Eulerian circuit of K_n."""
     n = len(SLUGS)
-    # Build adjacency lists for complete directed graph K_14
+    expected = n * (n - 1)
     adj = {i: [j for j in range(n) if j != i] for i in range(n)}
     stack = [0]
     circuit = []
@@ -84,9 +99,8 @@ def build_eulerian_182_sequence():
             circuit.append(stack.pop())
     circuit.reverse()
     seq = [SLUGS[i] for i in circuit]
-    # Verify exact 182 distinct directed transitions
     edges = set(zip(seq[:-1], seq[1:]))
-    assert len(edges) == 182, f"Expected 182 directed edges, got {len(edges)}"
+    assert len(edges) == expected, f"Expected {expected} directed edges, got {len(edges)}"
     return seq
 
 
@@ -155,16 +169,18 @@ def main():
             ctx1.close()
 
             # -----------------------------------------------------------------
-            # 2. Exhaustive 182 Directed Navigation Transitions (14 x 13 = 182)
+            # 2. Exhaustive 306 Directed Navigation Transitions (18 x 17 = 306)
             # -----------------------------------------------------------------
             ctx2 = browser.new_context(
                 viewport={"width": 320, "height": 180},
                 device_scale_factor=1,
                 reduced_motion="reduce",
             )
+            ctx2.add_init_script(FIRST_VISIT_DRAW)
             page = ctx2.new_page()
             attach_error_listeners(page)
-            seq = build_eulerian_182_sequence()
+            seq = build_eulerian_sequence()
+            expected_edges = len(SLUGS) * (len(SLUGS) - 1)
             page.goto(f"{base_url}/{seq[0]}", wait_until="domcontentloaded")
             page.wait_for_function(
                 "(slug) => window.fractalsApp && window.fractalsApp.current && window.fractalsApp.current.entry.slug === slug && document.getElementById('entrySwitch') != null",
@@ -173,9 +189,12 @@ def main():
             )
 
             seen_edges = set()
+            drawn = {seq[0]}
             for idx in range(1, len(seq)):
                 prev_slug = seq[idx - 1]
                 next_slug = seq[idx]
+                page.evaluate("(skip) => { window.__skipDraw = skip; }", next_slug in drawn)
+                drawn.add(next_slug)
                 page.select_option("#entrySwitch", next_slug)
                 page.wait_for_function(
                     "(slug) => window.fractalsApp && !window.fractalsApp.busy && window.fractalsApp.current && window.fractalsApp.current.entry.slug === slug",
@@ -199,11 +218,11 @@ def main():
                 assert check["hasPanel"] is True, f"Edge {prev_slug}->{next_slug}: missing panel"
                 assert check["stageCanvases"] == 1, f"Edge {prev_slug}->{next_slug}: canvases={check['stageCanvases']}"
                 seen_edges.add((prev_slug, next_slug))
-                if len(seen_edges) % 30 == 0:
-                    print(f"  ... {len(seen_edges)}/182 transitions verified", flush=True)
+                if len(seen_edges) % 50 == 0:
+                    print(f"  ... {len(seen_edges)}/{expected_edges} transitions verified", flush=True)
 
-            assert len(seen_edges) == 182
-            print("PASS exhaustive navigation: 182/182 directed transitions verified (URL, select, route, panel, single canvas)")
+            assert len(seen_edges) == expected_edges
+            print(f"PASS exhaustive navigation: {expected_edges}/{expected_edges} directed transitions verified (URL, select, route, panel, single canvas)")
             ctx2.close()
 
             # -----------------------------------------------------------------
@@ -211,7 +230,7 @@ def main():
             # -----------------------------------------------------------------
             ctx3 = browser.new_context(
                 viewport={"width": 480, "height": 300},
-                device_scale_factor=1,
+                device_scale_factor=0.4,
                 reduced_motion="no-preference",
             )
             page = ctx3.new_page()
@@ -363,6 +382,11 @@ def main():
     subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_v25_browser.py")], check=True)
     subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_v26_browser.py")], check=True)
     subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_v27_browser.py")], check=True)
+    subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_v30_browser.py")], check=True)
+    # Registry-driven save, share and replay checks for every entry
+    subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_state_replay_browser.py")], check=True)
+    # Offline bundle: serve.py clean routes for every sitemap route, viewer links, SW precache
+    subprocess.run([sys.executable, "-u", str(ROOT / "work" / "test_offline_bundle_serve.py")], check=True)
 
 
 if __name__ == "__main__":

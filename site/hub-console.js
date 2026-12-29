@@ -4,11 +4,12 @@
  * <details class="advanced-drawer"> wrappers around existing controls (nodes are
  * moved, never cloned, so no <input> is duplicated), and a guided Next Step trail.
  * On / the console is injected by site/app.js only while the directory is shown,
- * so the 14 synced viewer index shells stay byte-identical apart from the stamp.
+ * so the synced viewer index shells stay byte-identical apart from the stamp.
  * Zero storage, zero innerHTML, same-origin only. Plain ASCII.
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
-import { syncAdvancedDrawers, currentDocLevel, applyLevel, isLevelExplicitInUrl } from "./doc-level.js?v=70";
+import { syncAdvancedDrawers, currentDocLevel, applyLevel, isLevelExplicitInUrl } from "./doc-level.js?v=71";
+import { fractals } from "./fractals/registry.js?v=71";
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -27,15 +28,15 @@ const GOALS = [
   ["/", "Explore", "Interactive visuals you can drag and break in real time."],
   ["/learn/pqc", "Learn", "See why real PQC bugs happen and check wire/MTU budgets."],
   ["/labs", "Audit & Practice", "PR-review diff puzzles, printable one-page cheat sheets, and boundary test vectors."],
-  ["/research", "Reproduce & Verify", "Share exact ?recipe= repros, diff two runs, and see what Lean 4 proves vs. doesn't."],
+  ["/research", "Reproduce & Verify", "Share exact #customRunnerSection&recipe= repros, diff two runs, and see what Lean 4 proves vs. doesn't."],
 ];
 
 const NEXT = {
   "/": ["/learn/pqc", "See a bug break", "Open the PQC Flaw Simulator and watch a toy implementation leave the exact oracle."],
   "/learn/pqc": ["/labs", "Practice on a PR diff", "Try the Spot the PQC Bug cards and the printable code-review cheat sheets."],
-  "/labs": ["/research", "Share a ?recipe= repro", "Run a custom recipe and copy a link that reproduces the exact same result."],
+  "/labs": ["/research", "Share a #customRunnerSection&recipe= repro", "Run a custom recipe and copy a link that reproduces the exact same result."],
   "/research": ["/verify", "Check what Lean 4 proves", "See which invariants are machine-checked and which claims stay outside the proof."],
-  "/verify": ["/", "Explore the 14 instruments", "Go back to the directory and drag the live visuals yourself."],
+  "/verify": ["/", "Explore the " + fractals.length + " instruments", "Go back to the directory and drag the live visuals yourself."],
   "/findings": ["/learn/pqc", "See a bug break", "Open the PQC Flaw Simulator and watch a toy implementation leave the exact oracle."],
 };
 
@@ -43,14 +44,14 @@ const OPENERS = {
   "/": {
     title: "What this page does",
     intuitive: "Pick a picture, drag it, and watch the math move. Every card is a live visual you can change in real time.",
-    practitioner: "Directory of 14 interactive WebGL2 instruments across geometry, dynamics, and post-quantum math, each with presets, telemetry, and CSV export.",
-    research: "Directory of 14 deterministic instruments; frozen recipes and SHA-256 receipts are reproduced on /research and checked against Lean 4 scope on /verify.",
+    practitioner: "Directory of " + fractals.length + " interactive WebGL2 instruments across geometry, dynamics, and post-quantum math, each with presets, telemetry, and CSV export.",
+    research: "Directory of " + fractals.length + " instruments; frozen recipes for Entries 01-14 and SHA-256 receipts are reproduced on /research and checked against Lean 4 scope on /verify.",
   },
   "/learn/pqc": {
     title: "What this page does",
     intuitive: "Watch a toy lock work, then press Inject Known Flaw and see where it breaks. Nothing here is a real cryptographic break.",
     practitioner: "Five toy PQC failure labs (ML-KEM rounding, ML-DSA rejection, HQC cliff, SIDH splitting, UOV/MAYO Oil) with PR-ready auditor checklists and a hybrid wire/MTU budget.",
-    research: "Reduced-parameter models of PQC failure modes tied to frozen ?recipe= repros, SHA-256 receipts, and Lean 4 theorem names where a theorem exists.",
+    research: "Reduced-parameter models of PQC failure modes tied to #recipe= repros, SHA-256 receipts, and Lean 4 theorem names where a theorem exists.",
   },
   "/labs": {
     title: "What this page does",
@@ -61,8 +62,8 @@ const OPENERS = {
   "/research": {
     title: "What this page does",
     intuitive: "Run an experiment, then share a link that makes it happen exactly the same way again.",
-    practitioner: "Reproduce experiments: run registered fixtures or your own custom recipe, share ?recipe= links, diff two runs, and download SHA-256 receipts.",
-    research: "Provenance portal: deterministic recipe and result hashes, side-by-side ?recipeA=&recipeB= deltas, and explicit separation of runtime parity, Python, SageMath, and Lean 4 claims.",
+    practitioner: "Reproduce experiments: run registered fixtures or your own custom recipe, share #customRunnerSection&recipe= links, diff two runs, and download SHA-256 receipts.",
+    research: "Provenance portal: deterministic recipe and result hashes, side-by-side #recipeDiffSection&recipeA=&recipeB= deltas, and explicit separation of runtime parity, Python, SageMath, and Lean 4 claims.",
   },
   "/verify": {
     title: "What this page does",
@@ -324,7 +325,7 @@ function setupResearch() {
   const diff = document.getElementById("recipeDiffSection");
   if (diff) {
     const h2 = document.getElementById("recipeDiffTitle");
-    if (h2) wrapNodes(siblingsFrom(h2.nextSibling), "practitioner", "Compare Two Recipes (?recipeA= and ?recipeB=)");
+    if (h2) wrapNodes(siblingsFrom(h2.nextSibling), "practitioner", "Compare Two Recipes (#recipeDiffSection recipeA and recipeB)");
   }
   watchRunnerPill();
 }
@@ -398,7 +399,7 @@ function setupFindings() {
 function setupIndex(main) {
   const content = main.querySelector(".terminal-content");
   if (!content || content.querySelector("[data-hub-status]")) return null;
-  const status = buildStatusRow([["14 Live Instruments (Toy models where noted)", "ok", "index"]], [["tracks", "2"], ["WebGL2", "required"]]);
+  const status = buildStatusRow([["18 Live Instruments (Toy models where noted)", "ok", "index"]], [["tracks", "2"], ["WebGL2", "required"]]);
   const intro = content.querySelector(".dir-intro");
   if (intro) intro.insertBefore(status, intro.firstChild);
   const notes = content.querySelector("details.dir-progress-toggle");

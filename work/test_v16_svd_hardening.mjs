@@ -279,13 +279,13 @@ await check("zero frozen-hash drift (fail-closed): repo-local SHA-256 manifest o
   assert.ok(/15\/15 frozen hashes verified/.test(atlas.stdout), atlas.stdout);
 });
 
-await check("SW precache: desync-v72, svd-lyapunov.js and svd-compare.js?v=70 precached", () => {
+await check("SW precache: desync-v73, svd-lyapunov.js and svd-compare.js?v=71 precached", () => {
   const sw = read("site/sw.js");
-  assert.ok(sw.includes('const CACHE_NAME = "desync-v72";'));
+  assert.ok(sw.includes('const CACHE_NAME = "desync-v73";'));
   assert.ok(sw.includes('"/fractals/research/svd-lyapunov.js"'));
-  assert.ok(sw.includes('"/learn/investigate/entry-04/svd-compare.js?v=70"'));
+  assert.ok(sw.includes('"/learn/investigate/entry-04/svd-compare.js?v=71"'));
   const html = read("site/learn/investigate/entry-04/index.html");
-  assert.ok(html.includes('src="/learn/investigate/entry-04/svd-compare.js?v=70"'));
+  assert.ok(html.includes('src="/learn/investigate/entry-04/svd-compare.js?v=71"'));
   assert.ok(html.includes("Versioned SVD Comparison (v1.4.0 Frozen vs v1.6.0 SVD)"));
   assert.ok(html.includes('id="gdNotebook"'), "notebook section preserved");
   const panel = read("site/learn/investigate/entry-04/svd-compare.js");
@@ -296,8 +296,8 @@ await check("SW precache: desync-v72, svd-lyapunov.js and svd-compare.js?v=70 pr
 
 await check("build stamps: 1.6.0 / v57 / preview / stamped-at-deploy", () => {
   const meta = JSON.parse(read("site/build-meta.json"));
-  assert.equal(meta.version, "2.7.1");
-  assert.equal(meta.assetVersion, "v70");
+  assert.equal(meta.version, "3.0.0");
+  assert.equal(meta.assetVersion, "v71");
   assert.equal(meta.releaseStatus, "preview");
   assert.equal(meta.commit, "stamped-at-deploy");
   const stamp = spawnSync(process.execPath, ["work/stamp_build_meta.mjs", "--check"], { cwd: ROOT, encoding: "utf8" });
@@ -435,7 +435,7 @@ await check("plain ASCII (fail-closed): 0 non-ASCII bytes in all v1.6.0 new/modi
 });
 
 // ---------------------------------------------------------------------------
-// Independent audit regression probes for PR #40 (ChatGPT adversarial audit of
+// Independent audit regression probes for PR #40 (adversarial audit of
 // 6f6bd76, pr40-svd-regression.mjs). All 17 checks are integrated here so CI
 // runs them automatically. Predicates mirror the audit script.
 // ---------------------------------------------------------------------------

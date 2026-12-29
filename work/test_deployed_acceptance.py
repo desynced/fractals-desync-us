@@ -112,8 +112,8 @@ def main():
                 assert key in meta, f"/build-meta.json missing {key}"
             release_status = meta.get("releaseStatus")
             assert release_status in ("preview", "release"), f"releaseStatus invalid: {release_status!r}"
-            assert meta.get("version") == "2.7.1", f"version mismatch: {meta.get('version')!r}"
-            assert meta.get("assetVersion") == "v70", f"assetVersion mismatch: {meta.get('assetVersion')!r}"
+            assert meta.get("version") == "3.0.0", f"version mismatch: {meta.get('version')!r}"
+            assert meta.get("assetVersion") == "v71", f"assetVersion mismatch: {meta.get('assetVersion')!r}"
             assert meta.get("conceptDoi") == "10.5281/zenodo.25496500", f"conceptDoi mismatch: {meta.get('conceptDoi')!r}"
             assert meta.get("versionDoi") is None or isinstance(meta.get("versionDoi"), str), "versionDoi must be null or a string"
             if args.expected_release_status:
@@ -233,7 +233,7 @@ def main():
             page.wait_for_function("() => Array.isArray(window.verifyResults) && window.verifyResults.length >= 8", timeout=30000)
             inv_results = page.evaluate("() => window.verifyResults")
             cpu_inv = [r for r in inv_results if r["id"] != "gpu-webgl2-readback"]
-            assert len(cpu_inv) == 7, f"Expected 7 CPU invariants, got {len(cpu_inv)}"
+            assert len(cpu_inv) == 11, f"Expected 11 CPU invariants, got {len(cpu_inv)}"
             assert all(r["ok"] for r in inv_results), f"Failed invariants: {[r for r in inv_results if not r['ok']]}"
 
             page.click("#runGpuVerifyBtn")
@@ -265,7 +265,7 @@ def main():
                 if args.expected_commit:
                     expected_sub = f"/blob/{args.expected_commit}/{lp}"
                     assert expected_sub in href, f"Lean link {lp} not pinned to {expected_sub}: {href}"
-            print(f"  PASS /verify: 7/7 invariants PASS, 5/5 GPU PASS (all maxNormalizedRatio <= 1.0), Lean links pinned")
+            print(f"  PASS /verify: 11/11 invariants PASS, 5/5 GPU PASS (all maxNormalizedRatio <= 1.0), Lean links pinned")
 
             # P28: /verify BibTeX must follow build-meta releaseStatus
             bib = None
@@ -292,7 +292,7 @@ def main():
 
             # 4. Viewer + Dropdown + Snapshot A / Live B Compare Mode (use compact viewport for fast SwiftShader)
             print("Step 3/3: Viewer load + dropdown switch + Snapshot A / Live B Compare Mode...")
-            v_ctx = browser.new_context(viewport={"width": 1024, "height": 640})
+            v_ctx = browser.new_context(viewport={"width": 1024, "height": 640}, device_scale_factor=0.4)
             v_page = v_ctx.new_page()
             v_page.on("pageerror", lambda err: page_errors.append(str(err)))
             v_page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)

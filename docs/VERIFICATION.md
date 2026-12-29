@@ -8,7 +8,7 @@ All text is plain ASCII.
 
 ## 1. Automated suites
 
-### 1.1 Node suites (`work/test_*.mjs`, 40 files)
+### 1.1 Node suites (`work/test_*.mjs`, 61 files)
 
 `.github/workflows/ci.yml` runs every `work/test_*.mjs` file with Node 20. Node >= 20 is the runtime floor.
 
@@ -19,7 +19,7 @@ All text is plain ASCII.
 | `work/test_camera_inertia.mjs` | Camera inertia across display rates |
 | `work/test_citation_export.mjs` | Single-pass LaTeX escaping, commit-pinned URLs, honest BibTeX DOI handling |
 | `work/test_cli.mjs` | Graphics-free CLI behavior |
-| `work/test_compare_mode.mjs` | Compare Mode wipe, A/B snapshot pairs for all 14 entries, teardown |
+| `work/test_compare_mode.mjs` | Compare Mode wipe, A/B snapshot pairs for all 18 entries, teardown |
 | `work/test_experiment_core.mjs` | Experiment registry, schema, PRNG, provenance, stats, and core hardening acceptance tests |
 | `work/test_experiment_runner.mjs` | Experiment runner, worker client, exporters, CLI experiment subcommands, and runner hardening acceptance tests |
 | `work/test_fri_folding.mjs` | Entry 12 FRI polynomial folding math |
@@ -30,10 +30,11 @@ All text is plain ASCII.
 | `work/test_js_syntax.mjs` | JS syntax gate across every `.js` file under `site/` |
 | `work/test_lab_csv.mjs` | Deterministic lab CSV exports (Entries 09, 12, 14) |
 | `work/test_mutations.mjs` | Dependency-injected mutation tests against the production `runInvariant()` runner (7 / 7 caught) |
-| `work/test_notebooks.mjs` | Notebook files are plain ASCII, valid JSON, nbformat >= 4 |
+| `work/test_notebooks.mjs` | Notebook files are plain ASCII, valid JSON, nbformat >= 4; files shared by `notebooks/` and `site/notebooks/` are byte-identical |
 | `work/test_perf_hud.mjs` | Performance HUD idle snap regression |
 | `work/test_property_sweeps.mjs` | Seeded property and edge-case sweeps |
 | `work/test_recipe_tour.mjs` | Settled tour recipes keep math parameters and drop tour metadata |
+| `work/test_state_replay.mjs` | Registry-driven recipe, URL hash, camera yaw and CLI replay contract for every entry |
 | `work/test_uov_mayo_quadric.mjs` | Entry 14 UOV / MAYO quadric math |
 | `work/test_v13_scientific.mjs` | v1.3 scientific engine features (Kahan summation, safeguarded bisection, double-float emulation) |
 | `work/test_entry04_discovery.mjs` | Entry 04 Guided Discovery pilot (`/learn/investigate/entry-04`, `INV-04-002`): lesson engine, 6 stages, hints, notebook export, CSP and offline wiring |
@@ -53,21 +54,52 @@ All text is plain ASCII.
 | `work/test_exp13_richelot.mjs` | Entry 13 experiment math and fixtures |
 | `work/test_exp14_uov_mayo.mjs` | Entry 14 experiment math and fixtures |
 | `work/test_research_platform.mjs` | v1.5.0 research platform: registries, `/findings`, Verification Receipts, `DATA-ATLAS-001`, `/learn/pqc` |
-| `work/test_v15_audit_fixes.mjs` | v1.5.0 Astra audit fixes, including the B4 release stamp and cache consistency check |
+| `work/test_v15_audit_fixes.mjs` | v1.5.0 audit fixes, including the B4 release stamp and cache consistency check |
+| `work/test_index_return.mjs` | v2.1.1 viewer page shells match the index and bind the back button once for all 18 entries |
+| `work/test_result_replay.mjs` | Browser and CLI result agreement for every entry, seeded differential replay (`REPLAY_SEED`, `REPLAY_BUDGET`), CLI input and sweep validation, playback links |
+| `work/test_sw_redirects.mjs` | Service worker never caches or serves redirected responses |
+| `work/test_v18_custom_runner.mjs` | v1.8.0 Custom Recipe Runner determinism and schema rejection |
+| `work/test_v20_custom_runner_all14.mjs` | v2.0.0 Custom Recipe Runner parity and hardening for the frozen 14-experiment set |
+| `work/test_v21_pqc_labs.mjs` | v2.1.0 PQC Failure Labs toy models and seeded checks |
+| `work/test_v22_pqc_handoff.mjs` | v2.2.0 PQC handoff and knowledge-level wiring |
+| `work/test_v23_audit_prep.mjs` | v2.3.0 CLI receipt verification, offline bundle checksums and `/research` comparison |
+| `work/test_v24_hub_console.mjs` | v2.4.0 progressive-disclosure hub console layout |
+| `work/test_v25_decrypt_workbench.mjs` | v2.5.0 Interactive PQC Decryption Workbench |
+| `work/test_v26_audit_remediation.mjs` | v2.6.0 audit remediation and carryover regressions |
+| `work/test_v27_ascii.mjs` | Tracked text files are plain ASCII and free of excluded brand names |
+| `work/test_v27_dde.mjs` | v2.7.0 Entry 08 Cubic Hermite DDE solver |
+| `work/test_v27_entry08_investigation.mjs` | v2.7.1 Entry 08 Guided Investigation (`INV-08-002`) |
+| `work/test_v27_joss_bib.mjs` | v2.7.1 JOSS bibliography, Lean accounting and release metadata |
+| `work/test_v27_lean_scope.mjs` | v2.7.0 Entry 08 Lean 4 Hermite proofs and scope copy |
+| `work/test_v27_receipts.mjs` | v2.7.0 versioned dispatch, receipts and `run-custom` |
+| `work/test_v30_entries.mjs` | v3.0.0 Entries 15-18 mathematical integrity, exports and CLI formatting |
 
 ### 1.2 Python suites and reference verifiers
 
 | Suite | Scope |
 |---|---|
-| `work/test_browser_acceptance.py` | Playwright software-WebGL acceptance: live GPU differential verification (5/5 kernels), 5/5 GPU fault-injection mutations, all 182 directed navigation transitions, recipe round-trip; also runs the three suites below |
+| `work/test_browser_acceptance.py` | Playwright software-WebGL acceptance: live GPU differential verification (5/5 kernels), 5/5 GPU fault-injection mutations, all 306 directed navigation transitions, recipe round-trip; also runs the three suites below |
 | `work/test_deployed_acceptance.py` | Deployed-artifact gate: `/build-meta.json`, `/benchmarks`, `/verify`, commit-pinned Lean links; runs against a local server or a preview URL |
 | `work/test_webgl_lifecycle.py` | 8-step WebGL2 lifecycle stress test (Section 4) |
 | `work/test_experiment_browser.py` | Experiment UI: `/research`, drawer vs CLI `resultHash` equality, cancel to `INCOMPLETE`, B16 pre-aborted signal and cancel-during-provenance-fetch, exports, no worker leaks, browser provenance, all 14 viewers' research presets returning `NOT_IMPLEMENTED` with 0 samples, and portal Paper/Terminal/Slate theme-toggle clicks on `/teach`, `/labs`, `/verify`, `/benchmarks`, `/research` |
+| `work/test_state_replay_browser.py` | Browser state replay and result agreement for every entry: viewer, HUD and CLI results, numeric input, playback links, seeded interaction sequences (`REPLAY_SEED`, `REPLAY_BROWSER_BUDGET`) and shader readback |
+| `work/test_nav_return_browser.py` | Returning to the index from all 18 viewers and the hubs |
 | `work/test_seo.py` | Technical SEO checks and 0 non-ASCII bytes in `site/`, `work/`, `notebooks/`, `cli/`, `README.md`, `CITATION.cff`, and `ADDING-FRACTALS.md` (it does not scan `docs/` or root `SECURITY.md`, which are checked separately) |
 | `notebooks/verify_reference.py` | Independent Python reference (NumPy when installed, pure-Python fallback) cross-checking Entries 07, 09, 10, 11, 12, 13, and 14 without importing browser JS |
 | `notebooks/fp2_isogeny_crosscheck.py` | Independent F_p^2 cross-check for Entries 09 and 13 |
 | `work/run_notebooks.py` | Executes every code cell of every notebook in `notebooks/` |
 | `work/build_offline_bundle.py --check` | Offline classroom bundle matches `site/` |
+| `work/test_offline_bundle_serve.py` | Offline bundle `serve.py` serves every `sitemap.xml` route (the sitemap is compared with the site page set), viewer links and every SW precache URL; run from `work/test_browser_acceptance.py` |
+
+### 1.3 Replay scope and playback links
+
+- Every CLI result row carries `resultScope`, `resultNote` and `unmodeledViewerFields`. With `resultScope` set to `viewer` (Entries 07, 09 and 11-18) the CLI runs the same model math the viewer HUD reports for that recipe. With `diagnostic` (Entries 01-06, 08 and 10) the CLI runs a separate single-point or single-orbit probe, which is not a viewer readout.
+- Entries 09 and 13 report the walk after 24 steps from the canonical impulse. Manual impulses, auto-impulse and manual error flips on Entry 11 are not stored in recipes. Entry 11 reports the decoder run until it locks or reaches its iteration limit. Changing the decoder or alpha (Entry 11) or laziness (Entries 09 and 13) restarts the run.
+- Entry 14 reports `linearResidual: null` with `linearSolvable: false` when the oil system is singular. Entry 13 reports the measured total walk mass.
+- Seeds: Entries 11 and 12 use the viewer seed (1 to 4294967295) at both places in an export. For older viewer exports that kept the placeholder top-level seed 1, the CLI uses the seed in `params`. Other conflicting seeds are rejected, and `--seed` overrides a replayed recipe.
+- The diagnostic kernels accept float inputs outside the viewer slider ranges; those wider domains are checked for finite numbers only. Their iteration budgets are CLI-only integers from the stated minimum up to 100000.
+- Sweeps take either `--values` or all of `--from`, `--to` and `--steps`. Every swept value is validated before any run starts.
+- Playback: a paused view always records its paused state, and entries with a time-driven camera also record the view clock (`clk` in links, `clock` in recipes). A playing link or recipe opened on a device that prefers reduced motion starts paused; its other settings are kept. A playing link with every value at its default has no hash, so it opens as a fresh page on the receiving device. Pressing Play on a reduced-motion device restores the default speed.
 
 ## 2. Lean 4 formal proof scope
 
@@ -118,6 +150,8 @@ Benchmark rows preserve separate suite-level and row-level resolution fields (`s
 - `--check` verifies the committed build-meta: placeholder commit `stamped-at-deploy`, preview builds without a version DOI, and any version DOI matching the manifest DOI with commit agreement.
 
 ## 7. Experiment engine verification
+
+The research experiments and the Custom Recipe Runner cover Entries 01 through 14; Entries 15 through 18 have the interactive viewer, the CLI, and unit tests.
 ## v2.7.0 Verification Additions
 
 - **Numerical reference:** `work/check_dde08.py` (60-digit `Decimal` node-by-node comparison within `1e-11*(1+|ref|)`, analytical first-interval `O(h^4)` check, fine `r=32, 64` reference) wired into `work/run_extended_checks.sh`.

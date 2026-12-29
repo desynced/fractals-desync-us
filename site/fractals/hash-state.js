@@ -5,11 +5,22 @@
  *   history.replaceState whenever a field changes, so dragging sliders or
  *   orbiting never adds history entries. Default values are omitted.
  * - bindCopy(): wires the [ copy link ] button (flush, copy, show [ copied ]).
+ * - playback (anim) is encoded against the device-independent default of
+ *   playing, so a paused view is always written to the link. Opening a link
+ *   on a device that prefers reduced motion starts paused. A link that
+ *   carries hash state keeps its speed and breath settings there.
+ * - clk=t stores the animation clock of a paused view whose camera moves
+ *   with time, so a reopened view keeps the same camera angle.
  * - vm=1 / vm=2 serialize MATH / DEBUG view mode; ART omits vm (or vm=0).
  * - applyLive() / captureHash() support tour morphs without writing presentation
  *   state into the mathematical URL hash.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
+
+// Matches isViewClock in recipe.js.
+function isViewClock(v) {
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1e7;
+}
 
 let visModeHook = null;
 let activeHashState = null;
@@ -54,15 +65,28 @@ function parseHash(src) {
   return map;
 }
 
-function fmtNum(v, digits) {
-  let s = Number(v).toFixed(digits);
-  if (s.indexOf(".") >= 0) s = s.replace(/0+$/, "").replace(/\.$/, "");
-  if (s === "-0") s = "0";
-  return s;
+// Lossless number serialization: the shortest decimal that round-trips to the
+// exact same IEEE-754 double. Rounding belongs to display text only.
+export function fmtNum(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return "0";
+  return n === 0 ? "0" : String(n);
 }
 
-function roundTo(v, digits) {
-  return Number(Number(v).toFixed(digits));
+// Periodic camera yaw (radians). Values inside the declared range are kept
+// bit-for-bit; multi-turn values wrap modulo 2*pi so the view is preserved.
+export function wrapYaw(v, lo, hi) {
+  if (typeof v !== "number" || !Number.isFinite(v)) return v;
+  if ((lo == null || v >= lo) && (hi == null || v <= hi)) return v;
+  const tau = 2 * Math.PI;
+  let w = v % tau;
+  if (w > Math.PI) w -= tau;
+  else if (w < -Math.PI) w += tau;
+  return w;
+}
+
+export function isPeriodicYaw(f) {
+  return !!f && (f.key === "yawOff" || f.periodic === true);
 }
 
 function clamp(v, lo, hi) {
@@ -71,11 +95,20 @@ function clamp(v, lo, hi) {
   return v;
 }
 
+function prefersReducedMotion() {
+  try {
+    return typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch (_) {
+    return false;
+  }
+}
+
 export function createHashState(opts) {
   const fields = opts.fields;
   const defaults = opts.defaults;
   const delay = opts.delay || 200;
   const keys = new Set(fields.map((f) => f.key));
+  const periodic = new Map(fields.filter(isPeriodicYaw).map((f) => [f.key, f]));
   let timer = 0;
   let pending = false;
   let disposed = false;
@@ -91,12 +124,27 @@ export function createHashState(opts) {
     return undefined;
   }
 
+  function pausedClock() {
+    if (!opts.clock) return 0;
+    const state = opts.getState();
+    const moving = !!state.anim && (typeof state.speed !== "number" || state.speed > 0) && !(opts.clock.held && opts.clock.held());
+    const t = opts.clock.get();
+    return !moving && isViewClock(t) ? t : 0;
+  }
+
+  function setClock(t) {
+    if (opts.clock) opts.clock.set(isViewClock(t) ? t : 0);
+  }
+
   function encode() {
     const state = opts.getState();
     const parts = [];
     for (const f of fields) {
       const v = state[f.key];
-      const d = defaults[f.key];
+      // fallback(state) is what a missing key decodes to when afterDecode
+      // derives it from another field (for example a preset zoom).
+      const fb = typeof f.fallback === "function" ? f.fallback(state) : undefined;
+      const d = f.key === "anim" ? true : fb !== undefined ? fb : defaults[f.key];
       const t = f.type || "num";
       if (t === "bool") {
         if (!!v !== !!d) parts.push(f.hash + "=" + (v ? "1" : "0"));
@@ -114,10 +162,12 @@ export function createHashState(opts) {
       } else if (t === "int") {
         if (Math.round(v) !== Math.round(d)) parts.push(f.hash + "=" + String(Math.round(v)));
       } else {
-        const dg = f.digits == null ? 3 : f.digits;
-        if (roundTo(v, dg) !== roundTo(d, dg)) parts.push(f.hash + "=" + fmtNum(v, dg));
+        const val = isPeriodicYaw(f) ? wrapYaw(v, f.min, f.max) : v;
+        if (val !== d && fmtNum(val) !== fmtNum(d)) parts.push(f.hash + "=" + encodeURIComponent(fmtNum(val)));
       }
     }
+    const t = pausedClock();
+    if (t > 0) parts.push("clk=" + encodeURIComponent(fmtNum(t)));
     const vm = currentVisMode();
     if (vm) parts.push("vm=" + vm);
     return parts.join("&");
@@ -130,7 +180,7 @@ export function createHashState(opts) {
     const state = opts.getState();
     const map = parseHash(hashSrc);
     lastMap = map;
-    for (const f of fields) state[f.key] = defaults[f.key];
+    for (const f of fields) state[f.key] = hashDefault(f);
     for (const f of fields) {
       const raw = fieldRaw(map, f);
       if (raw === undefined) continue;
@@ -147,12 +197,17 @@ export function createHashState(opts) {
       } else {
         const n = parseFloat(raw);
         if (!Number.isFinite(n)) continue;
-        let v = clamp(n, f.min, f.max);
+        let v = isPeriodicYaw(f) ? wrapYaw(n, f.min, f.max) : clamp(n, f.min, f.max);
         if (t === "int") v = Math.round(v);
         state[f.key] = v;
       }
     }
     if (opts.afterDecode) opts.afterDecode(map);
+    if (keys.has("anim") && (opts.reducedMotion || prefersReducedMotion())) state.anim = false;
+    if (opts.clock) {
+      if ("clk" in map) setClock(Number(map.clk));
+      else if (!state.anim || (opts.clock.held && opts.clock.held())) setClock(0);
+    }
     applyVisModeFromHash(map);
     return map;
   }
@@ -176,10 +231,15 @@ export function createHashState(opts) {
     }
   }
 
+  // anim omitted from a hash means playing on any device.
+  function hashDefault(f) {
+    return f.key === "anim" ? true : defaults[f.key];
+  }
+
   function decodeSilent(hashSrc) {
     const state = opts.getState();
     const map = parseHash(hashSrc);
-    for (const f of fields) state[f.key] = defaults[f.key];
+    for (const f of fields) state[f.key] = hashDefault(f);
     for (const f of fields) {
       const raw = fieldRaw(map, f);
       if (raw === undefined) continue;
@@ -196,19 +256,22 @@ export function createHashState(opts) {
       } else {
         const n = parseFloat(raw);
         if (!Number.isFinite(n)) continue;
-        let v = clamp(n, f.min, f.max);
+        let v = isPeriodicYaw(f) ? wrapYaw(n, f.min, f.max) : clamp(n, f.min, f.max);
         if (t === "int") v = Math.round(v);
         state[f.key] = v;
       }
     }
     if (opts.afterDecode) opts.afterDecode(map);
+    if (keys.has("anim") && (opts.reducedMotion || prefersReducedMotion())) state.anim = false;
     return map;
   }
 
+  let changed = false, capturing = false;
   function captureHash(hashSrc) {
     const backup = snapshot();
     const prevPaused = writesPaused;
     writesPaused = true;
+    capturing = true;
     const map = decodeSilent(hashSrc == null ? "" : hashSrc);
     const dest = {};
     const state = opts.getState();
@@ -216,12 +279,14 @@ export function createHashState(opts) {
     dest.vm = (map && (map.vm === "1" || map.vm === "2")) ? Number(map.vm) : 0;
     restoreSnapshot(backup);
     writesPaused = prevPaused;
+    capturing = false;
     return dest;
   }
 
   function applyLive(values) {
     if (!values) return;
     const state = opts.getState();
+    const prevPaused = writesPaused;
     liveApplying = true;
     writesPaused = true;
     try {
@@ -235,6 +300,7 @@ export function createHashState(opts) {
       try { window.dispatchEvent(new Event("fractals-live-apply")); } catch (_) {}
     } finally {
       liveApplying = false;
+      writesPaused = prevPaused;
     }
   }
 
@@ -272,12 +338,27 @@ export function createHashState(opts) {
     timer = setTimeout(() => { timer = 0; flush(); }, delay);
   }
 
+  // Viewer tools resync paired controls after any state change.
+  function notifyChange() {
+    if (!api.onChange || changed || capturing) return;
+    changed = true;
+    queueMicrotask(() => {
+      changed = false;
+      if (!disposed && api.onChange) api.onChange();
+    });
+  }
+
   function watch(state) {
     return new Proxy(state, {
       set(target, key, value) {
         const prev = target[key];
+        if (api.exact && key === api.exact.key) value = api.exact.value;
+        if (typeof value === "number") {
+          const pf = periodic.get(key);
+          if (pf) value = wrapYaw(value, pf.min, pf.max);
+        }
         const ok = Reflect.set(target, key, value);
-        if (prev !== value && keys.has(key)) schedule();
+        if (prev !== value && keys.has(key)) { schedule(); notifyChange(); }
         return ok;
       },
     });
@@ -360,7 +441,8 @@ export function createHashState(opts) {
   const api = {
     encode, decode, flush, schedule, watch, shareURL, copyLink, bindCopy, listen, dispose, snapshot,
     captureHash, applyLive, pauseWrites, restoreSnapshot,
-    fields, defaults, getState: opts.getState,
+    pausedClock: pausedClock, setClock: opts.clock ? setClock : null,
+    fields, defaults, getState: opts.getState, onChange: null, exact: null,
     isLiveApply: () => liveApplying,
     writesPaused: () => writesPaused,
   };

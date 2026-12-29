@@ -5,11 +5,13 @@
  * Plain ASCII. Zero client-side storage. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
+import { fractals } from "./registry.js";
+
 export const CITATION_META = Object.freeze({
   key: "ball_2026_fractals_desync_us",
   authorBibtex: "Ball, Joseph Daniel",
   orcid: "0009-0007-3980-6895",
-  title: "fractals.desync.us: Interactive WebGL2 Directory of 14 Mathematical Instruments",
+  title: "fractals.desync.us: Interactive WebGL2 Directory of " + fractals.length + " Mathematical Instruments",
   year: "2026",
   month: "dec",
   publisher: "Zenodo",
@@ -17,7 +19,7 @@ export const CITATION_META = Object.freeze({
   doi: "10.5281/zenodo.25496500",
   url: "https://fractals.desync.us",
   repository: "https://github.com/desynced/fractals-desync-us",
-  version: "2.7.1",
+  version: "3.0.0",
 });
 
 // Map /build-meta.json provenance to buildBibtex() options. Only

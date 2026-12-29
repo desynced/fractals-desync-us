@@ -4,13 +4,13 @@
  * No hard-cut regions, no pixel stipple. Same viewer architecture as entry 01 (scoped DOM,
  * AbortController listeners, unmount frees the GL context). MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=70";
-import { createHashState } from "../hash-state.js?v=70";
+import { PANEL_HTML } from "./panel.js?v=71";
+import { createHashState } from "../hash-state.js?v=71";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=70";
+} from "../engine.js?v=71";
 
 export const VIEW_PRESETS = [
   { name: "Full Totem", center: [-0.45, 0.0], zoom: 1.0 },
@@ -22,7 +22,7 @@ export const DEFAULTS = Object.freeze({
   view: 0, zoom: 1.0, panX: 0, panY: 0,
   anim: true, speed: 1.0,
   morph: 0.0, warp: 0.0, gain: 1.0, trap: 1.0, sym: 0,
-  pal: 0, palShift: 0.0, ss: 0, viz: 0, cuts: 1,
+  pal: 0, palShift: 0.0, ss: 0, viz: 0, cuts: true,
 });
 
 export function mount(host, opts = {}) {
@@ -597,14 +597,14 @@ void main(){
       { key: "panX", hash: "px", digits: 4, min: -PAN_LIMIT, max: PAN_LIMIT },
       { key: "panY", hash: "py", digits: 4, min: -PAN_LIMIT, max: PAN_LIMIT },
       { key: "morph", hash: "m", digits: 3, min: 0, max: 6.2832 },
-      { key: "warp", hash: "w", digits: 3, min: 0, max: 1.4 },
+      { key: "warp", hash: "w", digits: 3, min: 0, max: 1.4, fallback: (s) => (VIEW_PRESETS[s.view] || VIEW_PRESETS[0]).warp },
       { key: "gain", hash: "g", digits: 3, min: 0.4, max: 1.8 },
       { key: "trap", hash: "t", digits: 3, min: 0, max: 2 },
       { key: "sym", hash: "sy", type: "int", min: 0, max: 2 },
       { key: "pal", hash: "pl", type: "int", min: 0, max: PALETTES.length - 1 },
       { key: "palShift", hash: "ps", digits: 3, min: 0, max: 1 },
       { key: "ss", hash: "q", type: "int", min: 0, max: 4 },
-      { key: "viz", hash: "vz", type: "int", min: 0, max: 1 },
+      { key: "viz", hash: "vz", type: "int", min: 0, max: 1, fallback: (s) => (VIEW_PRESETS[s.view] || VIEW_PRESETS[0]).viz },
       { key: "cuts", hash: "cu", type: "bool" },
       { key: "speed", hash: "sp", digits: 2, min: 0, max: 2.5 },
       { key: "anim", hash: "a", type: "bool" },
@@ -683,7 +683,7 @@ void main(){
     $("ssSeg").querySelectorAll("button").forEach((b) => on(b, "click", () => { state.ss = +b.dataset.ss; syncUI(); render(); }));
     $("symSeg").querySelectorAll("button").forEach((b) => on(b, "click", () => { state.sym = +b.dataset.sym; syncUI(); render(); }));
     if ($("vizSeg")) $("vizSeg").querySelectorAll("button").forEach((b) => on(b, "click", () => { state.viz = +b.dataset.viz; syncUI(); render(); }));
-    if ($("cuts")) on($("cuts"), "change", () => { state.cuts = $("cuts").checked; syncUI(); render(); });
+    if ($("cuts")) on($("cuts"), "change", () => { state.cuts = !!$("cuts").checked; syncUI(); render(); });
 
     const pp = $("palPresets");
     PALETTES.forEach((p, i) => {

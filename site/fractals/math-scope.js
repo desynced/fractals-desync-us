@@ -1,4 +1,4 @@
-/* Central math and scope notes for entries 01-14.
+/* Central math and scope notes for entries 01-18.
  * Plain ASCII. Code MIT, Copyright (c) 2026 Joseph Ball.
  * Educational prose in this module is CC BY 4.0. See LICENSE-CONTENT.
  * MathML source uses ASCII HTML entities so this file stays 0 non-ASCII bytes.
@@ -6,6 +6,10 @@
 
 export const SCOPE_BADGES = [
   "EXACT ALGEBRA",
+  "EXACT DISCRETE HASH",
+  "EXACT INTEGER IDENTITY",
+  "EXACT ULTRAMETRIC",
+  "ANALYTIC TOY MODEL",
   "NUMERICAL MODEL",
   "SCHEMATIC GEOMETRY",
   "ARTISTIC COMPOSITION",
@@ -419,6 +423,117 @@ export const MATH_SCOPE = {
     citations: [
       "Kipnis, A., Patarin, J., Goubin, L. (1999). Unbalanced Oil and Vinegar signature schemes. EUROCRYPT 1999.",
       "Beullens, W. (2022). MAYO: practical post-quantum signatures from Oil-and-Vinegar maps. SAC 2021 / ePrint 2021/1144.",
+      "NIST IR 8610 (May 2026). Status Report on the Second Round of the Additional Digital Signature Schemes for the NIST Post-Quantum Cryptography Standardization Process.",
+    ],
+  },
+  "slh-dsa-hypertree": {
+    index: "15",
+    title: "SLH-DSA / SPHINCS+ Hypertree (FIPS 205)",
+    badges: ["EXACT DISCRETE HASH", "SCHEMATIC GEOMETRY", "ARTISTIC COMPOSITION"],
+    equations: [
+      "Merkle parent digest: H(left || right) ascending d layers to public root R.",
+      "WOTS+ toy chain: c_{k+1} = F(c_k, k+1), where the toy F takes only the step number k+1 and the leaf index enters the seed; real WOTS+ uses a full hash address.",
+      "FORS toy reuse leakage: P_exposed = 1 - (1 - 1/2^d)^(s - 1), where s is the total number of signatures including the current one, so s - 1 counts the earlier signatures.",
+    ],
+    mathml: [
+      "<math display=\"block\"><msub><mi>h</mi><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub><mo>=</mo><mi>H</mi><mo>(</mo><msub><mi>h</mi><mrow><mi>i</mi><mo>-</mo><mn>1</mn><mo>,</mo><mn>2</mn><mi>j</mi></mrow></msub><mo>&#x2225;</mo><msub><mi>h</mi><mrow><mi>i</mi><mo>-</mo><mn>1</mn><mo>,</mo><mn>2</mn><mi>j</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>)</mo></math>",
+    ],
+    latex: String.raw`h_{i,j} = H(h_{i-1,2j} \parallel h_{i-1,2j+1}),\qquad P_{\text{exp}} = 1 - (1 - 2^{-d})^{s-1}`,
+    derivation: [
+      "A binary Merkle tree commits to 2^d one-time or few-time public keys under a single root hash R.",
+      "Each authentication path supplies d sibling digests so any verifier reconstructs R in O(d) hash calls.",
+      "SLH-DSA (FIPS 205) stacks XMSS trees into a stateless hypertree over FORS few-time signature forests so signers never maintain mutable state.",
+      "Reusing a small FORS leaf subset reveals more authentication paths; production FIPS 205 uses randomized indexing over huge hypertrees to keep reuse negligible.",
+    ],
+    exactNote: "Exact uint32 toy Merkle root and authentication-path verification in math.js and cli/kernels.mjs.",
+    numericNote: "WebGL2 float32 raymarch renders a 3D folded hypertree schematic. The fold mirrors in both x and z, so it draws up to 4^d branch tips, while the metrics count the 2^d leaves of the binary Merkle tree. The highlighted branches use the same FORS exposure formula as the readout, 1 - (1 - 1/2^d)^round(12 * reuse); the fraction of highlighted branches follows it approximately because the branch ids are close to uniform. Not production SHA-256 / SHAKE256 FIPS 205 signing.",
+    disclosure: "Toy educational values; no real-world cryptanalytic break is claimed. Contrasts stateless FIPS 205 hypertrees against stateful XMSS/LMS in NIST SP 800-208.",
+    citations: [
+      "NIST FIPS 205 (Aug 2024). Stateless Hash-Based Digital Signature Standard (SLH-DSA). https://csrc.nist.gov/pubs/fips/205/final",
+      "NIST SP 800-208 (Oct 2020). Recommendation for Stateful Hash-Based Signature Schemes (XMSS / LMS). https://csrc.nist.gov/pubs/sp/800/208/final",
+      "Bernstein, D. J. et al. (2019). The SPHINCS+ Signature Framework. ACM CCS 2019.",
+    ],
+  },
+  "falcon-fndsa-lattice": {
+    index: "16",
+    title: "Falcon / FN-DSA Lattice Trapdoor (FIPS 206 in development)",
+    badges: ["EXACT INTEGER IDENTITY", "SCHEMATIC GEOMETRY", "ARTISTIC COMPOSITION"],
+    equations: [
+      "NTRU trapdoor identity: f*G - g*F = q, on a 2D integer toy basis with f = 111 and g = 110.",
+      "Orthogonality defect: delta(B) = (||b1|| * ||b2||) / |det(B)| >= 1.",
+      "Discrete Gaussian distribution (background theory only; no sampler or density is evaluated): D_{Lambda, sigma}(x) proportional to exp(-||x||^2 / (2*sigma^2)). The anisotropy readout is a heuristic index from the orthogonality defect and sigma.",
+    ],
+    mathml: [
+      "<math display=\"block\"><mi>f</mi><mi>G</mi><mo>-</mo><mi>g</mi><mi>F</mi><mo>=</mo><mi>q</mi><mo>,</mo><mspace width=\"0.6em\"/><mi>&#x03B4;</mi><mo>(</mo><mi>B</mi><mo>)</mo><mo>=</mo><mfrac><mrow><mo>&#x2225;</mo><msub><mi>b</mi><mn>1</mn></msub><mo>&#x2225;</mo><mo>&#x2225;</mo><msub><mi>b</mi><mn>2</mn></msub><mo>&#x2225;</mo></mrow><mrow><mo>|</mo><mo>det</mo><mo>(</mo><mi>B</mi><mo>)</mo><mo>|</mo></mrow></mfrac></math>",
+    ],
+    latex: String.raw`fG - gF = q,\qquad \delta(B) = \frac{\|b_1\|\|b_2\|}{|\det(B)|}`,
+    derivation: [
+      "Falcon / FN-DSA uses a short secret NTRU basis (f, g; F, G) satisfying the exact determinant identity f*G - g*F = q.",
+      "Naive Babai rounding on a skewed basis produces signatures shaped like the basis parallelepiped, leaking secret basis directions over many signatures.",
+      "Fast Fourier Orthogonalization (FFO) with discrete Gaussian sampling produces spherical distributions independent of the secret basis geometry.",
+    ],
+    exactNote: "Exact integer determinant identity f*G - g*F = q on the constructed integer NTRU basis (f, g; F, G) in math.js. Gram-Schmidt norms are evaluated in IEEE-754 Float64.",
+    numericNote: "The continuous viewer skew slider applies a schematic geometric shear (not an exact integer unimodular basis transformation at non-integer skew) in a 3D WebGL2 Float32 slice. The rendered scene is a 3D cubic grid of lattice points with a schematic leak shade driven by skew and sigma; it is not the 2D integer NTRU basis that the readouts measure. Production FN-DSA uses degree n = 512 or 1024 over Z[x]/(x^n + 1).",
+    disclosure: "Toy educational values; no real-world cryptanalytic break is claimed. FIPS 206 (FN-DSA / FALCON) is in NIST development following selection in NIST IR 8413.",
+    citations: [
+      "NIST FIPS 206 (in development; selected in NIST IR 8413). FFT over NTRU-Lattice-Based Digital Signature Algorithm (FN-DSA / FALCON).",
+      "Fouque, P.-A. et al. (2020). FALCON: Fast-Fourier Lattice-based Compact Signatures over NTRU. NIST PQC Round 3 Specification.",
+      "Gentry, C., Peikert, C., Vaikuntanathan, V. (2008). Trapdoors for Hard Lattices and New Cryptographic Constructions. STOC 2008.",
+    ],
+  },
+  "fhe-noise-budget-cliff": {
+    index: "17",
+    title: "FHE Noise-Budget Cliff (BFV / CKKS)",
+    badges: ["ANALYTIC TOY MODEL", "SCHEMATIC GEOMETRY", "ARTISTIC COMPOSITION"],
+    equations: [
+      "Toy multiplicative noise growth: e(L) = e_0 * g^L.",
+      "Remaining noise budget (bits): B(L) = max(0, log2((Q/(2t)) / e(L))), with Q = 65536, t = 16, Delta = Q/t = 4096 and Q/(2t) = 2048.",
+      "Illustrative budget indicator: B(L) > 0 when e(L) < Q/(2t); clean decoding requires both withinBudget and observed toy roundTripOk.",
+    ],
+    mathml: [
+      "<math display=\"block\"><mi>e</mi><mo>(</mo><mi>L</mi><mo>)</mo><mo>=</mo><msub><mi>e</mi><mn>0</mn></msub><msup><mi>g</mi><mi>L</mi></msup><mo>&lt;</mo><mfrac><mrow><mi>Q</mi></mrow><mrow><mn>2</mn><mi>t</mi></mrow></mfrac></math>",
+    ],
+    latex: String.raw`e(L) = e_0 g^L,\qquad B(L) = \max\left(0, \log_2\frac{Q/(2t)}{e(L)}\right)`,
+    derivation: [
+      "Lattice-based FHE schemes (BFV, BGV, CKKS) hide plaintext inside noisy RLWE ciphertexts modulo q.",
+      "Additions grow noise slowly, whereas homomorphic multiplications amplify noise rapidly with circuit depth L.",
+      "Budget compares modeled noise with the decoding limit Q/(2t) = 2048. Round trip reports a separate toy decoding check with the same limit, so while the budget holds the round trip succeeds. Once modeled noise reaches or crosses Q/(2t), the status is BUDGET_EXCEEDED; after the noise wraps past whole multiples of Q the round trip can succeed again, so CLEAN requires both checks. Bootstrapping homomorphically refreshes the ciphertext. The status is CLEAN only when both withinBudget and roundTripOk hold.",
+    ],
+    exactNote: "Deterministic Float64 scalar noise-budget indicator and separate observed toy modular round-trip check in math.js and cli/kernels.mjs; clean decoding is reported only when both succeed.",
+    numericNote: "WebGL2 raymarch depicts the Q/(2t) decoding-limit boundary ring, expanding ciphertext noise shell, and wrap-around distortion. The wrap distortion starts visually at 0.65 of the decoding limit and is a smooth ramp up to 1.15, while the status switches exactly at 1.0.",
+    disclosure: "Toy educational values; no real-world cryptanalytic break is claimed. Production FHE uses high-degree RLWE rings with RNS modulus chains.",
+    citations: [
+      "NIST IR 8214C (Jan 2026). NIST First Call for Multi-Party Threshold Schemes (Class S, Category S5: FHE). https://csrc.nist.gov/pubs/ir/8214/c/final",
+      "NIST Privacy-Enhancing Cryptography (PEC) FHE Program. https://csrc.nist.gov/Projects/pec/fhe",
+      "Brakerski, Z. (2012) / Fan, J. & Vercauteren, F. (2012). Somewhat Practical Fully Homomorphic Encryption (BFV). ePrint 2012/144.",
+      "Cheon, J. H. et al. (2017). Homomorphic Encryption for Arithmetic of Approximate Numbers (CKKS). ASIACRYPT 2017.",
+    ],
+  },
+  "tropical-padic-tree": {
+    index: "18",
+    title: "Tropical Polytope and p-adic Tree",
+    badges: ["EXACT ULTRAMETRIC", "NUMERICAL MODEL", "SCHEMATIC GEOMETRY", "ARTISTIC COMPOSITION"],
+    equations: [
+      "Tropical max-plus polynomial: f_trop(x, y) = max_i (a_i x + b_i y + c_i).",
+      "p-adic norm: |n|_p = p^{-v_p(n)}, obeying |a + b|_p <= max(|a|_p, |b|_p).",
+      "Bruhat-Tits tree vertex degree: deg(T_p) = p + 1.",
+    ],
+    mathml: [
+      "<math display=\"block\"><msub><mi>f</mi><mrow><mi>trop</mi></mrow></msub><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>)</mo><mo>=</mo><munder><mo>max</mo><mi>i</mi></munder><mo>(</mo><msub><mi>a</mi><mi>i</mi></msub><mi>x</mi><mo>+</mo><msub><mi>b</mi><mi>i</mi></msub><mi>y</mi><mo>+</mo><msub><mi>c</mi><mi>i</mi></msub><mo>)</mo><mo>,</mo><mspace width=\"0.6em\"/><mo>|</mo><mi>a</mi><mo>+</mo><mi>b</mi><msub><mo>|</mo><mi>p</mi></msub><mo>&#x2264;</mo><mo>max</mo><mo>(</mo><mo>|</mo><mi>a</mi><msub><mo>|</mo><mi>p</mi></msub><mo>,</mo><mo>|</mo><mi>b</mi><msub><mo>|</mo><mi>p</mi></msub><mo>)</mo></math>",
+    ],
+    latex: String.raw`f_{\mathrm{trop}}(x,y) = \max_i(a_i x + b_i y + c_i),\qquad |a+b|_p \le \max(|a|_p, |b|_p)`,
+    derivation: [
+      "Replacing (+, *) with (max, +) turns polynomials into piecewise-linear convex functions whose corner loci are tropical hypersurfaces and ReLU neural decision boundaries.",
+      "Over the p-adic numbers Q_p, the valuation v_p(n) induces an ultrametric where every triangle is isosceles and balls are either disjoint or nested.",
+      "The Bruhat-Tits tree T_p is the infinite (p+1)-regular tree encoding p-adic lattice classes in PGL_2(Q_p).",
+    ],
+    exactNote: "Integer p-adic valuations and finite ultrametric checks. Tropical polynomial values are evaluated numerically in Float64. WebGL2 geometry uses floating-point rendering.",
+    numericNote: "The shader is a finite-depth folded visualization inspired by the (p+1)-regular Bruhat-Tits tree. Its polar fold makes p + 1 branches at every level, while the abstract tree has p + 1 branches at the root and p children below it. The CLI and HUD tropical value is one sample point (0.42, -0.31), while the shader draws the tropical surface over the plane. CPU node counts describe the abstract truncated tree. The rendered geometry is schematic.",
+    disclosure: "The shader is a finite-depth folded visualization inspired by the (p+1)-regular Bruhat-Tits tree. CPU node counts describe the abstract truncated tree. The rendered geometry is schematic. Integer p-adic valuations and finite ultrametric checks are exact; tropical polynomial values are evaluated numerically in Float64.",
+    citations: [
+      "Maclagan, D. & Sturmfels, B. (2015). Introduction to Tropical Geometry. AMS Graduate Studies in Mathematics, Vol. 161.",
+      "Zhang, L., Naitzat, G., Lim, L.-H. (2018). Tropical Geometry of Deep Neural Networks. ICML 2018.",
+      "Serre, J.-P. (1980). Trees. Springer-Verlag (Bruhat-Tits tree of SL_2(Q_p)).",
     ],
   },
 };

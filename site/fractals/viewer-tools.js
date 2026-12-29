@@ -1,16 +1,17 @@
 /* Shared in-viewer tools for fractals.desync.us.
  * Preset switcher, named snapshots, Reset, paired exact numeric inputs with
- * domain units, Import/Export Recipe JSON (1-to-1 with CLI), numerical
+ * domain units, Import/Export Recipe JSON (replays in the CLI), numerical
  * reliability reporting, and optional performance HUD.
  * Zero storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { fractals } from "./registry.js?v=70";
-import { getActiveHashState } from "./hash-state.js?v=70";
-import { snapshotsFor } from "./snapshots.js?v=70";
-import { assessParameterReliability, unitForParam } from "./numerical.js?v=70";
-import { buildRecipeObject, parseRecipeJson, applyRecipeToState } from "./recipe.js?v=70";
-import { mountCompareMode } from "./compare-mode.js?v=70";
+import { fractals } from "./registry.js?v=71";
+import { getActiveHashState, wrapYaw, isPeriodicYaw } from "./hash-state.js?v=71";
+import { snapshotsFor } from "./snapshots.js?v=71";
+import { assessParameterReliability, unitForParam } from "./numerical.js?v=71";
+import { MAX_RECIPE_BYTES, utf8ByteLength } from "./research/custom-runner-core.js";
+import { buildRecipeObject, parseRecipeJson, applyRecipeToState, checkRecipeCombination, entryForSlug, DIAGNOSTIC_CLI_ENTRIES } from "./recipe.js?v=71";
+import { mountCompareMode } from "./compare-mode.js?v=71";
 import { mountExperimentDrawer } from "./experiments/drawer.js";
 
 function prefersReducedMotion() {
@@ -41,12 +42,17 @@ const ZOOM_BOUNDS = {
   "fri-polynomial-folding": [0.45, 3.6],
   "genus2-richelot-humbert": [0.45, 3.6],
   "multivariate-quadric-trapdoor": [0.45, 4.8],
+  "slh-dsa-hypertree": [0.45, 4.8],
+  "falcon-fndsa-lattice": [0.45, 4.8],
+  "fhe-noise-budget-cliff": [0.45, 4.8],
+  "tropical-padic-tree": [0.45, 4.8],
 };
 
 let hudOn = false;
 let hudTimer = 0;
 let glideRaf = 0;
 let glideToken = 0;
+let glidePausedWrites = false;
 let cachedBuildMeta = null;
 let buildMetaPromise = null;
 
@@ -124,6 +130,12 @@ function cancelGlide() {
     cancelAnimationFrame(glideRaf);
     glideRaf = 0;
   }
+  if (glidePausedWrites) {
+    glidePausedWrites = false;
+    const hs = getActiveHashState();
+    if (hs && hs.pauseWrites) hs.pauseWrites(false);
+    if (hs && hs.schedule) hs.schedule();
+  }
 }
 
 function applyStateNow(target) {
@@ -143,13 +155,14 @@ export function glideToState(target) {
   const dest = Object.assign({}, readMath(), target);
   if (prefersReducedMotion() || !hs.applyLive) {
     if (hs.applyLive) hs.applyLive(dest);
+    if (hs.flush) hs.flush();
     try { window.dispatchEvent(new Event("fractals-live-apply")); } catch (_) {}
     return;
   }
   const from = readMath();
   const token = glideToken;
   const start = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
-  if (hs.pauseWrites) hs.pauseWrites(true);
+  if (hs.pauseWrites) { hs.pauseWrites(true); glidePausedWrites = true; }
   function frame(now) {
     if (token !== glideToken) return;
     const u = Math.min(1, (now - start) / GLIDE_MS);
@@ -167,6 +180,7 @@ export function glideToState(target) {
     if (u < 1) glideRaf = requestAnimationFrame(frame);
     else {
       glideRaf = 0;
+      glidePausedWrites = false;
       if (hs.pauseWrites) hs.pauseWrites(false);
       if (hs.flush) hs.flush();
       try { window.dispatchEvent(new Event("fractals-live-apply")); } catch (_) {}
@@ -290,6 +304,12 @@ function clampVal(v, lo, hi) {
   return v;
 }
 
+const TROPICAL_PRIMES = [2, 3, 5];
+
+function isTropicalPrimeSlider(slug, key, slider) {
+  return slug === "tropical-padic-tree" && key === "primeIdx" && !!slider;
+}
+
 function isLogZoomSlider(slug, key, slider) {
   if (key !== "zoom" || !slider) return false;
   const mn = parseFloat(slider.min);
@@ -300,6 +320,9 @@ function isLogZoomSlider(slug, key, slider) {
 function sliderToNumericValue(slug, key, slider) {
   const raw = parseFloat(slider.value);
   if (!Number.isFinite(raw)) return 0;
+  if (isTropicalPrimeSlider(slug, key, slider)) {
+    return TROPICAL_PRIMES[clampVal(Math.round(raw), 0, TROPICAL_PRIMES.length - 1)] || 3;
+  }
   if (isLogZoomSlider(slug, key, slider)) {
     const zb = ZOOM_BOUNDS[slug];
     const z = Math.exp(Math.log(zb[0]) + raw * (Math.log(zb[1]) - Math.log(zb[0])));
@@ -309,6 +332,9 @@ function sliderToNumericValue(slug, key, slider) {
 }
 
 function numericBoundsForSlider(slug, key, slider) {
+  if (isTropicalPrimeSlider(slug, key, slider)) {
+    return { min: 2, max: 5, step: 1 };
+  }
   if (isLogZoomSlider(slug, key, slider)) {
     const zb = ZOOM_BOUNDS[slug];
     return { min: zb[0], max: zb[1], step: 0.01 };
@@ -324,6 +350,11 @@ function numericBoundsForSlider(slug, key, slider) {
 }
 
 function numericToSliderValue(slug, key, val, slider) {
+  if (isTropicalPrimeSlider(slug, key, slider)) {
+    if (val <= 2.5) return 0;
+    if (val <= 4.0) return 1;
+    return 2;
+  }
   if (isLogZoomSlider(slug, key, slider)) {
     const zb = ZOOM_BOUNDS[slug];
     const z = clampVal(val, zb[0], zb[1]);
@@ -334,12 +365,18 @@ function numericToSliderValue(slug, key, val, slider) {
   return clampVal(val, Number.isFinite(mn) ? mn : val, Number.isFinite(mx) ? mx : val);
 }
 
-function formatNumInput(v, step) {
+// The numeric box is an editable view of canonical state, so it carries the
+// exact value. Rounded text stays in the slider readout labels.
+function formatNumInput(v) {
   if (!Number.isFinite(v)) return "";
-  const dec = step && step < 1 ? Math.min(6, Math.max(1, Math.ceil(-Math.log10(step)))) : 0;
-  const s = v.toFixed(dec);
-  if (s.indexOf(".") >= 0) return s.replace(/0+$/, "").replace(/\.$/, "");
-  return s;
+  return v === 0 ? "0" : String(v);
+}
+
+function stateField(key) {
+  const hs = getActiveHashState();
+  const fields = (hs && hs.fields) || [];
+  for (let i = 0; i < fields.length; i++) if (fields[i].key === key) return fields[i];
+  return null;
 }
 
 function downloadJson(obj, filename) {
@@ -383,8 +420,11 @@ function injectPanel(host) {
 
   const recipeRow = document.createElement("div");
   recipeRow.className = "actions recipe-actions";
+  const recipeTitle = DIAGNOSTIC_CLI_ENTRIES.indexOf(entryForSlug(slug)) >= 0
+    ? "Export Recipe JSON (the CLI runs a separate diagnostic probe for this entry)"
+    : "Export Recipe JSON (the CLI replays the same model result)";
   recipeRow.innerHTML =
-    '<button type="button" class="btn" id="exportRecipeBtn" title="Export 1-to-1 CLI/viewer Recipe JSON">[ export recipe ]</button>' +
+    '<button type="button" class="btn" id="exportRecipeBtn" title="' + recipeTitle + '">[ export recipe ]</button>' +
     '<button type="button" class="btn" id="importRecipeBtn" title="Import Recipe JSON from file or clipboard">[ import recipe ]</button>' +
     '<input type="file" id="importRecipeFile" accept="application/json,.json" hidden>';
   section.appendChild(recipeRow);
@@ -474,6 +514,23 @@ function showParamWarning(host, text) {
   el.textContent = text;
 }
 
+// Inline readout edits share the paired numeric box, so both apply the same
+// parsing, bounds and rejection rules (for example Entry 18 accepts only the
+// primes 2, 3 and 5, never the slider index).
+export function commitPairedNumericText(host, key, text) {
+  const num = host.querySelector('input.num-input[data-num-for="' + key + '"]');
+  if (!num) return false;
+  num.value = String(text);
+  num.dispatchEvent(new Event("input", { bubbles: true }));
+  num.dispatchEvent(new Event("change", { bubbles: true }));
+  return true;
+}
+
+export function pairedNumericText(host, key) {
+  const num = host.querySelector('input.num-input[data-num-for="' + key + '"]');
+  return num ? String(num.value) : null;
+}
+
 function pairNumericInputs(host, slug, on) {
   const sliders = host.querySelectorAll('.slider-row input[type="range"]');
   const pairs = [];
@@ -483,6 +540,12 @@ function pairNumericInputs(host, slug, on) {
     if (!row || row.querySelector("input.num-input")) return;
     const key = slider.getAttribute("data-range") || slider.id || "";
     const bounds = numericBoundsForSlider(slug, key, slider);
+    const field = stateField(key);
+    const integerOnly = !!field && (field.type === "int" || field.type === "enum");
+    if (field && !isTropicalPrimeSlider(slug, key, slider)) {
+      if (field.min != null && Number.isFinite(field.min)) bounds.min = Math.min(bounds.min, field.min);
+      if (field.max != null && Number.isFinite(field.max)) bounds.max = Math.max(bounds.max, field.max);
+    }
     const unit = unitForParam(key);
 
     const wrap = document.createElement("span");
@@ -494,7 +557,7 @@ function pairNumericInputs(host, slug, on) {
     num.inputMode = "decimal";
     num.min = String(bounds.min);
     num.max = String(bounds.max);
-    num.step = String(bounds.step);
+    num.step = integerOnly || isTropicalPrimeSlider(slug, key, slider) ? "1" : "any";
     num.setAttribute("data-num-for", key);
     const lbl = row.querySelector("label");
     const lblText = lbl ? lbl.textContent.trim() : key;
@@ -513,43 +576,229 @@ function pairNumericInputs(host, slug, on) {
     if (valSpan && valSpan.nextSibling) row.insertBefore(wrap, valSpan.nextSibling);
     else row.insertBefore(wrap, slider);
 
+    const readLiveValue = () => {
+      const hs = getActiveHashState();
+      const st = hs && hs.getState ? hs.getState() : null;
+      if (isTropicalPrimeSlider(slug, key, slider)) {
+        const idx = st && typeof st[key] === "number" ? st[key] : parseFloat(slider.value);
+        return TROPICAL_PRIMES[clampVal(Math.round(idx), 0, TROPICAL_PRIMES.length - 1)] || 3;
+      }
+      if (st && typeof st[key] === "number" && Number.isFinite(st[key])) {
+        return st[key];
+      }
+      return sliderToNumericValue(slug, key, slider);
+    };
+
+    let dirty = false;
+    let shown = num.value;
+    // State when this edit began. Each entry is judged against it, so typing,
+    // pasting and programmatic entry of one final text agree.
+    let origin = null;
+    let writing = false;
+
+    const beginEdit = () => {
+      if (origin) return;
+      cancelGlide();
+      origin = { state: readMath(), value: readLiveValue(), touched: null };
+    };
+
+    // Undo what an earlier keystroke of this edit applied.
+    const rollback = () => {
+      if (!origin || !origin.touched) return;
+      const now = readMath();
+      const back = {};
+      let changed = false;
+      for (const k of Object.keys(origin.touched)) {
+        if (!Object.is(now[k], origin.state[k])) { back[k] = origin.state[k]; changed = true; }
+      }
+      origin.touched = null;
+      writing = true;
+      try {
+        const hs = getActiveHashState();
+        if (changed && Object.keys(back).length === 1 && key in back) {
+          applyValue(origin.value);
+          delete back[key];
+          changed = !Object.is(readMath()[key], origin.state[key]);
+          if (changed) back[key] = origin.state[key];
+        }
+        if (changed && hs && hs.applyLive) {
+          hs.applyLive(back);
+          if (hs.schedule) hs.schedule();
+        }
+        if (readLiveValue() !== origin.value) applyValue(origin.value);
+      } finally {
+        writing = false;
+      }
+      updateReliability(host, slug);
+    };
+
+    const paint = (v) => {
+      num.value = formatNumInput(v);
+      shown = num.value;
+    };
+
     const syncFromSlider = () => {
-      if (document.activeElement === num) return;
-      num.value = formatNumInput(sliderToNumericValue(slug, key, slider), bounds.step);
+      if (writing) return;
+      if (dirty && document.activeElement === num) return;
+      num.setCustomValidity("");
+      dirty = false;
+      paint(readLiveValue());
+    };
+
+    // Write the validated value to canonical state, then project it onto the
+    // slider. The slider event runs viewer-specific handlers first.
+    const applyValue = (nextVal) => {
+      const hs = getActiveHashState();
+      if (field && hs && hs.getState && readLiveValue() === nextVal) return;
+      // Dispatch through the viewer's own handler while the slider briefly
+      // holds the exact value instead of its snapped grid position.
+      const prevStep = slider.getAttribute("step");
+      const prevMin = slider.getAttribute("min");
+      const prevMax = slider.getAttribute("max");
+      const sv = numericToSliderValue(slug, key, nextVal, slider);
+      const linear = !isLogZoomSlider(slug, key, slider) && !isTropicalPrimeSlider(slug, key, slider);
+      slider.step = "any";
+      if (linear) {
+        if (nextVal < parseFloat(slider.min)) slider.min = String(nextVal);
+        if (nextVal > parseFloat(slider.max)) slider.max = String(nextVal);
+      }
+      slider.value = String(linear ? nextVal : sv);
+      // Range inputs can round their value; hand the exact number to the handler.
+      const exact = linear && parseFloat(slider.value) !== nextVal;
+      if (exact) Object.defineProperty(slider, "value", { configurable: true, get: () => String(nextVal), set: () => {} });
+      if (hs && isLogZoomSlider(slug, key, slider)) hs.exact = { key, value: nextVal };
+      try {
+        slider.dispatchEvent(new Event("input", { bubbles: true }));
+        slider.dispatchEvent(new Event("change", { bubbles: true }));
+      } finally {
+        if (hs) hs.exact = null;
+        if (exact) { delete slider.value; slider.value = String(nextVal); }
+        if (prevStep == null) slider.removeAttribute("step"); else slider.step = prevStep;
+        if (linear && prevMin != null) slider.min = prevMin;
+        if (linear && prevMax != null && parseFloat(slider.max) === nextVal) slider.max = prevMax;
+      }
+      if (field && hs && hs.applyLive) {
+        const st = hs.getState();
+        const target = isTropicalPrimeSlider(slug, key, slider) ? TROPICAL_PRIMES.indexOf(nextVal) : nextVal;
+        if (st[key] !== target) {
+          const patch = {};
+          patch[key] = target;
+          hs.applyLive(patch);
+          if (hs.schedule) hs.schedule();
+        }
+      }
+    };
+
+    const writeCanonical = (nextVal) => {
+      const before = readMath();
+      writing = true;
+      try { applyValue(nextVal); } finally { writing = false; }
+      if (origin) {
+        const after = readMath();
+        origin.touched = origin.touched || {};
+        for (const k of Object.keys(after)) if (!Object.is(before[k], after[k])) origin.touched[k] = true;
+      }
     };
 
     const commitNumeric = (clampAndNotify) => {
+      if (!dirty) { if (clampAndNotify) origin = null; return; }
+      cancelGlide();
+      beginEdit();
+      // Final commit of the value already applied is a no-op.
+      if (clampAndNotify && origin.touched && Object.keys(origin.touched).length === 1 && key in origin.touched
+          && num.value !== "" && Number(num.value) === readLiveValue()) {
+        showParamWarning(host, "");
+        dirty = false;
+        origin = null;
+        paint(readLiveValue());
+        return;
+      }
+      rollback();
+      try {
+        judgeNumeric(clampAndNotify);
+      } finally {
+        if (clampAndNotify) origin = null;
+      }
+    };
+
+    const judgeNumeric = (clampAndNotify) => {
       const raw = String(num.value || "").trim();
-      if (!raw) return;
-      const parsed = Number(raw);
-      if (!Number.isFinite(parsed)) {
+      if (!raw || !Number.isFinite(Number(raw))) showParamWarning(host, "");
+      if (!raw) {
+        num.setCustomValidity("");
         if (clampAndNotify) {
-          showParamWarning(host, lblText + ": enter a finite number");
-          syncFromSlider();
+          num.setCustomValidity("");
+          dirty = false;
+          paint(readLiveValue());
         }
         return;
       }
-      let nextVal = parsed;
-      if (parsed < bounds.min || parsed > bounds.max) {
-        nextVal = clampVal(parsed, bounds.min, bounds.max);
-        showParamWarning(
-          host,
-          lblText + " clamped from " + parsed + " to [" + bounds.min + ", " + bounds.max + "]"
-        );
-        if (clampAndNotify) num.value = formatNumInput(nextVal, bounds.step);
-      } else {
-        showParamWarning(host, "");
+      const parsed = Number(raw);
+      if (!Number.isFinite(parsed)) {
+        num.setCustomValidity(lblText + ": enter a finite number");
+        if (clampAndNotify) {
+          showParamWarning(host, lblText + ": enter a finite number");
+          num.setCustomValidity("");
+          dirty = false;
+          paint(readLiveValue());
+        }
+        return;
       }
-      const nextSlider = numericToSliderValue(slug, key, nextVal, slider);
-      if (Number(slider.value) !== nextSlider) {
-        slider.value = String(nextSlider);
-        slider.dispatchEvent(new Event("input", { bubbles: true }));
-        slider.dispatchEvent(new Event("change", { bubbles: true }));
+      if (isTropicalPrimeSlider(slug, key, slider)) {
+        if (!Number.isInteger(parsed) || TROPICAL_PRIMES.indexOf(parsed) < 0) {
+          const currentPrime = readLiveValue();
+          num.setCustomValidity("Prime p must be 2, 3, or 5");
+          showParamWarning(host, "Prime p must be 2, 3, or 5 (got " + raw + "; kept p=" + currentPrime + ")");
+          if (clampAndNotify) {
+            dirty = false;
+            paint(currentPrime);
+            num.setCustomValidity("");
+          }
+          return;
+        }
+        num.setCustomValidity("");
+        writeCanonical(parsed);
+        showParamWarning(host, "");
+        if (clampAndNotify) { dirty = false; paint(readLiveValue()); }
+        updateReliability(host, slug);
+        return;
+      }
+      if (integerOnly && !Number.isInteger(parsed)) {
+        const msg = lblText + ": enter a whole number (got " + raw + ")";
+        num.setCustomValidity(msg);
+        showParamWarning(host, msg);
+        if (clampAndNotify) {
+          num.setCustomValidity("");
+          dirty = false;
+          paint(readLiveValue());
+        }
+        return;
+      }
+      num.setCustomValidity("");
+      let nextVal = parsed;
+      let warning = "";
+      let hi = bounds.max;
+      if (integerOnly && slug === "fri-polynomial-folding" && key === "foldFocus") hi = parseFloat(slider.max);
+      if (parsed < bounds.min || parsed > hi) {
+        nextVal = clampVal(parsed, bounds.min, hi);
+        warning = lblText + " clamped from " + parsed + " to [" + bounds.min + ", " + hi + "]";
+        // Wait for blur or Enter so intermediate keystrokes do not jump to a bound.
+        if (!clampAndNotify) {
+          showParamWarning(host, warning);
+          return;
+        }
+      }
+      writeCanonical(nextVal);
+      showParamWarning(host, warning);
+      if (clampAndNotify) {
+        dirty = false;
+        paint(readLiveValue());
       }
       updateReliability(host, slug);
     };
 
     on(slider, "input", () => {
+      if (writing) { updateReliability(host, slug); return; }
       syncFromSlider();
       showParamWarning(host, "");
       updateReliability(host, slug);
@@ -558,10 +807,46 @@ function pairNumericInputs(host, slug, on) {
       syncFromSlider();
       updateReliability(host, slug);
     });
-    on(num, "input", () => commitNumeric(false));
-    on(num, "change", () => commitNumeric(true));
-    on(num, "blur", () => commitNumeric(true));
+    on(num, "beforeinput", () => { beginEdit(); });
+    on(num, "input", () => {
+      dirty = true;
+      commitNumeric(false);
+    });
+    on(num, "change", () => {
+      if (!dirty && num.value !== shown) dirty = true;
+      commitNumeric(true);
+    });
+    on(num, "blur", () => {
+      if (dirty || num.value !== shown) {
+        dirty = true;
+        commitNumeric(true);
+      } else {
+        origin = null;
+        syncFromSlider();
+      }
+    });
     on(num, "keydown", (e) => {
+      if (e.key.length === 1 || e.key === "Backspace" || e.key === "Delete") beginEdit();
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+        e.preventDefault();
+        const typed = Number(num.value);
+        const base = num.value !== "" && Number.isFinite(typed) ? typed : readLiveValue();
+        const dir = e.key === "ArrowUp" ? 1 : -1;
+        let nextVal;
+        if (isTropicalPrimeSlider(slug, key, slider)) {
+          const i = TROPICAL_PRIMES.indexOf(base);
+          nextVal = TROPICAL_PRIMES[clampVal((i < 0 ? 1 : i) + dir, 0, TROPICAL_PRIMES.length - 1)];
+        } else if (integerOnly) {
+          nextVal = clampVal(Math.round(base) + dir, bounds.min, bounds.max);
+        } else {
+          nextVal = clampVal(Number((base + dir * bounds.step).toPrecision(12)), bounds.min, bounds.max);
+        }
+        beginEdit();
+        num.value = formatNumInput(nextVal);
+        dirty = true;
+        commitNumeric(false);
+        return;
+      }
       if (e.key === "Enter") {
         e.preventDefault();
         commitNumeric(true);
@@ -569,7 +854,12 @@ function pairNumericInputs(host, slug, on) {
       } else if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
-        syncFromSlider();
+        rollback();
+        origin = null;
+        showParamWarning(host, "");
+        dirty = false;
+        num.setCustomValidity("");
+        paint(readLiveValue());
         num.blur();
       }
     });
@@ -582,8 +872,27 @@ function pairNumericInputs(host, slug, on) {
     updateReliability(host, slug);
   };
 
+  // Any newer user action on the viewer wins over a pending snapshot glide.
+  // Capture phase runs before the viewer's own handler changes state.
+  const interruptGlide = (e) => {
+    if (!glideRaf) return;
+    const t = e && e.target ? e.target : null;
+    if (t && t.closest && t.closest("#snapshotSeg") && e.type !== "keydown") return;
+    if (e.type === "keydown" && ["Shift", "Control", "Alt", "Meta", "Tab", "CapsLock"].indexOf(e.key) >= 0) return;
+    if (e.type === "keydown" && t && t.closest && t.closest("#snapshotSeg") && (e.key === "Enter" || e.key === " ")) return;
+    cancelGlide();
+  };
+  on(host, "click", interruptGlide, true);
+  on(host, "input", interruptGlide, true);
+  on(host, "change", interruptGlide, true);
+  on(host, "pointerdown", interruptGlide, true);
+  on(host, "wheel", interruptGlide, true);
+  on(window, "keydown", interruptGlide, true);
   on(window, "fractals-live-apply", syncAll);
-  on(window, "hashchange", () => setTimeout(syncAll, 0));
+  on(window, "fractals-sync-ui", syncAll);
+  const activeHash = getActiveHashState();
+  if (activeHash) activeHash.onChange = syncAll;
+  on(window, "hashchange", () => { cancelGlide(); setTimeout(syncAll, 0); });
   setTimeout(syncAll, 0);
   return syncAll;
 }
@@ -598,10 +907,17 @@ function buildFieldSpecs(host, slug) {
     const isInt = f.type === "int" || f.type === "enum";
     let min = null;
     let max = null;
+    if (f.min != null && Number.isFinite(f.min)) min = f.min;
+    if (f.max != null && Number.isFinite(f.max)) max = f.max;
     if (slider && slider.type === "range") {
-      const b = numericBoundsForSlider(slug, f.key, slider);
-      min = b.min;
-      max = b.max;
+      if (isTropicalPrimeSlider(slug, f.key, slider)) {
+        min = 0;
+        max = TROPICAL_PRIMES.length - 1;
+      } else if (min == null || max == null) {
+        const b = numericBoundsForSlider(slug, f.key, slider);
+        if (min == null) min = b.min;
+        if (max == null) max = b.max;
+      }
     }
     specs[f.key] = { type: f.type || "float", integer: isInt, min: min, max: max };
   }
@@ -610,6 +926,14 @@ function buildFieldSpecs(host, slug) {
 
 function applyImportedRecipe(host, slug, rawText, syncAll, mode = "restore") {
   const status = host.querySelector("#recipeStatus");
+  if (typeof rawText === "string" && utf8ByteLength(rawText) > MAX_RECIPE_BYTES) {
+    const tooBig = "Recipe JSON exceeds " + MAX_RECIPE_BYTES + " bytes";
+    if (status) {
+      status.textContent = "Error: " + tooBig;
+      status.className = "recipe-status is-error";
+    }
+    return { ok: false, error: tooBig };
+  }
   if (currentSlug() !== slug) {
     return { ok: false, error: "Active instrument changed before recipe could be applied" };
   }
@@ -627,8 +951,20 @@ function applyImportedRecipe(host, slug, rawText, syncAll, mode = "restore") {
   const defaults = defaultState();
   const current = readMath();
   const dest = applyRecipeToState(defaults, current, params, mode);
+  if (mode !== "patch" && parsed.viewerSeed != null && "seed" in dest) dest.seed = parsed.viewerSeed;
+  // The receiving device's reduced-motion preference wins over a playing recipe.
+  if (prefersReducedMotion() && "anim" in dest && (mode !== "patch" || "anim" in params)) dest.anim = false;
+  const comboError = checkRecipeCombination(slug, params, dest);
+  if (comboError) {
+    if (status) {
+      status.textContent = "Error: " + comboError;
+      status.className = "recipe-status is-error";
+    }
+    return { ok: false, error: comboError };
+  }
   if (hs && typeof hs.applyLive === "function") {
     cancelGlide();
+    if (hs.setClock && (mode !== "patch" || parsed.recipe.clock != null)) hs.setClock(parsed.recipe.clock || 0);
     hs.applyLive(dest);
     if (hs.flush) hs.flush();
     try { window.dispatchEvent(new Event("fractals-live-apply")); } catch (_) {}
@@ -659,9 +995,10 @@ export function mountViewerTools(host, opts) {
   injectHeader(host);
   injectPanel(host);
   injectHud(host);
-  const on = (target, type, fn) => {
+  const on = (target, type, fn, capture) => {
     if (!target) return;
-    target.addEventListener(type, fn, signal ? { signal } : undefined);
+    const opts = signal ? (capture ? { signal, capture: true } : { signal }) : (capture ? { capture: true } : undefined);
+    target.addEventListener(type, fn, opts);
   };
   const sel = host.querySelector("#entrySwitch");
   on(sel, "change", () => { if (sel) jumpToSlug(sel.value); });
@@ -677,7 +1014,11 @@ export function mountViewerTools(host, opts) {
       }
     });
   });
-  on(host.querySelector("#resetSnapBtn"), "click", () => { glideToState(defaultState()); });
+  on(host.querySelector("#resetSnapBtn"), "click", () => {
+    const d = defaultState();
+    if (prefersReducedMotion() && host.dataset.reducedMotion === "1" && d.anim === false && typeof d.speed === "number") d.speed = 0;
+    glideToState(d);
+  });
   on(host.querySelector("#perfHudBtn"), "click", () => { togglePerfHud(host); });
 
   const syncAll = pairNumericInputs(host, slug, on);
@@ -702,11 +1043,16 @@ export function mountViewerTools(host, opts) {
     const hs = getActiveHashState();
     if (hs && hs.flush) hs.flush();
     const state = readMath();
+    for (const f of (hs && hs.fields) || []) {
+      if (f.type === "bool" || f.type === "invbool") state[f.key] = !!state[f.key];
+      else if (isPeriodicYaw(f)) state[f.key] = wrapYaw(state[f.key], f.min, f.max);
+    }
     const meta = metaOverride || cachedBuildMeta || { assetVersion: "v58", commit: null };
     return buildRecipeObject({
       slug: slug,
       state: state,
       params: state,
+      clock: hs && hs.pausedClock ? hs.pausedClock() : 0,
       assetVersion: meta.assetVersion || "v58",
       commit: meta.commit || null,
       hash: location.hash === "#" ? "" : (location.hash || ""),
@@ -742,6 +1088,15 @@ export function mountViewerTools(host, opts) {
   on(fileInput, "change", () => {
     const file = fileInput && fileInput.files && fileInput.files[0];
     if (!file) return;
+    if (file.size > MAX_RECIPE_BYTES) {
+      const status = host.querySelector("#recipeStatus");
+      if (status) {
+        status.textContent = "Error: Recipe file exceeds " + MAX_RECIPE_BYTES + " bytes";
+        status.className = "recipe-status is-error";
+      }
+      fileInput.value = "";
+      return;
+    }
     const reader = new FileReader();
     const onAbort = () => {
       try { if (reader.readyState === 1) reader.abort(); } catch (_) {}

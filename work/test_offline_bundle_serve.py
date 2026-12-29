@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify offline-bundle.zip serve.py clean routes (23/23 sitemap), viewer links, and SW precache.
+"""Verify offline-bundle.zip serve.py clean routes (every sitemap route, matched to the site pages), viewer links, and SW precache.
 
 Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
 """
@@ -62,7 +62,25 @@ def main() -> int:
     for loc in tree.findall(".//sm:loc", ns):
         parsed = urllib.parse.urlsplit((loc.text or "").strip())
         sitemap_routes.append(parsed.path or "/")
-    assert len(sitemap_routes) == 23, "expected 23 sitemap routes, got %d" % len(sitemap_routes)
+    # Compare the sitemap with the real page set instead of a fixed count, so a
+    # missing page is caught whatever the number of pages.
+    page_routes = set()
+    for dirpath, _, names in os.walk(SITE):
+        for name in names:
+            if not name.endswith(".html"):
+                continue
+            rel = os.path.relpath(os.path.join(dirpath, name), SITE).replace(os.sep, "/")
+            if rel == "index.html":
+                page_routes.add("/")
+            elif rel.endswith("/index.html"):
+                page_routes.add("/" + rel[: -len("/index.html")])
+            else:
+                page_routes.add("/" + rel[: -len(".html")])
+    assert sitemap_routes, "sitemap.xml lists no routes"
+    assert len(set(sitemap_routes)) == len(sitemap_routes), "sitemap.xml lists a route twice"
+    missing = sorted(page_routes - set(sitemap_routes))
+    extra = sorted(set(sitemap_routes) - page_routes)
+    assert not missing and not extra, "sitemap and site pages differ: missing from sitemap %s, without a page %s" % (missing, extra)
 
     with open(os.path.join(SITE, "sw.js"), "r", encoding="utf-8") as fh:
         sw_precache = build_offline_bundle.extract_sw_precache(fh.read())
@@ -97,7 +115,7 @@ def main() -> int:
         try:
             wait_for_server(base_url, proc)
 
-            # 1. Verify 20/20 sitemap routes return 200 OK with HTML content
+            # 1. Verify every sitemap route returns 200 OK with HTML content
             for route in sitemap_routes:
                 status, ctype, body = fetch(base_url + route)
                 assert status == 200, "sitemap route %s returned %d" % (route, status)

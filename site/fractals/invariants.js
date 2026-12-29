@@ -21,6 +21,10 @@ import {
 import {
   secretOilOilNorm, publicOilOilNorm, oilResidual, evalCentral, evalPublic, twistMatrix, mat4Inverse, mat4Vec,
 } from "./multivariate-quadric-trapdoor/math.js";
+import { slhMetrics, merkleRoot, merkleAuthPath, verifyMerklePath, wotsChain } from "./slh-dsa-hypertree/math.js";
+import { falconMetrics } from "./falcon-fndsa-lattice/math.js";
+import { fheMetrics } from "./fhe-noise-budget-cliff/math.js";
+import { checkUltrametric } from "./tropical-padic-tree/math.js";
 import { buildLweBasis } from "./engine.js";
 import { jsonSafeMargin } from "./nearly.js";
 
@@ -385,6 +389,108 @@ export const INVARIANTS = [
       return result(worst < 1e-12, "max Oil residual " + worst, worst, {
         residual: worst, tolerance: 1e-12, seed: 0,
       });
+    },
+  },
+  {
+    id: "15-slh-dsa-merkle-auth",
+    entry: "15",
+    slug: "slh-dsa-hypertree",
+    name: "SLH-DSA toy Merkle auth path and avalanche",
+    category: "exact discrete identity",
+    layer: "Shared CPU Generator",
+    formula: "verifyMerklePath(leaf_i, authPath_i, root) = true for all leaves",
+    tolerance: "0",
+    precision: "exact uint32",
+    evaluation: "exact binary Merkle tree root and authentication path verification",
+    paramRange: "depth = 4, all 16 leaves verified",
+    run() {
+      const leaves = [];
+      for (let i = 0; i < 16; i++) leaves.push(wotsChain(0x51a70000 + i * 17, 4));
+      const root = merkleRoot(leaves);
+      let fails = 0;
+      for (let i = 0; i < leaves.length; i++) {
+        const path = merkleAuthPath(leaves, i);
+        if (!verifyMerklePath(leaves[i], path, root)) fails++;
+      }
+      const m = slhMetrics(4, 0, 0.65);
+      const ok = fails === 0 && m.rootAvalanche > 0.15;
+      return result(ok, "auth failures=" + fails + ", root avalanche=" + m.rootAvalanche.toFixed(3), fails, {
+        residual: fails, tolerance: 0, seed: 0,
+      });
+    },
+  },
+  {
+    id: "16-falcon-ntru-det",
+    entry: "16",
+    slug: "falcon-fndsa-lattice",
+    name: "Falcon toy integer NTRU basis determinant f*G - g*F = q",
+    category: "exact integer identity",
+    layer: "Shared CPU Generator",
+    formula: "det([[f, g], [F, G]]) = f*G - g*F = q on the constructed integer basis (viewer skew is schematic geometry)",
+    tolerance: "0",
+    precision: "exact integer",
+    evaluation: "exact integer determinant identity on the constructed integer NTRU basis (f, g; F, G); excludes continuous schematic viewer shear",
+    paramRange: "q in {12289, 7681} on constructed integer basis",
+    run() {
+      let maxErr = 0;
+      for (const q of [12289, 7681]) {
+        const m = falconMetrics(0, 1.15, q);
+        maxErr = Math.max(maxErr, Math.abs(m.det - q));
+      }
+      return result(maxErr === 0, "constructed integer basis max |f*G - g*F - q| = " + maxErr, maxErr, { residual: maxErr, tolerance: 0, seed: 0 });
+    },
+  },
+  {
+    id: "17-fhe-noise-cliff",
+    entry: "17",
+    slug: "fhe-noise-budget-cliff",
+    name: "FHE noise-budget cliff monotonicity and round-trip consistency",
+    category: "analytic property",
+    layer: "Shared CPU Generator",
+    formula: "noise(L) strictly increases with L and decodable === (withinBudget && roundTripOk) for all integer L in 0..12",
+    tolerance: "0",
+    precision: "IEEE-754 float64",
+    evaluation: "deterministic BFV/CKKS toy multiplicative depth noise and round-trip consistency across all integer depths 0..12",
+    paramRange: "L in 0..12, q = 4096",
+    run() {
+      let prevNoise = -1;
+      let contradictions = 0;
+      for (let L = 0; L <= 12; L++) {
+        const m = fheMetrics(L, 3.2, 0);
+        if (!(m.noise > prevNoise)) contradictions++;
+        prevNoise = m.noise;
+        if (m.decodable !== (m.withinBudget && m.roundTripOk)) contradictions++;
+        if (m.status === "CLEAN" && !m.roundTripOk) contradictions++;
+      }
+      const m0 = fheMetrics(0, 3.2, 0);
+      const m10 = fheMetrics(10, 3.2, 0);
+      const ok = contradictions === 0 && m0.decodable && !m10.decodable;
+      return result(ok, "depths 0..12 contradictions=" + contradictions + ", L0=" + m0.status + ", L10=" + m10.status, contradictions, {
+        residual: contradictions, tolerance: 0, seed: 0,
+      });
+    },
+  },
+  {
+    id: "18-tropical-padic-ultrametric",
+    entry: "18",
+    slug: "tropical-padic-tree",
+    name: "p-adic strong triangle inequality",
+    category: "exact discrete identity",
+    layer: "Shared CPU Generator",
+    formula: "|a + b|_p <= max(|a|_p, |b|_p) for p in {2, 3, 5}",
+    tolerance: "0",
+    precision: "IEEE-754 float64 exact powers",
+    evaluation: "exact ultrametric valuation check on Z",
+    paramRange: "p in {2, 3, 5}, pairs (a, b) in Z^2",
+    run() {
+      let fails = 0;
+      const pairs = [[6, 9], [12, 18], [25, 40], [16, 24], [27, 81], [7, 11]];
+      for (const p of [2, 3, 5]) {
+        for (const [a, b] of pairs) {
+          if (!checkUltrametric(a, b, p).strongTriangleOk) fails++;
+        }
+      }
+      return result(fails === 0, "ultrametric violations=" + fails, fails, { residual: fails, tolerance: 0, seed: 0 });
     },
   },
 ];

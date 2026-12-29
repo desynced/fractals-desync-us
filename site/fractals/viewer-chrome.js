@@ -3,12 +3,13 @@
  * and embed=1 presentation mode. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { getActiveHashState } from "./hash-state.js?v=70";
-import { scopeFor } from "./math-scope.js?v=70";
-import { mountGuidedTour } from "./guided-tour.js?v=70";
-import { tourPresentationKeys } from "./tour-engine.js?v=70";
-import { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION, buildRecipeObject } from "./recipe.js?v=70";
+import { getActiveHashState } from "./hash-state.js?v=71";
+import { scopeFor } from "./math-scope.js?v=71";
+import { mountGuidedTour } from "./guided-tour.js?v=71";
+import { tourPresentationKeys } from "./tour-engine.js?v=71";
+import { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION, buildRecipeObject } from "./recipe.js?v=71";
 import { bySlug } from "./registry.js";
+import { commitPairedNumericText, pairedNumericText } from "./viewer-tools.js?v=71";
 import { encodeRecipeToUrlParam } from "./research/custom-runner-core.js";
 
 export { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION };
@@ -29,6 +30,10 @@ const ZOOM_BOUNDS = {
   "fri-polynomial-folding": [0.45, 3.6],
   "genus2-richelot-humbert": [0.45, 3.6],
   "multivariate-quadric-trapdoor": [0.45, 4.8],
+  "slh-dsa-hypertree": [0.45, 4.8],
+  "falcon-fndsa-lattice": [0.45, 4.8],
+  "fhe-noise-budget-cliff": [0.45, 4.8],
+  "tropical-padic-tree": [0.45, 4.8],
 };
 
 const QUANT_SLUGS = {
@@ -247,6 +252,12 @@ export function buildRecipe(slug) {
   const blocked = {};
   const keys = tourPresentationKeys();
   for (let i = 0; i < keys.length; i++) blocked[keys[i]] = 1;
+  // A declared viewer field (for example phase) is part of the recipe even
+  // when it shares a name with tour metadata.
+  const declared = (hs && hs.fields) || [];
+  for (let i = 0; i < declared.length; i++) delete blocked[declared[i].key];
+  // The visualization mode lives in the link only; recipes do not carry it.
+  blocked.vm = 1;
   Object.keys(raw).forEach((k) => {
     if (!blocked[k]) state[k] = raw[k];
   });
@@ -254,6 +265,7 @@ export function buildRecipe(slug) {
     slug: slug || currentSlug(),
     state: state,
     params: state,
+    clock: hs && hs.pausedClock ? hs.pausedClock() : 0,
     hash: hash,
     assetVersion: RECIPE_VERSION,
   });
@@ -363,11 +375,22 @@ function mountNumericEntry(host, slug, signal) {
     if (!editing) return;
     const { el, key, slider, prev } = editing;
     const input = el.querySelector("input.val-input");
-    const typed = parseTypedNumber(input ? input.value : "");
+    const rawText = input ? String(input.value) : "";
+    const typed = parseTypedNumber(rawText);
     editing = null;
     skipBlur = true;
     if (!Number.isFinite(typed) || !slider) {
       restore(el, prev);
+      return;
+    }
+    // Route through the paired numeric box so the typed text is judged in the
+    // units the readout shows (prime p, zoom factor, plain numbers).
+    if (commitPairedNumericText(host, key, rawText.trim().replace(/x$/i, "").trim())) {
+      el.classList.remove("editing");
+      // When the value did not change, the viewer does not repaint the
+      // readout, so drop the inline input and put the label back.
+      const left = el.querySelector("input.val-input");
+      if (left) restore(el, prev);
       return;
     }
     const bounds = shaderBounds(slug, key, slider);
@@ -386,7 +409,8 @@ function mountNumericEntry(host, slug, signal) {
     if (!slider) return;
     cancel();
     const prev = el.textContent;
-    const shown = parseDisplayed(prev);
+    const paired = pairedNumericText(host, key);
+    const shown = paired != null && paired !== "" && Number.isFinite(Number(paired)) ? Number(paired) : parseDisplayed(prev);
     el.classList.add("editing");
     el.textContent = "";
     const input = document.createElement("input");

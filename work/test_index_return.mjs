@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { fractals } from "../site/fractals/registry.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = join(ROOT, "site");
@@ -19,7 +20,9 @@ const SLUGS = [
   "apollonian-crystal-tunnel", "hyperbolic-modular-honeycomb", "lwe-lattice-horizon", "delay-differential-silk-attractor",
   "supersingular-isogeny-expander", "fricke-vogt-quasicrystal-cavity", "hqc-syndrome-decoding", "fri-polynomial-folding",
   "genus2-richelot-humbert", "multivariate-quadric-trapdoor",
+  "slh-dsa-hypertree", "falcon-fndsa-lattice", "fhe-noise-budget-cliff", "tropical-padic-tree",
 ];
+assert.deepEqual(SLUGS, fractals.map((f) => f.slug));
 
 const bodyOf = (html) => html.slice(html.indexOf("<body"));
 const index = readFileSync(join(SITE, "index.html"), "utf8");
@@ -31,11 +34,11 @@ let n = 0;
 for (const slug of SLUGS) {
   const html = readFileSync(join(SITE, slug + ".html"), "utf8");
   assert.equal(bodyOf(html), indexBody, slug + ".html body differs from site/index.html (stale index shell)");
-  assert.ok(html.includes('/silo-nav.css?v=70'), slug + ".html does not load silo-nav.css?v=70");
+  assert.ok(html.includes('/silo-nav.css?v=71'), slug + ".html does not load silo-nav.css?v=71");
   assert.ok(html.includes('<link rel="canonical" href="https://fractals.desync.us/' + slug + '">'), slug + " canonical changed");
   n++;
 }
-assert.equal(n, 14);
+assert.equal(n, 18);
 
 let modules = 0;
 for (const slug of SLUGS) {
@@ -51,5 +54,5 @@ for (const slug of SLUGS) {
   assert.equal(binds, 1, slug + " binds the back button " + binds + " times");
   modules++;
 }
-assert.equal(modules, 14);
-console.log("PASS test_index_return: 14/14 viewer shells match the index, 14/14 viewers bind <- index once");
+assert.equal(modules, 18);
+console.log("PASS test_index_return: " + n + "/" + SLUGS.length + " viewer shells match the index, " + modules + "/" + SLUGS.length + " viewers bind <- index once");

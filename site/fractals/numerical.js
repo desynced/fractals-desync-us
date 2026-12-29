@@ -465,6 +465,22 @@ export function assessParameterReliability(slug, state) {
     sensitivity = 1 + twist * 4.5 + whip * 6.0;
     if (twist < 0.03) warnings.push("Near-zero twist exposes exact secret Oil frame (M_OO = 0)");
     if (whip > 0.9) warnings.push("Strong MAYO whipping (" + whip.toFixed(2) + ") increases public quadric curvature");
+  } else if (slug === "slh-dsa-hypertree") {
+    const reuse = finiteNum(s.forsReuse, 0);
+    sensitivity = 1 + reuse * 12;
+    if (reuse > 0.5) warnings.push("High toy FORS reuse (" + reuse.toFixed(2) + ") exposes authentication paths");
+  } else if (slug === "falcon-fndsa-lattice") {
+    const skew = finiteNum(s.skew, 0.12);
+    const sig = finiteNum(s.sigma, 1.15);
+    sensitivity = 1 + skew * 8 / Math.max(0.25, sig);
+    if (skew > 1.2) warnings.push("High basis skew (" + skew.toFixed(2) + ") increases orthogonality defect");
+  } else if (slug === "fhe-noise-budget-cliff") {
+    const L = finiteNum(s.depth, 4);
+    sensitivity = 1 + Math.pow(1.6, Math.min(12, L));
+    if (L >= 8.5) warnings.push("Multiplicative depth L=" + L.toFixed(1) + " approaches or exceeds the Q/(2t) decoding limit");
+  } else if (slug === "tropical-padic-tree") {
+    const d = finiteNum(s.depth, 4);
+    sensitivity = 1 + d * 1.5;
   } else if (slug === "hyperbolic-modular-honeycomb") {
     const thick = finiteNum(s.thick, 0.05);
     const cusp = finiteNum(s.cusp, 0.52);

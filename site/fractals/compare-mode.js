@@ -5,7 +5,7 @@
  * Zero client-side storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { snapshotsFor } from "./snapshots.js?v=70";
+import { snapshotsFor } from "./snapshots.js?v=71";
 
 export const DEFAULT_WIPE_RATIO = 0.5;
 export const MIN_WIPE_RATIO = 0.02;
@@ -30,7 +30,7 @@ export const CAMERA_SYNC_KEYS = Object.freeze([
   "view", "zoom", "panX", "panY", "yawOff", "pitchOff", "zFree",
 ]);
 
-// Curated scientific A/B comparison pairs across all 14 instruments (same camera, distinct math).
+// Curated scientific A/B comparison pairs across every instrument (same camera, distinct math).
 export const SCIENTIFIC_COMPARE_PAIRS = Object.freeze({
   "twin-spiral-kleinian-column": {
     labelA: "Symmetric Mobius",
@@ -115,6 +115,30 @@ export const SCIENTIFIC_COMPARE_PAIRS = Object.freeze({
     stateA: { twist: 0.00, whip: 0.0 },
     labelB: "Public Twisted Basis (twist=1.08)",
     stateB: { twist: 1.08, whip: 0.35 },
+  },
+  "slh-dsa-hypertree": {
+    labelA: "Intact Hypertree (reuse=0)",
+    stateA: { forsReuse: 0.0 },
+    labelB: "FORS Reuse Leak (reuse=0.82)",
+    stateB: { forsReuse: 0.82 },
+  },
+  "falcon-fndsa-lattice": {
+    labelA: "Short Private Basis (skew=0)",
+    stateA: { skew: 0.0, ortho: 0.9 },
+    labelB: "Skewed Public Basis (skew=1.85)",
+    stateB: { skew: 1.85, ortho: 0.25 },
+  },
+  "fhe-noise-budget-cliff": {
+    labelA: "Fresh Ciphertext (L=1.5)",
+    stateA: { depth: 1.5, bootstrap: 0.0 },
+    labelB: "Wrap Collapse (L=10.8)",
+    stateB: { depth: 10.8, bootstrap: 0.0 },
+  },
+  "tropical-padic-tree": {
+    labelA: "Tropical Spine (p=3)",
+    stateA: { primeIdx: 1, blend: 0.15 },
+    labelB: "Pentadic Tree (p=5)",
+    stateB: { primeIdx: 2, blend: 0.85 },
   },
 });
 

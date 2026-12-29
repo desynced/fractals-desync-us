@@ -571,4 +571,4 @@ Both `/research` (`site/research.js`) and the viewer drawer (`site/fractals/expe
 
 ## 13. Offline Classroom Bundle (`serve.py`)
 
-`work/build_offline_bundle.py` packages `site/` together with a stdlib-only `serve.py` that resolves clean routes (`/teach` -> `/teach.html`, `/research` -> `/research.html`, all 14 viewer slugs, and directory indexes). Every entry in `site/sw.js` `PRECACHE` maps directly to an actual static file in `site/` (verified by `work/test_offline_bundle_serve.py` and `python3 work/build_offline_bundle.py --check`).
+`work/build_offline_bundle.py` packages `site/` together with a stdlib-only `serve.py` that resolves clean routes (`/teach` -> `/teach.html`, `/research` -> `/research.html`, all 18 viewer slugs, and directory indexes). Every entry in `site/sw.js` `PRECACHE` maps directly to an actual static file in `site/` (verified by `work/test_offline_bundle_serve.py` and `python3 work/build_offline_bundle.py --check`).

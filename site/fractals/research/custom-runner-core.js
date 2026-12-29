@@ -23,6 +23,13 @@ export const CUSTOM_ORIGIN = "custom-user-recipe";
 export const DEFAULT_TIMEOUT_MS = 5000;
 export const MAX_TIMEOUT_MS = 15000;
 export const MAX_RECIPE_BYTES = 16384;
+
+/* UTF-8 byte length of a string, shared by every recipe size check. Works in
+ * the browser, in workers and in Node. */
+const UTF8 = new TextEncoder();
+export function utf8ByteLength(text) {
+  return UTF8.encode(String(text)).length;
+}
 export const MAX_LABEL_LENGTH = 64;
 
 export const CUSTOM_KERNELS = Object.freeze({
@@ -440,12 +447,12 @@ export function validateCustomRecipe(input) {
   const errors = [];
   let raw = input;
   if (typeof raw === "string") {
-    if (raw.length > MAX_RECIPE_BYTES) return { ok: false, recipe: null, errors: ["recipe: payload exceeds " + MAX_RECIPE_BYTES + " characters"] };
+    if (utf8ByteLength(raw) > MAX_RECIPE_BYTES) return { ok: false, recipe: null, errors: ["recipe: payload exceeds " + MAX_RECIPE_BYTES + " bytes"] };
     try { raw = JSON.parse(raw); } catch (e) { return { ok: false, recipe: null, errors: ["recipe: malformed JSON (" + e.message + ")"] }; }
   }
   if (!isPlainObject(raw)) return { ok: false, recipe: null, errors: ["recipe: must be a JSON object"] };
   try {
-    if (JSON.stringify(raw).length > MAX_RECIPE_BYTES) errors.push("recipe: payload exceeds " + MAX_RECIPE_BYTES + " characters");
+    if (utf8ByteLength(JSON.stringify(raw)) > MAX_RECIPE_BYTES) errors.push("recipe: payload exceeds " + MAX_RECIPE_BYTES + " bytes");
   } catch (_) { errors.push("recipe: not serializable"); }
   for (const k of Object.keys(raw)) {
     if (["kernel", "params", "label", "origin", "runnerVersion", "methodId"].indexOf(k) < 0) errors.push("recipe." + k + ": unknown field");
@@ -533,7 +540,7 @@ export function encodeRecipeToUrlParam(recipe) {
   const v = validateCustomRecipe(recipe);
   if (!v.ok) throw new Error(v.errors.join("; "));
   const json = canonicalJson(v.recipe);
-  if (json.length > MAX_RECIPE_BYTES) throw new Error("recipe: payload exceeds " + MAX_RECIPE_BYTES + " characters");
+  if (utf8ByteLength(json) > MAX_RECIPE_BYTES) throw new Error("recipe: payload exceeds " + MAX_RECIPE_BYTES + " bytes");
   const bytes = new TextEncoder().encode(json);
   return bytesToBase64Url(bytes);
 }

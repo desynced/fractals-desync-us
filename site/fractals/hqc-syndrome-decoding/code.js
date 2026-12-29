@@ -496,3 +496,22 @@ export function degreesOk(code) {
   }
   return hammingWeight(code.h) === code.d;
 }
+
+/* Shared instance setup for the viewer and the CLI kernel. */
+export const MAX_ERROR_WEIGHT = 48;
+export const DEFAULT_ALPHA = 0.80;
+
+export function createHqcRun(code, t, seed, decoder, alpha) {
+  const wt = clampInt(t == null ? DEFAULT_T : t, 0, MAX_ERROR_WEIGHT);
+  const err = randomError(code, wt, (seed == null ? DEFAULT_SEED : seed) >>> 0);
+  return createDecoder(code, err, {
+    decoder: decoder == null ? 0 : decoder,
+    alpha: alpha == null ? DEFAULT_ALPHA : alpha,
+  });
+}
+
+/* Run a decoder to its end: LOCKED or MAX_ITERS steps. */
+export function finishHqcRun(dec) {
+  decodeUntil(dec, MAX_ITERS);
+  return telemetry(dec);
+}

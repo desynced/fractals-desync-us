@@ -9,3 +9,5 @@ node_modules/
 *.pem
 *.key
 offline-bundle.zip
+/AIRGAPPED-README.txt
+/SHA256SUMS.txt

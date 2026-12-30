@@ -18,7 +18,7 @@ export const TOUR_CAVEATS = {
   "fhe-noise-budget-cliff":
     "Toy scalar noise-budget model; not a production RLWE/RNS homomorphic encryption library.",
   "tropical-padic-tree":
-    "Finite-depth geometric slice of the infinite (p+1)-regular Bruhat-Tits tree and tropical spine.",
+    "The folded canopy illustrates branching. The node count uses the abstract truncated tree.",
 };
 
 export const TOURS = {
@@ -932,7 +932,7 @@ export const TOURS = {
     steps: [
       {
         hash: "v=0&sk=0.12&sg=1.15&or=0.65",
-        caption: "Short private NTRU basis with spherical discrete Gaussian rings.",
+        caption: "Short-basis illustration. The rings are schematic. The readout uses a separate 2D example.",
         caveat: TOUR_CAVEATS["falcon-fndsa-lattice"],
         check: {
           prompt: "Predict: does the NTRU determinant identity f*G - g*F = q hold exactly in the short private basis?",
@@ -942,12 +942,12 @@ export const TOURS = {
       },
       {
         hash: "v=1&sk=1.85&sg=0.95&or=0.25",
-        caption: "Skewed public basis elongates naive rounding clouds and raises orthogonality defect.",
+        caption: "Compare a skewed geometry with the short-basis illustration. The readout measures the 2D example.",
         caveat: TOUR_CAVEATS["falcon-fndsa-lattice"],
         check: {
           prompt: "Predict: what happens to the orthogonality defect when basis skew rises from 0.12 to 1.85?",
-          choices: ["Orthogonality defect rises above 1, elongating naive sampling clouds", "Defect drops to 0", "Determinant stops equaling q"],
-          reveal: "Unimodular shear preserves det = q while raising orthogonality defect, motivating Fast Fourier Orthogonalization discrete Gaussian sampling.",
+          choices: ["Orthogonality defect increases from about 1.20 to 4.21", "Defect drops to 0", "Determinant stops equaling q"],
+          reveal: "Both examples have the same area. An integer shear preserves the lattice. The fractional settings interpolate between shapes. No Gaussian samples are drawn.",
         },
       },
     ],
@@ -965,7 +965,7 @@ export const TOURS = {
         check: {
           prompt: "Predict: when noise/(Q/(2t)) is well below 1, does toy homomorphic decryption stay clean?",
           choices: ["Yes: decode=CLEAN with positive noise budget bits", "No: it wraps immediately", "Only after bootstrapping"],
-          reveal: "Modeled noise budget and the observed toy modular round-trip are separate checks (CLEAN requires both); at fresh depth both pass, while near the cliff budget can stay positive even when round-trip fails.",
+          reveal: "In this model, a positive budget guarantees a successful toy round trip. Above the limit, modular wrap can occasionally return the right value even when the budget is exhausted. CLEAN requires both checks.",
         },
       },
       {
@@ -980,12 +980,12 @@ export const TOURS = {
       },
       {
         hash: "v=4&l=10.8&e0=4.8&bs=0.92",
-        caption: "Bootstrapping refreshes the noise budget back inside the clean decoding shell.",
+        caption: "Compare a run with an earlier refresh. The model lowers effective depth and keeps the result inside the budget.",
         caveat: TOUR_CAVEATS["fhe-noise-budget-cliff"],
         check: {
           prompt: "Predict: what is the purpose of FHE bootstrapping?",
           choices: ["Homomorphically refresh ciphertext noise back below Q/(2t)", "Delete the public key", "Remove the modulus q"],
-          reveal: "Bootstrapping evaluates decryption homomorphically to refresh the noise budget so deeper circuits remain decodable.",
+          reveal: "Refresh before the budget runs out. This slider models a different computation history and cannot recover an already lost answer.",
         },
       },
     ],

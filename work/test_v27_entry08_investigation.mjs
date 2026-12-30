@@ -29,7 +29,7 @@ function check(name, fn) {
 check("ENTRY08_LESSON has exact 4 stage hashes and 3 hints each", () => {
   assert.deepEqual(ENTRY08_LESSON.stages.map((s) => s.hash), ["history", "stages", "refine", "replay"]);
   for (const s of ENTRY08_LESSON.stages) assert.equal(s.hints.length, 3);
-  assert.ok(INVESTIGATIONS.some((x) => x.id === "INV-08-002" && x.url === "/learn/investigate/entry-08"));
+  assert.ok(INVESTIGATIONS.some((x) => x.id === "INV-08-002" && x.url === "/learn/investigate/entry-08/"));
 });
 
 check("P1-01: validateEntry08Inputs accepts bounds including seed=0 and rejects invalid strings without defaults", () => {

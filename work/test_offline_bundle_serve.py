@@ -61,7 +61,8 @@ def main() -> int:
     sitemap_routes = []
     for loc in tree.findall(".//sm:loc", ns):
         parsed = urllib.parse.urlsplit((loc.text or "").strip())
-        sitemap_routes.append(parsed.path or "/")
+        # Directory pages are served at their trailing-slash URL; compare without it.
+        sitemap_routes.append((parsed.path or "/").rstrip("/") or "/")
     # Compare the sitemap with the real page set instead of a fixed count, so a
     # missing page is caught whatever the number of pages.
     page_routes = set()

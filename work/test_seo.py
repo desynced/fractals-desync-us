@@ -143,6 +143,9 @@ def main():
 
     canonicals = []
     rel_hits = 0
+    from make_meta import read_registry
+    titles = {e["slug"]: e["title"] for e in read_registry()}
+    subjects = {}
     jsonld_ok = 0
     for path in pages:
         html = open(path, encoding="ascii").read()
@@ -210,6 +213,14 @@ def main():
                 errors += fail("%s JSON-LD is invalid: %s" % (name, exc))
                 continue
             jsonld_ok += 1
+            slug = name.removesuffix(".html")
+            if slug in titles and payload.get("@type") == "LearningResource":
+                if payload.get("name") != titles[slug]:
+                    errors += fail(name + " JSON-LD name differs from registry")
+                subject = str(payload.get("teaches") or "").strip()
+                if not subject or subject in subjects:
+                    errors += fail(name + " missing or repeated learning objective")
+                subjects[subject] = slug
             urls = []
             walk_urls(payload, urls)
             for url in urls:
@@ -227,6 +238,8 @@ def main():
 
     if rel_hits == 0:
         print("PASS 0 relative og:image, twitter:image, og:url, or canonical URLs")
+    if set(subjects.values()) != set(titles):
+        errors += fail("Missing viewer LearningResource or duplicate objective")
     print("PASS parsed %d JSON-LD blocks" % jsonld_ok)
 
     pqc_page = os.path.join(SITE, "learn", "pqc.html")
@@ -262,8 +275,8 @@ def main():
         errors += fail("site/learn/investigate/entry-04/index.html (/learn/investigate/entry-04) is missing")
     else:
         gd_html = open(gd_page, encoding="ascii").read()
-        if '<link rel="canonical" href="https://fractals.desync.us/learn/investigate/entry-04">' not in gd_html:
-            errors += fail("entry-04 index.html canonical must be https://fractals.desync.us/learn/investigate/entry-04")
+        if '<link rel="canonical" href="https://fractals.desync.us/learn/investigate/entry-04/">' not in gd_html:
+            errors += fail("entry-04 index.html canonical must be https://fractals.desync.us/learn/investigate/entry-04/")
         gd_types = []
         gd_blocks = re.findall(r'<script type="application/ld\+json">\s*(.*?)\s*</script>', gd_html, flags=re.S)
         if not gd_blocks:
@@ -285,8 +298,8 @@ def main():
                 errors += fail("entry-04 index.html uses non-root-absolute asset path %s" % asset)
         if os.path.exists(os.path.join(SITE, "learn", "investigate", "entry-04", "entry-04.jsonld")):
             errors += fail("entry-04 JSON-LD must not be duplicated in an external .jsonld file")
-        if ORIGIN + "/learn/investigate/entry-04" not in locs:
-            errors += fail("sitemap.xml missing https://fractals.desync.us/learn/investigate/entry-04")
+        if ORIGIN + "/learn/investigate/entry-04/" not in locs:
+            errors += fail("sitemap.xml missing https://fractals.desync.us/learn/investigate/entry-04/")
         else:
             print("PASS /learn/investigate/entry-04 page: canonical, inline LearningResource + BreadcrumbList JSON-LD, root-absolute assets, sitemap coverage")
 

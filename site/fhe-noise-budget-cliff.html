@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#000000">
-<meta name="description" content="Live WebGL2 3D raymarch of toy BFV/CKKS homomorphic multiplicative depth, noise-budget decay, decoding-limit Q/(2t) wrap collapse, and bootstrapping refresh.">
+<meta name="description" content="Live WebGL2 3D raymarch of a BFV-style teaching model showing how depth changes noise, the Q/(2t) limit and the effect of an earlier refresh.">
 <title>FHE Noise-Budget Cliff (BFV / CKKS) | Interactive WebGL2</title>
 <link rel="canonical" href="https://fractals.desync.us/fhe-noise-budget-cliff">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="fractals.desync.us">
 <meta property="og:title" content="FHE Noise-Budget Cliff (BFV / CKKS) | Interactive WebGL2">
-<meta property="og:description" content="Live WebGL2 3D raymarch of toy BFV/CKKS homomorphic multiplicative depth, noise-budget decay, decoding-limit Q/(2t) wrap collapse, and bootstrapping refresh.">
+<meta property="og:description" content="Live WebGL2 3D raymarch of a BFV-style teaching model showing how depth changes noise, the Q/(2t) limit and the effect of an earlier refresh.">
 <meta property="og:url" content="https://fractals.desync.us/fhe-noise-budget-cliff">
 <meta property="og:image" content="https://fractals.desync.us/og/fhe-noise-budget-cliff.png">
 <meta property="og:image:secure_url" content="https://fractals.desync.us/og/fhe-noise-budget-cliff.png">
@@ -21,44 +21,44 @@
 <meta property="og:image:alt" content="FHE BFV CKKS noise-budget cliff 3D preview in a green terminal frame">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="FHE Noise-Budget Cliff (BFV / CKKS) | Interactive WebGL2">
-<meta name="twitter:description" content="Live WebGL2 3D raymarch of toy BFV/CKKS homomorphic multiplicative depth, noise-budget decay, decoding-limit Q/(2t) wrap collapse, and bootstrapping refresh.">
+<meta name="twitter:description" content="Live WebGL2 3D raymarch of a BFV-style teaching model showing how depth changes noise, the Q/(2t) limit and the effect of an earlier refresh.">
 <meta name="twitter:image" content="https://fractals.desync.us/og/fhe-noise-budget-cliff.png">
 <meta name="twitter:image:alt" content="FHE BFV CKKS noise-budget cliff 3D preview in a green terminal frame">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=72">
-<link rel="stylesheet" href="/fractals/twin-spiral-kleinian-column/viewer.css?v=72">
-<link rel="stylesheet" href="/fractals/henon-atanh-bifolium-totem/viewer.css?v=72">
-<link rel="stylesheet" href="/fractals/mandelbox-cathedral/viewer.css?v=72">
-<link rel="stylesheet" href="/fractals/quaternion-julia-4d/viewer.css?v=72">
-<link rel="stylesheet" href="/fractals/apollonian-crystal-tunnel/viewer.css?v=72">
-<link rel="stylesheet" href="/fractals/hyperbolic-modular-honeycomb/viewer.css?v=72">
-<link rel="stylesheet" href="/fractals/lwe-lattice-horizon/viewer.css?v=72">
-<link rel="stylesheet" href="/fractals/delay-differential-silk-attractor/viewer.css?v=72">
-<link rel="stylesheet" href="/fractals/supersingular-isogeny-expander/viewer.css?v=72">
-<link rel="stylesheet" href="/fractals/fricke-vogt-quasicrystal-cavity/viewer.css?v=72">
-<link rel="stylesheet" href="/fractals/hqc-syndrome-decoding/viewer.css?v=72">
-<link rel="stylesheet" href="/fractals/fri-polynomial-folding/viewer.css?v=72">
-<link rel="stylesheet" href="/fractals/genus2-richelot-humbert/viewer.css?v=72">
-<link rel="stylesheet" href="/fractals/multivariate-quadric-trapdoor/viewer.css?v=72">
-<link rel="stylesheet" href="/fractals/slh-dsa-hypertree/viewer.css?v=72">
-<link rel="stylesheet" href="/fractals/falcon-fndsa-lattice/viewer.css?v=72">
-<link rel="stylesheet" href="/fractals/fhe-noise-budget-cliff/viewer.css?v=72">
-<link rel="stylesheet" href="/fractals/tropical-padic-tree/viewer.css?v=72">
-<link rel="stylesheet" href="/fractals/viewer-shared.css?v=72">
+<link rel="stylesheet" href="/styles.css?v=73">
+<link rel="stylesheet" href="/fractals/twin-spiral-kleinian-column/viewer.css?v=73">
+<link rel="stylesheet" href="/fractals/henon-atanh-bifolium-totem/viewer.css?v=73">
+<link rel="stylesheet" href="/fractals/mandelbox-cathedral/viewer.css?v=73">
+<link rel="stylesheet" href="/fractals/quaternion-julia-4d/viewer.css?v=73">
+<link rel="stylesheet" href="/fractals/apollonian-crystal-tunnel/viewer.css?v=73">
+<link rel="stylesheet" href="/fractals/hyperbolic-modular-honeycomb/viewer.css?v=73">
+<link rel="stylesheet" href="/fractals/lwe-lattice-horizon/viewer.css?v=73">
+<link rel="stylesheet" href="/fractals/delay-differential-silk-attractor/viewer.css?v=73">
+<link rel="stylesheet" href="/fractals/supersingular-isogeny-expander/viewer.css?v=73">
+<link rel="stylesheet" href="/fractals/fricke-vogt-quasicrystal-cavity/viewer.css?v=73">
+<link rel="stylesheet" href="/fractals/hqc-syndrome-decoding/viewer.css?v=73">
+<link rel="stylesheet" href="/fractals/fri-polynomial-folding/viewer.css?v=73">
+<link rel="stylesheet" href="/fractals/genus2-richelot-humbert/viewer.css?v=73">
+<link rel="stylesheet" href="/fractals/multivariate-quadric-trapdoor/viewer.css?v=73">
+<link rel="stylesheet" href="/fractals/slh-dsa-hypertree/viewer.css?v=73">
+<link rel="stylesheet" href="/fractals/falcon-fndsa-lattice/viewer.css?v=73">
+<link rel="stylesheet" href="/fractals/fhe-noise-budget-cliff/viewer.css?v=73">
+<link rel="stylesheet" href="/fractals/tropical-padic-tree/viewer.css?v=73">
+<link rel="stylesheet" href="/fractals/viewer-shared.css?v=73">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "LearningResource",
-  "name": "Multivariate Quadratic Trapdoor (UOV / MAYO)",
+  "name": "FHE Noise-Budget Cliff",
   "url": "https://fractals.desync.us/fhe-noise-budget-cliff",
   "author": {
     "@type": "Person",
     "name": "Joseph Ball"
   },
   "educationalLevel": "Graduate",
-  "teaches": "UOV / MAYO Oil-subspace restriction",
+  "teaches": "Multiplicative depth, modeled noise growth and a toy decoding limit",
   "interactivityType": "active",
   "isAccessibleForFree": true,
   "license": [
@@ -68,8 +68,8 @@
   "learningResourceType": "Interactive simulation"
 }
 </script>
-<link rel="stylesheet" href="/silo-nav.css?v=72">
-<link rel="stylesheet" href="/hub-console.css?v=72">
+<link rel="stylesheet" href="/silo-nav.css?v=73">
+<link rel="stylesheet" href="/hub-console.css?v=73">
 </head>
 <body class="silo-index">
 <a class="skip-link" href="#index">Skip to main content</a>
@@ -99,6 +99,13 @@
   <section class="terminal" aria-labelledby="dirTitle">
     <div class="terminal-header"><h1 class="terminal-title" id="dirTitle">fractals.desync.us - Interactive Computational Mathematics Laboratory</h1></div>
     <div class="terminal-content">
+      <nav class="dir-start-here dir-new-row" aria-label="Entries 15 to 18">
+        <span class="dir-start-label">Entries 15-18:</span>
+        <a href="/slh-dsa-hypertree">15 SLH-DSA Hypertree</a>
+        <a href="/falcon-fndsa-lattice">16 Falcon / FN-DSA</a>
+        <a href="/fhe-noise-budget-cliff">17 FHE Noise Cliff</a>
+        <a href="/tropical-padic-tree">18 Tropical &amp; p-adic</a>
+      </nav>
       <div class="dir-intro">
         <p class="dir-line"><span class="prompt">&gt;</span> 18 interactive WebGL2 instruments spanning geometry, dynamics, and post-quantum math.</p>
         <nav class="dir-start-here" aria-label="Start here">
@@ -163,7 +170,7 @@
 <div class="flip" id="flip" aria-hidden="true" hidden><img alt="" draggable="false"></div>
 
 <noscript><p class="noscript">This directory needs JavaScript and WebGL2 to render the fractals.</p></noscript>
-<script type="module" src="/app.js?v=72"></script>
+<script type="module" src="/app.js?v=73"></script>
 </body>
 </html>
 

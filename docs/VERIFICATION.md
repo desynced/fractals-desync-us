@@ -8,7 +8,7 @@ All text is plain ASCII.
 
 ## 1. Automated suites
 
-### 1.1 Node suites (`work/test_*.mjs`, 61 files)
+### 1.1 Node suites (`work/test_*.mjs`, 64 files)
 
 `.github/workflows/ci.yml` runs every `work/test_*.mjs` file with Node 20. Node >= 20 is the runtime floor.
 
@@ -17,6 +17,7 @@ All text is plain ASCII.
 | `work/test_benchmarks.mjs` | `site/fractals/benchmarks.js`: recipe schemas, presets, timing statistics, timer-query filtering, structured frame clock resolution (B11) |
 | `work/test_build_meta.mjs` | Build-meta, asset version, and commit-bound exact-version DOI manifest (B12) |
 | `work/test_camera_inertia.mjs` | Camera inertia across display rates |
+| `work/test_ci_python_coverage.mjs` | Checks that the Python suites are covered by the CI entry points |
 | `work/test_citation_export.mjs` | Single-pass LaTeX escaping, commit-pinned URLs, honest BibTeX DOI handling |
 | `work/test_cli.mjs` | Graphics-free CLI behavior |
 | `work/test_compare_mode.mjs` | Compare Mode wipe, A/B snapshot pairs for all 18 entries, teardown |
@@ -71,9 +72,12 @@ All text is plain ASCII.
 | `work/test_v27_dde.mjs` | v2.7.0 Entry 08 Cubic Hermite DDE solver |
 | `work/test_v27_entry08_investigation.mjs` | v2.7.1 Entry 08 Guided Investigation (`INV-08-002`) |
 | `work/test_v27_joss_bib.mjs` | v2.7.1 JOSS bibliography, Lean accounting and release metadata |
+| `work/test_v27_labs.mjs` | Checks replay fields and share link handling |
 | `work/test_v27_lean_scope.mjs` | v2.7.0 Entry 08 Lean 4 Hermite proofs and scope copy |
 | `work/test_v27_receipts.mjs` | v2.7.0 versioned dispatch, receipts and `run-custom` |
 | `work/test_v30_entries.mjs` | v3.0.0 Entries 15-18 mathematical integrity, exports and CLI formatting |
+| `work/test_v30_math_review.mjs` | Checks model definitions, input handling and scope labels |
+| `work/test_v30_shader_parity.mjs` | Checks shader formulas and the stated differences between rendered geometry and numerical readouts |
 
 ### 1.2 Python suites and reference verifiers
 

@@ -4,13 +4,13 @@
  * and a 5-second 30fps loop recorder. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { bindVisModeHash, getActiveHashState, scheduleActiveHash } from "./hash-state.js?v=72";
-import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=72";
-import { mountA11yChrome, prefersReducedMotion, announce, applyReducedMotionDefaults } from "./a11y.js?v=72";
-import { mountViewerTools, togglePerfHud, viewerToolsHotkeys } from "./viewer-tools.js?v=72";
-import { GLSL_SAFEGUARDED_BISECT, GLSL_DOUBLE_FLOAT, kahanSum, createKahanAccumulator, safeguardedBisect, assessParameterReliability } from "./numerical.js?v=72";
+import { bindVisModeHash, getActiveHashState, scheduleActiveHash } from "./hash-state.js?v=73";
+import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=73";
+import { mountA11yChrome, prefersReducedMotion, announce, applyReducedMotionDefaults } from "./a11y.js?v=73";
+import { mountViewerTools, togglePerfHud, viewerToolsHotkeys } from "./viewer-tools.js?v=73";
+import { GLSL_SAFEGUARDED_BISECT, GLSL_DOUBLE_FLOAT, kahanSum, createKahanAccumulator, safeguardedBisect, assessParameterReliability } from "./numerical.js?v=73";
 
-export const ASSET_V = "72";
+export const ASSET_V = "73";
 export { prefersReducedMotion };
 export const MODE_ART = 0;
 export const MODE_MATH = 1;
@@ -972,8 +972,8 @@ export function bindStandardHotkeys(opts) {
 
 export function chromeMarkup() {
   return `<div class="telemetry" id="telemetryBar" hidden></div>
-<button class="h-touch" id="hTouchBtn" type="button" title="Hide or show controls (H)" aria-label="Hide or show controls">[H]</button>
-<button class="proj-btn" id="projBtn" type="button" title="Projector mode (P)" aria-label="Toggle projector mode" aria-pressed="false">[P]</button>`;
+<button class="h-touch" id="hTouchBtn" type="button" title="Hide or show controls (H)" aria-label="[H] Hide or show controls">[H]</button>
+<button class="proj-btn" id="projBtn" type="button" title="Projector mode (P)" aria-label="[P] Toggle projector mode" aria-pressed="false">[P]</button>`;
 }
 
 export function modePanelMarkup() {
@@ -995,7 +995,7 @@ export function mountChrome(host, opts) {
     host.insertAdjacentHTML("beforeend", chromeMarkup());
   } else if (!host.querySelector("#projBtn")) {
     host.insertAdjacentHTML("beforeend",
-      '<button class="proj-btn" id="projBtn" type="button" title="Projector mode (P)" aria-label="Toggle projector mode" aria-pressed="false">[P]</button>');
+      '<button class="proj-btn" id="projBtn" type="button" title="Projector mode (P)" aria-label="[P] Toggle projector mode" aria-pressed="false">[P]</button>');
   }
   const bar = host.querySelector("#telemetryBar");
   const hBtn = host.querySelector("#hTouchBtn");

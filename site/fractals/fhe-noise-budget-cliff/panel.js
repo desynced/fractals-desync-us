@@ -6,7 +6,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
     <div class="brand"><strong>Controls</strong><span>17 / FHE Noise-Budget Cliff</span></div>
     <div class="head-actions">
       <button class="icon-btn" id="collapseBtn" type="button" aria-expanded="true" aria-controls="panelBody" title="Collapse / expand panel"><span class="chev">[-]</span></button>
-      <button class="icon-btn" id="hideBtn" type="button" title="Hide controls (H)" aria-label="Hide controls">[x]</button>
+      <button class="icon-btn" id="hideBtn" type="button" title="Hide controls (H)" aria-label="[x] Hide controls">[x]</button>
     </div>
   </div>
   <div class="panel-body" id="panelBody">
@@ -17,8 +17,8 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
       <div class="seg2" id="viewSeg" role="group" aria-label="View preset">
         <button type="button" data-view="0" aria-pressed="true">Fresh Ciphertext</button>
         <button type="button" data-view="1" aria-pressed="false">Mid-Depth Drift</button>
-        <button type="button" data-view="2" aria-pressed="false">At The Decoding Limit</button>
-        <button type="button" data-view="3" aria-pressed="false">Modulus Wrap Collapse</button>
+        <button type="button" data-view="2" aria-pressed="false">Near the Decoding Limit</button>
+        <button type="button" data-view="3" aria-pressed="false">Past the Decoding Limit</button>
         <button type="button" data-view="4" aria-pressed="false">Bootstrap Refresh</button>
       </div>
       <div class="slider-row">

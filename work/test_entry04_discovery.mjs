@@ -43,7 +43,7 @@ await check("INV-04-002 methodVersion 1.0.0 and FINDING-04-002 awaiting review, 
   const i = inv.INVESTIGATIONS.find((x) => x.id === "INV-04-002");
   assert.ok(i, "INV-04-002 missing");
   assert.equal(i.methodVersion, "1.0.0");
-  assert.equal(i.url, "/learn/investigate/entry-04");
+  assert.equal(i.url, "/learn/investigate/entry-04/");
   assert.deepEqual(i.stages, ["01 PROBE", "02 EXPLAIN", "03 ORBIT", "04 INSPECT", "05 BAILOUT & DRIFT", "06 EXPLORE"]);
   for (const s of i.verificationScripts) assert.ok(fs.existsSync(path.join(ROOT, s)), "missing script " + s);
   assert.ok(fs.existsSync(path.join(ROOT, i.proofPath)), "missing proof");
@@ -217,15 +217,15 @@ await check("route wiring: inline JSON-LD, SW precache, sitemap, and cross-links
   const sw = read("site/sw.js");
   for (const u of [
     "/learn/investigate/entry-04", "/learn/investigate/entry-04/index.html",
-    "/learn/investigate/entry-04/entry-04.js?v=72", "/learn/investigate/entry-04/entry-04.css?v=72",
+    "/learn/investigate/entry-04/entry-04.js?v=73", "/learn/investigate/entry-04/entry-04.css?v=73",
     "/fractals/lessons/lesson-engine.js", "/fractals/lessons/lessons-data.js",
     "/fractals/lessons/entry04-calc.js", "/fractals/research/investigations-data.js",
   ]) assert.ok(sw.includes('"' + u + '"'), "SW PRECACHE missing " + u);
   const sm = read("site/sitemap.xml");
-  assert.ok(/<loc>https:\/\/fractals\.desync\.us\/learn\/investigate\/entry-04<\/loc>\s*<lastmod>2026-12-24<\/lastmod>/.test(sm));
+  assert.ok(/<loc>https:\/\/fractals\.desync\.us\/learn\/investigate\/entry-04\/<\/loc>\s*<lastmod>2026-12-24<\/lastmod>/.test(sm));
   for (const p of ["site/research.html", "site/findings.html", "site/teach.html"]) {
     const h = read(p);
-    assert.ok(h.includes('href="/learn/investigate/entry-04"'), p + " missing pilot link");
+    assert.ok(h.includes('href="/learn/investigate/entry-04/"'), p + " missing pilot link");
     assert.ok(h.includes("derived proposition awaiting review"), p + " missing honest claim status");
   }
   const theme = read("site/doc-theme.js");

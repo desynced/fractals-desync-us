@@ -3,17 +3,18 @@
  * and embed=1 presentation mode. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { getActiveHashState } from "./hash-state.js?v=72";
-import { scopeFor } from "./math-scope.js?v=72";
-import { mountGuidedTour } from "./guided-tour.js?v=72";
-import { tourPresentationKeys } from "./tour-engine.js?v=72";
-import { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION, buildRecipeObject } from "./recipe.js?v=72";
+import { ASSET_V } from "./a11y.js?v=73";
+import { getActiveHashState } from "./hash-state.js?v=73";
+import { scopeFor } from "./math-scope.js?v=73";
+import { mountGuidedTour } from "./guided-tour.js?v=73";
+import { tourPresentationKeys } from "./tour-engine.js?v=73";
+import { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION, buildRecipeObject } from "./recipe.js?v=73";
 import { bySlug } from "./registry.js";
-import { commitPairedNumericText, pairedNumericText } from "./viewer-tools.js?v=72";
-import { encodeRecipeToUrlParam } from "./research/custom-runner-core.js";
+import { commitPairedNumericText, pairedNumericText } from "./viewer-tools.js?v=73";
+import { CUSTOM_KERNEL_IDS, encodeRecipeToUrlParam } from "./research/custom-runner-core.js";
 
 export { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION };
-export const RECIPE_VERSION = "v45";
+export const RECIPE_VERSION = "v" + ASSET_V;
 
 const ZOOM_BOUNDS = {
   "twin-spiral-kleinian-column": [0.45, 24.0],
@@ -476,6 +477,7 @@ function mountRunnerAndAtlasLinks(host, slug) {
   const anchor = host.querySelector("#recipeBtn") || host.querySelector("#linkBtn") || host.querySelector("#shareBtn") || host.querySelector(".copy-link");
   if (!anchor || host.querySelector("#customRunnerLink")) return;
   const kernel = "entry-" + entry.index;
+  if (!CUSTOM_KERNEL_IDS.includes(kernel)) return;
   let href = "/research#customRunnerSection&recipe=";
   try {
     href += encodeURIComponent(encodeRecipeToUrlParam({ kernel: kernel }));
@@ -499,7 +501,7 @@ function mountRunnerAndAtlasLinks(host, slug) {
 }
 
 function mountCopyRecipe(host, slug, signal) {
-  const copyBtn = host.querySelector("#linkBtn") || host.querySelector("#shareBtn") || host.querySelector(".copy-link");
+  const copyBtn = host.querySelector("#copyBtn") || host.querySelector("#linkBtn") || host.querySelector("#shareBtn") || host.querySelector(".copy-link");
   if (!copyBtn) return;
   let btn = host.querySelector("#recipeBtn");
   if (!btn) {
@@ -512,7 +514,13 @@ function mountCopyRecipe(host, slug, signal) {
     copyBtn.insertAdjacentElement("afterend", btn);
   }
   btn.addEventListener("click", async () => {
-    const recipe = buildRecipe(slug);
+    const tools = window.fractalsViewerTools;
+    if (!tools || tools.slug !== slug) {
+      flashButton(btn, false, "[ copy recipe ]", "");
+      return;
+    }
+    const recipe = await tools.exportRecipe();
+    if ((signal && signal.aborted) || tools !== window.fractalsViewerTools || currentSlug() !== slug) return;
     const ok = await copyText(JSON.stringify(recipe, null, 2));
     flashButton(btn, ok, "[ copy recipe ]", "[ copied recipe ]");
   }, signal ? { signal } : undefined);
@@ -528,7 +536,7 @@ function embedSnippets(slug) {
 
 function mountCopyEmbed(host, slug, signal) {
   const recipeBtn = host.querySelector("#recipeBtn");
-  const copyBtn = host.querySelector("#linkBtn") || host.querySelector("#shareBtn") || host.querySelector(".copy-link");
+  const copyBtn = host.querySelector("#copyBtn") || host.querySelector("#linkBtn") || host.querySelector("#shareBtn") || host.querySelector(".copy-link");
   const anchor = recipeBtn || copyBtn;
   if (!anchor) return;
   let btn = host.querySelector("#embedCopyBtn");

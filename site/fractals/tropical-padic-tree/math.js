@@ -103,10 +103,17 @@ export function checkUltrametric(a, b, p = 3) {
   };
 }
 
-export function tropicalPadicMetrics(prime = 3, bend = 0.35, depth = 4) {
+// Default sample point shared by the CLI and the viewer readout.
+export const TROPICAL_SAMPLE = Object.freeze({ x: 0.42, y: -0.31 });
+
+// Optional sampleX / sampleY move the viewer's probe. Omitted values keep the
+// default point, so existing CLI and viewer results are unchanged.
+export function tropicalPadicMetrics(prime = 3, bend = 0.35, depth = 4, sampleX = TROPICAL_SAMPLE.x, sampleY = TROPICAL_SAMPLE.y) {
   const p = prime === undefined ? 3 : supportedPrime(prime);
   const d = Math.max(2, Math.min(6, Math.round(finiteOr(depth, 4))));
-  const tp = tropicalPoly(0.42, -0.31, bend);
+  const sx = Math.max(-2, Math.min(2, finiteOr(sampleX, TROPICAL_SAMPLE.x)));
+  const sy = Math.max(-2, Math.min(2, finiteOr(sampleY, TROPICAL_SAMPLE.y)));
+  const tp = tropicalPoly(sx, sy, bend);
   // Sample pair with distinct valuations: v_p(p^2 * 7) = 2 and v_p(p * 7) = 1.
   const um = checkUltrametric(p * p * 7, p * 7, p);
   return {
@@ -115,6 +122,8 @@ export function tropicalPadicMetrics(prime = 3, bend = 0.35, depth = 4) {
     treeNodes: 1 + (p + 1) * Math.floor((Math.pow(p, d) - 1) / Math.max(1, p - 1)),
     tropicalValue: tp.value,
     ridgeGap: tp.ridgeGap,
+    sampleX: sx,
+    sampleY: sy,
     ultrametricOk: um.strongTriangleOk,
     padicSumNorm: um.nab,
   };

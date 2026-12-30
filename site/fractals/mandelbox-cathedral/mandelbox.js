@@ -4,14 +4,14 @@
  * accumulated volumetric light shafts.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=72";
-import { GLSL_KERNEL_ROT2, GLSL_KERNEL_MANDELBOX } from "../glsl-kernels.js?v=72";
-import { createHashState } from "../hash-state.js?v=72";
+import { PANEL_HTML } from "./panel.js?v=73";
+import { GLSL_KERNEL_ROT2, GLSL_KERNEL_MANDELBOX } from "../glsl-kernels.js?v=73";
+import { createHashState } from "../hash-state.js?v=73";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=72";
+} from "../engine.js?v=73";
 
 export const VIEW_PRESETS = [
   { name: "Cathedral Nave", dist: 5.35, yaw: 0.56, pitch: 0.30, target: [0.0, 0.0, 0.0] },

@@ -8,7 +8,7 @@ export const PANEL_HTML = `
     </div>
     <div class="head-btns">
       <button class="icon-btn" id="collapseBtn" type="button" title="Collapse or expand controls" aria-expanded="true" aria-label="Collapse controls"><span class="chev">[-]</span></button>
-      <button class="icon-btn" id="hideBtn" type="button" title="Hide controls (H)" aria-label="Hide controls">[x]</button>
+      <button class="icon-btn" id="hideBtn" type="button" title="Hide controls (H)" aria-label="[x] Hide controls">[x]</button>
     </div>
   </div>
   <div class="panel-body">

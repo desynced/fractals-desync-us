@@ -6,7 +6,7 @@ Interactive WebGL2 directory of 18 mathematical instruments by Joseph Ball.
 
 Live site: https://fractals.desync.us
 
-Current release: v3.0.0 (adds Entries 15-18: SLH-DSA / SPHINCS+ Hypertree, Falcon / FN-DSA Lattice Trapdoor, FHE Noise-Budget Cliff, and Tropical Polytope and p-adic Tree, expanding the directory to 18 interactive instruments while preserving the frozen 14-entry v2.7.1 scientific baseline and historical Zenodo DOI).
+Current release target: v3.0.1 preview (corrective fixes over released v3.0.0: Copy Recipe and homepage citation provenance from build metadata, Entry 15-18 structured metadata and Copy Recipe / Copy Embed controls, tour and card wording aligned with the scope notes, directory theme and level kept in filter links, mobile control overlap, accessibility, print and docs fixes). Released v3.0.0 (adds Entries 15-18: SLH-DSA / SPHINCS+ Hypertree, Falcon / FN-DSA Lattice Trapdoor, FHE Noise-Budget Cliff, and Tropical Polytope and p-adic Tree, expanding the directory to 18 interactive instruments while preserving the frozen 14-entry v2.7.1 scientific baseline and historical Zenodo DOI).
 
 ## Entries
 
@@ -61,10 +61,12 @@ Then open `http://127.0.0.1:8000/`. Do not open `index.html` as a `file://` URL.
 ## Local development
 
 ```bash
-python3 -m http.server 8000 --directory site
+python3 work/build_offline_bundle.py
+python3 -m zipfile -e offline-bundle.zip .local-offline
+python3 .local-offline/serve.py 8000 --dir site
 ```
 
-Open `http://127.0.0.1:8000/`. Asset URLs use `?v=72` (service worker cache `desync-v75`).
+Open `http://127.0.0.1:8000/`. Asset URLs use `?v=73` (service worker cache `desync-v76`).
 
 Runtime floor: Node >= 20 for the headless CLI and the 64 Node test suites (`work/test_*.mjs`). Python 3 is used for the reference verifiers and bundle checks.
 

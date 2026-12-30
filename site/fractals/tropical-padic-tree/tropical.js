@@ -1,16 +1,16 @@
 /* Tropical Polytope and p-adic Tree (18) - WebGL2 interactive raymarched viewer.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=72";
-import { createHashState } from "../hash-state.js?v=72";
+import { PANEL_HTML } from "./panel.js?v=73";
+import { createHashState } from "../hash-state.js?v=73";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady,
   createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum,
   nativeDpr, applyCanvasSize, bindStandardHotkeys, exportTiledPNG,
   stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=72";
-import { tropicalPadicMetrics, VIEW_PRESETS, viewPresetState } from "./math.js?v=72";
+} from "../engine.js?v=73";
+import { tropicalPadicMetrics, VIEW_PRESETS, viewPresetState, TROPICAL_SAMPLE } from "./math.js?v=73";
 
 export { VIEW_PRESETS };
 
@@ -593,6 +593,9 @@ void main() {
   function zoomToSlider(z) { return (Math.log(clamp(z, ZOOM_MIN, ZOOM_MAX)) - Math.log(ZOOM_MIN)) / (Math.log(ZOOM_MAX) - Math.log(ZOOM_MIN)); }
   function sliderToZoom(u) { return ZOOM_MIN * Math.pow(ZOOM_MAX / ZOOM_MIN, clamp(u, 0, 1)); }
 
+  // Probe position lives in memory only (not in the URL hash or recipes).
+  const probe = { probeX: TROPICAL_SAMPLE.x, probeY: TROPICAL_SAMPLE.y };
+
   function syncUI() {
     host.querySelectorAll("#viewSeg button").forEach((b) => {
       b.setAttribute("aria-pressed", Number(b.dataset.view) === state.view ? "true" : "false");
@@ -613,6 +616,16 @@ void main() {
     for (const [k, fmt] of [["primeIdx", (v) => "p=" + (primes[Math.round(v)] || 3)], ["bend", (v) => v.toFixed(2)], ["depth", (v) => String(Math.round(v))], ["blend", (v) => v.toFixed(2)]]) {
       const el = $(k); if (el) el.value = String(state[k]);
       const vl = host.querySelector('[data-val="' + k + '"]'); if (vl) vl.textContent = fmt(state[k]);
+    }
+    // Probe sliders are in-memory only: they never enter the URL hash or recipes.
+    for (const k of ["probeX", "probeY"]) {
+      const el = $(k); if (el) el.value = String(probe[k]);
+      const vl = host.querySelector('[data-val="' + k + '"]'); if (vl) vl.textContent = probe[k].toFixed(2);
+    }
+    const probeOut = $("probeReadout");
+    if (probeOut) {
+      const pm = tropicalPadicMetrics([2, 3, 5][Math.round(state.primeIdx)] || 3, state.bend, state.depth, probe.probeX, probe.probeY);
+      probeOut.textContent = "Probe (" + pm.sampleX.toFixed(2) + ", " + pm.sampleY.toFixed(2) + "): tropical value " + pm.tropicalValue.toFixed(3) + ", ridge gap " + pm.ridgeGap.toFixed(3) + ". Default sample is (0.42, -0.31). The probe is not saved in links or recipes.";
     }
     const zEl = $("zoom");
     if (zEl) zEl.value = String(zoomToSlider(state.zoom));
@@ -655,6 +668,10 @@ void main() {
       on(b, "click", () => { state.qual = Number(b.dataset.qual); resize(); if (accum) accum.reset(); syncUI(); hashState.schedule(); render(); });
     });
     
+    for (const k of ["probeX", "probeY"]) {
+      const el = $(k);
+      if (el) on(el, "input", () => { probe[k] = Number(el.value); syncUI(); });
+    }
     for (const k of ["primeIdx", "bend", "depth", "blend"]) {
       const el = $(k);
       if (el) on(el, "input", () => { state[k] = Number(el.value); if (accum) accum.reset(); syncUI(); hashState.schedule(); render(); });
@@ -810,9 +827,10 @@ void main() {
     getTelemetry: () => {
       
       const p = [2, 3, 5][Math.round(state.primeIdx)] || 3;
-      const m = tropicalPadicMetrics(p, state.bend, state.depth);
+      const m = tropicalPadicMetrics(p, state.bend, state.depth, probe.probeX, probe.probeY);
       return "18 Tropical & p-adic  " + (["ART","MATH","DEBUG"][visMode]) +
         "  p=" + m.prime + " deg=" + m.branchDegree + " abstractNodes=" + m.treeNodes +
+        "  probe=(" + m.sampleX.toFixed(2) + "," + m.sampleY.toFixed(2) + ") value=" + m.tropicalValue.toFixed(3) +
         "  ridgeGap=" + m.ridgeGap.toFixed(3) +
         "  ultrametric=" + (m.ultrametricOk ? "OK" : "FAIL");
     },

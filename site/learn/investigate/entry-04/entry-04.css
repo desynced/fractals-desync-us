@@ -67,7 +67,7 @@ body.gd-body {
   padding: 5px 9px;
   cursor: pointer;
 }
-.gd-body button[aria-pressed="true"],
+.gd-body main button[aria-pressed="true"],
 .gd-body button[aria-current="step"] {
   background: var(--accent-bg, rgba(0, 255, 0, 0.18));
   font-weight: bold;

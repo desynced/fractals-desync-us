@@ -223,7 +223,7 @@ body.projector-mode .stage .math-hud,
   max-width: min(720px, calc(100% - 392px));
 }
 @media (max-width: 1023px) {
-  .stage .h-touch { display: grid; place-items: center; }
+  /* The drawer already has a hide button. Show [H] only to bring it back. */
   .stage .panel.drawer {
     top: auto; left: 0; right: 0; bottom: 0; width: 100%;
     max-height: 64vh;

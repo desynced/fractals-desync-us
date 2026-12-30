@@ -1,16 +1,16 @@
 /* SLH-DSA / SPHINCS+ Hypertree (15) - WebGL2 interactive raymarched viewer.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=72";
-import { createHashState } from "../hash-state.js?v=72";
+import { PANEL_HTML } from "./panel.js?v=73";
+import { createHashState } from "../hash-state.js?v=73";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady,
   createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum,
   nativeDpr, applyCanvasSize, bindStandardHotkeys, exportTiledPNG,
   stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=72";
-import { slhMetrics, VIEW_PRESETS, viewPresetState } from "./math.js?v=72";
+} from "../engine.js?v=73";
+import { slhMetrics, VIEW_PRESETS, viewPresetState } from "./math.js?v=73";
 
 export { VIEW_PRESETS };
 
@@ -797,7 +797,7 @@ void main() {
         "  d=" + m.depth + " leaves=" + m.leaves +
         "  root=0x" + m.rootHex + " auth=" + (m.authOk ? "OK" : "FAIL") +
         "  rootFlip=" + (m.rootAvalanche * 100).toFixed(0) + "%" +
-        "  FORS_exposed=" + (m.forsExposed * 100).toFixed(1) + "% (toy)";
+        "  FORS_exposed=" + (m.forsExposed * 100).toFixed(1) + "% (modeled estimate, toy)";
     },
   });
   chrome.setTelemetry(true);

@@ -5,13 +5,14 @@
  * Zero storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { fractals } from "./registry.js?v=72";
-import { getActiveHashState, wrapYaw, isPeriodicYaw } from "./hash-state.js?v=72";
-import { snapshotsFor } from "./snapshots.js?v=72";
-import { assessParameterReliability, unitForParam } from "./numerical.js?v=72";
+import { ASSET_V } from "./a11y.js?v=73";
+import { fractals } from "./registry.js?v=73";
+import { getActiveHashState, wrapYaw, isPeriodicYaw } from "./hash-state.js?v=73";
+import { snapshotsFor } from "./snapshots.js?v=73";
+import { assessParameterReliability, unitForParam } from "./numerical.js?v=73";
 import { MAX_RECIPE_BYTES, utf8ByteLength } from "./research/custom-runner-core.js";
-import { buildRecipeObject, parseRecipeJson, applyRecipeToState, checkRecipeCombination, entryForSlug, DIAGNOSTIC_CLI_ENTRIES } from "./recipe.js?v=72";
-import { mountCompareMode } from "./compare-mode.js?v=72";
+import { buildRecipeObject, parseRecipeJson, applyRecipeToState, checkRecipeCombination, entryForSlug, DIAGNOSTIC_CLI_ENTRIES } from "./recipe.js?v=73";
+import { mountCompareMode } from "./compare-mode.js?v=73";
 import { mountExperimentDrawer } from "./experiments/drawer.js";
 
 function prefersReducedMotion() {
@@ -60,20 +61,20 @@ function fetchBuildMetaOnce() {
   if (cachedBuildMeta) return Promise.resolve(cachedBuildMeta);
   if (buildMetaPromise) return buildMetaPromise;
   if (typeof fetch !== "function") {
-    cachedBuildMeta = { assetVersion: "v58", commit: null };
+    cachedBuildMeta = { assetVersion: ("v" + ASSET_V), commit: null };
     return Promise.resolve(cachedBuildMeta);
   }
   buildMetaPromise = fetch("/build-meta.json", { cache: "no-store" })
     .then((r) => (r && r.ok ? r.json() : null))
     .then((j) => {
       cachedBuildMeta = {
-        assetVersion: (j && j.assetVersion) || "v58",
+        assetVersion: (j && j.assetVersion) || ("v" + ASSET_V),
         commit: (j && j.commit && j.commit !== "stamped-at-deploy") ? String(j.commit) : null,
       };
       return cachedBuildMeta;
     })
     .catch(() => {
-      cachedBuildMeta = { assetVersion: "v58", commit: null };
+      cachedBuildMeta = { assetVersion: ("v" + ASSET_V), commit: null };
       return cachedBuildMeta;
     });
   return buildMetaPromise;
@@ -1047,13 +1048,13 @@ export function mountViewerTools(host, opts) {
       if (f.type === "bool" || f.type === "invbool") state[f.key] = !!state[f.key];
       else if (isPeriodicYaw(f)) state[f.key] = wrapYaw(state[f.key], f.min, f.max);
     }
-    const meta = metaOverride || cachedBuildMeta || { assetVersion: "v58", commit: null };
+    const meta = metaOverride || cachedBuildMeta || { assetVersion: ("v" + ASSET_V), commit: null };
     return buildRecipeObject({
       slug: slug,
       state: state,
       params: state,
       clock: hs && hs.pausedClock ? hs.pausedClock() : 0,
-      assetVersion: meta.assetVersion || "v58",
+      assetVersion: meta.assetVersion || ("v" + ASSET_V),
       commit: meta.commit || null,
       hash: location.hash === "#" ? "" : (location.hash || ""),
     });

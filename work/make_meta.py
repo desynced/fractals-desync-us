@@ -162,42 +162,42 @@ ENTRIES = [
     {
         "index": "15",
         "slug": "slh-dsa-hypertree",
-        "title": "Multivariate Quadratic Trapdoor (UOV / MAYO)",
+        "title": "SLH-DSA / SPHINCS+ Hypertree",
         "seo_title": "SLH-DSA / SPHINCS+ Hypertree (FIPS 205) | WebGL2 Demo",
         "desc": "Live WebGL2 3D raymarch of a toy NIST FIPS 205 stateless hash-based signature hypertree with Merkle/XMSS branching, WOTS+ chains, and FORS reuse leakage.",
         "alt": "SLH-DSA SPHINCS+ hypertree 3D preview in a green terminal frame",
         "level": "Graduate",
-        "teaches": "UOV / MAYO Oil-subspace restriction"
+        "teaches": "Merkle authentication paths and stateless hash-based signatures"
     },
     {
         "index": "16",
         "slug": "falcon-fndsa-lattice",
-        "title": "Multivariate Quadratic Trapdoor (UOV / MAYO)",
+        "title": "Falcon / FN-DSA Lattice Trapdoor",
         "seo_title": "Falcon / FN-DSA Trapdoor (FIPS 206 in dev) | WebGL2 Demo",
-        "desc": "Live WebGL2 3D raymarch of a toy Falcon / FN-DSA (FIPS 206 in development; NIST IR 8413) NTRU lattice trapdoor and discrete Gaussian rings.",
+        "desc": "Live WebGL2 3D raymarch of a toy Falcon / FN-DSA (FIPS 206 in development; NIST IR 8413) lattice with schematic rings and a separate 2D basis readout.",
         "alt": "Falcon FN-DSA NTRU lattice trapdoor 3D preview in a green terminal frame",
         "level": "Graduate",
-        "teaches": "UOV / MAYO Oil-subspace restriction"
+        "teaches": "Lattice bases, determinant and orthogonality defect"
     },
     {
         "index": "17",
         "slug": "fhe-noise-budget-cliff",
-        "title": "Multivariate Quadratic Trapdoor (UOV / MAYO)",
+        "title": "FHE Noise-Budget Cliff",
         "seo_title": "FHE Noise-Budget Cliff (BFV / CKKS) | Interactive WebGL2",
-        "desc": "Live WebGL2 3D raymarch of toy BFV/CKKS homomorphic multiplicative depth, noise-budget decay, decoding-limit Q/(2t) wrap collapse, and bootstrapping refresh.",
+        "desc": "Live WebGL2 3D raymarch of a BFV-style teaching model showing how depth changes noise, the Q/(2t) limit and the effect of an earlier refresh.",
         "alt": "FHE BFV CKKS noise-budget cliff 3D preview in a green terminal frame",
         "level": "Graduate",
-        "teaches": "UOV / MAYO Oil-subspace restriction"
+        "teaches": "Multiplicative depth, modeled noise growth and a toy decoding limit"
     },
     {
         "index": "18",
         "slug": "tropical-padic-tree",
-        "title": "Multivariate Quadratic Trapdoor (UOV / MAYO)",
+        "title": "Tropical Polytope and p-adic Tree",
         "seo_title": "Tropical Polytope and p-adic Bruhat-Tits Tree | WebGL2",
-        "desc": "Live WebGL2 3D raymarch pairing tropical max-plus polyhedral ReLU ridges with a recursive (p+1)-valent ultrametric p-adic Bruhat-Tits tree.",
+        "desc": "Live WebGL2 3D raymarch pairing tropical max-plus ridges with a folded canopy inspired by a p-adic Bruhat-Tits tree. Vary the prime and depth in real time.",
         "alt": "Tropical polytope and p-adic Bruhat-Tits tree 3D preview in a green terminal frame",
         "level": "Graduate",
-        "teaches": "UOV / MAYO Oil-subspace restriction"
+        "teaches": "Tropical max-plus ridges, p-adic distance and ultrametric trees"
     }
 ]
 
@@ -272,6 +272,13 @@ SHELL = """<!DOCTYPE html>
   <section class="terminal" aria-labelledby="dirTitle">
     <div class="terminal-header"><h1 class="terminal-title" id="dirTitle">fractals.desync.us - Interactive Computational Mathematics Laboratory</h1></div>
     <div class="terminal-content">
+      <nav class="dir-start-here dir-new-row" aria-label="Entries 15 to 18">
+        <span class="dir-start-label">Entries 15-18:</span>
+        <a href="/slh-dsa-hypertree">15 SLH-DSA Hypertree</a>
+        <a href="/falcon-fndsa-lattice">16 Falcon / FN-DSA</a>
+        <a href="/fhe-noise-budget-cliff">17 FHE Noise Cliff</a>
+        <a href="/tropical-padic-tree">18 Tropical &amp; p-adic</a>
+      </nav>
       <div class="dir-intro">
         <p class="dir-line"><span class="prompt">&gt;</span> @@N@@ interactive WebGL2 instruments spanning geometry, dynamics, and post-quantum math.</p>
         <nav class="dir-start-here" aria-label="Start here">
@@ -345,7 +352,7 @@ SHELL = """<!DOCTYPE html>
 
 def read_registry():
     src = ("import { fractals } from './site/fractals/registry.js';"
-           "console.log(JSON.stringify(fractals.map(f => ({ index: f.index, slug: f.slug, track: f.track }))));")
+           "console.log(JSON.stringify(fractals.map(f => ({ index: f.index, slug: f.slug, track: f.track, title: f.title }))));")
     return json.loads(subprocess.check_output(["node", "--input-type=module", "-e", src], cwd=ROOT, text=True))
 
 
@@ -421,6 +428,8 @@ def build_all():
     ))]
     for r in registry:
         e = by_slug[r["slug"]]
+        if e["title"] != r["title"]:
+            raise SystemExit("LearningResource name differs from registry for " + r["slug"])
         url = "https://fractals.desync.us/" + e["slug"]
         pages.append((os.path.join(SITE, e["slug"] + ".html"), page(
             shell, e["seo_title"], e["desc"], url,

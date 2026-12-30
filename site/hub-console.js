@@ -8,8 +8,8 @@
  * Zero storage, zero innerHTML, same-origin only. Plain ASCII.
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
-import { syncAdvancedDrawers, currentDocLevel, applyLevel, isLevelExplicitInUrl } from "./doc-level.js?v=72";
-import { fractals } from "./fractals/registry.js?v=72";
+import { syncAdvancedDrawers, currentDocLevel, applyLevel, isLevelExplicitInUrl } from "./doc-level.js?v=73";
+import { fractals } from "./fractals/registry.js?v=73";
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -44,7 +44,7 @@ const OPENERS = {
   "/": {
     title: "What this page does",
     intuitive: "Pick a picture, drag it, and watch the math move. Every card is a live visual you can change in real time.",
-    practitioner: "Directory of " + fractals.length + " interactive WebGL2 instruments across geometry, dynamics, and post-quantum math, each with presets, telemetry, and CSV export.",
+    practitioner: "Directory of " + fractals.length + " interactive WebGL2 instruments across geometry, dynamics, and post-quantum math, with presets and telemetry. Five viewers also export CSV.",
     research: "Directory of " + fractals.length + " instruments; frozen recipes for Entries 01-14 and SHA-256 receipts are reproduced on /research and checked against Lean 4 scope on /verify.",
   },
   "/learn/pqc": {

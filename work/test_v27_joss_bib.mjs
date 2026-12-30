@@ -50,10 +50,12 @@ check("P2-07: commit-bound v2.7.0 DOI manifest and preview build-meta consistenc
   assert.equal(dois.versions["2.7.0"].commit, "655f85b662495ca959d46d5e906fad2ecb151b28");
   assert.equal(dois.versions["2.7.1"].versionDoi, "10.5281/zenodo.25722441");
   assert.equal(dois.versions["2.7.1"].commit, "71ad9eabe6505813c8566317b97287a3daf5ad72");
+  assert.equal(dois.versions["3.0.0"].versionDoi, "10.5281/zenodo.25756298");
+  assert.equal(dois.versions["3.0.0"].commit, "8a3d66bc3c80fcb6c666e7c708190153797ec29b");
 
   const meta = JSON.parse(fs.readFileSync(path.join(ROOT, "site/build-meta.json"), "utf8"));
   assert.equal(meta.version, "3.0.0");
-  assert.equal(meta.assetVersion, "v71");
+  assert.equal(meta.assetVersion, "v72");
   assert.equal(meta.releaseStatus, "preview");
   assert.equal(meta.commit, "stamped-at-deploy");
   assert.equal(meta.versionDoi, null);
@@ -62,6 +64,8 @@ check("P2-07: commit-bound v2.7.0 DOI manifest and preview build-meta consistenc
   assert.ok(!readme.includes("Current release target: v2.6.0 preview"), "stale v2.6.0 preview text in README");
   assert.ok(readme.includes("10.5281/zenodo.25719661"), "v2.7.0 Version DOI missing in README");
   assert.ok(readme.includes("10.5281/zenodo.25722441"), "v2.7.1 Version DOI missing in README");
+  assert.ok(readme.includes("10.5281/zenodo.25756298"), "v3.0.0 Version DOI missing in README");
+  assert.ok(fs.readFileSync(path.join(ROOT, "CITATION.cff"), "utf8").includes("10.5281/zenodo.25756298"), "v3.0.0 Version DOI missing in CITATION.cff");
 });
 
 console.log("PASS test_v27_joss_bib (" + passed + " checks)");

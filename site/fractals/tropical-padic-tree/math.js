@@ -72,14 +72,9 @@ function valuationOfInt(k, prime) {
 
 export function padicValuation(n, p = 3) {
   const prime = supportedPrime(p);
-  let k = Math.abs(Math.round(Number(n) || 0));
-  if (k === 0) return Infinity;
-  let v = 0;
-  while (k % prime === 0) {
-    k = Math.floor(k / prime);
-    v++;
-  }
-  return v;
+  // Same safe-integer rule as checkUltrametric: round, then reject values
+  // outside the safe integer range instead of returning an inexact valuation.
+  return valuationOfInt(exactInt(n), prime);
 }
 
 export function padicNorm(n, p = 3) {

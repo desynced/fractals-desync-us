@@ -64,7 +64,7 @@ Then open `http://127.0.0.1:8000/`. Do not open `index.html` as a `file://` URL.
 python3 -m http.server 8000 --directory site
 ```
 
-Open `http://127.0.0.1:8000/`. Asset URLs use `?v=71` (service worker cache `desync-v74`).
+Open `http://127.0.0.1:8000/`. Asset URLs use `?v=72` (service worker cache `desync-v75`).
 
 Runtime floor: Node >= 20 for the headless CLI and the 64 Node test suites (`work/test_*.mjs`). Python 3 is used for the reference verifiers and bundle checks.
 
@@ -108,9 +108,10 @@ See `CITATION.cff`.
 - v2.5.0 Version DOI: `10.5281/zenodo.25661376` (https://doi.org/10.5281/zenodo.25661376)
 - v2.7.0 Version DOI: `10.5281/zenodo.25719661` (https://doi.org/10.5281/zenodo.25719661, commit `655f85b662495ca959d46d5e906fad2ecb151b28`)
 - v2.7.1 Version DOI: `10.5281/zenodo.25722441` (https://doi.org/10.5281/zenodo.25722441, commit `71ad9eabe6505813c8566317b97287a3daf5ad72`)
+- v3.0.0 Version DOI: `10.5281/zenodo.25756298` (https://doi.org/10.5281/zenodo.25756298, commit `8a3d66bc3c80fcb6c666e7c708190153797ec29b`)
 
 ## v2.7.0 Quickstart, DOIs & Staged JOSS Manuscript
 
 - **CLI custom replay example:** `node cli/fractals-cli.mjs run-custom <recipe.json> > bundle.json && node cli/fractals-cli.mjs verify-receipt bundle.json` (emits `{recipe, result, receipt}` and verifies canonical replay byte-for-byte).
-- **DOIs:** Concept DOI `10.5281/zenodo.25496500` (general citation); archived `v2.7.1` Version DOI `10.5281/zenodo.25722441` (commit `71ad9eabe6505813c8566317b97287a3daf5ad72`, 2026-12-28); archived `v2.7.0` Version DOI `10.5281/zenodo.25719661` (commit `655f85b662495ca959d46d5e906fad2ecb151b28`, 2026-12-28); archived `v2.5.0` Version DOI `10.5281/zenodo.25661376`. `v2.6.0` was deployed untagged at `45b0222a522749d275107f9947645450b97b6d29` (2026-12-28). Historical Version DOIs remain bound to their archived commits and are never reassigned to subsequent commits.
+- **DOIs:** Concept DOI `10.5281/zenodo.25496500` (general citation); archived `v3.0.0` Version DOI `10.5281/zenodo.25756298` (commit `8a3d66bc3c80fcb6c666e7c708190153797ec29b`, 2026-12-29); archived `v2.7.1` Version DOI `10.5281/zenodo.25722441` (commit `71ad9eabe6505813c8566317b97287a3daf5ad72`, 2026-12-28); archived `v2.7.0` Version DOI `10.5281/zenodo.25719661` (commit `655f85b662495ca959d46d5e906fad2ecb151b28`, 2026-12-28); archived `v2.5.0` Version DOI `10.5281/zenodo.25661376`. `v2.6.0` was deployed untagged at `45b0222a522749d275107f9947645450b97b6d29` (2026-12-28). Historical Version DOIs remain bound to their archived commits and are never reassigned to subsequent commits.
 - **Manuscript selection:** Root `paper.md` and `paper.bib` remain frozen in `work/frozen_baseline_manifest.sha256`. The updated v2.7.0 JOSS manuscript is staged at `paper/joss/paper.md` and `paper/joss/paper.bib`.

@@ -59,7 +59,10 @@ export function fheRoundTrip(msg, noise, q = FHE_Q, t = FHE_T) {
 
 export function fheMetrics(depth = 1.5, baseNoise = 2.4, bootstrap = 0) {
   const boot = Math.max(0, Math.min(1, finiteOr(bootstrap, 0)));
-  const effDepth = Math.max(0, finiteOr(depth, 1.5) * (1 - 0.65 * boot));
+  // Direct API callers may pass a depth outside the slider range; clamp it to
+  // [0, 12] before the effective depth and the returned depth are computed.
+  const L = Math.max(0, Math.min(12, finiteOr(depth, 1.5)));
+  const effDepth = Math.max(0, L * (1 - 0.65 * boot));
   const st = fheNoiseAtDepth(effDepth, baseNoise, 2.15, 4096);
   const rt = fheRoundTrip(5, st.noise, FHE_Q, FHE_T);
   const withinBudget = st.withinBudget;
@@ -67,7 +70,7 @@ export function fheMetrics(depth = 1.5, baseNoise = 2.4, bootstrap = 0) {
   const decodable = !!(withinBudget && rt.ok);
   const status = decodable ? "CLEAN" : (withinBudget ? "ROUND-TRIP FAIL" : "BUDGET_EXCEEDED");
   return {
-    depth: finiteOr(depth, 1.5),
+    depth: L,
     effectiveDepth: st.depth,
     noise: st.noise,
     Q: FHE_Q,

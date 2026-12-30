@@ -8,8 +8,8 @@
  * Zero storage, zero innerHTML, same-origin only. Plain ASCII.
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
-import { syncAdvancedDrawers, currentDocLevel, applyLevel, isLevelExplicitInUrl } from "./doc-level.js?v=71";
-import { fractals } from "./fractals/registry.js?v=71";
+import { syncAdvancedDrawers, currentDocLevel, applyLevel, isLevelExplicitInUrl } from "./doc-level.js?v=72";
+import { fractals } from "./fractals/registry.js?v=72";
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);

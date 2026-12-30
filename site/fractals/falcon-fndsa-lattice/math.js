@@ -28,7 +28,7 @@ export function ntruToyBasis(skew = 0.12, q = 12289) {
   const G0 = Graw - k * g;
   const det = f * G0 - g * F0; // exact integer === q
   // Same range as the viewer slider, hash links and CLI: skew in [0, 2.2].
-  const s = Math.max(0, Math.min(2.2, finiteOr(skew, 0)));
+  const s = Math.max(0, Math.min(2.2, finiteOr(skew, 0.12)));
   // Shear b2 <- b2 + s*b1 to visualize public vs. private basis. It is an integer
   // basis change only at integer skew; between integers it is schematic geometry.
   const b1 = [f, g];

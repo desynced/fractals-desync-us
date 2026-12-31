@@ -1,6 +1,6 @@
-# HANDOFF (Updated for v3.0.1 preview)
+# HANDOFF (Updated for v3.0.1)
 
-- **v3.0.1 preview branch:** `fb102-v3.0.1` (`version: "3.0.1"`, `assetVersion: "v73"`, `CACHE_NAME: "desync-v76"`, `releaseStatus: "preview"`, `versionDoi: null`).
+- **v3.0.1 live release (tagged & archived):** `07db1fcc46a18b562567eeca150391c2c87a9eab` (2026-12-30), `v73`, `desync-v76`, Zenodo Version DOI `10.5281/zenodo.25817338`, Concept DOI `10.5281/zenodo.25496500`. Committed build metadata remains `releaseStatus: "preview"` with `versionDoi: null`; the live deployment was stamped `release`.
 - **v3.0.0 live release (tagged & archived):** `8a3d66bc3c80fcb6c666e7c708190153797ec29b` (2026-12-29), `v71`, `desync-v73`, Zenodo Version DOI `10.5281/zenodo.25756298`, Concept DOI `10.5281/zenodo.25496500`.
 - **v2.7.0 live release (tagged & archived):** `655f85b662495ca959d46d5e906fad2ecb151b28` (2026-12-28), `v69`, `desync-v71`, Zenodo Version DOI `10.5281/zenodo.25719661`, Concept DOI `10.5281/zenodo.25496500`.
 - **v2.6.0 historical deployment (untagged):** `45b0222a522749d275107f9947645450b97b6d29` (2026-12-28), `v68`, `desync-v70`, verified 11/11 in `docs/audits/v2.6.0-live.md`.

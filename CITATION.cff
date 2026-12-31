@@ -13,6 +13,9 @@ version: "3.0.1"
 doi: "10.5281/zenodo.25496500"
 identifiers:
   - type: doi
+    value: "10.5281/zenodo.25817338"
+    description: "Zenodo archived Version DOI for v3.0.1 (commit 07db1fcc46a18b562567eeca150391c2c87a9eab)"
+  - type: doi
     value: "10.5281/zenodo.25756298"
     description: "Zenodo archived Version DOI for v3.0.0 (commit 8a3d66bc3c80fcb6c666e7c708190153797ec29b)"
   - type: doi

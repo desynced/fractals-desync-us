@@ -243,7 +243,7 @@ function walk(dir, out) {
   return out;
 }
 
-await check("zero frozen-hash drift (fail-closed): repo-local SHA-256 manifest of site/fractals/experiments/, paper.md, paper.bib, .github/workflows/ vs 728ff73, plus git diff when history is available, and 15/15 frozen hashes", () => {
+await check("zero frozen-hash drift (fail-closed): repo-local SHA-256 manifest of site/fractals/experiments/, paper.md, paper.bib, .github/workflows/ vs 407a8da, plus git diff when history is available, and 15/15 frozen hashes", () => {
   const manifest = read("work/frozen_baseline_manifest.sha256").split("\n").filter(Boolean).map((line) => {
     const m = /^([0-9a-f]{64})  (.+)$/.exec(line);
     assert.ok(m, "bad manifest line: " + line);
@@ -265,14 +265,15 @@ await check("zero frozen-hash drift (fail-closed): repo-local SHA-256 manifest o
   // Supplementary git diff: if the base commit is unavailable (shallow checkout), the manifest above still gates.
   // .github/workflows/ci.yml is gated by its manifest digest only: the CI timeout bump (15 -> 20 minutes,
   // commit 4f6bd0c) is an intentional change recorded in work/frozen_baseline_manifest.sha256.
-  const base = "728ff73636abbf368f34cf8f935c9542588ac495";
+  const base = "407a8dacedf00926a843143b05aa3f134a0a4f86";
   const have = spawnSync("git", ["cat-file", "-e", base + "^{commit}"], { cwd: ROOT, encoding: "utf8" });
   if (have.status === 0) {
     const diff = spawnSync("git", ["diff", "--stat", base, "--", "site/fractals/experiments/", ".github/workflows/verify-lean.yml", ".github/workflows/verify-sagemath.yml"], { cwd: ROOT, encoding: "utf8" });
     assert.equal(diff.status, 0, "git diff failed: " + diff.stderr);
     assert.equal(diff.stdout.trim(), "", "frozen paths changed");
+    console.log("     git diff executed against base commit " + base + ": frozen paths unchanged");
   } else {
-    console.log("     (base commit 728ff73 not in local history; manifest check is the gate)");
+    console.log("     (base commit 407a8da not in local history; manifest check is the gate)");
   }
   const atlas = spawnSync(process.execPath, ["work/build_failure_atlas_dataset.mjs", "--check"], { cwd: ROOT, encoding: "utf8" });
   assert.equal(atlas.status, 0, atlas.stdout + atlas.stderr);

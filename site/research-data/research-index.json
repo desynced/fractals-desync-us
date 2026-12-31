@@ -853,7 +853,7 @@
       "family": "Henon / Atanh / Orbit trap",
       "id": "INS-002",
       "slug": "henon-atanh-bifolium-totem",
-      "subtitle": "Continuous full-plane complex atanh + z^2 iteration under a Henon domain warp, with bifolium trap, Lyapunov stretch, and atanh branch cuts",
+      "subtitle": "Complex iteration z <- gain * atanh(beta z) - z^2 + c under a Henon domain warp, with bifolium trap, Lyapunov stretch, and atanh branch cuts",
       "thumbnail": "/fractals/henon-atanh-bifolium-totem/thumb.webp",
       "title": "Henon-Atanh Bifolium Totem",
       "track": "geometry",

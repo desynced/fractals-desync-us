@@ -8,6 +8,7 @@
 - Entry 02 card, tour, scope notes, and social image describe the complex step as atanh minus z^2, and the branch-cut guides as x coordinates.
 - Entry 18 Reset All restores the default probe. Tour choices keep keyboard focus and expose pressed state.
 - The directory keeps the Entries 15-18 shortcuts and adds a Jump to gallery link.
+- **Research index label correction:** Label-only correction to one line of the frozen `site/research-data/research-index.json`: the Entry 02 subtitle now uses "-" instead of "+" before z^2, matching the shader and the Entry 02 card. The shader formula, kernels and data results are unchanged. The v3.0.0 and v3.0.1 archives keep the old "+" text.
 - Preview stamp `3.0.2` / `v74` / `desync-v77`. Committed build metadata stays preview with `versionDoi: null`.
 
 

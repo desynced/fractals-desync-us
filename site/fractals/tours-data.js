@@ -28,7 +28,7 @@ export const TOURS = {
     steps: [
       {
         hash: "v=0",
-        caption: "How do the twin Julia seahorse arms wrap the stacked-disc column in the full composition?",
+        caption: "Follow one spiral. Where does it meet the column?",
         check: {
           prompt: "Predict: do the seahorse arms stay attached to the column, or float as a separate Julia set?",
           choices: [
@@ -146,7 +146,7 @@ export const TOURS = {
     steps: [
       {
         hash: "v=0",
-        caption: "Which recursive folds read as nave architecture when the metallic Mandelbox is viewed down the cathedral axis?",
+        caption: "Look down the nave. Which shapes repeat in the walls?",
         check: {
           prompt: "Predict: looking down the cathedral axis, are the nave walls Mandelbox folds?",
           choices: [
@@ -161,13 +161,13 @@ export const TOURS = {
         hash: "v=3&mt=1",
         caption: "How does the matte-obsidian interior nave change which fold walls remain visible?",
         check: {
-          prompt: "Predict: does the matte-obsidian preset change the fold map, or only the material?",
+          prompt: "Predict: will the fold rule change in the matte view?",
           choices: [
             "Only the material and interior camera; the fold map stays Mandelbox",
             "It replaces the Mandelbox with a Julia set",
             "It disables recursive folding",
           ],
-          reveal: "mt=1 switches the material to matte-obsidian and uses the interior nave camera. The recursive fold is still the Mandelbox.",
+          reveal: "v=3 selects the interior camera. mt=1 selects matte obsidian. The Mandelbox fold rule stays the same.",
         },
       },
       {
@@ -336,7 +336,7 @@ export const TOURS = {
       },
       {
         hash: "v=1&cu=0.88",
-        caption: "What happens to Ford-sphere and cusp-height prominence when the camera drops toward the cusp floor?",
+        caption: "As the camera drops, which spheres fill more of the view?",
         check: {
           prompt: "Predict: raising cusp height mainly changes which geometric feature?",
           choices: [
@@ -708,7 +708,7 @@ export const TOURS = {
       },
       {
         hash: "v=1&fr=1&hd=0",
-        caption: "Attack: how does a single corrupted leaf enter the folding tower after single-leaf evaluation corruption is injected?",
+        caption: "Change one leaf. Where does the first mismatch appear?",
         check: {
           prompt: "Predict: a single-leaf evaluation corruption stays local, or propagates through later butterflies?",
           choices: [

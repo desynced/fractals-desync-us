@@ -158,7 +158,7 @@ ENTRIES = [
         "slug": "slh-dsa-hypertree",
         "title": "SLH-DSA / SPHINCS+ Hypertree",
         "short": "SLH-DSA Hypertree",
-        "blurb": "Stateless Merkle/XMSS hypertree with WOTS+ chains and FORS reuse",
+        "blurb": "Toy Merkle/XMSS hypertree with WOTS+ chains and a FORS reuse readout",
         "family": "Post-Quantum / Hash-Based Signatures",
         "tags": "webgl2 / 3d / post-quantum / slh-dsa / fips-205 / interactive",
     },

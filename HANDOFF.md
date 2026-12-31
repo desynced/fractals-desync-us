@@ -1,6 +1,9 @@
-# HANDOFF (Updated for v3.0.3 preview)
+# HANDOFF (Updated for v3.0.4 preview)
 
-- **v3.0.3 preview branch:** `fb105-v3.0.3` (`version: "3.0.3"`, `assetVersion: "v76"`, `CACHE_NAME: "desync-v79"`, `releaseStatus: "preview"`, `versionDoi: null`). Polish fixes for Entry 10 lesson numbers, mobile telemetry over open controls, tour slider precision, Research and gallery navigation, Entry 06 Quarto metric carets, embed format and view choice, and the Entry 03 opening scene. Adds an Entry 18 ridge exercise.
+- **v3.0.4 preview branch:** `fb107-v3.0.4` (`version: "3.0.4"`, `assetVersion: "v77"`, `CACHE_NAME: "desync-v80"`, `releaseStatus: "preview"`, `versionDoi: null`). Offline release bundle `--release` stamping, two-line custom chart titles and negative-series domain fix, Entry 08 deterministic still refinement, lazy gallery thumbnails, keyboard focus on return only, hub mobile first action, tour step labels and prompt clarity, Entry 08 delay prompt, Entry 15 toy scope, and five verified classroom checks on `/teach`.
+- **v3.0.3 live release (tagged & archived):** `63dcb49772710ab80401f2d7e01b8988d61e5964` (2026-12-31), `v76`, `desync-v79`, Zenodo Version DOI `10.5281/zenodo.25846711`, Concept DOI `10.5281/zenodo.25496500`. Committed build metadata remains `releaseStatus: "preview"` with `versionDoi: null`; the live deployment was stamped `release`. The published v3.0.3 offline ZIP contains the committed preview template, so retain its SHA-256 with classroom reports.
+- **Offline release packaging:** From a clean checkout of the release commit/tag, run `python3 work/build_offline_bundle.py --release --out <path>` to stamp `build-meta.json` as `release` inside the ZIP without modifying `site/build-meta.json`, and verify the ZIP's `build-meta.json` against the tag commit and asset version before distributing.
+- **Upgrade caveat for open tabs:** After an upgrade, reload any viewer tab left open on an older asset version (such as `v74` or `v75`) before collecting experiment results; a new service worker cannot replace JavaScript already running in memory.
 - **v3.0.2 live release (tagged & archived):** `dc4381e633e1d60cf99bc87b2a683ef37fe36004` (2026-12-30), `v74`, `desync-v77`, Zenodo Version DOI `10.5281/zenodo.25821121`, Concept DOI `10.5281/zenodo.25496500`. Committed build metadata remains `releaseStatus: "preview"` with `versionDoi: null`; the live deployment was stamped `release`.
 - **v3.0.1 live release (tagged & archived):** `07db1fcc46a18b562567eeca150391c2c87a9eab` (2026-12-30), `v73`, `desync-v76`, Zenodo Version DOI `10.5281/zenodo.25817338`, Concept DOI `10.5281/zenodo.25496500`. Committed build metadata remains `releaseStatus: "preview"` with `versionDoi: null`; the live deployment was stamped `release`.
 - **v3.0.0 live release (tagged & archived):** `8a3d66bc3c80fcb6c666e7c708190153797ec29b` (2026-12-29), `v71`, `desync-v73`, Zenodo Version DOI `10.5281/zenodo.25756298`, Concept DOI `10.5281/zenodo.25496500`.
@@ -23,8 +26,8 @@ Public architecture and development notes for the static WebGL2 directory.
 - Classroom pages: `/teach`, `/verify`, and `/labs`. Document themes Slate / Paper / Terminal live in `site/doc-theme.js` and `site/doc-theme.css`, with zero storage and optional `?theme=` query state.
 - Independent Python verifier: `notebooks/verify_reference.py` and `notebooks/verify_reference.ipynb`, also served at `/notebooks/verify_reference.ipynb`.
 - Independent isogeny cross-check: `notebooks/fp2_isogeny_crosscheck.py` and `notebooks/verify_isogenies.sage`.
-- Offline cache: `site/sw.js` with cache name `desync-v79`.
-- Runtime floor: Node >= 20. CI runs all 67 Node test suites (`work/test_*.mjs`).
+- Offline cache: `site/sw.js` with cache name `desync-v80`.
+- Runtime floor: Node >= 20. CI runs all 69 Node test suites (`work/test_*.mjs`).
 - Interactive tours: Presenter Mode (`P` while a tour is open), clicker `PageDown` / `PageUp`, Return to Step, and non-blocking Predict -> Manipulate -> Check checkpoints. Tour presentation state never enters recipe JSON or URL hashes.
 - Viewer tools: `[` and `]` jump between entries, named snapshots glide unless reduced motion is on, and `P` toggles the optional performance HUD when no tour is open.
 

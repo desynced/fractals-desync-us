@@ -1,7 +1,7 @@
 /* Viewer module interface for Tropical Polytope and p-adic Tree (18).
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { mount as mountTropical, DEFAULTS, VIEW_PRESETS } from "./tropical.js?v=76";
+import { mount as mountTropical, DEFAULTS, VIEW_PRESETS } from "./tropical.js?v=77";
 
 export const defaults = DEFAULTS;
 export const presets = { views: VIEW_PRESETS };

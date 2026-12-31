@@ -69,8 +69,8 @@ async function run(response) {
 }
 
 const empty = { commit: null, assetVersion: null, releaseStatus: null, build: null };
-const good = { commit: "a".repeat(40), assetVersion: expected, releaseStatus: "release", version: "3.0.3" };
-const want = { commit: good.commit, assetVersion: expected, releaseStatus: "release", build: "3.0.3" };
+const good = { commit: "a".repeat(40), assetVersion: expected, releaseStatus: "release", version: "3.0.4" };
+const want = { commit: good.commit, assetVersion: expected, releaseStatus: "release", build: "3.0.4" };
 
 const matching = await run(good);
 assert.deepEqual(await matching(), want);

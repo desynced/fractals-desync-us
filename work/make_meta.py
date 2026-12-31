@@ -272,13 +272,13 @@ SHELL = """<!DOCTYPE html>
   <section class="terminal" aria-labelledby="dirTitle">
     <div class="terminal-header"><h1 class="terminal-title" id="dirTitle">fractals.desync.us - Interactive Computational Mathematics Laboratory</h1></div>
     <div class="terminal-content">
-      <nav class="dir-start-here dir-new-row" aria-label="Entries 15 to 18">
+      <nav class="dir-start-here dir-new-row" aria-label="Gallery and entries 15 to 18">
+        <a href="#dirGroups">Jump to gallery</a>
         <span class="dir-start-label">Entries 15-18:</span>
         <a href="/slh-dsa-hypertree">15 SLH-DSA Hypertree</a>
         <a href="/falcon-fndsa-lattice">16 Falcon / FN-DSA</a>
         <a href="/fhe-noise-budget-cliff">17 FHE Noise Cliff</a>
         <a href="/tropical-padic-tree">18 Tropical &amp; p-adic</a>
-        <a href="#dirGroups">Jump to gallery</a>
       </nav>
       <div class="dir-intro">
         <p class="dir-line"><span class="prompt">&gt;</span> @@N@@ interactive WebGL2 instruments spanning geometry, dynamics, and post-quantum math.</p>

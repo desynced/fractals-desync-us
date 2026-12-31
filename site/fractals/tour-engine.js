@@ -7,8 +7,8 @@
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { getActiveHashState } from "./hash-state.js?v=76";
-import { stepsFor, tourFor } from "./tours-data.js?v=76";
+import { getActiveHashState } from "./hash-state.js?v=77";
+import { stepsFor, tourFor } from "./tours-data.js?v=77";
 
 export const MORPH_MS = 1200;
 export const PHASE_PROMPT = 0;
@@ -647,7 +647,7 @@ export function createTourEngine(host, opts) {
     let buttons = "";
     for (let i = 0; i < steps.length; i++) {
       if (i) buttons += '<span class="tour-sep">|</span>';
-      buttons += '<button type="button" data-tour="' + i + '">' + (i + 1) + "</button>";
+      buttons += '<button type="button" data-tour="' + i + '" aria-label="Tour step ' + (i + 1) + ' of ' + steps.length + '">' + (i + 1) + "</button>";
     }
     root.innerHTML =
       '<div class="tour-bar">' +

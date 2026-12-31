@@ -273,6 +273,11 @@ body.pqc-booth .hub-next [data-for-level] {
   font-weight: 600;
   list-style: none;
 }
+.silo-index .hub-goals-drawer > summary {
+  min-height: 44px;
+  line-height: 44px;
+  font-size: 16px;
+}
 .hub-goals-drawer > summary::-webkit-details-marker { display: none; }
 .hub-goals-drawer > summary::before { content: "[+] "; font-family: monospace; }
 .hub-goals-drawer[open] > summary::before { content: "[-] "; }

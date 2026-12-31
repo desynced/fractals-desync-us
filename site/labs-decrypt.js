@@ -5,7 +5,7 @@
  * Every status pill carries the (Toy) guardrail. Plain ASCII.
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
-import * as Core from "./fractals/research/pqc-decrypt-core.js?v=76";
+import * as Core from "./fractals/research/pqc-decrypt-core.js?v=77";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 

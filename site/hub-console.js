@@ -8,8 +8,8 @@
  * Zero storage, zero innerHTML, same-origin only. Plain ASCII.
  * MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
-import { syncAdvancedDrawers, currentDocLevel, applyLevel, isLevelExplicitInUrl } from "./doc-level.js?v=76";
-import { fractals } from "./fractals/registry.js?v=76";
+import { syncAdvancedDrawers, currentDocLevel, applyLevel, isLevelExplicitInUrl } from "./doc-level.js?v=77";
+import { fractals } from "./fractals/registry.js?v=77";
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -43,8 +43,8 @@ const NEXT = {
 const OPENERS = {
   "/": {
     title: "What this page does",
-    intuitive: "Pick a picture, drag it, and watch the math move. Every card is a live visual you can change in real time.",
-    practitioner: "Directory of " + fractals.length + " interactive WebGL2 instruments across geometry, dynamics, and post-quantum math, with presets and telemetry. Five viewers also export CSV.",
+    intuitive: "Open a picture and select Tour 1. Guess what will change, then try it.",
+    practitioner: "Open a viewer and select Tour 1. Predict what will change, move one slider, then check the readout.",
     research: "Directory of " + fractals.length + " instruments; frozen recipes for Entries 01-14 and SHA-256 receipts are reproduced on /research and checked against Lean 4 scope on /verify.",
   },
   "/learn/pqc": {
@@ -105,11 +105,11 @@ function buildOpener(path) {
     a.appendChild(el("span", "hub-goal-desc", desc));
     goals.appendChild(a);
   }
-  if (path === "/") {
+  if (path === "/" && !window.matchMedia("(max-width: 700px)").matches) {
     box.appendChild(goals);
   } else {
     const det = el("details", "hub-goals-drawer");
-    det.appendChild(el("summary", null, "Choose by goal (Explore, Learn, Audit, Reproduce)"));
+    det.appendChild(el("summary", null, path === "/" ? "Choose by goal" : "Choose by goal (Explore, Learn, Audit, Reproduce)"));
     det.appendChild(goals);
     box.appendChild(det);
   }

@@ -27,8 +27,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=76">
-<link rel="stylesheet" href="/doc-theme.css?v=76">
+<link rel="stylesheet" href="/styles.css?v=77">
+<link rel="stylesheet" href="/doc-theme.css?v=77">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -76,9 +76,9 @@
     .teach-wrap, .bench-wrap, main { max-width: 100%; box-sizing: border-box; }
     code, a { overflow-wrap: anywhere; word-break: break-word; }
   </style>
-<script type="module" src="/doc-theme.js?v=76"></script>
-<link rel="stylesheet" href="/silo-nav.css?v=76">
-<link rel="stylesheet" href="/hub-console.css?v=76">
+<script type="module" src="/doc-theme.js?v=77"></script>
+<link rel="stylesheet" href="/silo-nav.css?v=77">
+<link rel="stylesheet" href="/hub-console.css?v=77">
 </head>
 <body class="teach-page">
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -125,6 +125,45 @@
   <section class="teach-card" id="guided-discovery">
     <h2>Guided Discovery</h2>
     <p id="entry04PilotLink"><a href="/learn/investigate/entry-04/">Entry 04 Guided Discovery Pilot</a>: a six-stage predict, manipulate, and check investigation of the Entry 04 quaternion Julia scalar stretch ratio (<code>INV-04-002</code> / <code>FINDING-04-002</code>). Claim status: derived proposition awaiting review. Includes three hint levels, presenter keyboard navigation, and an in-memory Research Notebook with JSON and CSV export.</p>
+  </section>
+  <section class="teach-card" id="classroom-checks">
+    <h2>Quick Classroom Checks (5 Verified Activities)</h2>
+    <p>Short predict-measure-verify prompts paired with live links. For rooms without live WebGL access, save a reference PNG from Paper Mode beside the prompt and ask students to record their prediction before revealing the readout.</p>
+    <article id="check-02-warp">
+      <h3>02 / Is the warp part of every picture?</h3>
+      <p>Live viewer: <a href="/henon-atanh-bifolium-totem">/henon-atanh-bifolium-totem</a></p>
+      <p><strong>Predict:</strong> Full Totem and Lyapunov Warp use the same iteration. Predict which preset changes the input plane, and pick a value between 0 and 1 for how much warp you expect.</p>
+      <p><strong>Measure:</strong> Open Full Totem and read Henon Warp. Select Lyapunov Warp and read it again. Leave that view active and move just the warp back to zero.</p>
+      <p><strong>Verify:</strong> The two presets show 0.00 and 0.58 (difference 0.58). The warp blends a recentered Henon field before the complex update; switching presets also changes the view and coloring, so only the final slider move isolates the warp.</p>
+    </article>
+    <article id="check-06-cusp">
+      <h3>06 / Did the camera move alone?</h3>
+      <p>Live viewer: <a href="/hyperbolic-modular-honeycomb">/hyperbolic-modular-honeycomb</a></p>
+      <p><strong>Predict:</strong> Compare Arch Nave with Modular Slice. Predict whether the cusp setting stays fixed.</p>
+      <p><strong>Measure:</strong> Record the active group and Ford / Horosphere Cusp. Choose Modular Slice and record both again. Move the cusp back to the original value while keeping the slice.</p>
+      <p><strong>Verify:</strong> Arch Nave selects Picard and 0.52. Modular Slice selects PSL(2,Z) Slice and 0.46 (difference -0.06). Resetting the cusp cannot undo a camera and group change. The scene illustrates folds inspired by these groups.</p>
+    </article>
+    <article id="check-08-delay">
+      <h3>08 / How far back does the model look?</h3>
+      <p>Live viewer: <a href="/delay-differential-silk-attractor">/delay-differential-silk-attractor</a></p>
+      <p><strong>Predict:</strong> Choose Mackey-Glass Silk. The delay is 9 + 6.4u. Predict the increase for a change of 0.10 in u.</p>
+      <p><strong>Measure:</strong> Set Control u to 1.85 and record Model delay. Set u to 1.95 and subtract the readings.</p>
+      <p><strong>Verify:</strong> 20.840 becomes 21.480 time units (change 6.4 * 0.10 = 0.640; the offset drops out). Switching to Ikeda changes what that control means, so take both readings in Mackey-Glass.</p>
+    </article>
+    <article id="check-10-level">
+      <h3>10 / Can every level come from a real V?</h3>
+      <p>Live viewer: <a href="/fricke-vogt-quasicrystal-cavity">/fricke-vogt-quasicrystal-cavity</a></p>
+      <p><strong>Predict:</strong> Use C = V^2. Square 0.45. Decide whether any real V can give a negative C.</p>
+      <p><strong>Measure:</strong> Choose Quasicrystal Cavity and record C, V and clip radius. Switch to Closed Pillow and compare the level readout and radius.</p>
+      <p><strong>Verify:</strong> Quasicrystal Cavity shows C = 0.2025 and V = 0.450 with radius 2.55. Closed Pillow shows C = -0.2200 and no real V with radius 2.35. Squaring either sign gives a nonnegative number; the viewer shows the positive root when available, and the clip radius is independent of the identity.</p>
+    </article>
+    <article id="check-12-halves">
+      <h3>12 / How many halvings reach the top?</h3>
+      <p>Live viewer: <a href="/fri-polynomial-folding">/fri-polynomial-folding</a></p>
+      <p><strong>Predict:</strong> Keep N = 128. Each fold halves the number of values. Predict the number of folds to reach B = 4 and then B = 8.</p>
+      <p><strong>Measure:</strong> Select Honest Codeword, N = 128, and B = 4. Focus Fold Focus / Scrub Layer and press End or drag to the right endpoint. Repeat with B = 8.</p>
+      <p><strong>Verify:</strong> The endpoints are 5 and 4 (sequence 128, 64, 32, 16, 8, 4; log2(N/B)). Stopping at 8 saves one fold. This measures the displayed cascade on complex roots and does not validate a proof protocol.</p>
+    </article>
   </section>
   <nav class="teach-subjects" aria-label="teach / subject index">
     <span class="teach-subjects-label">teach / subject index</span>
@@ -683,7 +722,7 @@ format: revealjs
 
   <p class="teach-license">Educational content on this page is licensed CC BY 4.0. Faculty may remix and distribute it with attribution to Joseph Ball. See LICENSE-CONTENT. Viewer code is MIT. See LICENSE.</p>
 </main>
-<script type="module" src="/teach.js?v=76"></script>
-<script type="module" src="/doc-level.js?v=76"></script>
+<script type="module" src="/teach.js?v=77"></script>
+<script type="module" src="/doc-level.js?v=77"></script>
 </body>
 </html>

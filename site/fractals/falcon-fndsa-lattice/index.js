@@ -1,7 +1,7 @@
 /* Viewer module interface for Falcon / FN-DSA Lattice Trapdoor (16).
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { mount as mountFalcon, DEFAULTS, VIEW_PRESETS } from "./falcon.js?v=76";
+import { mount as mountFalcon, DEFAULTS, VIEW_PRESETS } from "./falcon.js?v=77";
 
 export const defaults = DEFAULTS;
 export const presets = { views: VIEW_PRESETS };

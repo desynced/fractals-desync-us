@@ -1,4 +1,4 @@
-# Public Research Roadmap: v1.4 to v2.7
+# Public Research Roadmap: v1.4 to v3.0.4
 
 Concise public summary of the research roadmap for fractals.desync.us. It separates what is shipped and verified, what is deployed untagged, what is on the active preview branch, and what is deferred. All text is plain ASCII.
 
@@ -16,7 +16,8 @@ Concise public summary of the research roadmap for fractals.desync.us. It separa
 | v3.0.0 | Tagged, live & Zenodo archived | `8a3d66b` (`v71`, `desync-v73`), Version DOI `10.5281/zenodo.25756298`; Complete 18-entry directory (9 Geometry & Dynamics + 9 Post-Quantum & ZK) | Entry 15 (SLH-DSA / SPHINCS+ Hypertree, FIPS 205), Entry 16 (Falcon / FN-DSA Lattice Trapdoor, FIPS 206 in development / NIST IR 8413), Entry 17 (FHE Noise-Budget Cliff, BFV/CKKS), Entry 18 (Tropical Polytope and p-adic Tree), CLI kernels, exact invariants, OG cards, and verified NIST PQC citations |
 | v3.0.1 | Tagged, live & Zenodo archived | `07db1fc` (`v73`, `desync-v76`), Version DOI `10.5281/zenodo.25817338`; Corrective fixes over `v3.0.0` | Copy Recipe and homepage citation from build metadata, Entry 15-18 JSON-LD and Copy Recipe / Copy Embed controls, tour and card wording aligned with scope notes, directory theme and level kept in filter links, mobile [H] overlap, accessibility, print, canonical URL and docs fixes, Entry 18 probe |
 | v3.0.2 | Tagged, live & Zenodo archived | `dc4381e` (`v74`, `desync-v77`), Version DOI `10.5281/zenodo.25821121`; Corrective fixes over `v3.0.1` | Teach Beamer exports, build attribution when metadata and loaded assets differ, Entry 02 and Entry 10 presentation, Entry 18 Reset All, tour keyboard focus, directory gallery link |
-| v3.0.3 | Preview (`v76`, `desync-v79`) | Polish fixes over `v3.0.2` | Entry 10 lesson numbers, mobile telemetry over open controls, tour slider precision, Research and gallery navigation, Entry 06 Quarto metric carets, embed format and view choice, Entry 03 opening scene, Entry 18 ridge exercise |
+| v3.0.3 | Tagged, live & Zenodo archived | `63dcb49` (`v76`, `desync-v79`), Version DOI `10.5281/zenodo.25846711`; Polish fixes over `v3.0.2` | Entry 10 lesson numbers, mobile telemetry over open controls, tour slider precision, Research and gallery navigation, Entry 06 Quarto metric carets, embed format and view choice, Entry 03 opening scene, Entry 18 ridge exercise, drawer provenance guard, Entry 06 and 12 subtitle corrections |
+| v3.0.4 | Preview (`v77`, `desync-v80`) | Polish fixes over `v3.0.3` | Release-stamped offline bundle option, two-line custom chart titles and negative-series domain fix, Entry 08 deterministic still refinement, lazy gallery thumbnails, keyboard focus on return, mobile hub orientation, tour step labels and clarity, Entry 08 delay prompt, Entry 15 toy scope, five verified classroom checks |
 
 ## Deferred Beyond v2.7.0 (Post-JOSS)
 

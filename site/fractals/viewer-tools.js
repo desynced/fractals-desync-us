@@ -5,14 +5,14 @@
  * Zero storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { metaForLoadedAssets, ASSET_V } from "./a11y.js?v=74";
-import { fractals } from "./registry.js?v=74";
-import { getActiveHashState, wrapYaw, isPeriodicYaw } from "./hash-state.js?v=74";
-import { snapshotsFor } from "./snapshots.js?v=74";
-import { assessParameterReliability, unitForParam } from "./numerical.js?v=74";
+import { metaForLoadedAssets, ASSET_V } from "./a11y.js?v=76";
+import { fractals } from "./registry.js?v=76";
+import { getActiveHashState, wrapYaw, isPeriodicYaw } from "./hash-state.js?v=76";
+import { snapshotsFor } from "./snapshots.js?v=76";
+import { assessParameterReliability, unitForParam } from "./numerical.js?v=76";
 import { MAX_RECIPE_BYTES, utf8ByteLength } from "./research/custom-runner-core.js";
-import { buildRecipeObject, parseRecipeJson, applyRecipeToState, checkRecipeCombination, entryForSlug, DIAGNOSTIC_CLI_ENTRIES } from "./recipe.js?v=74";
-import { mountCompareMode } from "./compare-mode.js?v=74";
+import { buildRecipeObject, parseRecipeJson, applyRecipeToState, checkRecipeCombination, entryForSlug, DIAGNOSTIC_CLI_ENTRIES } from "./recipe.js?v=76";
+import { mountCompareMode } from "./compare-mode.js?v=76";
 import { mountExperimentDrawer } from "./experiments/drawer.js";
 
 function prefersReducedMotion() {
@@ -1036,7 +1036,7 @@ export function mountViewerTools(host, opts) {
 
   // Collapsible [ experiment ] drawer (P1c): independent of viewer state and
   // Compare A/B snapshot; disposes its worker on navigation abort / pagehide.
-  mountExperimentDrawer(host, { slug, signal });
+  mountExperimentDrawer(host, { slug, signal, assetVersion: "v" + ASSET_V });
 
   // Warm build-meta cache in background (zero storage)
   fetchBuildMetaOnce();

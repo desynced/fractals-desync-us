@@ -8,10 +8,13 @@ authors:
     orcid: "https://orcid.org/0009-0007-3980-6895"
 url: "https://fractals.desync.us"
 repository-code: "https://github.com/desynced/fractals-desync-us"
-date-released: "2026-12-30"
-version: "3.0.2"
+date-released: "2026-12-31"
+version: "3.0.3"
 doi: "10.5281/zenodo.25496500"
 identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25821121"
+    description: "Zenodo archived Version DOI for v3.0.2 (commit dc4381e633e1d60cf99bc87b2a683ef37fe36004)"
   - type: doi
     value: "10.5281/zenodo.25817338"
     description: "Zenodo archived Version DOI for v3.0.1 (commit 07db1fcc46a18b562567eeca150391c2c87a9eab)"

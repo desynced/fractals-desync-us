@@ -1,16 +1,16 @@
 /* Tropical Polytope and p-adic Tree (18) - WebGL2 interactive raymarched viewer.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=74";
-import { createHashState } from "../hash-state.js?v=74";
+import { PANEL_HTML } from "./panel.js?v=76";
+import { createHashState } from "../hash-state.js?v=76";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady,
   createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum,
   nativeDpr, applyCanvasSize, bindStandardHotkeys, exportTiledPNG,
   stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=74";
-import { tropicalPadicMetrics, VIEW_PRESETS, viewPresetState, TROPICAL_SAMPLE } from "./math.js?v=74";
+} from "../engine.js?v=76";
+import { tropicalPadicMetrics, VIEW_PRESETS, viewPresetState, TROPICAL_SAMPLE } from "./math.js?v=76";
 
 export { VIEW_PRESETS };
 
@@ -627,6 +627,17 @@ void main() {
       const pm = tropicalPadicMetrics([2, 3, 5][Math.round(state.primeIdx)] || 3, state.bend, state.depth, probe.probeX, probe.probeY);
       probeOut.textContent = "Probe (" + pm.sampleX.toFixed(2) + ", " + pm.sampleY.toFixed(2) + "): tropical value " + pm.tropicalValue.toFixed(3) + ", ridge gap " + pm.ridgeGap.toFixed(3) + ". Default sample is (0.42, -0.31). The probe is not saved in links or recipes.";
     }
+    const ridge = $("ridgeResult");
+    if (ridge) {
+      const y = probe.probeY;
+      const inLesson = state.bend === 0 && probe.probeX === 0.3 && y >= 0 && y <= 0.02;
+      const left = 0.32 - y, right = 0.30 + y;
+      const lead = y === 0.01 ? "The planes tie here. The maximum changes slope." :
+        (y < 0.01 ? "The falling plane leads." : "The rising plane leads.");
+      const message = inLesson ? "0.32 - Y = " + left.toFixed(3) + " and 0.30 + Y = " +
+        right.toFixed(3) + ". " + lead : "Each sample sets Bend, X and Y. Reset All restores the original probe.";
+      if (ridge.textContent !== message) ridge.textContent = message;
+    }
     const zEl = $("zoom");
     if (zEl) zEl.value = String(zoomToSlider(state.zoom));
     const zVal = host.querySelector('[data-val="zoom"]');
@@ -668,6 +679,15 @@ void main() {
       on(b, "click", () => { state.qual = Number(b.dataset.qual); resize(); if (accum) accum.reset(); syncUI(); hashState.schedule(); render(); });
     });
     
+    host.querySelectorAll("[data-ridge-y]").forEach((button) => {
+      on(button, "click", () => {
+        probe.probeX = 0.30;
+        probe.probeY = Number(button.dataset.ridgeY);
+        const bend = $("bend");
+        bend.value = "0";
+        bend.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    });
     for (const k of ["probeX", "probeY"]) {
       const el = $(k);
       if (el) on(el, "input", () => { probe[k] = Number(el.value); syncUI(); });

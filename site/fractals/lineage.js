@@ -10,7 +10,7 @@ import {
   LINEAGE_NODE,
   LINEAGE_NODES,
   LINEAGE_VIEW,
-} from "./registry.js?v=74";
+} from "./registry.js?v=76";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const MAP_EDGES = LINEAGE_EDGES.concat(LINEAGE_MAP_EXTRA_EDGES);
@@ -211,7 +211,7 @@ export function renderLineageMap(host, legendEl) {
       x: String(pos.x + 12),
       y: String(pos.y + 21),
     });
-    idx.textContent = f.index;
+    idx.textContent = f.index + " ";
     const label = svgEl("text", {
       class: "lineage-title",
       x: String(pos.x + 12),

@@ -6,7 +6,7 @@ Interactive WebGL2 directory of 18 mathematical instruments by Joseph Ball.
 
 Live site: https://fractals.desync.us
 
-Current release target: v3.0.2 preview (corrective fixes over released v3.0.1). Released v3.0.1 (corrective fixes over released v3.0.0: Copy Recipe and homepage citation provenance from build metadata, Entry 15-18 structured metadata and Copy Recipe / Copy Embed controls, tour and card wording aligned with the scope notes, directory theme and level kept in filter links, mobile control overlap, accessibility, print and docs fixes). Released v3.0.0 (adds Entries 15-18: SLH-DSA / SPHINCS+ Hypertree, Falcon / FN-DSA Lattice Trapdoor, FHE Noise-Budget Cliff, and Tropical Polytope and p-adic Tree, expanding the directory to 18 interactive instruments while preserving the frozen 14-entry v2.7.1 scientific baseline and historical Zenodo DOI).
+Current release target: v3.0.3 preview (polish fixes over released v3.0.2). Released v3.0.2 (corrective fixes over released v3.0.1: Teach Beamer exports, build attribution when metadata and loaded assets differ, Entry 02 and Entry 10 presentation, Entry 18 Reset All, tour keyboard focus, directory gallery link; Zenodo Version DOI 10.5281/zenodo.25821121). Released v3.0.1 (corrective fixes over released v3.0.0: Copy Recipe and homepage citation provenance from build metadata, Entry 15-18 structured metadata and Copy Recipe / Copy Embed controls, tour and card wording aligned with the scope notes, directory theme and level kept in filter links, mobile control overlap, accessibility, print and docs fixes). Released v3.0.0 (adds Entries 15-18: SLH-DSA / SPHINCS+ Hypertree, Falcon / FN-DSA Lattice Trapdoor, FHE Noise-Budget Cliff, and Tropical Polytope and p-adic Tree, expanding the directory to 18 interactive instruments while preserving the frozen 14-entry v2.7.1 scientific baseline and historical Zenodo DOI).
 
 ## Entries
 
@@ -66,9 +66,9 @@ python3 -m zipfile -e offline-bundle.zip .local-offline
 python3 .local-offline/serve.py 8000 --dir site
 ```
 
-Open `http://127.0.0.1:8000/`. Asset URLs use `?v=74` (service worker cache `desync-v77`).
+Open `http://127.0.0.1:8000/`. Asset URLs use `?v=76` (service worker cache `desync-v79`).
 
-Runtime floor: Node >= 20 for the headless CLI and the 64 Node test suites (`work/test_*.mjs`). Python 3 is used for the reference verifiers and bundle checks.
+Runtime floor: Node >= 20 for the headless CLI and the 67 Node test suites (`work/test_*.mjs`). Python 3 is used for the reference verifiers and bundle checks.
 
 Headless CLI (no graphics):
 

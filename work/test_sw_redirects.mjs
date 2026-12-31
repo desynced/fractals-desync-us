@@ -224,7 +224,7 @@ await check("P2-03: unrecognized paths and extra query parameters never persist 
 
 // Missing-file regression: a host fallback page answered with HTTP 200 and
 // text/html must never be cached or served for a script, style, or data asset.
-const SCRIPT = "/fractals/registry.js?v=74";
+const SCRIPT = "/fractals/registry.js?v=76";
 const htmlFallback = () => new FakeResponse("<!DOCTYPE html><title>index</title>", { status: 200, headers: { "content-type": "text/html; charset=utf-8" }, type: "basic" }, false, "/");
 
 await check("install rejects an HTML fallback page served for a precached script", async () => {

@@ -680,3 +680,97 @@ body.paper-mode .stage .gl {
   .stage #panelBody button { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
   .stage #panelBody .actions { flex-wrap: wrap; }
 }
+
+.stage .embed-output {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.stage .embed-output select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 38px;
+  flex: 2 1 145px;
+  font: inherit;
+  font-size: 13px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+}
+.stage .embed-output select option { background: Canvas; color: CanvasText; }
+.stage .embed-output button { flex: 1 1 120px; }
+
+/* The bottom readout and an open mobile drawer share the same screen area.
+   Keep telemetry enabled and bring it back when the drawer closes. */
+@media (max-width: 1023px) {
+  .stage:not(.ui-hidden):has(.panel.drawer:not(.collapsed)) .telemetry {
+    visibility: hidden;
+  }
+  .stage .panel.drawer label[for="teleToggle"]::after {
+    content: "Collapse controls to see the readout";
+    display: block;
+    font-size: 0.8em;
+    line-height: 1.35;
+  }
+}
+
+/* Let an unpaired recipe button use both columns before the embed row. */
+.stage .actions #recipeBtn:nth-child(odd):has(+ .embed-output) {
+  grid-column: 1 / -1;
+}
+
+/* Keep the tour in the space above the drawer. Let long questions scroll. */
+@media (max-width: 1023px) {
+  .stage .guided-tour {
+    top: calc(var(--topbar-h) + 60px);
+    max-height: max(0px, calc(100% - var(--topbar-h) - 190px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    pointer-events: auto;
+    scrollbar-gutter: stable;
+  }
+
+  .stage .math-scope-btn { left: 66px; top: calc(var(--topbar-h) + 8px); }
+  .stage .guided-tour :is(.tour-bar,.tour-caption,.tour-check,.tour-caveat),
+  .stage .panel.drawer label[for="teleToggle"]::after,
+  .stage .panel.drawer input[type=color],
+  .stage .panel.drawer #lagReadout { font-size: 16px; }
+  .stage .guided-tour button,
+  .stage .guided-tour .tour-x,
+  .stage .guided-tour .tour-check-choices button,
+  .stage .slider-row input.num-input,
+  .stage .embed-output select,
+  .stage .math-scope-btn,
+  .stage .proj-btn,
+  .stage #ridgeLesson summary {
+    min-height: 44px;
+    min-width: 44px;
+    font-size: 16px;
+  }
+  .stage .slider-row input.num-input { width: 92px; }
+  .stage:has(.panel.drawer:not(.collapsed)) :is(#viewerHud, .math-hud) {
+    visibility: hidden;
+  }
+  .stage .quant-head, .stage .slider-row .param-unit, .stage .reliability-badge,
+  .stage .panel .math-note, .stage .telemetry, .stage .hud,
+  .stage .math-hud, .stage #viewerHud .hud-title { font-size: 16px; }
+  .stage #snapshotGroup .row:has(#perfHudBtn) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .stage .guided-tour:has(.tour-check:not([hidden])) {
+    max-height: max(0px, calc(100% - var(--topbar-h) - 294px));
+    background: #000;
+  }
+  .stage:has(.panel.drawer:not(.collapsed)) #guidedTour {
+    max-height: max(0px, calc(100% - var(--drawer-limit) - var(--topbar-h) - 66px));
+  }
+  .stage:has(.guided-tour:not([hidden]) .tour-check:not([hidden])) :is(#viewerHud, .math-hud) {
+    visibility: hidden;
+  }
+  .stage { --drawer-limit: min(64vh, calc(100% - var(--topbar-h) - 140px)); }
+  .stage .panel.drawer { max-height: var(--drawer-limit); }
+}

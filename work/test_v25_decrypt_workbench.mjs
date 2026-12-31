@@ -259,8 +259,8 @@ await check("v2.4.1 fixes remain intact (print chrome, vector drawer auto-open, 
 await check("workbench markup, scripts, progressive disclosure, and print rule on /labs", () => {
   const html = read("site/labs.html");
   assert.ok(html.includes('id="decryptWorkbench"'));
-  assert.ok(html.includes('src="/labs-decrypt.js?v=74"'));
-  assert.ok(html.indexOf('src="/labs-decrypt.js?v=74"') < html.indexOf('src="/hub-console.js?v=74"'), "workbench mounts before hub console");
+  assert.ok(html.includes('src="/labs-decrypt.js?v=76"'));
+  assert.ok(html.indexOf('src="/labs-decrypt.js?v=76"') < html.indexOf('src="/hub-console.js?v=76"'), "workbench mounts before hub console");
   assert.ok(/body\[data-print-only\] #decryptWorkbench/.test(html));
   const ui = read("site/labs-decrypt.js");
   for (const label of ["Honest: Toy ML-KEM / LWE", "Honest: Toy HQC Syndrome", "Challenge 1: Zero-Noise LWE", "Challenge 2: Leaky FO Oracle", "Challenge 3: HQC Timing Oracle",
@@ -275,7 +275,7 @@ await check("workbench markup, scripts, progressive disclosure, and print rule o
   assert.ok(ui.includes("gf2_syndrome_linear"));
 });
 
-await check("hygiene: 0 non-ASCII bytes, 0 innerHTML, 0 storage, SW precache, single 2.5.0 / v67 / desync-v77 stamp", () => {
+await check("hygiene: 0 non-ASCII bytes, 0 innerHTML, 0 storage, SW precache, single 2.5.0 / v67 / desync-v79 stamp", () => {
   const files = ["site/fractals/research/pqc-decrypt-core.js", "site/labs-decrypt.js", "site/labs.html", "site/sw.js", "CHANGELOG.md", "work/test_v25_decrypt_workbench.mjs", "work/test_v25_browser.py"];
   for (const f of files) {
     const buf = readFileSync(join(ROOT, f));
@@ -289,15 +289,15 @@ await check("hygiene: 0 non-ASCII bytes, 0 innerHTML, 0 storage, SW precache, si
   const core = read("site/fractals/research/pqc-decrypt-core.js");
   assert.ok(!/document\.|window\./.test(core), "core is DOM-free");
   const sw = read("site/sw.js");
-  assert.ok(sw.includes('const CACHE_NAME = "desync-v77";'));
-  for (const p of ['"/labs-decrypt.js?v=74"', '"/fractals/research/pqc-decrypt-core.js?v=74"', '"/fractals/research/pqc-decrypt-core.js"']) assert.ok(sw.includes(p), "precache missing " + p);
+  assert.ok(sw.includes('const CACHE_NAME = "desync-v79";'));
+  for (const p of ['"/labs-decrypt.js?v=76"', '"/fractals/research/pqc-decrypt-core.js?v=76"', '"/fractals/research/pqc-decrypt-core.js"']) assert.ok(sw.includes(p), "precache missing " + p);
   const meta = JSON.parse(read("site/build-meta.json"));
-  assert.equal(meta.version, "3.0.2");
-  assert.equal(meta.assetVersion, "v74");
+  assert.equal(meta.version, "3.0.3");
+  assert.equal(meta.assetVersion, "v76");
   assert.equal(meta.releaseStatus, "preview");
   assert.equal(meta.commit, "stamped-at-deploy");
-  assert.equal(JSON.parse(read("package.json")).version, "3.0.2");
-  assert.ok(read("CITATION.cff").includes('version: "3.0.2"'));
+  assert.equal(JSON.parse(read("package.json")).version, "3.0.3");
+  assert.ok(read("CITATION.cff").includes('version: "3.0.3"'));
   assert.ok(read("CHANGELOG.md").includes("## [2.5.0]"));
   assert.ok(existsSync(join(ROOT, "work/test_v25_browser.py")));
   assert.ok(read("work/test_browser_acceptance.py").includes("test_v25_browser.py"));

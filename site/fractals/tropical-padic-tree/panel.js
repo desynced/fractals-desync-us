@@ -38,6 +38,16 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
         <input type="range" id="probeY" min="-2" max="2" step="0.01" value="-0.31">
       </div>
       <p class="math-note" id="probeReadout" aria-live="polite"></p>
+      <details id="ridgeLesson">
+        <summary>Find a ridge</summary>
+        <p class="math-note">Set Bend to 0 and X to 0.30. Which Y makes the two highest planes tie? Try each sample and watch the gap.</p>
+        <div class="actions" role="group" aria-label="Load Bend 0 and Probe X 0.30 with the selected Y">
+          <button type="button" class="btn" data-ridge-y="0">Y = 0.00</button>
+          <button type="button" class="btn" data-ridge-y="0.01">Y = 0.01</button>
+          <button type="button" class="btn wide" data-ridge-y="0.02">Y = 0.02</button>
+        </div>
+        <p class="math-note" id="ridgeResult" aria-live="polite"></p>
+      </details>
       <div class="slider-row">
         <label for="depth">Tree Depth</label><span class="val" data-val="depth"></span>
         <input type="range" id="depth" data-range="depth" min="2" max="6" step="1">

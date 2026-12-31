@@ -2,20 +2,20 @@
  * Mackey-Glass and sine-delay flows are integrated on the CPU and embedded with
  * delay coordinates (x(t), x(t-tau), x(t-2*tau)). Ikeda uses (x, y, x(t-tau));
  * GPU work is rendering of the history buffer, not trajectory integration.
- * RK4 staging uses a fixed quantized delay from the circular history, so this
+ * RK4 staging uses one interpolated delay sample per step from the circular history, so this
  * is not a claim of 4th-order DDE convergence across continuous delays.
  * Chua uses native (x, y, z). Trajectories are splatted into a progressive additive HDR buffer.
  * Log-density AgX tone mapping, velocity / curvature spectral coloring, MATH false-color,
  * and a DEBUG density heatmap complete the viewer.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=74";
-import { createHashState } from "../hash-state.js?v=74";
+import { PANEL_HTML } from "./panel.js?v=76";
+import { createHashState } from "../hash-state.js?v=76";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=74";
+} from "../engine.js?v=76";
 
 export const ATTRACTOR_PRESETS = [
   { name: "Mackey-Glass Silk",       kind: 0, tau: 1.85, gain: 1.00, damp: 1.00, yaw: 0.42, pitch: 0.28, dist: 3.35 },
@@ -299,6 +299,15 @@ function mat4LookAt(eye, target, up) {
   ];
 }
 
+function physTau(kind, tau) {
+  if (kind === 0) return 9.0 + tau * 6.4;
+  if (kind === 1) return 6.0 + tau * 5.0;
+  if (kind === 2) return 7.5 + tau * 5.6;
+  return 8.0 + tau * 5.2;
+}
+
+function chuaBeta(u) { return 24.0 + 3.4 * u; }
+
 function createSim(kind) {
   // Tighter ODE integration tolerance: Float64 history buffer, continuous
   // fractional delay interpolation, and 2x finer RK4 substeps.
@@ -309,12 +318,6 @@ function createSim(kind) {
   let delayExact = 48.0;
   let delaySteps = 48;
 
-  function physTau(tau) {
-    if (kind === 0) return 9.0 + tau * 6.4;
-    if (kind === 1) return 6.0 + tau * 5.0;
-    if (kind === 2) return 7.5 + tau * 5.6;
-    return 8.0 + tau * 5.2;
-  }
 
   function makeStrand(seed) {
     const hx = new Float64Array(histMax);
@@ -375,7 +378,7 @@ function createSim(kind) {
       s.y = d1.x;
     } else {
       const alpha = 13.8 + 2.6 * gain;
-      const beta = 24.0 + 3.4 * tau;
+      const beta = chuaBeta(tau);
       const m0 = -1.143, m1 = -0.714;
       const chuaF = (v) => m1 * v + 0.5 * (m0 - m1) * (Math.abs(v + 1.0) - Math.abs(v - 1.0));
       const fx = (x, y) => alpha * (y - x - chuaF(x));
@@ -420,7 +423,7 @@ function createSim(kind) {
     strands.length = 0;
     substeps = (kind === 1) ? 1 : 2;
     dt = (kind === 1) ? 1.0 : ((kind === 3) ? 0.006 : 0.0425);
-    delayExact = Math.max(4.0, Math.min(histMax - 12, physTau(tau) / dt));
+    delayExact = Math.max(4.0, Math.min(histMax - 12, physTau(kind, tau) / dt));
     delaySteps = Math.round(delayExact);
     for (let i = 0; i < count; i++) strands.push(makeStrand(i + 1));
   }
@@ -1174,6 +1177,14 @@ ${PANEL_HTML}
     };
     setR("zoom", zoomToSlider(state.zoom), state.zoom.toFixed(2) + "x");
     setR("tau", state.tau, state.tau.toFixed(2));
+    const readout = $("lagReadout");
+    if (readout) {
+      const kind = ATTRACTOR_PRESETS[state.view].kind;
+      const lag = physTau(kind, state.tau).toFixed(3);
+      readout.textContent = kind === 3 ? "Chua beta = " + chuaBeta(state.tau).toFixed(3)
+        : kind === 1 ? "Depth lag = " + lag + " iterations"
+        : "Model delay = " + lag + " time units";
+    }
     setR("gain", state.gain, state.gain.toFixed(2));
     setR("damp", state.damp, state.damp.toFixed(2));
     setR("density", state.density, Math.round(state.density * 100) + "%");
@@ -1288,7 +1299,7 @@ ${PANEL_HTML}
       return "08 SILK ATTRACTOR  " + (["ART", "MATH", "DEBUG"][visMode]) +
         ((heatOn || visMode === 2) ? "  HEAT" : "") +
         "  " + preset.name +
-        "  tau " + state.tau.toFixed(2) +
+        "  u " + state.tau.toFixed(2) +
         "  gain " + state.gain.toFixed(2) +
         "  damp " + state.damp.toFixed(2) +
         "  pts " + pointCount +

@@ -6,12 +6,12 @@ export const PANEL_HTML = `
       <strong>Controls</strong>
       <span>07 / LWE Lattice Horizon</span>
     </div>
-    <div class="head-btns">
-      <button class="icon-btn" id="collapseBtn" type="button" title="Collapse or expand controls" aria-expanded="true" aria-label="Collapse controls"><span class="chev">[-]</span></button>
+    <div class="head-actions">
+      <button class="icon-btn" id="collapseBtn" aria-controls="panelBody" type="button" title="Collapse or expand controls" aria-expanded="true" aria-label="Collapse controls"><span class="chev">[-]</span></button>
       <button class="icon-btn" id="hideBtn" type="button" title="Hide controls (H)" aria-label="[x] Hide controls">[x]</button>
     </div>
   </div>
-  <div class="panel-body">
+  <div class="panel-body" id="panelBody">
     <section class="group">
       <h2>Lattice &amp; View</h2>
       <div class="lbl">View Mode</div>
@@ -58,7 +58,7 @@ export const PANEL_HTML = `
       </div>
       <div class="slider-row">
         <label for="bloom">Bloom &amp; DoF</label><span class="val" data-val="bloom"></span>
-        <input type="range" id="bloom" data-range="bloom" min="0" max="2.0" step="0.02">
+        <input type="range" id="bloom" data-range="bloom" min="0" max="2.0" step="0.01">
       </div>
       <div class="row"><label for="babai">Basis-Coordinate Rounding vs Nearest Site</label><label class="switch"><input type="checkbox" id="babai"><span class="track"></span></label></div>
       <div class="row"><label for="spectral">Spectral Reciprocal</label><label class="switch"><input type="checkbox" id="spectral"><span class="track"></span></label></div>

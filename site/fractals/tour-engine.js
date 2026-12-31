@@ -7,8 +7,8 @@
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { getActiveHashState } from "./hash-state.js?v=74";
-import { stepsFor, tourFor } from "./tours-data.js?v=74";
+import { getActiveHashState } from "./hash-state.js?v=76";
+import { stepsFor, tourFor } from "./tours-data.js?v=76";
 
 export const MORPH_MS = 1200;
 export const PHASE_PROMPT = 0;
@@ -715,6 +715,12 @@ export function createTourEngine(host, opts) {
     if (!target) return;
     target.addEventListener(type, fn, signal ? Object.assign({ signal }, o || {}) : o);
   };
+
+  // A new URL (including Back or Forward) supersedes an unfinished tour.
+  // settleExact can dispatch hashchange synchronously for an empty hash.
+  on(window, "hashchange", () => {
+    if (applying && location.hash.slice(1) !== transition.destHash) onUserCancel();
+  });
 
   on(root, "click", (e) => {
     const x = e.target.closest("[data-tour-x]");

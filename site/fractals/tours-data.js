@@ -233,13 +233,13 @@ export const TOURS = {
         hash: "xw=0.9&yw=0.6",
         caption: "Which features rotate into view after XW and YW hyperplane turns of the 4D seed?",
         check: {
-          prompt: "Predict: XW and YW turns change what before the slice?",
+          prompt: "Predict: what do XW and YW turns change before iteration?",
           choices: [
             "They apply 4D Givens rotations of the seed and slice frame",
             "They change only the 2D Mandelbrot c value",
             "They only recolor the chrome material",
           ],
-          reveal: "rotXW and rotYW are 4D hyperplane rotations applied before the W-slice. The recurrence remains q <- q^2 + c.",
+          reveal: "rotXW and rotYW are 4D hyperplane rotations applied after setting W on the sampled point. The recurrence remains q <- q^2 + c.",
         },
       },
       {
@@ -465,33 +465,33 @@ export const TOURS = {
             "The Ikeda ribbon",
             "A static triangle mesh",
           ],
-          reveal: "v=0 is Mackey-Glass Silk. Default tau is 1.85. Trajectory integration runs on the CPU; the GPU renders the history buffer. RK4 staging uses a fixed quantized delay, not 4th-order DDE convergence across continuous delays.",
+          reveal: "v=0 is Mackey-Glass Silk. At u=1.85 the delay is 9 + 6.4u = 20.84. The CPU holds one interpolated history sample per RK step. The GPU draws the result.",
         },
       },
       {
         hash: "v=1&tau=1.15&g=1&dmp=0.88",
-        caption: "How does the Ikeda ribbon differ from the Mackey-Glass silk when delay coordinates are (x, y, x(t-tau))?",
+        caption: "How does the Ikeda ribbon differ from the Mackey-Glass silk when depth comes from an earlier x?",
         check: {
-          prompt: "Predict: changing tau only recolors the same orbit, or changes the delayed dynamics?",
+          prompt: "Predict: what does the control u change in the Ikeda coordinates?",
           choices: [
-            "It changes the delayed dynamics and the delay-coordinate plot",
+            "It changes the lag used for depth, leaving the map unchanged",
             "It only recolors the same orbit",
             "It switches the renderer from WebGL to Canvas 2D",
           ],
-          reveal: "tau is the delay. The live silk is a numerical integration of the delayed system, plotted in delay coordinates.",
+          reveal: "At u=1.15, depth samples x from 11.75 iterations ago. The phase uses the current radius.",
         },
       },
       {
         hash: "v=2&tau=2.2&g=1.18&dmp=0.74",
         caption: "Which loops open or close when the sine-delay embedding uses a longer tau?",
         check: {
-          prompt: "Predict: the sine-delay vortex with tau 2.20 changes what?",
+          prompt: "Predict: the sine-delay vortex with control u=2.20 changes what?",
           choices: [
             "The delayed sine dynamics and the delay-coordinate loops",
             "Only the palette",
             "The renderer from WebGL to Canvas 2D",
           ],
-          reveal: "v=2 is Sine-Delay Vortex. tau=2.20 is the delay of that integrated system, plotted in delay coordinates.",
+          reveal: "v=2 is Sine-Delay Vortex. At u=2.20 the delay is 7.5 + 5.6u = 19.82.",
         },
       },
       {
@@ -505,7 +505,7 @@ export const TOURS = {
             "Only palette cycling",
             "WebGL sample noise",
           ],
-          reveal: "MATH mixes velocity into cyan and curvature into orange-red, weighted by log density. v=3 is Double-Scroll Filaments.",
+          reveal: "The Chua flow uses beta = 24 + 3.4u. MATH mixes velocity into cyan and curvature into orange-red, weighted by log density. v=3 is Double-Scroll Filaments.",
         },
       },
     ],
@@ -587,7 +587,7 @@ export const TOURS = {
         },
       },
       {
-        hash: "v=2&c=-0.22",
+        hash: "v=2&c=-0.22&r=2.35",
         caption: "How does the cavity close into a compact pillow when C is negative?",
         check: {
           prompt: "Predict: at C = -0.22, what happens to the cavity?",
@@ -600,20 +600,20 @@ export const TOURS = {
         },
       },
       {
-        hash: "v=1&c=0.203",
+        hash: "v=1&c=0.2025&r=2.55",
         caption: "Which Fibonacci trace-map escape bands appear on the quasicrystal cavity surface?",
         check: {
-          prompt: "Predict: at C = 0.203, what paints the cavity surface?",
+          prompt: "Predict: at C = 0.2025, what paints the cavity surface?",
           choices: [
             "Fibonacci trace-map escape and stretch of T(x,y,z) = (y, z, 2yz - x)",
             "A loaded texture atlas",
             "Mandelbox folds",
           ],
-          reveal: "The tour hash c=0.203 sits on the quasicrystal cavity. Surface hits iterate the Fibonacci trace map, which preserves I, and accumulate stretch and escape.",
+          reveal: "At V = 0.45, the invariant level is C = V^2 = 0.2025. Surface hits iterate the Fibonacci trace map, which preserves I, and accumulate stretch and escape.",
         },
       },
       {
-        hash: "v=3&c=0.45",
+        hash: "v=3&c=0.45&r=2.70&z=1.28",
         mode: 1,
         caption: "In MATH mode, where is local Lyapunov stretch largest in the deep throat?",
         check: {

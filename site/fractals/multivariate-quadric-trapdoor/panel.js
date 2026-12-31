@@ -57,7 +57,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
       <div class="actions"><button class="btn wide" id="playBtn" type="button" aria-pressed="true">|| Pause</button></div>
       <div class="slider-row">
         <label for="speed">Orbit Speed</label><span class="val" data-val="speed"></span>
-        <input type="range" id="speed" data-range="speed" min="0" max="2.5" step="0.05">
+        <input type="range" id="speed" data-range="speed" min="0" max="2.5" step="0.01">
       </div>
     </section>
 

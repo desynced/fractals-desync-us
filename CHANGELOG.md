@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.0.3] - 2026-12-31 (Preview)
+## [3.0.3] - 2026-12-31
 
 - Entry 10 Teach, tour step 3, the Quasicrystal Cavity preset, and the exported recipe agree on V = 0.45, C = 0.2025, and clip radius 2.55.
 - On narrow screens, the telemetry strip hides while the controls drawer is open and returns when the drawer closes.

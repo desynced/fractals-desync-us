@@ -42,8 +42,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=72">
-<link rel="stylesheet" href="/doc-theme.css?v=72">
+<link rel="stylesheet" href="/styles.css?v=73">
+<link rel="stylesheet" href="/doc-theme.css?v=73">
 <style>
   body.verify-page { overflow: auto; }
   .verify-wrap {
@@ -128,7 +128,7 @@
   .trust-scroll-hint { display: none; font-size: 12px; margin: 4px 0; }
   @media (max-width: 760px) { .trust-scroll-hint { display: block; } }
 </style>
-<link rel="stylesheet" href="/silo-nav.css?v=72">
+<link rel="stylesheet" href="/silo-nav.css?v=73">
 <style>
   /* v2.3.0 Trust-Boundary Card */
   .trust-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
@@ -146,7 +146,7 @@
   html[data-theme="paper"] .trust-proved { border-left-color: #0b6b2a; }
   html[data-theme="paper"] .trust-outside { border-left-color: #8a5300; }
 </style>
-<link rel="stylesheet" href="/hub-console.css?v=72">
+<link rel="stylesheet" href="/hub-console.css?v=73">
 </head>
 <body class="verify-page">
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -174,7 +174,7 @@
 <main id="main" class="verify-wrap">
   <section class="verify-card">
     <h1>verify / mathematical invariants</h1>
-    <p>This page runs the same <code>site/fractals/invariants.js</code> suite used by the Node CI runner. Source revision <code>?v=72</code>.</p>
+    <p>This page runs the same <code>site/fractals/invariants.js</code> suite used by the Node CI runner. Source revision <code>?v=73</code>.</p>
     <p id="buildStamp">asset v51 / commit pending / verificationSchemaVersion 1</p>
     <div class="verify-layers" aria-label="Four verification layers overview">
       <div class="verify-layer-card">
@@ -207,7 +207,7 @@
 
     <h2>Scope classification</h2>
     <p>Each live entry is classified as one or more of: Analytic / exact algebra, Numerical regression or numerical model, and Artistic / schematic representation.</p>
-    <div class="table-scroll"><table class="scope-sum" id="scopeTable">
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Scope classification table"><table class="scope-sum" id="scopeTable">
       <thead><tr><th>Entry</th><th>Title</th><th>Classification</th></tr></thead>
       <tbody></tbody>
     </table></div>
@@ -222,7 +222,7 @@
       <span id="runSummary" class="status-idle">idle</span>
       <span id="exportStatus" class="verify-note"></span>
     </div>
-    <div class="table-scroll">
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Invariant results table">
     <table class="verify-table" id="invTable">
       <thead>
         <tr>
@@ -252,7 +252,7 @@
       <span id="gpuSummary" class="status-idle">idle</span>
     </div>
     <p class="verify-note" id="gpuHardwareInfo">GPU hardware: not probed yet (click [ verify my gpu ]).</p>
-    <div class="table-scroll">
+    <div class="table-scroll" tabindex="0" role="region" aria-label="GPU verification table">
     <table class="verify-table" id="gpuTable">
       <thead>
         <tr>
@@ -274,7 +274,7 @@
 
     <h2 id="lean-proofs">Formal Lean 4 proofs (pure core, zero sorry)</h2>
     <p>Machine-checked formal proofs of <strong>18 principal displayed theorems (24 theorem declarations in FractalsProofs.lean plus helper module Finding04002.lean)</strong> backing Entries 04, 07, 10, 11, and 14 over exact <code>Int</code> and <code>Bool</code> / <code>List Bool</code> domains live in <a data-gh-path="lean/FractalsProofs.lean" href="https://github.com/desynced/fractals-desync-us/blob/main/lean/FractalsProofs.lean"><code>lean/FractalsProofs.lean</code></a> (importing <a data-gh-path="lean/FractalsProofs/Finding04002.lean" href="https://github.com/desynced/fractals-desync-us/blob/main/lean/FractalsProofs/Finding04002.lean"><code>lean/FractalsProofs/Finding04002.lean</code></a>) with an explicit <code>#print axioms</code> audit in <a data-gh-path="lean/AxiomAudit.lean" href="https://github.com/desynced/fractals-desync-us/blob/main/lean/AxiomAudit.lean"><code>lean/AxiomAudit.lean</code></a>. They compile with pure Lean 4 core only (no Mathlib download), and GitHub Actions workflow <a href="https://github.com/desynced/fractals-desync-us/actions/workflows/verify-lean.yml"><code>verify-lean.yml</code></a> enforces zero <code>sorry</code>, zero <code>admit</code>, zero custom axioms, and an explicit core-axiom allowlist on every push and pull request. These proofs formally verify the exact algebraic identities below; live WebGL2 rendering remains finite-precision float32.</p>
-    <div class="table-scroll"><table class="scope-sum" id="leanTable">
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Lean theorem table"><table class="scope-sum" id="leanTable">
       <thead>
         <tr>
           <th>Entry</th>
@@ -348,10 +348,10 @@
     </div>
   </section>
 </main>
-<script type="module" src="/doc-theme.js?v=72"></script>
-<script type="module" src="/verify.js?v=72"></script>
-<script type="module" src="/verify-trust.js?v=72"></script>
-<script type="module" src="/doc-level.js?v=72"></script>
-<script type="module" src="/hub-console.js?v=72"></script>
+<script type="module" src="/doc-theme.js?v=73"></script>
+<script type="module" src="/verify.js?v=73"></script>
+<script type="module" src="/verify-trust.js?v=73"></script>
+<script type="module" src="/doc-level.js?v=73"></script>
+<script type="module" src="/hub-console.js?v=73"></script>
 </body>
 </html>

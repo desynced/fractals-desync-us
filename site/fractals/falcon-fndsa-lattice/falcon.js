@@ -1,16 +1,16 @@
 /* Falcon / FN-DSA Lattice Trapdoor (16) - WebGL2 interactive raymarched viewer.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=72";
-import { createHashState } from "../hash-state.js?v=72";
+import { PANEL_HTML } from "./panel.js?v=73";
+import { createHashState } from "../hash-state.js?v=73";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady,
   createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum,
   nativeDpr, applyCanvasSize, bindStandardHotkeys, exportTiledPNG,
   stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=72";
-import { falconMetrics, VIEW_PRESETS, viewPresetState } from "./math.js?v=72";
+} from "../engine.js?v=73";
+import { falconMetrics, VIEW_PRESETS, viewPresetState } from "./math.js?v=73";
 
 export { VIEW_PRESETS };
 
@@ -31,7 +31,7 @@ export const DEFAULTS = Object.freeze({
 });
 
 export function mount(host, opts = {}) {
-  const MARKUP = `<canvas class="gl" aria-label="Falcon FN-DSA NTRU lattice trapdoor and discrete Gaussian rings. Drag to orbit, scroll to zoom."></canvas>
+  const MARKUP = `<canvas class="gl" aria-label="Falcon FN-DSA NTRU lattice trapdoor with schematic sampling rings. Drag to orbit, scroll to zoom."></canvas>
 <div class="viewer-bar">
   <button class="bar-btn back-btn" type="button" title="Back to the index (Esc)"><- index</button>
   <div class="bar-route"><span class="dim">fractals.desync.us</span><span class="sep">/</span><span class="route-slug">falcon-fndsa-lattice</span></div>

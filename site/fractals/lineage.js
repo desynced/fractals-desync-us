@@ -10,7 +10,7 @@ import {
   LINEAGE_NODE,
   LINEAGE_NODES,
   LINEAGE_VIEW,
-} from "./registry.js?v=72";
+} from "./registry.js?v=73";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const MAP_EDGES = LINEAGE_EDGES.concat(LINEAGE_MAP_EXTRA_EDGES);
@@ -152,7 +152,7 @@ export function renderLineageMap(host, legendEl) {
   const svg = svgEl("svg", {
     class: "lineage-map",
     viewBox: "0 0 " + LINEAGE_VIEW.w + " " + viewH,
-    role: "img",
+    role: "group",
     "aria-label": "Math lineage map of entries " + fractals[0].index + " through " + fractals[fractals.length - 1].index,
   });
   svg.dataset.track = "all";
@@ -198,7 +198,7 @@ export function renderLineageMap(host, legendEl) {
       "data-index": f.index,
       "data-track": f.track,
     });
-    a.setAttribute("aria-label", f.index + " " + f.title + ", open interactive fractal");
+    a.setAttribute("aria-label", f.index + " " + pos.short + ": " + f.title + ", open interactive fractal");
     const rect = svgEl("rect", {
       class: "lineage-card",
       x: String(pos.x),

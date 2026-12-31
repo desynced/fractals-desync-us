@@ -621,7 +621,7 @@ export async function mountAtlasGraph(container, options = {}) {
     const svg = svgEl("svg", {
       class: "atlas-svg",
       viewBox: "0 0 " + layout.width + " " + layout.height,
-      role: "img",
+      role: "group",
       "aria-label": "Mathematical Failure Atlas relationship graph (" + currentStyle + " layout)",
     });
 
@@ -706,7 +706,7 @@ export async function mountAtlasGraph(container, options = {}) {
         tabindex: "0",
         role: "button",
         "data-node-id": n.id,
-        "aria-label": n.id + " (" + n.artifactClass + "): " + (n.title || n.id),
+        "aria-label": n.id + " (" + n.artifactClass + "): " + (n.title || n.id) + (shortLabel(n) !== n.id ? " [" + shortLabel(n) + "]" : ""),
       });
       g.appendChild(svgEl("circle", { class: "atlas-node-dot", r: pt.r }));
       g.appendChild(svgEl("text", {

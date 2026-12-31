@@ -5,7 +5,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
     <div class="brand"><strong>Controls</strong><span>04 / 4D Quaternion Julia Sculpture</span></div>
     <div class="head-actions">
       <button class="icon-btn" id="collapseBtn" type="button" aria-expanded="true" aria-controls="panelBody" title="Collapse / expand panel"><span class="chev">[-]</span></button>
-      <button class="icon-btn" id="hideBtn" type="button" title="Hide controls (H)" aria-label="Hide controls">[x]</button>
+      <button class="icon-btn" id="hideBtn" type="button" title="Hide controls (H)" aria-label="[x] Hide controls">[x]</button>
     </div>
   </div>
   <div class="panel-body" id="panelBody">

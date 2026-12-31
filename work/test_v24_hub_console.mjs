@@ -1,7 +1,7 @@
 /* v2.4.0 regression suite (static): progressive-disclosure console layout, ?level= surface
  * density via <details class="advanced-drawer">, (Toy) status pill guardrail,
  * doc-level.js on every hub, Booth Mode precedence CSS, precache, and the
- * single 2.4.1 / v66 / desync-v75 stamp.
+ * single 2.4.1 / v66 / desync-v76 stamp.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
 import assert from "node:assert/strict";
@@ -24,15 +24,15 @@ check("doc-level.js loads on every hub (directly, or via app.js on /)", () => {
   for (const h of HUBS) {
     const html = read(h);
     if (h === "site/index.html") {
-      assert.ok(read("site/app.js").includes('import("./doc-level.js?v=72")'), "index loads doc-level via app.js");
-      assert.ok(read("site/app.js").includes('import("./hub-console.js?v=72")'), "index loads hub-console via app.js");
+      assert.ok(read("site/app.js").includes('import("./doc-level.js?v=73")'), "index loads doc-level via app.js");
+      assert.ok(read("site/app.js").includes('import("./hub-console.js?v=73")'), "index loads hub-console via app.js");
     } else {
-      assert.ok(html.includes('src="/doc-level.js?v=72"'), h + " loads doc-level.js");
+      assert.ok(html.includes('src="/doc-level.js?v=73"'), h + " loads doc-level.js");
     }
-    assert.ok(html.includes('href="/hub-console.css?v=72"'), h + " loads hub-console.css");
+    assert.ok(html.includes('href="/hub-console.css?v=73"'), h + " loads hub-console.css");
   }
   for (const h of ["site/labs.html", "site/verify.html", "site/findings.html", "site/research.html", "site/learn/pqc.html"]) {
-    assert.ok(read(h).includes('src="/hub-console.js?v=72"'), h + " loads hub-console.js");
+    assert.ok(read(h).includes('src="/hub-console.js?v=73"'), h + " loads hub-console.js");
   }
 });
 
@@ -78,16 +78,16 @@ check("Booth Mode CSS precedence hides hub console chrome and drawer summaries",
   assert.ok(css.includes('html[data-level="intuitive"] [data-for-level]'));
 });
 
-check("SW precaches hub console files; single 2.4.1 / v66 / desync-v75 stamp", () => {
+check("SW precaches hub console files; single 2.4.1 / v66 / desync-v76 stamp", () => {
   const sw = read("site/sw.js");
-  assert.ok(sw.includes('const CACHE_NAME = "desync-v75";'));
-  for (const p of ['"/hub-console.js?v=72"', '"/hub-console.css?v=72"', '"/doc-level.js?v=72"']) assert.ok(sw.includes(p), "precache missing " + p);
+  assert.ok(sw.includes('const CACHE_NAME = "desync-v76";'));
+  for (const p of ['"/hub-console.js?v=73"', '"/hub-console.css?v=73"', '"/doc-level.js?v=73"']) assert.ok(sw.includes(p), "precache missing " + p);
   const meta = JSON.parse(read("site/build-meta.json"));
-  assert.equal(meta.version, "3.0.0");
-  assert.equal(meta.assetVersion, "v72");
+  assert.equal(meta.version, "3.0.1");
+  assert.equal(meta.assetVersion, "v73");
   assert.equal(meta.releaseStatus, "preview");
-  assert.ok(read("site/fractals/engine.js").includes('export const ASSET_V = "72"'));
-  assert.ok(read("work/test_deployed_acceptance.py").includes('assetVersion") == "v72"'));
+  assert.ok(read("site/fractals/engine.js").includes('export const ASSET_V = "73"'));
+  assert.ok(read("work/test_deployed_acceptance.py").includes('assetVersion") == "v73"'));
   assert.ok(read("CHANGELOG.md").includes("## [2.4.1]"));
   assert.ok(existsSync(join(ROOT, "site/hub-console.js")));
 });

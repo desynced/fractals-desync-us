@@ -6,7 +6,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
     <div class="brand"><strong>Controls</strong><span>18 / Tropical Polytope &amp; p-adic Tree</span></div>
     <div class="head-actions">
       <button class="icon-btn" id="collapseBtn" type="button" aria-expanded="true" aria-controls="panelBody" title="Collapse / expand panel"><span class="chev">[-]</span></button>
-      <button class="icon-btn" id="hideBtn" type="button" title="Hide controls (H)" aria-label="Hide controls">[x]</button>
+      <button class="icon-btn" id="hideBtn" type="button" title="Hide controls (H)" aria-label="[x] Hide controls">[x]</button>
     </div>
   </div>
   <div class="panel-body" id="panelBody">
@@ -29,6 +29,15 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
         <label for="bend">Tropical Bend</label><span class="val" data-val="bend"></span>
         <input type="range" id="bend" data-range="bend" min="-1.0" max="1.0" step="0.01">
       </div>
+      <div class="slider-row">
+        <label for="probeX">Probe X</label><span class="val" data-val="probeX"></span>
+        <input type="range" id="probeX" min="-2" max="2" step="0.01" value="0.42">
+      </div>
+      <div class="slider-row">
+        <label for="probeY">Probe Y</label><span class="val" data-val="probeY"></span>
+        <input type="range" id="probeY" min="-2" max="2" step="0.01" value="-0.31">
+      </div>
+      <p class="math-note" id="probeReadout" aria-live="polite"></p>
       <div class="slider-row">
         <label for="depth">Tree Depth</label><span class="val" data-val="depth"></span>
         <input type="range" id="depth" data-range="depth" min="2" max="6" step="1">
@@ -68,7 +77,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
 
     <section class="group">
       <h2>Math Notes</h2>
-      <p class="math-note">Interactive pairing of tropical max-plus polyhedral geometry (the piecewise-linear corner locus governing ReLU neural decision boundaries) with a schematic finite-depth folded canopy inspired by the (p+1)-regular ultrametric p-adic Bruhat-Tits tree where integer p-adic norms obey |x + y|_p <= max(|x|_p, |y|_p). Switch primes p in {2, 3, 5}, tune the tropical bend, and blend between the polyhedral amoeba spine and the ultrametric canopy.</p>
+      <p class="math-note">Interactive pairing of tropical max-plus polyhedral geometry (ridges where the winning affine term changes; related to the linear regions of piecewise-linear ReLU networks) with a schematic finite-depth folded canopy inspired by the (p+1)-regular ultrametric p-adic Bruhat-Tits tree where integer p-adic norms obey |x + y|_p <= max(|x|_p, |y|_p). Switch primes p in {2, 3, 5}, tune the tropical bend, and blend between the polyhedral amoeba spine and the ultrametric canopy.</p>
     </section>
 
     <section class="group">

@@ -112,7 +112,7 @@ export const VIEW_PRESETS = [
     "zoom": 1
   },
   {
-    "name": "At The Decoding Limit",
+    "name": "Near the Decoding Limit",
     "depth": 8.2,
     "baseNoise": 3.5,
     "bootstrap": 0,
@@ -123,7 +123,7 @@ export const VIEW_PRESETS = [
     "zoom": 1.05
   },
   {
-    "name": "Modulus Wrap Collapse",
+    "name": "Past the Decoding Limit",
     "depth": 10.8,
     "baseNoise": 4.8,
     "bootstrap": 0,

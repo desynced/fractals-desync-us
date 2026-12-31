@@ -486,7 +486,7 @@ export const MATH_SCOPE = {
     title: "FHE Noise-Budget Cliff (BFV / CKKS)",
     badges: ["ANALYTIC TOY MODEL", "SCHEMATIC GEOMETRY", "ARTISTIC COMPOSITION"],
     equations: [
-      "Toy multiplicative noise growth: e(L) = e_0 * g^L.",
+      "Toy growth: e = e_0 * 2.15^L_eff, where L_eff = L * (1 - 0.65 * bootstrap). This models an earlier refresh.",
       "Remaining noise budget (bits): B(L) = max(0, log2((Q/(2t)) / e(L))), with Q = 65536, t = 16, Delta = Q/t = 4096 and Q/(2t) = 2048.",
       "Illustrative budget indicator: B(L) > 0 when e(L) < Q/(2t); clean decoding requires both withinBudget and observed toy roundTripOk.",
     ],
@@ -495,7 +495,7 @@ export const MATH_SCOPE = {
     ],
     latex: String.raw`e(L) = e_0 g^L,\qquad B(L) = \max\left(0, \log_2\frac{Q/(2t)}{e(L)}\right)`,
     derivation: [
-      "Lattice-based FHE schemes (BFV, BGV, CKKS) hide plaintext inside noisy RLWE ciphertexts modulo q.",
+      "The integer round trip is a BFV-style teaching model. CKKS uses approximate arithmetic. The threshold shown here belongs to the toy integer model.",
       "Additions grow noise slowly, whereas homomorphic multiplications amplify noise rapidly with circuit depth L.",
       "Budget compares modeled noise with the decoding limit Q/(2t) = 2048. Round trip reports a separate toy decoding check with the same limit, so while the budget holds the round trip succeeds. Once modeled noise reaches or crosses Q/(2t), the status is BUDGET_EXCEEDED; after the noise wraps past whole multiples of Q the round trip can succeed again, so CLEAN requires both checks. Bootstrapping homomorphically refreshes the ciphertext. The status is CLEAN only when both withinBudget and roundTripOk hold.",
     ],
@@ -523,12 +523,12 @@ export const MATH_SCOPE = {
     ],
     latex: String.raw`f_{\mathrm{trop}}(x,y) = \max_i(a_i x + b_i y + c_i),\qquad |a+b|_p \le \max(|a|_p, |b|_p)`,
     derivation: [
-      "Replacing (+, *) with (max, +) turns polynomials into piecewise-linear convex functions whose corner loci are tropical hypersurfaces and ReLU neural decision boundaries.",
+      "The maximum of affine functions gives a convex piecewise-linear surface. Ridges occur where the winning term changes. ReLU classifiers can have decision boundaries along parts of a tropical hypersurface. This viewer draws the ridges of a max-plus function and has no classifier.",
       "Over the p-adic numbers Q_p, the valuation v_p(n) induces an ultrametric where every triangle is isosceles and balls are either disjoint or nested.",
       "The Bruhat-Tits tree T_p is the infinite (p+1)-regular tree encoding p-adic lattice classes in PGL_2(Q_p).",
     ],
     exactNote: "Integer p-adic valuations and finite ultrametric checks. Tropical polynomial values are evaluated numerically in Float64. WebGL2 geometry uses floating-point rendering.",
-    numericNote: "The shader is a finite-depth folded visualization inspired by the (p+1)-regular Bruhat-Tits tree. Its polar fold makes p + 1 branches at every level, while the abstract tree has p + 1 branches at the root and p children below it. The CLI and HUD tropical value is one sample point (0.42, -0.31), while the shader draws the tropical surface over the plane. CPU node counts describe the abstract truncated tree. The rendered geometry is schematic.",
+    numericNote: "The shader is a finite-depth folded visualization inspired by the (p+1)-regular Bruhat-Tits tree. Its polar fold makes p + 1 branches at every level, while the abstract tree has p + 1 branches at the root and p children below it. The HUD reports the ridge gap at (0.42, -0.31). The CLI also reports the value there. The shader evaluates the full surface. CPU node counts describe the abstract truncated tree. The rendered geometry is schematic.",
     disclosure: "The shader is a finite-depth folded visualization inspired by the (p+1)-regular Bruhat-Tits tree. CPU node counts describe the abstract truncated tree. The rendered geometry is schematic. Integer p-adic valuations and finite ultrametric checks are exact; tropical polynomial values are evaluated numerically in Float64.",
     citations: [
       "Maclagan, D. & Sturmfels, B. (2015). Introduction to Tropical Geometry. AMS Graduate Studies in Mathematics, Vol. 161.",

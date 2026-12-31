@@ -711,19 +711,21 @@ await check("H2: /build-meta.json is network-first with bounded fallback tied to
   assert.ok(sw.includes("caches.open(CACHE_NAME).then((cache) => buildMetaNetworkFirst(req, cache))"), "fallback must use this build's CACHE_NAME");
 });
 
-await check("B4: v1.6.0 release stamp consistent (asset v57, desync-v75, CITATION 2026-12-24); baseline v1.4.0 and DATA-ATLAS-001 v1.0.0 preserved", () => {
-  assert.ok(readText("site/fractals/engine.js").includes('export const ASSET_V = "72";'));
-  assert.ok(readText("site/sw.js").includes('const CACHE_NAME = "desync-v75";'));
-  assert.ok(readText("work/stamp_build_meta.mjs").includes('const RELEASE_VERSION = "3.0.0";'));
+await check("B4: v1.6.0 release stamp consistent (asset v57, desync-v76, CITATION 2026-12-24); baseline v1.4.0 and DATA-ATLAS-001 v1.0.0 preserved", () => {
+  assert.ok(readText("site/fractals/engine.js").includes('export const ASSET_V = "73";'));
+  assert.ok(readText("site/sw.js").includes('const CACHE_NAME = "desync-v76";'));
+  assert.ok(readText("work/stamp_build_meta.mjs").includes('const RELEASE_VERSION = "3.0.1";'));
   const meta = readJson("site/build-meta.json");
-  assert.equal(meta.version, "3.0.0");
-  assert.equal(meta.assetVersion, "v72");
+  assert.equal(meta.version, "3.0.1");
+  assert.equal(meta.assetVersion, "v73");
   const cff = readText("CITATION.cff");
-  assert.ok(cff.includes('version: "3.0.0"') && cff.includes('date-released: "2026-12-29"'));
+  assert.ok(cff.includes('version: "3.0.1"') && cff.includes('date-released: "2026-12-30"'));
   assert.ok(cff.includes("0009-0007-3980-6895") && cff.includes("10.5281/zenodo.25496500"));
-  assert.ok(readText("site/fractals/citation-export.js").includes('version: "3.0.0"'));
-  assert.ok(readText("site/app.js").includes("version 2.5.0}"));
-  assert.ok(readText("site/fractals/a11y.js").includes('SW_URL = "/sw.js?v=72"'));
+  assert.ok(readText("site/fractals/citation-export.js").includes('version: "3.0.1"'));
+  const indexSource = readText("site/app.js");
+  assert.ok(indexSource.includes("buildBibtex(bibtexOptionsFromMeta("));
+  assert.ok(!/Interactive WebGL2 mathematical directory, version [0-9]/.test(indexSource));
+  assert.ok(readText("site/fractals/a11y.js").includes('SW_URL = "/sw.js?v=73"'));
   const stale = [];
   const walkDir = (d) => {
     for (const n of fs.readdirSync(d)) {

@@ -1,21 +1,21 @@
 /* fractals.desync.us - directory index + SPA router with FLIP transitions. */
-import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=72";
-import { clearHash } from "./fractals/hash-state.js?v=72";
-import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=72";
-import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=72";
-import { registerServiceWorker } from "./fractals/a11y.js?v=72";
+import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=73";
+import { clearHash } from "./fractals/hash-state.js?v=73";
+import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=73";
+import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=73";
+import { registerServiceWorker } from "./fractals/a11y.js?v=73";
 import { FINDINGS } from "./fractals/research/catalog-data.js";
 
-const BIBTEX = [
-  "@misc{ball2026fractals,",
-  "  author = {Ball, Joseph Daniel},",
-  "  title = {fractals.desync.us},",
-  "  year = {2026},",
-  "  url = {https://fractals.desync.us},",
-  "  note = {Interactive WebGL2 mathematical directory, version 2.5.0}",
-  "}",
-  "",
-].join("\n");
+import { buildBibtex, bibtexOptionsFromMeta } from "./fractals/citation-export.js?v=73";
+
+async function currentCitation() {
+  let meta = null;
+  try {
+    const response = await fetch("/build-meta.json", { cache: "no-store" });
+    if (response.ok) meta = await response.json();
+  } catch (_) {}
+  return buildBibtex(bibtexOptionsFromMeta(meta));
+}
 
 const $ = (id) => document.getElementById(id);
 const indexEl = $("index"), stage = $("stage"), flip = $("flip"), flipImg = flip.querySelector("img");
@@ -113,7 +113,10 @@ const INDEX_THEME_LINK_PATHS = {
   "/benchmarks.html": 1,
   "/learn/pqc": 1,
   "/learn/pqc.html": 1,
+  "/learn/investigate/entry-08": 1,
+  "/learn/investigate/entry-08/": 1,
   "/learn/investigate/entry-04": 1,
+  "/learn/investigate/entry-04/": 1,
   "/learn/investigate/entry-04/index.html": 1,
 };
 
@@ -185,7 +188,9 @@ function indexURL(track, view) {
   const v = view == null ? activeView : view;
   if (t && t !== "all") params.set("track", t);
   if (v === "lineage") params.set("view", "lineage");
-  if (activeIndexTheme === "light") params.set("theme", "light");
+  if (activeIndexTheme !== "terminal") params.set("theme", activeIndexTheme);
+  const level = new URLSearchParams(location.search).get("level");
+  if (["intuitive", "practitioner", "research"].includes(level)) params.set("level", level);
   const q = params.toString();
   return q ? "/?" + q : "/";
 }
@@ -447,14 +452,15 @@ function fallbackCopy(text) {
 }
 
 async function copyBibtex(btn) {
+  const citation = await currentCitation();
   let ok = false;
   try {
     if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext !== false) {
-      await navigator.clipboard.writeText(BIBTEX);
+      await navigator.clipboard.writeText(citation);
       ok = true;
     }
   } catch (_) { ok = false; }
-  if (!ok) ok = fallbackCopy(BIBTEX);
+  if (!ok) ok = fallbackCopy(citation);
   if (btn) {
     btn.textContent = ok ? "Copied BibTeX" : "[ cite failed ]";
     clearTimeout(btn._citeTimer);
@@ -583,7 +589,7 @@ function ensureIndexConsole() {
   if (path !== "/" && path !== "/index.html") return;
   if (document.body.classList.contains("in-viewer")) return;
   indexConsoleStarted = true;
-  Promise.all([import("./doc-level.js?v=72"), import("./hub-console.js?v=72")])
+  Promise.all([import("./doc-level.js?v=73"), import("./hub-console.js?v=73")])
     .then(([lvl, hub]) => {
       hub.mountHubConsole("/");
       lvl.applyLevel(lvl.readLevelFromUrl(), { writeQuery: lvl.isLevelExplicitInUrl() });

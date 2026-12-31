@@ -21,7 +21,7 @@ export const INVESTIGATIONS = Object.freeze([
     entryNumber: "04",
     methodVersion: "1.0.0",
     title: "Entry 04 Guided Discovery: when the scalar stretch estimate loses the orbit",
-    url: "/learn/investigate/entry-04",
+    url: "/learn/investigate/entry-04/",
     instrumentId: "INS-004",
     relatedExperimentId: "EXP-04-001",
     relationshipNote:
@@ -54,7 +54,7 @@ export const INVESTIGATIONS = Object.freeze([
     entryNumber: "08",
     methodVersion: "1.2.0",
     title: "Entry 08 Guided Discovery: Delay History and Cubic Hermite DDE",
-    url: "/learn/investigate/entry-08",
+    url: "/learn/investigate/entry-08/",
     instrumentId: "INS-008",
     relatedExperimentId: "EXP-08-001",
     relationshipNote:
@@ -72,7 +72,7 @@ export const INVESTIGATION_FINDINGS = Object.freeze([
     entryNumber: "04",
     title: "Scalar stretch overestimate on quaternion quadratic orbits: sharp two-cycle bound, third-step criterion, and a 40-step secondary feature",
     claimStatus: "derived proposition awaiting review",
-    url: "/learn/investigate/entry-04",
+    url: "/learn/investigate/entry-04/",
     claim:
       "For F(q) = q^2 + c on the quaternions, the scalar product d_n overestimates the operator norm of the real 4x4 derivative J_n by a ratio R_n that is exactly 1 through step 2 (when d_n > 0), and for n >= 3 equals 1 exactly iff Re(q_0) = 0 or q_0 commutes with c. On a constructed two-cycle with A = 1 + sqrt(2), R_8 = 17 + 12 sqrt(2), the sharp upper bound for that family. At N = 40 the normalized score at cos(theta) in {1/100, 0, -1/80, -1/25} is below, above, below, above 19 percent, certifying a secondary feature.",
     evidenceClassification: Object.freeze({

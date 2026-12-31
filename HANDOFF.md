@@ -1,5 +1,6 @@
-# HANDOFF (Updated for v3.0.0)
+# HANDOFF (Updated for v3.0.1 preview)
 
+- **v3.0.1 preview branch:** `fb102-v3.0.1` (`version: "3.0.1"`, `assetVersion: "v73"`, `CACHE_NAME: "desync-v76"`, `releaseStatus: "preview"`, `versionDoi: null`).
 - **v3.0.0 live release (tagged & archived):** `8a3d66bc3c80fcb6c666e7c708190153797ec29b` (2026-12-29), `v71`, `desync-v73`, Zenodo Version DOI `10.5281/zenodo.25756298`, Concept DOI `10.5281/zenodo.25496500`.
 - **v2.7.0 live release (tagged & archived):** `655f85b662495ca959d46d5e906fad2ecb151b28` (2026-12-28), `v69`, `desync-v71`, Zenodo Version DOI `10.5281/zenodo.25719661`, Concept DOI `10.5281/zenodo.25496500`.
 - **v2.6.0 historical deployment (untagged):** `45b0222a522749d275107f9947645450b97b6d29` (2026-12-28), `v68`, `desync-v70`, verified 11/11 in `docs/audits/v2.6.0-live.md`.
@@ -16,11 +17,11 @@ Public architecture and development notes for the static WebGL2 directory.
 - Static files live in `site/`.
 - Shared viewer modules: `site/fractals/engine.js`, `site/fractals/hash-state.js`, `site/fractals/guided-tour.js`, `site/fractals/tour-engine.js`, `site/fractals/tours-data.js`, `site/fractals/viewer-chrome.js`, `site/fractals/viewer-tools.js`, `site/fractals/snapshots.js`, `site/fractals/math-scope.js`, `site/fractals/invariants.js`, `site/fractals/nearly.js`, `site/fractals/property-sweeps.js`, and `site/fractals/a11y.js`.
 - Headless CLI: `cli/fractals-cli.mjs` with kernels in `cli/kernels.mjs`.
-- Asset version in this tree: `?v=72`.
+- Asset version in this tree: `?v=73`.
 - Classroom pages: `/teach`, `/verify`, and `/labs`. Document themes Slate / Paper / Terminal live in `site/doc-theme.js` and `site/doc-theme.css`, with zero storage and optional `?theme=` query state.
 - Independent Python verifier: `notebooks/verify_reference.py` and `notebooks/verify_reference.ipynb`, also served at `/notebooks/verify_reference.ipynb`.
 - Independent isogeny cross-check: `notebooks/fp2_isogeny_crosscheck.py` and `notebooks/verify_isogenies.sage`.
-- Offline cache: `site/sw.js` with cache name `desync-v75`.
+- Offline cache: `site/sw.js` with cache name `desync-v76`.
 - Runtime floor: Node >= 20. CI runs all 64 Node test suites (`work/test_*.mjs`).
 - Interactive tours: Presenter Mode (`P` while a tour is open), clicker `PageDown` / `PageUp`, Return to Step, and non-blocking Predict -> Manipulate -> Check checkpoints. Tour presentation state never enters recipe JSON or URL hashes.
 - Viewer tools: `[` and `]` jump between entries, named snapshots glide unless reduced motion is on, and `P` toggles the optional performance HUD when no tour is open.

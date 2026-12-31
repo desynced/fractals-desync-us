@@ -84,7 +84,7 @@ export const fractals = [
       "DEBUG / D shows the iteration heatmap.",
     thumbnail: "/fractals/twin-spiral-kleinian-column/thumb.webp",
     thumbnailFallback: "/fractals/twin-spiral-kleinian-column/thumb.png",
-    load: () => import("./twin-spiral-kleinian-column/index.js?v=72"),
+    load: () => import("./twin-spiral-kleinian-column/index.js?v=73"),
   },
   {
     id: "henon-atanh-bifolium-totem",
@@ -105,7 +105,7 @@ export const fractals = [
       "switch None / Mirror / Quad symmetry (unmirrored full plane by default), and recolor it live with 5 palettes.",
     thumbnail: "/fractals/henon-atanh-bifolium-totem/thumb.webp",
     thumbnailFallback: "/fractals/henon-atanh-bifolium-totem/thumb.png",
-    load: () => import("./henon-atanh-bifolium-totem/index.js?v=72"),
+    load: () => import("./henon-atanh-bifolium-totem/index.js?v=73"),
   },
   {
     id: "mandelbox-cathedral",
@@ -126,7 +126,7 @@ export const fractals = [
       "and raymarch steps clamp when Fold Twist is non-zero. That clamp mitigates numerical overshoot and does not automatically establish a globally conservative distance estimator.",
     thumbnail: "/fractals/mandelbox-cathedral/thumb.webp",
     thumbnailFallback: "/fractals/mandelbox-cathedral/thumb.png",
-    load: () => import("./mandelbox-cathedral/index.js?v=72"),
+    load: () => import("./mandelbox-cathedral/index.js?v=73"),
   },
   {
     id: "quaternion-julia-4d",
@@ -146,7 +146,7 @@ export const fractals = [
       "to melt and reform the floating sculpture, across 5 palettes.",
     thumbnail: "/fractals/quaternion-julia-4d/thumb.webp",
     thumbnailFallback: "/fractals/quaternion-julia-4d/thumb.png",
-    load: () => import("./quaternion-julia-4d/index.js?v=72"),
+    load: () => import("./quaternion-julia-4d/index.js?v=73"),
   },
   {
     id: "apollonian-crystal-tunnel",
@@ -166,7 +166,7 @@ export const fractals = [
       "Switch autopilot or free look, pick view presets, and tune inversion scale, tunnel twist, dispersion, bloom, aperture, focus distance and 5 palettes.",
     thumbnail: "/fractals/apollonian-crystal-tunnel/thumb.webp",
     thumbnailFallback: "/fractals/apollonian-crystal-tunnel/thumb.png",
-    load: () => import("./apollonian-crystal-tunnel/index.js?v=72"),
+    load: () => import("./apollonian-crystal-tunnel/index.js?v=73"),
   },
   {
     id: "hyperbolic-modular-honeycomb",
@@ -188,7 +188,7 @@ export const fractals = [
       "MATH mode shades fold depth, cusp height, and 1/z metric; DEBUG shows the raymarch step-count heatmap.",
     thumbnail: "/fractals/hyperbolic-modular-honeycomb/thumb.webp",
     thumbnailFallback: "/fractals/hyperbolic-modular-honeycomb/thumb.png",
-    load: () => import("./hyperbolic-modular-honeycomb/index.js?v=72"),
+    load: () => import("./hyperbolic-modular-honeycomb/index.js?v=73"),
   },
   {
     id: "lwe-lattice-horizon",
@@ -211,7 +211,7 @@ export const fractals = [
       "distinct from an integer unimodular basis change and from finite-field LWE over Z_q.",
     thumbnail: "/fractals/lwe-lattice-horizon/thumb.webp",
     thumbnailFallback: "/fractals/lwe-lattice-horizon/thumb.png",
-    load: () => import("./lwe-lattice-horizon/index.js?v=72"),
+    load: () => import("./lwe-lattice-horizon/index.js?v=73"),
   },
   {
     id: "delay-differential-silk-attractor",
@@ -234,7 +234,7 @@ export const fractals = [
       "after accumulation; DEBUG / D shows the splat density heatmap.",
     thumbnail: "/fractals/delay-differential-silk-attractor/thumb.webp",
     thumbnailFallback: "/fractals/delay-differential-silk-attractor/thumb.png",
-    load: () => import("./delay-differential-silk-attractor/index.js?v=72"),
+    load: () => import("./delay-differential-silk-attractor/index.js?v=73"),
   },
   {
     id: "supersingular-isogeny-expander",
@@ -256,7 +256,7 @@ export const fractals = [
       "MATH mode colors signed log-deviation from that stationary law; DEBUG / D shows wavefront flux and multiplicity.",
     thumbnail: "/fractals/supersingular-isogeny-expander/thumb.webp",
     thumbnailFallback: "/fractals/supersingular-isogeny-expander/thumb.png",
-    load: () => import("./supersingular-isogeny-expander/index.js?v=72"),
+    load: () => import("./supersingular-isogeny-expander/index.js?v=73"),
   },
   {
     id: "fricke-vogt-quasicrystal-cavity",
@@ -276,7 +276,7 @@ export const fractals = [
       "Toggle Cayley cone markers to draw gold ray-space reticles at the four tetrahedral pinch points, breathe C, orbit the cavity, and switch ART ceramic glass, MATH Lyapunov coloring, and a DEBUG step-count heatmap.",
     thumbnail: "/fractals/fricke-vogt-quasicrystal-cavity/thumb.webp",
     thumbnailFallback: "/fractals/fricke-vogt-quasicrystal-cavity/thumb.png",
-    load: () => import("./fricke-vogt-quasicrystal-cavity/index.js?v=72"),
+    load: () => import("./fricke-vogt-quasicrystal-cavity/index.js?v=73"),
   },
   {
     id: "hqc-syndrome-decoding",
@@ -296,7 +296,7 @@ export const fractals = [
       "MATH mode paints signed LLRs; DEBUG / D shows the unsatisfied-check heatmap.",
     thumbnail: "/fractals/hqc-syndrome-decoding/thumb.webp",
     thumbnailFallback: "/fractals/hqc-syndrome-decoding/thumb.png",
-    load: () => import("./hqc-syndrome-decoding/index.js?v=72"),
+    load: () => import("./hqc-syndrome-decoding/index.js?v=73"),
   },
   {
     id: "fri-polynomial-folding",
@@ -319,7 +319,7 @@ export const fractals = [
       "Scrub the folding challenge alpha, trace query-pair collinearity beams, and switch ART holographic ribbons, MATH phase-wheel spectra, and a DEBUG discrepancy heatmap.",
     thumbnail: "/fractals/fri-polynomial-folding/thumb.webp",
     thumbnailFallback: "/fractals/fri-polynomial-folding/thumb.png",
-    load: () => import("./fri-polynomial-folding/index.js?v=72"),
+    load: () => import("./fri-polynomial-folding/index.js?v=73"),
   },
   {
     id: "genus2-richelot-humbert",
@@ -340,7 +340,7 @@ export const fractals = [
       "MATH mode colors distance to H_1 and Igusa class; DEBUG / D shows degree and wave-flux.",
     thumbnail: "/fractals/genus2-richelot-humbert/thumb.webp",
     thumbnailFallback: "/fractals/genus2-richelot-humbert/thumb.png",
-    load: () => import("./genus2-richelot-humbert/index.js?v=72"),
+    load: () => import("./genus2-richelot-humbert/index.js?v=73"),
   },
   {
     id: "multivariate-quadric-trapdoor",
@@ -361,7 +361,7 @@ export const fractals = [
       "MATH mode bypasses AgX and paints Oil vs Vinegar; DEBUG shows the log residual heatmap. This is a geometric slice, not production F_q signing.",
     thumbnail: "/fractals/multivariate-quadric-trapdoor/thumb.webp",
     thumbnailFallback: "/fractals/multivariate-quadric-trapdoor/thumb.png",
-    load: () => import("./multivariate-quadric-trapdoor/index.js?v=72"),
+    load: () => import("./multivariate-quadric-trapdoor/index.js?v=73"),
   },
   {
     id: "slh-dsa-hypertree",
@@ -380,7 +380,7 @@ export const fractals = [
       "Tune tree depth d, FORS reuse leakage, avalanche contrast, and branch spread. Toy educational values; no real-world cryptanalytic break is claimed.",
     thumbnail: "/fractals/slh-dsa-hypertree/thumb.webp",
     thumbnailFallback: "/fractals/slh-dsa-hypertree/thumb.png",
-    load: () => import("./slh-dsa-hypertree/index.js?v=72"),
+    load: () => import("./slh-dsa-hypertree/index.js?v=73"),
   },
   {
     id: "falcon-fndsa-lattice",
@@ -388,18 +388,18 @@ export const fractals = [
     track: "pqzk",
     slug: "falcon-fndsa-lattice",
     title: "Falcon / FN-DSA Lattice Trapdoor",
-    subtitle: "3D NTRU lattice trapdoor and discrete Gaussian concentric rings vs. skewed public basis leakage (FIPS 206 in development; NIST IR 8413)",
+    subtitle: "Schematic 3D lattice with a separate 2D basis readout (FIPS 206 in development; NIST IR 8413)",
     year: 2026,
     author: "Joseph Ball",
     family: "Post-Quantum / NTRU Lattice Trapdoor",
     tags: ["webgl2", "3d", "post-quantum", "falcon", "fn-dsa", "fips-206", "ntru", "interactive"],
     summary:
-      "A 3D raymarched educational toy visualization of a Falcon / FN-DSA (FIPS 206 in development, selected in NIST IR 8413) NTRU lattice trapdoor and discrete Gaussian sampler. " +
-      "Compare a short private basis (f*G - g*F = q) with spherical Gaussian shells and Fast Fourier Orthogonalization rings against a skewed public basis whose anisotropic parallelepiped leaks geometry. " +
+      "A 3D raymarched educational toy visualization of a Falcon / FN-DSA (FIPS 206 in development, selected in NIST IR 8413) lattice trapdoor. The 3D rings illustrate the idea of sampling. " +
+      "A separate 2D example shows the determinant identity and how skew changes the orthogonality defect. The viewer does not run a discrete Gaussian sampler. " +
       "Toy educational values; no real-world cryptanalytic break is claimed.",
     thumbnail: "/fractals/falcon-fndsa-lattice/thumb.webp",
     thumbnailFallback: "/fractals/falcon-fndsa-lattice/thumb.png",
-    load: () => import("./falcon-fndsa-lattice/index.js?v=72"),
+    load: () => import("./falcon-fndsa-lattice/index.js?v=73"),
   },
   {
     id: "fhe-noise-budget-cliff",
@@ -407,18 +407,18 @@ export const fractals = [
     track: "pqzk",
     slug: "fhe-noise-budget-cliff",
     title: "FHE Noise-Budget Cliff",
-    subtitle: "BFV/CKKS homomorphic multiplicative depth vs. noise budget and decoding limit Q/(2t) wrap collapse with bootstrapping refresh",
+    subtitle: "BFV-style toy noise budget, decoding limit Q/(2t) and modeled refresh",
     year: 2026,
     author: "Joseph Ball",
     family: "Post-Quantum / Homomorphic Encryption",
     tags: ["webgl2", "3d", "post-quantum", "fhe", "bfv", "ckks", "lattice", "interactive"],
     summary:
-      "A 3D raymarched educational toy visualization of Fully Homomorphic Encryption (BFV / CKKS) noise-budget dynamics. " +
+      "A 3D raymarched educational toy visualization of noise growth in fully homomorphic encryption. The round trip uses a BFV-style integer model. CKKS uses approximate arithmetic. " +
       "Compare an illustrative noise-budget indicator against the decoding limit Q/(2t) with a separate observed toy modular round-trip check across multiplicative depth L (both use the same limit; CLEAN requires both), or refresh the budget with bootstrapping. " +
       "Toy educational values; no real-world cryptanalytic break is claimed.",
     thumbnail: "/fractals/fhe-noise-budget-cliff/thumb.webp",
     thumbnailFallback: "/fractals/fhe-noise-budget-cliff/thumb.png",
-    load: () => import("./fhe-noise-budget-cliff/index.js?v=72"),
+    load: () => import("./fhe-noise-budget-cliff/index.js?v=73"),
   },
   {
     id: "tropical-padic-tree",
@@ -426,17 +426,17 @@ export const fractals = [
     track: "geometry",
     slug: "tropical-padic-tree",
     title: "Tropical Polytope and p-adic Tree",
-    subtitle: "Max-plus tropical polyhedral ReLU ridges paired with a schematic folded canopy inspired by the (p+1)-regular p-adic Bruhat-Tits tree",
+    subtitle: "Max-plus tropical polyhedral ridges, related to ReLU network regions, paired with a schematic folded canopy inspired by the (p+1)-regular p-adic Bruhat-Tits tree",
     year: 2026,
     author: "Joseph Ball",
     family: "Tropical Geometry / p-adic Ultrametric",
     tags: ["webgl2", "3d", "tropical", "padic", "bruhat-tits", "relu", "interactive"],
     summary:
-      "A 3D raymarched pairing of tropical max-plus polyhedral geometry (the piecewise-linear corner locus of ReLU decision regions) with an ultrametric (p+1)-valent p-adic Bruhat-Tits branching tree. " +
+      "A 3D raymarched pairing of max-plus ridges and a folded canopy inspired by the p-adic Bruhat-Tits tree. Related geometry occurs in ReLU networks. " +
       "Switch primes p in {2, 3, 5}, deform the tropical bend, tune tree depth, and crossfade between the polyhedral amoeba spine and the ultrametric canopy.",
     thumbnail: "/fractals/tropical-padic-tree/thumb.webp",
     thumbnailFallback: "/fractals/tropical-padic-tree/thumb.png",
-    load: () => import("./tropical-padic-tree/index.js?v=72"),
+    load: () => import("./tropical-padic-tree/index.js?v=73"),
   },
 ];
 

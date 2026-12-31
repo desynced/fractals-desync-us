@@ -5,7 +5,7 @@
  * Zero client-side storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { snapshotsFor } from "./snapshots.js?v=72";
+import { snapshotsFor } from "./snapshots.js?v=73";
 
 export const DEFAULT_WIPE_RATIO = 0.5;
 export const MIN_WIPE_RATIO = 0.02;
@@ -131,7 +131,7 @@ export const SCIENTIFIC_COMPARE_PAIRS = Object.freeze({
   "fhe-noise-budget-cliff": {
     labelA: "Fresh Ciphertext (L=1.5)",
     stateA: { depth: 1.5, bootstrap: 0.0 },
-    labelB: "Wrap Collapse (L=10.8)",
+    labelB: "Past the Decoding Limit (L=10.8)",
     stateB: { depth: 10.8, bootstrap: 0.0 },
   },
   "tropical-padic-tree": {

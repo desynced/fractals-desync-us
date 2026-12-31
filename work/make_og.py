@@ -140,7 +140,7 @@ ENTRIES = [
         "slug": "genus2-richelot-humbert",
         "title": "Genus-2 / Superspecial Richelot Isogenies & Humbert Slice",
         "short": "Richelot Humbert",
-        "blurb": "Superspecial Richelot lattice piercing a translucent Humbert H_1 membrane",
+        "blurb": "Superspecial Richelot graph on a schematic Humbert H_1 membrane",
         "family": "Post-Quantum / Genus-2 Richelot",
         "tags": "webgl2 / 3d / richelot / humbert / post-quantum",
     },

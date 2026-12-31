@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.0.4] - 2026-12-31 (Preview)
+## [3.0.4] - 2026-12-31
 
 - **Offline release bundle stamping:** `work/build_offline_bundle.py --release` stamps `build-meta.json` inside the generated ZIP as `release` with the version, asset version, branch, and 40-character commit SHA without modifying the committed preview template in `site/build-meta.json`, and verifies those fields in `check_zip`.
 - **Custom runner chart legibility:** `site/fractals/research/custom-runner-compare.js` splits SVG chart titles onto two lines (recipe ID and metric with units), widens the left margin for tick labels, keeps the full accessible `<title>`, and includes zero in the upper domain bound so negative-only series stay inside the viewport.
@@ -10,6 +10,7 @@
 - **Entry 08 measurement prompt & Entry 15 scope:** Entry 08 shows a Mackey-Glass `9 + 6.4u` delay prediction prompt beside `#lagReadout`. Entry 15 card subtitle and social image name the toy Merkle/XMSS model.
 - **Classroom quick checks:** `site/teach.html` adds five verified predict-measure-verify classroom activities for Entries 02, 06, 08, 10, and 12.
 - **Release record:** records archived v3.0.3 Zenodo Version DOI `10.5281/zenodo.25846711` (commit `63dcb49772710ab80401f2d7e01b8988d61e5964`) in `CITATION.cff`, `work/release-dois.json`, `README.md`, `HANDOFF.md`, and `docs/ROADMAP.md`.
+- **Frozen Entry 13 subtitle correction:** the research index and directory card now describe a superspecial Richelot (2,2)-isogeny graph with splitting edges leading to elliptic products on a schematic Humbert surface. The page descriptions and social image use the same graph wording. This is a label-only change. The kernels and data results are unchanged. Earlier archives (v3.0.3 and before) keep the old text.
 - Preview stamp `3.0.4` / `v77` / `desync-v80`. Committed build metadata stays preview with `versionDoi: null`.
 
 ## [3.0.3] - 2026-12-31

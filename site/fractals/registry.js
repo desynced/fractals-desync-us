@@ -327,7 +327,7 @@ export const fractals = [
     track: "pqzk",
     slug: "genus2-richelot-humbert",
     title: "Genus-2 / Superspecial Richelot Isogenies & Humbert Slice",
-    subtitle: "Exact superspecial Richelot (2,2)-isogeny lattice piercing a translucent Humbert H_1 membrane, with gold splitting bridges onto elliptic products",
+    subtitle: "A superspecial Richelot (2,2)-isogeny graph with splitting edges leading to elliptic products on a schematic Humbert surface",
     year: 2026,
     author: "Joseph Ball",
     family: "Post-Quantum / Genus-2 Richelot",

@@ -3,10 +3,10 @@
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { VIEW_PRESETS as P15, viewPresetState as S15 } from "./slh-dsa-hypertree/math.js?v=74";
-import { VIEW_PRESETS as P16, viewPresetState as S16 } from "./falcon-fndsa-lattice/math.js?v=74";
-import { VIEW_PRESETS as P17, viewPresetState as S17 } from "./fhe-noise-budget-cliff/math.js?v=74";
-import { VIEW_PRESETS as P18, viewPresetState as S18 } from "./tropical-padic-tree/math.js?v=74";
+import { VIEW_PRESETS as P15, viewPresetState as S15 } from "./slh-dsa-hypertree/math.js?v=75";
+import { VIEW_PRESETS as P16, viewPresetState as S16 } from "./falcon-fndsa-lattice/math.js?v=75";
+import { VIEW_PRESETS as P17, viewPresetState as S17 } from "./fhe-noise-budget-cliff/math.js?v=75";
+import { VIEW_PRESETS as P18, viewPresetState as S18 } from "./tropical-padic-tree/math.js?v=75";
 
 function fromPreset(id, presets, stateFor, idx) {
   return { id: id, name: presets[idx].name, state: stateFor(idx) };

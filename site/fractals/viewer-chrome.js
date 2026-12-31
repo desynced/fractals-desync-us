@@ -3,14 +3,14 @@
  * and embed=1 presentation mode. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { ASSET_V } from "./a11y.js?v=74";
-import { getActiveHashState } from "./hash-state.js?v=74";
-import { scopeFor } from "./math-scope.js?v=74";
-import { mountGuidedTour } from "./guided-tour.js?v=74";
-import { tourPresentationKeys } from "./tour-engine.js?v=74";
-import { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION, buildRecipeObject } from "./recipe.js?v=74";
+import { ASSET_V } from "./a11y.js?v=75";
+import { getActiveHashState } from "./hash-state.js?v=75";
+import { scopeFor } from "./math-scope.js?v=75";
+import { mountGuidedTour } from "./guided-tour.js?v=75";
+import { tourPresentationKeys } from "./tour-engine.js?v=75";
+import { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION, buildRecipeObject } from "./recipe.js?v=75";
 import { bySlug } from "./registry.js";
-import { commitPairedNumericText, pairedNumericText } from "./viewer-tools.js?v=74";
+import { commitPairedNumericText, pairedNumericText } from "./viewer-tools.js?v=75";
 import { CUSTOM_KERNEL_IDS, encodeRecipeToUrlParam } from "./research/custom-runner-core.js";
 
 export { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION };
@@ -526,37 +526,55 @@ function mountCopyRecipe(host, slug, signal) {
   }, signal ? { signal } : undefined);
 }
 
-function embedSnippets(slug) {
-  const origin = (typeof location !== "undefined" && location.origin) ? location.origin : "https://fractals.desync.us";
-  const url = origin + "/" + (slug || currentSlug()) + "?embed=1";
-  const iframe = '<iframe src="' + url + '" width="960" height="540" title="fractals.desync.us embed" loading="lazy" referrerpolicy="no-referrer"></iframe>';
-  const python = "from IPython.display import IFrame\nIFrame(\"" + url + "\", width=960, height=540)";
-  return { iframe, python };
+function embedSnippets(slug, currentView) {
+  const origin = location.origin || "https://fractals.desync.us";
+  const key = slug || currentSlug();
+  const hs = getActiveHashState();
+  // Encode live controls even if the URL debounce has not fired yet.
+  const hash = currentView && hs ? hs.encode() : "";
+  const url = origin + "/" + key + "?embed=1" + (hash ? "#" + hash : "");
+  const frame = document.createElement("iframe");
+  frame.src = url;
+  frame.width = "960";
+  frame.height = "540";
+  frame.title = (bySlug(key) || {}).title || "fractals.desync.us embed";
+  frame.loading = "lazy";
+  frame.referrerPolicy = "no-referrer";
+  const python = "from IPython.display import IFrame\nIFrame(" + JSON.stringify(url) + ", width=960, height=540)";
+  return { iframe: frame.outerHTML, python };
 }
 
 function mountCopyEmbed(host, slug, signal) {
-  const recipeBtn = host.querySelector("#recipeBtn");
-  const copyBtn = host.querySelector("#copyBtn") || host.querySelector("#linkBtn") || host.querySelector("#shareBtn") || host.querySelector(".copy-link");
-  const anchor = recipeBtn || copyBtn;
-  if (!anchor) return;
-  let btn = host.querySelector("#embedCopyBtn");
-  if (!btn) {
-    btn = document.createElement("button");
-    btn.type = "button";
-    btn.id = "embedCopyBtn";
-    btn.className = (copyBtn && copyBtn.className.replace(/\bcopy-link\b/, "").trim()) || "btn";
-    btn.textContent = "[ copy embed ]";
-    btn.setAttribute("aria-label", "Copy iframe or Jupyter embed snippet");
-    anchor.insertAdjacentElement("afterend", btn);
-  }
-  let mode = 0;
+  const anchor = host.querySelector("#recipeBtn") || host.querySelector("#copyBtn, #linkBtn, #shareBtn, .copy-link");
+  if (!anchor || host.querySelector("#embedCopyBtn")) return;
+  const row = document.createElement("div");
+  row.className = "embed-output";
+  const select = document.createElement("select");
+  select.id = "embedFormat";
+  select.setAttribute("aria-label", "Embed format and starting view");
+  for (const [value, label] of [
+    ["iframe-view", "Iframe / this view"], ["python-view", "Jupyter / this view"],
+    ["iframe-default", "Iframe / default"], ["python-default", "Jupyter / default"],
+  ]) select.add(new Option(label, value));
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.id = "embedCopyBtn";
+  btn.className = "btn";
+  btn.textContent = "Copy embed";
+  row.append(select, btn);
+  anchor.insertAdjacentElement("afterend", row);
+  const opts = signal ? { signal } : undefined;
+  select.addEventListener("change", () => {
+    clearTimeout(btn._copiedTimer);
+    btn.textContent = "Copy embed";
+    btn.classList.remove("copied");
+  }, opts);
   btn.addEventListener("click", async () => {
-    const snip = embedSnippets(slug);
-    const text = mode === 0 ? snip.iframe : snip.python;
-    const ok = await copyText(text);
-    flashButton(btn, ok, "[ copy embed ]", mode === 0 ? "[ copied iframe ]" : "[ copied jupyter ]");
-    mode = mode === 0 ? 1 : 0;
-  }, signal ? { signal } : undefined);
+    const [format, scope] = select.value.split("-");
+    const snippets = embedSnippets(slug, scope === "view");
+    const ok = await copyText(snippets[format]);
+    flashButton(btn, ok, "Copy embed", format === "iframe" ? "Iframe copied" : "Jupyter copied");
+  }, opts);
 }
 
 function csvEscape(v) {

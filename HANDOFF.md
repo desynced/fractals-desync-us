@@ -1,6 +1,7 @@
-# HANDOFF (Updated for v3.0.2 preview)
+# HANDOFF (Updated for v3.0.3 preview)
 
-- **v3.0.2 preview branch:** `fb104-v3.0.2` (`version: "3.0.2"`, `assetVersion: "v74"`, `CACHE_NAME: "desync-v77"`, `releaseStatus: "preview"`, `versionDoi: null`). Corrective fixes for Teach Beamer exports, build attribution during a service-worker upgrade, Entry 02 and Entry 10 presentation, Entry 18 Reset All, and tour keyboard focus.
+- **v3.0.3 preview branch:** `fb105-v3.0.3` (`version: "3.0.3"`, `assetVersion: "v75"`, `CACHE_NAME: "desync-v78"`, `releaseStatus: "preview"`, `versionDoi: null`). Polish fixes for Entry 10 lesson numbers, mobile telemetry over open controls, tour slider precision, Research and gallery navigation, Entry 06 Quarto metric carets, embed format and view choice, and the Entry 03 opening scene. Adds an Entry 18 ridge exercise.
+- **v3.0.2 live release (tagged & archived):** `dc4381e633e1d60cf99bc87b2a683ef37fe36004` (2026-12-30), `v74`, `desync-v77`, Zenodo Version DOI `10.5281/zenodo.25821121`, Concept DOI `10.5281/zenodo.25496500`. Committed build metadata remains `releaseStatus: "preview"` with `versionDoi: null`; the live deployment was stamped `release`.
 - **v3.0.1 live release (tagged & archived):** `07db1fcc46a18b562567eeca150391c2c87a9eab` (2026-12-30), `v73`, `desync-v76`, Zenodo Version DOI `10.5281/zenodo.25817338`, Concept DOI `10.5281/zenodo.25496500`. Committed build metadata remains `releaseStatus: "preview"` with `versionDoi: null`; the live deployment was stamped `release`.
 - **v3.0.0 live release (tagged & archived):** `8a3d66bc3c80fcb6c666e7c708190153797ec29b` (2026-12-29), `v71`, `desync-v73`, Zenodo Version DOI `10.5281/zenodo.25756298`, Concept DOI `10.5281/zenodo.25496500`.
 - **v2.7.0 live release (tagged & archived):** `655f85b662495ca959d46d5e906fad2ecb151b28` (2026-12-28), `v69`, `desync-v71`, Zenodo Version DOI `10.5281/zenodo.25719661`, Concept DOI `10.5281/zenodo.25496500`.
@@ -18,11 +19,11 @@ Public architecture and development notes for the static WebGL2 directory.
 - Static files live in `site/`.
 - Shared viewer modules: `site/fractals/engine.js`, `site/fractals/hash-state.js`, `site/fractals/guided-tour.js`, `site/fractals/tour-engine.js`, `site/fractals/tours-data.js`, `site/fractals/viewer-chrome.js`, `site/fractals/viewer-tools.js`, `site/fractals/snapshots.js`, `site/fractals/math-scope.js`, `site/fractals/invariants.js`, `site/fractals/nearly.js`, `site/fractals/property-sweeps.js`, and `site/fractals/a11y.js`.
 - Headless CLI: `cli/fractals-cli.mjs` with kernels in `cli/kernels.mjs`.
-- Asset version in this tree: `?v=74`.
+- Asset version in this tree: `?v=75`.
 - Classroom pages: `/teach`, `/verify`, and `/labs`. Document themes Slate / Paper / Terminal live in `site/doc-theme.js` and `site/doc-theme.css`, with zero storage and optional `?theme=` query state.
 - Independent Python verifier: `notebooks/verify_reference.py` and `notebooks/verify_reference.ipynb`, also served at `/notebooks/verify_reference.ipynb`.
 - Independent isogeny cross-check: `notebooks/fp2_isogeny_crosscheck.py` and `notebooks/verify_isogenies.sage`.
-- Offline cache: `site/sw.js` with cache name `desync-v77`.
+- Offline cache: `site/sw.js` with cache name `desync-v78`.
 - Runtime floor: Node >= 20. CI runs all 64 Node test suites (`work/test_*.mjs`).
 - Interactive tours: Presenter Mode (`P` while a tour is open), clicker `PageDown` / `PageUp`, Return to Step, and non-blocking Predict -> Manipulate -> Check checkpoints. Tour presentation state never enters recipe JSON or URL hashes.
 - Viewer tools: `[` and `]` jump between entries, named snapshots glide unless reduced motion is on, and `P` toggles the optional performance HUD when no tour is open.

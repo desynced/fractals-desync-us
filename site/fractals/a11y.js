@@ -2,7 +2,7 @@
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-export const SW_URL = "/sw.js?v=74";
+export const SW_URL = "/sw.js?v=75";
 export const ASSET_V = SW_URL.split("?v=")[1];
 
 // A cached page can survive a deployment. Never attribute that page's

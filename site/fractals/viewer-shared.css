@@ -680,3 +680,43 @@ body.paper-mode .stage .gl {
   .stage #panelBody button { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
   .stage #panelBody .actions { flex-wrap: wrap; }
 }
+
+.stage .embed-output {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.stage .embed-output select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 38px;
+  flex: 2 1 145px;
+  font: inherit;
+  font-size: 13px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+}
+.stage .embed-output select option { background: Canvas; color: CanvasText; }
+.stage .embed-output button { flex: 1 1 120px; }
+
+/* The bottom readout and an open mobile drawer share the same screen area.
+   Keep telemetry enabled and bring it back when the drawer closes. */
+@media (max-width: 1023px) {
+  .stage:not(.ui-hidden):has(.panel.drawer:not(.collapsed)) .telemetry {
+    visibility: hidden;
+  }
+  .stage .panel.drawer label[for="teleToggle"]::after {
+    content: "Collapse controls to see the readout";
+    display: block;
+    font-size: 0.8em;
+    line-height: 1.35;
+  }
+}
+
+/* Let an unpaired recipe button use both columns before the embed row. */
+.stage .actions #recipeBtn:nth-child(odd):has(+ .embed-output) {
+  grid-column: 1 / -1;
+}

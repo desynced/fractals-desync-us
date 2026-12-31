@@ -1,16 +1,16 @@
 /* Falcon / FN-DSA Lattice Trapdoor (16) - WebGL2 interactive raymarched viewer.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=74";
-import { createHashState } from "../hash-state.js?v=74";
+import { PANEL_HTML } from "./panel.js?v=75";
+import { createHashState } from "../hash-state.js?v=75";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady,
   createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum,
   nativeDpr, applyCanvasSize, bindStandardHotkeys, exportTiledPNG,
   stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=74";
-import { falconMetrics, VIEW_PRESETS, viewPresetState } from "./math.js?v=74";
+} from "../engine.js?v=75";
+import { falconMetrics, VIEW_PRESETS, viewPresetState } from "./math.js?v=75";
 
 export { VIEW_PRESETS };
 

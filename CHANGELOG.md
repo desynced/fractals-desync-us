@@ -1,6 +1,19 @@
 # Changelog
 
-## [3.0.2] - 2026-12-30 (Preview)
+## [3.0.3] - 2026-12-31 (Preview)
+
+- Entry 10 Teach, tour step 3, the Quasicrystal Cavity preset, and the exported recipe agree on V = 0.45, C = 0.2025, and clip radius 2.55.
+- On narrow screens, the telemetry strip hides while the controls drawer is open and returns when the drawer closes.
+- Slider steps on Entries 05, 07, 14, and 15, plus Entry 10 tour hashes, keep tour values from snapping away from the paired numeric fields.
+- Research Published Runs jumps to the registered experiment heading. Jump to gallery switches from Lineage to the grid and keeps the current filters.
+- Entry 06 Quarto speaker notes escape carets so the hyperbolic metric stays intact. Quarto iframe snippets include titles.
+- Copy embed offers iframe or Jupyter, each for the current view or the default view.
+- Research local reproduction notes that the browser may fetch the worker and its modules, while the computation and export run locally.
+- Entry 03 teaching text starts in Vault Spire with Matte Obsidian.
+- Entry 18 adds a Find a ridge exercise at Bend 0 and X 0.30, with a tie at Y 0.01.
+- Preview stamp `3.0.3` / `v75` / `desync-v78`. Committed build metadata stays preview with `versionDoi: null`.
+
+## [3.0.2] - 2026-12-30
 
 - Teach Copy LaTeX Beamer exports use fragile frames, escape speaker-note text, and match the static examples. Paper image instructions name the [paper] and [print png] controls.
 - Build metadata is used for citations, recipes, and page stamps only when its asset version matches the loaded bundle.

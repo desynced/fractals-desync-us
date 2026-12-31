@@ -52,11 +52,11 @@ export const PANEL_HTML = `
       </div>
       <div class="slider-row">
         <label for="aperture">Aperture</label><span class="val" data-val="aperture"></span>
-        <input type="range" id="aperture" data-range="aperture" min="0" max="1.5" step="0.02">
+        <input type="range" id="aperture" data-range="aperture" min="0" max="1.5" step="0.01">
       </div>
       <div class="slider-row">
         <label for="focusDist">Focus Distance</label><span class="val" data-val="focusDist"></span>
-        <input type="range" id="focusDist" data-range="focusDist" min="0.6" max="6.0" step="0.02">
+        <input type="range" id="focusDist" data-range="focusDist" min="0.6" max="6.0" step="0.01">
       </div>
     </section>
 

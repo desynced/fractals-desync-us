@@ -1,5 +1,5 @@
 /* Educator portal for fractals.desync.us. Plain ASCII. */
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=74";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=75";
 
 registerServiceWorker();
 
@@ -37,7 +37,7 @@ export const TEACH_ENTRIES = [
     shortTitle: "3D Mandelbox Cathedral",
     hash: "v=1&mt=1",
     notes: [
-      "Load the matte-obsidian nave and identify the box-fold and sphere-fold architecture.",
+      "Start in Vault Spire with Matte Obsidian. Identify the box folds and sphere folds.",
       "Raise Fold Twist and watch whether thin walls stay intact under the raymarch step clamp.",
       "Conclude that step clamping mitigates numerical overshoot and does not automatically establish a globally conservative distance estimator.",
     ],
@@ -119,9 +119,9 @@ export const TEACH_ENTRIES = [
     slug: "fricke-vogt-quasicrystal-cavity",
     title: "10 Fricke-Vogt / KKT Quasicrystal Cavity",
     shortTitle: "Fricke-Vogt / KKT Quasicrystal Cavity",
-    hash: "c=0.20",
+    hash: "v=1&c=0.2025&r=2.55",
     notes: [
-      "Scrub C through the Cayley pinch at C=0 and name the four cone points.",
+      "Check that 0.45^2 = 0.2025. Lower C to zero and locate the four pinch points.",
       "Open [ math & scope ] and follow the derivation of I(T(x))=I(x).",
       "Conclude that the polynomial identity is exact, while the float32 raymarch of the level set I=C is numerical.",
     ],
@@ -192,12 +192,11 @@ export function quartoSnippet(entry) {
     "",
     "## " + entry.shortTitle,
     "",
-    "<iframe src=\"" + src + "\" width=\"960\" height=\"540\"></iframe>",
+    "<iframe src=\"" + src + "\" title=\"" + entry.shortTitle + "\" width=\"960\" height=\"540\"></iframe>",
     "",
     "::: {.notes}",
-    "- " + entry.notes[0],
-    "- " + entry.notes[1],
-    "- " + entry.notes[2],
+    // Pandoc reads paired carets as superscript delimiters inside equations.
+    ...entry.notes.map((line) => "- " + line.replace(/\^/g, "\\^")),
     ":::",
     "",
   ].join("\n");

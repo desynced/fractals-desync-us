@@ -587,7 +587,7 @@ export const TOURS = {
         },
       },
       {
-        hash: "v=2&c=-0.22",
+        hash: "v=2&c=-0.22&r=2.35",
         caption: "How does the cavity close into a compact pillow when C is negative?",
         check: {
           prompt: "Predict: at C = -0.22, what happens to the cavity?",
@@ -600,20 +600,20 @@ export const TOURS = {
         },
       },
       {
-        hash: "v=1&c=0.203",
+        hash: "v=1&c=0.2025&r=2.55",
         caption: "Which Fibonacci trace-map escape bands appear on the quasicrystal cavity surface?",
         check: {
-          prompt: "Predict: at C = 0.203, what paints the cavity surface?",
+          prompt: "Predict: at C = 0.2025, what paints the cavity surface?",
           choices: [
             "Fibonacci trace-map escape and stretch of T(x,y,z) = (y, z, 2yz - x)",
             "A loaded texture atlas",
             "Mandelbox folds",
           ],
-          reveal: "The tour hash c=0.203 sits on the quasicrystal cavity. Surface hits iterate the Fibonacci trace map, which preserves I, and accumulate stretch and escape.",
+          reveal: "At V = 0.45, the invariant level is C = V^2 = 0.2025. Surface hits iterate the Fibonacci trace map, which preserves I, and accumulate stretch and escape.",
         },
       },
       {
-        hash: "v=3&c=0.45",
+        hash: "v=3&c=0.45&r=2.70&z=1.28",
         mode: 1,
         caption: "In MATH mode, where is local Lyapunov stretch largest in the deep throat?",
         check: {

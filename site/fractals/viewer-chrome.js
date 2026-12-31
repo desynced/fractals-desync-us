@@ -3,14 +3,14 @@
  * and embed=1 presentation mode. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { ASSET_V } from "./a11y.js?v=75";
-import { getActiveHashState } from "./hash-state.js?v=75";
-import { scopeFor } from "./math-scope.js?v=75";
-import { mountGuidedTour } from "./guided-tour.js?v=75";
-import { tourPresentationKeys } from "./tour-engine.js?v=75";
-import { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION, buildRecipeObject } from "./recipe.js?v=75";
+import { ASSET_V } from "./a11y.js?v=76";
+import { getActiveHashState } from "./hash-state.js?v=76";
+import { scopeFor } from "./math-scope.js?v=76";
+import { mountGuidedTour } from "./guided-tour.js?v=76";
+import { tourPresentationKeys } from "./tour-engine.js?v=76";
+import { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION, buildRecipeObject } from "./recipe.js?v=76";
 import { bySlug } from "./registry.js";
-import { commitPairedNumericText, pairedNumericText } from "./viewer-tools.js?v=75";
+import { commitPairedNumericText, pairedNumericText } from "./viewer-tools.js?v=76";
 import { CUSTOM_KERNEL_IDS, encodeRecipeToUrlParam } from "./research/custom-runner-core.js";
 
 export { RECIPE_SCHEMA, RECIPE_SCHEMA_VERSION };
@@ -540,7 +540,9 @@ function embedSnippets(slug, currentView) {
   frame.title = (bySlug(key) || {}).title || "fractals.desync.us embed";
   frame.loading = "lazy";
   frame.referrerPolicy = "no-referrer";
-  const python = "from IPython.display import IFrame\nIFrame(" + JSON.stringify(url) + ", width=960, height=540)";
+  const title = 'title="' + frame.title.replace(/&/g, "&amp;").replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;").replace(/>/g, "&gt;") + '"';
+  const python = "from IPython.display import IFrame\nIFrame(" + JSON.stringify(url) + ", width=960, height=540, extras=[" + JSON.stringify(title) + "])";
   return { iframe: frame.outerHTML, python };
 }
 

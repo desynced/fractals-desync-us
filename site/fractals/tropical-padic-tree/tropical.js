@@ -1,16 +1,16 @@
 /* Tropical Polytope and p-adic Tree (18) - WebGL2 interactive raymarched viewer.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=75";
-import { createHashState } from "../hash-state.js?v=75";
+import { PANEL_HTML } from "./panel.js?v=76";
+import { createHashState } from "../hash-state.js?v=76";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady,
   createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum,
   nativeDpr, applyCanvasSize, bindStandardHotkeys, exportTiledPNG,
   stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=75";
-import { tropicalPadicMetrics, VIEW_PRESETS, viewPresetState, TROPICAL_SAMPLE } from "./math.js?v=75";
+} from "../engine.js?v=76";
+import { tropicalPadicMetrics, VIEW_PRESETS, viewPresetState, TROPICAL_SAMPLE } from "./math.js?v=76";
 
 export { VIEW_PRESETS };
 

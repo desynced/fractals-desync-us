@@ -11,7 +11,11 @@
 - Research local reproduction notes that the browser may fetch the worker and its modules, while the computation and export run locally.
 - Entry 03 teaching text starts in Vault Spire with Matte Obsidian.
 - Entry 18 adds a Find a ridge exercise at Bend 0 and X 0.30, with a tie at Y 0.01.
-- Preview stamp `3.0.3` / `v75` / `desync-v78`. Committed build metadata stays preview with `versionDoi: null`.
+- Entry 08 distinguishes the slider from the delay, the Ikeda depth lag and the Chua coefficient. Entry 04 sets W before rotating the seed.
+- CLI diagnostics 03 and 05 now follow the viewer fold rules. Their results change. Keep the original software version with previous diagnostic output.
+- On phones the tour scrolls above the expanded drawer. Background refreshes bypass the HTTP cache.
+- Asset URLs use `?v=76` and the service worker cache is `desync-v79`, so a warm upgrade cannot keep the previous preview bytes.
+- Preview stamp `3.0.3` / `v76` / `desync-v79`. Committed build metadata stays preview with `versionDoi: null`.
 
 ## [3.0.2] - 2026-12-30
 

@@ -76,14 +76,14 @@ export const MODEL_INPUTS = Object.freeze({
 // scope "diagnostic": a standalone CPU probe that the viewer does not report.
 // unmodeled: viewer fields that shape the rendered result but are not inputs here.
 export const RESULT_SCOPE = Object.freeze({
-  "01": { scope: "diagnostic", note: "single-orbit Julia escape count; not a viewer readout", unmodeled: ["breath", "symmetry"] },
-  "02": { scope: "diagnostic", note: "single Henon-atanh orbit endpoint; not a viewer readout", unmodeled: ["morph", "trap", "sym", "viz", "cuts"] },
-  "03": { scope: "diagnostic", note: "Mandelbox distance estimate at one fixed point without twist", unmodeled: ["twist"] },
+  "01": { scope: "diagnostic", note: "critical orbit from zero, squared bailout 16. The shader starts at the pixel and uses 256", unmodeled: ["breath", "symmetry"] },
+  "02": { scope: "diagnostic", note: "real scalar proxy with gain inside clamped atanh, distinct from the complex shader", unmodeled: ["morph", "trap", "sym", "viz", "cuts"] },
+  "03": { scope: "diagnostic", note: "fixed-point sample of the untwisted Mandelbox distance estimator with explicit iteration budget", unmodeled: ["twist"] },
   "04": { scope: "diagnostic", note: "escape count at one fixed point; not a viewer readout", unmodeled: ["wslice", "twist", "rotXW", "rotYW", "rotZW"] },
-  "05": { scope: "diagnostic", note: "inversion orbit endpoint at one fixed point; not a viewer readout", unmodeled: ["twist"] },
+  "05": { scope: "diagnostic", note: "period-two wrapped inversion orbit with a 0.065 floor, without camera or twist", unmodeled: ["twist"] },
   "06": { scope: "diagnostic", note: "folding orbit endpoint at one fixed point; not a viewer readout", unmodeled: ["group", "thick", "twist", "metric"] },
   "07": { scope: "viewer", note: "LWE basis norms shared with the viewer HUD", unmodeled: ["dualMix", "babai", "spectral"] },
-  "08": { scope: "diagnostic", note: "single seeded Mackey-Glass trace; the viewer runs a GPU ensemble of the selected attractor", unmodeled: ["view", "gain", "damp", "density"] },
+  "08": { scope: "diagnostic", note: "single seeded CPU trace. CLI tau is model time, viewer control u gives tau = 9 + 6.4*u. The GPU draws CPU history", unmodeled: ["view", "gain", "damp", "density"] },
   "09": { scope: "viewer", note: "isogeny graph and the TV walk from j=1728 at step " + 24, unmodeled: ["curve", "glow", "spine"] },
   "10": { scope: "diagnostic", note: "implicit residual at one fixed point; C is the stored invC before breathing", unmodeled: ["depth", "clipR", "phase", "breath"] },
   "11": { scope: "viewer", note: "decoder run from the seeded error until LOCKED or " + MAX_ITERS + " iterations", unmodeled: ["ball", "chords"] },
@@ -250,13 +250,14 @@ function henonAtanh(gain, warp, maxIter) {
 function mandelboxDE(scale, minR, iters) {
   let x = 0.35, y = -0.22, z = 0.18;
   let dr = 1;
+  const minR2 = Math.max(minR * minR, 0.0225);
   for (let i = 0; i < iters; i++) {
     x = Math.max(-1, Math.min(1, x)) * 2 - x;
     y = Math.max(-1, Math.min(1, y)) * 2 - y;
     z = Math.max(-1, Math.min(1, z)) * 2 - z;
     const r2 = x * x + y * y + z * z;
-    if (r2 < minR * minR) {
-      const t = (minR * minR) / (r2 || 1e-12);
+    if (r2 < minR2) {
+      const t = 1 / minR2;
       x *= t; y *= t; z *= t; dr *= t;
     } else if (r2 < 1) {
       const t = 1 / r2;
@@ -266,8 +267,9 @@ function mandelboxDE(scale, minR, iters) {
     y = y * scale - 0.22;
     z = z * scale + 0.18;
     dr = dr * Math.abs(scale) + 1;
+    if (r2 > 256) break;
   }
-  return Math.hypot(x, y, z) / Math.abs(dr);
+  return (Math.hypot(x, y, z) - 0.02) / Math.abs(dr);
 }
 
 function quatMul(a, b) {
@@ -293,12 +295,11 @@ function quatJulia(phase, maxIter) {
 function sphereInvert(invScale, iters) {
   let x = 0.42, y = 0.18, z = -0.27;
   for (let i = 0; i < iters; i++) {
-    const r2 = x * x + y * y + z * z || 1e-12;
-    const k = invScale / r2;
+    x -= 2 * Math.floor(0.5 * x + 0.5);
+    y -= 2 * Math.floor(0.5 * y + 0.5);
+    z -= 2 * Math.floor(0.5 * z + 0.5);
+    const k = invScale / Math.max(x * x + y * y + z * z, 0.065);
     x *= k; y *= k; z *= k;
-    x = x - Math.round(x);
-    y = y - Math.round(y);
-    z = z - Math.round(z);
   }
   return { x: x, y: y, z: z, r: Math.hypot(x, y, z) };
 }

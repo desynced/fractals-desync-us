@@ -1,16 +1,16 @@
 /* SLH-DSA / SPHINCS+ Hypertree (15) - WebGL2 interactive raymarched viewer.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=75";
-import { createHashState } from "../hash-state.js?v=75";
+import { PANEL_HTML } from "./panel.js?v=76";
+import { createHashState } from "../hash-state.js?v=76";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady,
   createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum,
   nativeDpr, applyCanvasSize, bindStandardHotkeys, exportTiledPNG,
   stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=75";
-import { slhMetrics, VIEW_PRESETS, viewPresetState } from "./math.js?v=75";
+} from "../engine.js?v=76";
+import { slhMetrics, VIEW_PRESETS, viewPresetState } from "./math.js?v=76";
 
 export { VIEW_PRESETS };
 

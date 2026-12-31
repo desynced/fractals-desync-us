@@ -89,7 +89,7 @@ export const MATH_SCOPE = {
     latex: "v \\mapsto 2\\,\\mathrm{clamp}(v,-1,1) - v,\\qquad v \\mapsto \\mathrm{scale}\\, v + c",
     derivation: [
       "The box fold reflects any coordinate outside [-1, 1] back across the nearer face.",
-      "The sphere fold inverts inside minR and scales the shell between minR and the unit radius.",
+      "Below minR multiply by 1/minR^2. Between minR and 1 invert by multiplying by 1/|v|^2. Outside, leave v unchanged.",
       "Each fold multiplies a running derivative that becomes the Mandelbox distance estimator.",
       "Step clamping mitigates numerical overshoot when fold twist is nonzero. That clamp does not automatically establish a globally conservative distance estimator.",
     ],
@@ -107,7 +107,7 @@ export const MATH_SCOPE = {
     badges: ["NUMERICAL MODEL", "ARTISTIC COMPOSITION"],
     equations: [
       "Quaternion recurrence q <- q^2 + c in H.",
-      "XW, YW, ZW Givens rotations act before the W-slice.",
+      "Set W on the sampled point, then rotate the 4D seed in the XW, YW and ZW planes before iterating.",
       "A 3D hyperplane slice is one way to visualize the 4D orbit; other representations are possible.",
     ],
     mathml: [
@@ -135,7 +135,7 @@ export const MATH_SCOPE = {
     badges: ["EXACT ALGEBRA", "NUMERICAL MODEL", "ARTISTIC COMPOSITION"],
     equations: [
       "Sphere inversion x <- c + r^2 (x - c) / |x - c|^2.",
-      "Accumulated inversion scale tracks the local Lipschitz factor.",
+      "The periodic viewer fold uses a capped inversion scale.",
       "RGB dispersion offsets the sample along the view ray.",
     ],
     mathml: [
@@ -145,7 +145,7 @@ export const MATH_SCOPE = {
     derivation: [
       "Inversion in the sphere of center c and radius r sends x to c + r^2 (x - c) / |x - c|^2.",
       "The map is conformal and involutive: applying it twice returns the original point.",
-      "The local Lipschitz factor is r^2 / |x - c|^2, which the viewer accumulates as inversion scale.",
+      "The ideal local scale is r^2 / |x - c|^2. The viewer wraps coordinates to [-1,1) and multiplies by invScale / max(|z|^2, 0.065). Inside the cap this is a linear scaling.",
       "Distance estimates and optical dispersion are numerical models of that exact conformal group action.",
     ],
     exactNote: "Exact algebraic identity: sphere inversion as a conformal involution of R^3 union {infinity}.",
@@ -173,13 +173,13 @@ export const MATH_SCOPE = {
     derivation: [
       "Upper half-space H^3 = {(x, y, z) : z > 0} carries the metric ds^2 = (dx^2 + dy^2 + dz^2) / z^2.",
       "The isometry group contains PSL(2, C); the Picard group is the arithmetic subgroup PSL(2, Z[i]).",
-      "Lattice translations, reflections, and unit-sphere inversions fold a fundamental cell of that action.",
+      "The display combines translations, absolute-value reflections and inversion. The modular view extrudes a 2D fold.",
       "Cusp height 1/z and Ford-sphere proxies are numerical shades of that exact hyperbolic geometry.",
       "The same fold is a hyperbolic-geometry, geometric-group-theory, and arithmetic-groups example: PSL(2, Z) and PSL(2, Z[i]) act on H^3.",
     ],
     exactNote: "Exact algebraic identity: the H^3 metric and the modular / Picard generator action.",
     numericNote: "Finite-precision evaluation: WebGL2 float32 raymarching, cusp glow, and Ford-like sphere proxies.",
-    disclosure: "The modular generators and H^3 metric are the exact group action. This instrument is cross-listed under hyperbolic geometry, geometric group theory, and arithmetic groups. Raymarching, cusp glow, and Ford-like spheres are a numerical model of that honeycomb. Arch lighting and palettes are an artistic composition.",
+    disclosure: "The H^3 metric is exact. The reflected and twisted display is inspired by the modular and Picard groups. This instrument is cross-listed under hyperbolic geometry, geometric group theory, and arithmetic groups. Raymarching, cusp glow, and Ford-like spheres are a numerical model of that honeycomb. Arch lighting and palettes are an artistic composition.",
     citations: [
       "Coxeter, H. S. M. (1973). Regular Polytopes. Dover.",
       "Thurston, W. P. (1997). Three-Dimensional Geometry and Topology. Princeton University Press.",
@@ -225,7 +225,7 @@ export const MATH_SCOPE = {
     badges: ["NUMERICAL MODEL", "ARTISTIC COMPOSITION"],
     equations: [
       "Mackey-Glass: x'(t) = beta x(t - tau) / (1 + x(t - tau)^n) - gamma x(t).",
-      "Ikeda map uses a delayed phase in a 2D optical cavity model.",
+      "Ikeda uses the current squared radius for phase. A past x supplies the display depth only.",
       "Delay-coordinate visualization plots (x(t), x(t - tau), x(t - 2 tau)).",
     ],
     mathml: [
@@ -236,13 +236,13 @@ export const MATH_SCOPE = {
     derivation: [
       "Mackey-Glass is a scalar delay-differential equation: the production term depends on x(t - tau).",
       "The linear damping -gamma x(t) competes with that delayed nonlinear production.",
-      "The live plot uses delay coordinates (x(t), x(t - tau), x(t - 2 tau)). That visualization is distinct from the formal hypotheses of Takens' embedding theorem, which needs a smooth compact manifold, a generic observation, and sufficient embedding dimension.",
-      "The live silk is a CPU numerical integration of that DDE, not a closed-form orbit. The GPU renders the history buffer.",
-      "RK4 staging uses a fixed quantized delay from the circular history. That is not a claim of 4th-order DDE convergence across continuous delays.",
+      "The Mackey-Glass and sine plots use delay coordinates (x(t), x(t - tau), x(t - 2 tau)). That visualization is distinct from the formal hypotheses of Takens' embedding theorem, which needs a smooth compact manifold, a generic observation, and sufficient embedding dimension.",
+      "For slider u, Mackey-Glass delay is 9 + 6.4u and sine delay is 7.5 + 5.6u. Ikeda depth samples 6 + 5u steps back. Chua uses beta = 24 + 3.4u.",
+      "RK4 staging uses one linearly interpolated history sample per step. That is not a claim of 4th-order DDE convergence across continuous delays.",
     ],
     exactNote: "Exact algebraic identity: the Mackey-Glass vector field. The delay-coordinate map is a visualization, not by itself a verification of Takens' embedding hypotheses.",
-    numericNote: "Finite-precision evaluation: CPU float64/float32 integration with quantized delay history, then GPU density accumulation and velocity coloring.",
-    disclosure: "The delay-differential and Ikeda recurrences are integrated numerically on the CPU. The GPU renders the history buffer. RK4 staging uses a fixed quantized delay, so this is not 4th-order DDE convergence across continuous delays. The delay-coordinate plot does not by itself check Takens' embedding hypotheses. Ribbon layout and palettes are an artistic composition of that attractor.",
+    numericNote: "Finite-precision evaluation: CPU float64/float32 integration with interpolated delay history, then GPU density accumulation and velocity coloring.",
+    disclosure: "The delay-differential and Ikeda recurrences are integrated numerically on the CPU. The GPU renders the history buffer. Each DDE step holds the interpolated history sample fixed across RK stages. Fourth-order DDE convergence is not assumed. The delay-coordinate plot does not by itself check Takens' embedding hypotheses. Ribbon layout and palettes are an artistic composition of that attractor.",
     citations: [
       "Mackey, M. C., Glass, L. (1977). Oscillation and chaos in physiological control systems. Science 197, 287-289.",
       "Ikeda, K. (1979). Multiple-valued stationary state and its instability of the transmitted light by a ring cavity system. Optics Communications 30, 257-261.",

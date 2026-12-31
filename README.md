@@ -66,9 +66,9 @@ python3 -m zipfile -e offline-bundle.zip .local-offline
 python3 .local-offline/serve.py 8000 --dir site
 ```
 
-Open `http://127.0.0.1:8000/`. Asset URLs use `?v=75` (service worker cache `desync-v78`).
+Open `http://127.0.0.1:8000/`. Asset URLs use `?v=76` (service worker cache `desync-v79`).
 
-Runtime floor: Node >= 20 for the headless CLI and the 64 Node test suites (`work/test_*.mjs`). Python 3 is used for the reference verifiers and bundle checks.
+Runtime floor: Node >= 20 for the headless CLI and the 66 Node test suites (`work/test_*.mjs`). Python 3 is used for the reference verifiers and bundle checks.
 
 Headless CLI (no graphics):
 

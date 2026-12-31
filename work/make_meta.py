@@ -94,7 +94,7 @@ ENTRIES = [
         "slug": "delay-differential-silk-attractor",
         "title": "Delay-Differential Silk Attractor",
         "seo_title": "Delay-Differential Silk Attractor | WebGL2 Phase Plot",
-        "desc": "Live WebGL2 point-splat of CPU-integrated Mackey-Glass, sine-delay, Ikeda, and Chua delay plots, with HDR accumulation and MATH / DEBUG views.",
+        "desc": "Live WebGL2 point-splat of CPU-computed Mackey-Glass and sine delay plots, Ikeda map and Chua flow, with HDR accumulation and MATH / DEBUG views.",
         "alt": "Delay-Differential Silk Attractor CPU-integrated GPU point-splat preview in a green terminal frame",
         "level": "Undergraduate",
         "teaches": "Delay-differential equations and delay-coordinate visualization"

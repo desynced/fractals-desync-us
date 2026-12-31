@@ -30,9 +30,10 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
     <section class="group">
       <h2>Delay Dynamics</h2>
       <div class="slider-row">
-        <label for="tau">Delay tau</label><span class="val" data-val="tau"></span>
-        <input type="range" id="tau" data-range="tau" min="0.55" max="3.20" step="0.01">
+        <label for="tau">Control u (tau)</label><span class="val" data-val="tau"></span>
+        <input type="range" id="tau" aria-describedby="lagReadout" data-range="tau" min="0.55" max="3.20" step="0.01">
       </div>
+      <p id="lagReadout"></p>
       <div class="slider-row">
         <label for="gain">Nonlinearity / Gain</label><span class="val" data-val="gain"></span>
         <input type="range" id="gain" data-range="gain" min="0.35" max="1.85" step="0.01">

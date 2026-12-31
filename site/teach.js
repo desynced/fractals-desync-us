@@ -1,5 +1,5 @@
 /* Educator portal for fractals.desync.us. Plain ASCII. */
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=75";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=76";
 
 registerServiceWorker();
 
@@ -63,7 +63,7 @@ export const TEACH_ENTRIES = [
     notes: [
       "Pause autopilot and compare Dispersion against Depth of Field.",
       "Trace one sphere inversion x <- c + r^2 (x-c)/|x-c|^2 and the accumulated inversion scale.",
-      "Conclude that the local Lipschitz factor is r^2 / |x-c|^2, which the viewer tracks as inversion scale.",
+      "Compare the ideal factor r^2 / |x-c|^2 with invScale / max(|z|^2, 0.065) after periodic wrapping.",
     ],
   },
   {
@@ -75,7 +75,7 @@ export const TEACH_ENTRIES = [
     notes: [
       "Switch Picard-style PSL(2, Z[i]) and PSL(2, Z) slices, and write the H^3 metric ds^2 = (dx^2+dy^2+dz^2)/z^2.",
       "Raise cusp height and describe the Ford-sphere proxies near the ideal boundary.",
-      "Conclude that the fold is an arithmetic-group action on hyperbolic H^3, hence also a geometric group theory example.",
+      "Compare those actions with the reflected display fold. The modular view extrudes a two-dimensional slice.",
     ],
   },
   {
@@ -95,11 +95,11 @@ export const TEACH_ENTRIES = [
     slug: "delay-differential-silk-attractor",
     title: "08 Delay-Differential Silk Attractor",
     shortTitle: "Delay-Differential Silk Attractor",
-    hash: "v=1",
+    hash: "v=0",
     notes: [
-      "Increase delay tau and watch the delay-coordinate plot (x(t), x(t-tau), x(t-2 tau)).",
+      "In Mackey-Glass, predict the delay 9 + 6.4u at u = 1.85. Check for 20.84, then increase u.",
       "Compare Mackey-Glass silk with the Ikeda ribbon, and write the Mackey-Glass equation.",
-      "Conclude that integration runs on the CPU with a quantized delay history, the GPU renders that buffer, and Takens' embedding theorem needs extra hypotheses that the live plot does not verify.",
+      "Conclude that integration runs on the CPU with interpolated history held fixed per step, the GPU renders that buffer, and Takens' embedding theorem needs extra hypotheses that the live plot does not verify.",
     ],
   },
   {

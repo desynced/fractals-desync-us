@@ -1,7 +1,7 @@
 /* Viewer module interface for FHE Noise-Budget Cliff (17).
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { mount as mountFhe, DEFAULTS, VIEW_PRESETS } from "./fhe.js?v=75";
+import { mount as mountFhe, DEFAULTS, VIEW_PRESETS } from "./fhe.js?v=76";
 
 export const defaults = DEFAULTS;
 export const presets = { views: VIEW_PRESETS };

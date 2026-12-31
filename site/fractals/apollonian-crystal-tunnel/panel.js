@@ -6,12 +6,12 @@ export const PANEL_HTML = `
       <strong>Controls</strong>
       <span>05 / Apollonian Crystal Tunnel</span>
     </div>
-    <div class="head-btns">
-      <button class="icon-btn" id="collapseBtn" type="button" title="Collapse or expand controls" aria-expanded="true" aria-label="Collapse controls"><span class="chev">[-]</span></button>
+    <div class="head-actions">
+      <button class="icon-btn" id="collapseBtn" aria-controls="panelBody" type="button" title="Collapse or expand controls" aria-expanded="true" aria-label="Collapse controls"><span class="chev">[-]</span></button>
       <button class="icon-btn" id="hideBtn" type="button" title="Hide controls (H)" aria-label="[x] Hide controls">[x]</button>
     </div>
   </div>
-  <div class="panel-body">
+  <div class="panel-body" id="panelBody">
     <section class="group">
       <h2>Flight &amp; Framing</h2>
       <div class="lbl">Flight Mode</div>

@@ -1,6 +1,8 @@
 # Changelog
 
-## [3.0.1] - 2026-12-30 (Preview Draft PR)
+## [3.0.1] - 2026-12-30
+
+Post-release maintenance: recorded the archived v3.0.1 Zenodo Version DOI `10.5281/zenodo.25817338` (commit `07db1fcc46a18b562567eeca150391c2c87a9eab`) in `README.md`, `CITATION.cff`, `HANDOFF.md`, `docs/ROADMAP.md` and `work/release-dois.json`.
 
 - **Recipe and citation provenance:** Copy Recipe now uses the same builder as Export Recipe, so both carry the live asset version and commit from `/build-meta.json` (previously Copy Recipe reported `v45` with no commit). If the metadata request fails, the asset version falls back to the version in the service worker URL and the commit stays unknown. The homepage Cite action now builds its BibTeX from the shared citation builder and build metadata instead of a fixed v2.5.0 string, and matches Verify.
 - **Entry pages 15-18:** the JSON-LD `name` and `teaches` fields now describe each entry instead of repeating Entry 14, and the metadata generator and SEO check compare each JSON-LD name with the registry title. Entries 15-18 now show the Copy Recipe and Copy Embed controls; the Custom Runner and Failure Atlas links stay limited to Entries 01-14.
@@ -9,7 +11,7 @@
 - **Accessibility and print:** the Lineage and Failure Atlas graphs use `role=group` so their focusable nodes are exposed, and graph node labels are included in their accessible names. The [x], [H] and [P] viewer buttons include their visible text in the accessible name. Scrollable tables on Labs, Verify and the Entry 08 investigation are keyboard focusable and named. Labs spot-the-bug links have more vertical space. Print styles reduce padding on the Labs lab cards so Lab 1 fits on one Letter page.
 - **Docs and URLs:** the README local development steps use the clean-route server so direct links such as `/verify` resolve, and the verification inventory lists all 64 Node suites. The canonical URLs, sitemap entries and internal links for the Entry 04 and Entry 08 investigations use the trailing-slash form that the host serves with HTTP 200.
 - **Entry 18 probe:** Probe X and Probe Y sliders move the sample point used for the Entry 18 readout of the tropical value and ridge gap. The probe stays in memory only and is not written to links or recipes; the default point (0.42, -0.31) is unchanged.
-- Single preview stamp `3.0.1` / `v73` / `desync-v76`.
+- Single release stamp `3.0.1` / `v73` / `desync-v76`.
 
 ## [3.0.0] - 2026-12-29
 

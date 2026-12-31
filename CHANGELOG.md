@@ -15,6 +15,10 @@
 - CLI diagnostics 03 and 05 now follow the viewer fold rules. Their results change. Keep the original software version with previous diagnostic output.
 - On phones the tour scrolls above the expanded drawer. Background refreshes bypass the HTTP cache.
 - Asset URLs use `?v=76` and the service worker cache is `desync-v79`, so a warm upgrade cannot keep the previous preview bytes.
+- **Frozen experiment drawer correction:** the experiment drawer in site/fractals/experiments/drawer.js records build provenance only when the build metadata asset version matches the loaded bundle, and the viewer passes that asset version. The frozen manifest hash for drawer.js is updated. This is a provenance-guard change only.
+- **Frozen Entry 12 subtitle correction:** the research index now describes an illustrative visual model of FRI folding through a 3D spectral cascade to a numerical constant-check apex. This is a label change only.
+- **Frozen Entry 06 subtitle correction:** the research index now describes reflections and inversions inspired by the Picard group PSL(2, Z[i]) and the modular group PSL(2, Z). This is a label change only.
+- These three changes are label or provenance-guard changes only. The kernels and data results are unchanged. Earlier archives (v3.0.2 and before) keep the old text and behavior.
 - Preview stamp `3.0.3` / `v76` / `desync-v79`. Committed build metadata stays preview with `versionDoi: null`.
 
 ## [3.0.2] - 2026-12-30

@@ -77,7 +77,7 @@ ENTRIES = [
         "slug": "hyperbolic-modular-honeycomb",
         "title": "Hyperbolic H3 Modular Honeycomb",
         "short": "H3 Honeycomb",
-        "blurb": "Picard PSL(2,Z[i]) geodesic labyrinth in upper half-space H^3",
+        "blurb": "Upper half-space labyrinth inspired by Picard PSL(2,Z[i])",
         "family": "Hyperbolic H3 / Modular Group",
         "tags": "webgl2 / 3d / hyperbolic / modular / picard / interactive",
     },

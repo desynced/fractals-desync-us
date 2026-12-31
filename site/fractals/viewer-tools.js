@@ -1036,7 +1036,7 @@ export function mountViewerTools(host, opts) {
 
   // Collapsible [ experiment ] drawer (P1c): independent of viewer state and
   // Compare A/B snapshot; disposes its worker on navigation abort / pagehide.
-  mountExperimentDrawer(host, { slug, signal });
+  mountExperimentDrawer(host, { slug, signal, assetVersion: "v" + ASSET_V });
 
   // Warm build-meta cache in background (zero storage)
   fetchBuildMetaOnce();

@@ -52,8 +52,10 @@ let cachedBuildProvenance = null;
  * timeout and AbortSignal support so cancelling during provenance fetch aborts
  * immediately and never stalls or dispatches a stale run (B16).
  */
-function loadBuildProvenance(runSignal) {
-  if (cachedBuildProvenance) return Promise.resolve(cachedBuildProvenance);
+function loadBuildProvenance(runSignal, expectedAssetVersion) {
+  if (cachedBuildProvenance && cachedBuildProvenance.assetVersion === expectedAssetVersion) {
+    return Promise.resolve(cachedBuildProvenance);
+  }
   const emptyProv = { commit: null, assetVersion: null, releaseStatus: null, build: null };
   if (runSignal && runSignal.aborted) return Promise.resolve(emptyProv);
   if (typeof fetch !== "function") {
@@ -67,6 +69,8 @@ function loadBuildProvenance(runSignal) {
   return fetch("/build-meta.json", { cache: "no-store", signal: fetchController.signal })
     .then((r) => (r && r.ok ? r.json() : null))
     .then((j) => {
+      // Accept only metadata for the bundle that actually mounted this drawer.
+      if (!j || !expectedAssetVersion || j.assetVersion !== expectedAssetVersion) return emptyProv;
       const prov = {
         commit: j && typeof j.commit === "string" ? j.commit : null,
         assetVersion: j && typeof j.assetVersion === "string" ? j.assetVersion : null,
@@ -386,7 +390,7 @@ export function mountExperimentDrawer(host, opts) {
     const c = ensureClient();
     setRunningUi(true);
     setStatus("RUNNING");
-    return loadBuildProvenance(runController.signal).then((runtimeProvenance) => {
+    return loadBuildProvenance(runController.signal, options.assetVersion).then((runtimeProvenance) => {
       if (disposed || seq !== runSeq) return null;
       if (runController.signal.aborted) {
         return buildSyntheticIncompleteReport(recipeSnapshot, {

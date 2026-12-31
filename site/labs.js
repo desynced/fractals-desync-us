@@ -1,7 +1,7 @@
 /* Printable labs page for fractals.desync.us. Plain ASCII. */
-import { ASSET_V, registerServiceWorker, announce } from "/fractals/a11y.js?v=73";
-import { INVARIANTS, runAllInvariants } from "/fractals/invariants.js?v=73";
-import { buildBibtex, bibtexOptionsFromMeta, buildLatexBundle, copyTextToClipboard, downloadTextFile, isPinnedCommit } from "/fractals/citation-export.js?v=73";
+import { metaForLoadedAssets, ASSET_V, registerServiceWorker, announce } from "/fractals/a11y.js?v=74";
+import { INVARIANTS, runAllInvariants } from "/fractals/invariants.js?v=74";
+import { buildBibtex, bibtexOptionsFromMeta, buildLatexBundle, copyTextToClipboard, downloadTextFile, isPinnedCommit } from "/fractals/citation-export.js?v=74";
 
 registerServiceWorker();
 
@@ -32,7 +32,7 @@ async function loadBuildMeta() {
   try {
     const res = await fetch("/build-meta.json", { cache: "no-store" });
     if (res.ok) {
-      const json = await res.json();
+      const json = metaForLoadedAssets(await res.json());
       if (json && typeof json === "object") {
         buildMeta = {
           assetVersion: json.assetVersion || ("v" + ASSET_V),

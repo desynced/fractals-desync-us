@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.0.2] - 2026-12-30 (Preview)
+
+- Teach Copy LaTeX Beamer exports use fragile frames, escape speaker-note text, and match the static examples. Paper image instructions name the [paper] and [print png] controls.
+- Build metadata is used for citations, recipes, and page stamps only when its asset version matches the loaded bundle.
+- Entry 10 reports no real V when C is negative, and the invariant slider step includes the 0.2025 preset.
+- Entry 02 card, tour, scope notes, and social image describe the complex step as atanh minus z^2, and the branch-cut guides as x coordinates.
+- Entry 18 Reset All restores the default probe. Tour choices keep keyboard focus and expose pressed state.
+- The directory keeps the Entries 15-18 shortcuts and adds a Jump to gallery link.
+- **Research index label correction:** Label-only correction to one line of the frozen `site/research-data/research-index.json`: the Entry 02 subtitle now uses "-" instead of "+" before z^2, matching the shader and the Entry 02 card. The shader formula, kernels and data results are unchanged. The v3.0.0 and v3.0.1 archives keep the old "+" text.
+- Preview stamp `3.0.2` / `v74` / `desync-v77`. Committed build metadata stays preview with `versionDoi: null`.
+
+
 ## [3.0.1] - 2026-12-30
 
 Post-release maintenance: recorded the archived v3.0.1 Zenodo Version DOI `10.5281/zenodo.25817338` (commit `07db1fcc46a18b562567eeca150391c2c87a9eab`) in `README.md`, `CITATION.cff`, `HANDOFF.md`, `docs/ROADMAP.md` and `work/release-dois.json`.

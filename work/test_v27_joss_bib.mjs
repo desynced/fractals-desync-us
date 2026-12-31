@@ -56,8 +56,8 @@ check("P2-07: commit-bound v2.7.0 DOI manifest and preview build-meta consistenc
   assert.equal(dois.versions["3.0.1"].commit, "07db1fcc46a18b562567eeca150391c2c87a9eab");
 
   const meta = JSON.parse(fs.readFileSync(path.join(ROOT, "site/build-meta.json"), "utf8"));
-  assert.equal(meta.version, "3.0.1");
-  assert.equal(meta.assetVersion, "v73");
+  assert.equal(meta.version, "3.0.2");
+  assert.equal(meta.assetVersion, "v74");
   assert.equal(meta.releaseStatus, "preview");
   assert.equal(meta.commit, "stamped-at-deploy");
   assert.equal(meta.versionDoi, null);

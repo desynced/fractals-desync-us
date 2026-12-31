@@ -7,8 +7,8 @@
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { getActiveHashState } from "./hash-state.js?v=73";
-import { stepsFor, tourFor } from "./tours-data.js?v=73";
+import { getActiveHashState } from "./hash-state.js?v=74";
+import { stepsFor, tourFor } from "./tours-data.js?v=74";
 
 export const MORPH_MS = 1200;
 export const PHASE_PROMPT = 0;
@@ -421,17 +421,24 @@ export function createTourEngine(host, opts) {
         if (choices) {
           const showChoices = presentation.phase !== PHASE_MANIPULATE || !presentation.presenter;
           choices.hidden = presentation.presenter && presentation.phase === PHASE_MANIPULATE;
-          choices.innerHTML = "";
-          if (showChoices || !presentation.presenter) {
-            (check.choices || []).forEach((label, i) => {
-              const btn = document.createElement("button");
+          // Preserve the focused node across the Predict and Manipulate phases.
+          const labels = showChoices ? (check.choices || []) : [];
+          while (choices.children.length > labels.length) {
+            choices.removeChild(choices.lastElementChild);
+          }
+          labels.forEach((label, i) => {
+            let btn = choices.children[i];
+            if (!btn) {
+              btn = document.createElement("button");
               btn.type = "button";
               btn.dataset.check = String(i);
-              btn.textContent = label;
-              if (presentation.checkpointSelection === i) btn.classList.add("active");
               choices.appendChild(btn);
-            });
-          }
+            }
+            if (btn.textContent !== label) btn.textContent = label;
+            const selected = presentation.checkpointSelection === i;
+            btn.classList.toggle("active", selected);
+            btn.setAttribute("aria-pressed", String(selected));
+          });
         }
         if (why) {
           const showWhy = presentation.checkpointReveal || presentation.phase === PHASE_REVEAL;
@@ -607,9 +614,12 @@ export function createTourEngine(host, opts) {
   }
 
   function revealWhy() {
+    const moveFocus = document.activeElement === root.querySelector("#tourRevealBtn");
     presentation.checkpointReveal = true;
     presentation.phase = PHASE_REVEAL;
     paint();
+    const why = root.querySelector("#tourCheckWhy");
+    if (moveFocus && why && !why.hidden) why.focus();
   }
 
   function setDismissed(v) {
@@ -654,7 +664,7 @@ export function createTourEngine(host, opts) {
         '<p class="tour-check-prompt" id="tourCheckPrompt"></p>' +
         '<div class="tour-check-choices" id="tourCheckChoices"></div>' +
         '<button type="button" id="tourRevealBtn">[ reveal why ]</button>' +
-        '<p class="tour-check-why" id="tourCheckWhy" hidden></p>' +
+        '<p class="tour-check-why" id="tourCheckWhy" tabindex="-1" hidden></p>' +
       "</div>" +
       '<button type="button" class="tour-reopen" id="tourReopen" hidden>[ Tour ]</button>';
 

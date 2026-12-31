@@ -8,15 +8,15 @@ import {
   buildBenchmarkLatex,
   formatBenchmarkSummary,
   formatFrameMsUi,
-} from "/fractals/benchmarks.js?v=73";
+} from "/fractals/benchmarks.js?v=74";
 import {
   buildBibtex,
   bibtexOptionsFromMeta,
   copyTextToClipboard,
   downloadTextFile,
   isPinnedCommit,
-} from "/fractals/citation-export.js?v=73";
-import { ASSET_V, registerServiceWorker, announce } from "/fractals/a11y.js?v=73";
+} from "/fractals/citation-export.js?v=74";
+import { metaForLoadedAssets, ASSET_V, registerServiceWorker, announce } from "/fractals/a11y.js?v=74";
 
 registerServiceWorker();
 
@@ -39,8 +39,8 @@ async function loadBuildMeta() {
   try {
     const res = await fetch("/build-meta.json", { cache: "no-store" });
     if (res.ok) {
-      const data = await res.json();
-      buildMeta = Object.assign({}, buildMeta, data);
+      const data = metaForLoadedAssets(await res.json());
+      if (data) buildMeta = Object.assign({}, buildMeta, data);
     }
   } catch (_) {}
   const el = document.getElementById("buildStamp");

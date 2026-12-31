@@ -122,9 +122,9 @@ if (!wr) {
     ok("/methods redirects answer 301 to /verify");
 
     const missing = [
-      "/fractals/tropical-padic-tree/math-missing.js?v=76",
+      "/fractals/tropical-padic-tree/math-missing.js?v=77",
       "/fractals/tropical-padic-tree/does-not-exist.js",
-      "/fractals/mandelbox-cathedral/missing.css?v=76",
+      "/fractals/mandelbox-cathedral/missing.css?v=77",
       "/missing-script.js",
       "/fractals/registry-missing.json",
       "/no-such-page",
@@ -140,7 +140,7 @@ if (!wr) {
     }
     ok("missing scripts, styles, data and unknown paths return 404 with Cache-Control no-store");
 
-    const real = await get(base, "/fractals/tropical-padic-tree/math.js?v=76");
+    const real = await get(base, "/fractals/tropical-padic-tree/math.js?v=77");
     assert.equal(real.status, 200);
     assert.match(real.type, /javascript/, "real module content type " + real.type);
     ok("real module files still return 200 JavaScript");

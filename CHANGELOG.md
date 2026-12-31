@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.0.4] - 2026-12-31
+
+- **Offline release bundle stamping:** `work/build_offline_bundle.py --release` stamps `build-meta.json` inside the generated ZIP as `release` with the version, asset version, branch, and 40-character commit SHA without modifying the committed preview template in `site/build-meta.json`, and verifies those fields in `check_zip`.
+- **Custom runner chart legibility:** `site/fractals/research/custom-runner-compare.js` splits SVG chart titles onto two lines (recipe ID and metric with units), widens the left margin for tick labels, keeps the full accessible `<title>`, and includes zero in the upper domain bound so negative-only series stay inside the viewport.
+- **Entry 08 deterministic still refinement:** `site/fractals/delay-differential-silk-attractor/silk.js` replaces wall-clock `now` Halton jitter during paused refinement with a deterministic bounded counter (16 samples, reset on clear). Entries 05 and 07 use deterministic 32-sample progressive AA/DoF accumulation that converges once all 32 samples complete; recipes capture parameter state rather than an intermediate framebuffer.
+- **Homepage lazy thumbnails & keyboard focus:** `site/app.js` sets `loading="lazy"` on gallery thumbnails before assigning `src`, and restores focus to a card only when returning from a viewer so initial keyboard Tab starts at the skip link.
+- **Hub mobile orientation & tour clarity:** `Jump to gallery` moves first in the directory nav row, secondary goal cards collapse on viewports up to 700px with a 44px summary target, numbered tour buttons expose `aria-label="Tour step X of N"`, and tour prompts on Entries 01, 03, 06, and 12 are tightened.
+- **Entry 08 measurement prompt & Entry 15 scope:** Entry 08 shows a Mackey-Glass `9 + 6.4u` delay prediction prompt beside `#lagReadout`. Entry 15 card subtitle and social image name the toy Merkle/XMSS model.
+- **Classroom quick checks:** `site/teach.html` adds five verified predict-measure-verify classroom activities for Entries 02, 06, 08, 10, and 12.
+- **Release record:** records archived v3.0.3 Zenodo Version DOI `10.5281/zenodo.25846711` (commit `63dcb49772710ab80401f2d7e01b8988d61e5964`) in `CITATION.cff`, `work/release-dois.json`, `README.md`, `HANDOFF.md`, and `docs/ROADMAP.md`.
+- **Frozen Entry 13 subtitle correction:** the research index and directory card now describe a superspecial Richelot (2,2)-isogeny graph with splitting edges leading to elliptic products on a schematic Humbert surface. The page descriptions and social image use the same graph wording. This is a label-only change. The kernels and data results are unchanged. Earlier archives (v3.0.3 and before) keep the old text.
+- Preview stamp `3.0.4` / `v77` / `desync-v80`. Committed build metadata stays preview with `versionDoi: null`.
+
 ## [3.0.3] - 2026-12-31
 
 - Entry 10 Teach, tour step 3, the Quasicrystal Cavity preset, and the exported recipe agree on V = 0.45, C = 0.2025, and clip radius 2.55.
@@ -14,12 +27,12 @@
 - Entry 08 distinguishes the slider from the delay, the Ikeda depth lag and the Chua coefficient. Entry 04 sets W before rotating the seed.
 - CLI diagnostics 03 and 05 now follow the viewer fold rules. Their results change. Keep the original software version with previous diagnostic output.
 - On phones the tour scrolls above the expanded drawer. Background refreshes bypass the HTTP cache.
-- Asset URLs use `?v=76` and the service worker cache is `desync-v79`, so a warm upgrade cannot keep the previous preview bytes.
+- Asset URLs use `?v=76` and the service worker cache is `desync-v79`. The new worker refreshes cached responses, but an open tab can still run older code until reloaded.
 - **Frozen experiment drawer correction:** the experiment drawer in site/fractals/experiments/drawer.js records build provenance only when the build metadata asset version matches the loaded bundle, and the viewer passes that asset version. The frozen manifest hash for drawer.js is updated. This is a provenance-guard change only.
 - **Frozen Entry 12 subtitle correction:** the research index now describes an illustrative visual model of FRI folding through a 3D spectral cascade to a numerical constant-check apex. This is a label change only.
 - **Frozen Entry 06 subtitle correction:** the research index now describes reflections and inversions inspired by the Picard group PSL(2, Z[i]) and the modular group PSL(2, Z). This is a label change only.
 - These three changes are label or provenance-guard changes only. The kernels and data results are unchanged. Earlier archives (v3.0.2 and before) keep the old text and behavior.
-- Preview stamp `3.0.3` / `v76` / `desync-v79`. Committed build metadata stays preview with `versionDoi: null`.
+- Release `63dcb49`, Version DOI `10.5281/zenodo.25846711`, stamp `3.0.3` / `v76` / `desync-v79`. Committed build metadata stays preview with `versionDoi: null`.
 
 ## [3.0.2] - 2026-12-30
 

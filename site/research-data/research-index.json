@@ -996,7 +996,7 @@
       "family": "Post-Quantum / Genus-2 Richelot",
       "id": "INS-013",
       "slug": "genus2-richelot-humbert",
-      "subtitle": "Exact superspecial Richelot (2,2)-isogeny lattice piercing a translucent Humbert H_1 membrane, with gold splitting bridges onto elliptic products",
+      "subtitle": "A superspecial Richelot (2,2)-isogeny graph with splitting edges leading to elliptic products on a schematic Humbert surface",
       "thumbnail": "/fractals/genus2-richelot-humbert/thumb.webp",
       "title": "Genus-2 / Superspecial Richelot Isogenies & Humbert Slice",
       "track": "pqzk",

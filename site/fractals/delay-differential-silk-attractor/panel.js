@@ -34,6 +34,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
         <input type="range" id="tau" aria-describedby="lagReadout" data-range="tau" min="0.55" max="3.20" step="0.01">
       </div>
       <p id="lagReadout"></p>
+      <p>Try Mackey-Glass Silk. If u goes from 1.85 to 1.95, how much will the delay change? Use 9 + 6.4u, then check Model delay.</p>
       <div class="slider-row">
         <label for="gain">Nonlinearity / Gain</label><span class="val" data-val="gain"></span>
         <input type="range" id="gain" data-range="gain" min="0.35" max="1.85" step="0.01">

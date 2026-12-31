@@ -299,14 +299,19 @@ export function buildChartSvg(run, opts) {
   const series = chartSeries(run);
   const title = "Custom Recipe Runner: " + run.receipt.recipeId + (series.label ? " - " + series.label + (series.unit ? " [" + series.unit + "]" : "") : "");
   svg.appendChild(svgEl("title", {}, title));
-  svg.appendChild(svgEl("text", { x: 24, y: 28, "font-family": "monospace", "font-size": 14, fill: "#111111" }, title));
-  const L = 64, R = W - 24, T = 52, B = 350;
+  const heading = "Custom Recipe Runner: " + run.receipt.recipeId;
+  svg.appendChild(svgEl("text", { x: 24, y: 20, "font-family": "monospace", "font-size": 13, fill: "#111111" }, heading));
+  if (series.label) {
+    const metric = series.label + (series.unit ? " [" + series.unit + "]" : "");
+    svg.appendChild(svgEl("text", { x: 24, y: 41, "font-family": "monospace", "font-size": 14, fill: "#111111" }, metric));
+  }
+  const L = 90, R = W - 24, T = 58, B = 350;
   svg.appendChild(svgEl("line", { x1: L, y1: T, x2: L, y2: B, stroke: "#333333" }));
   svg.appendChild(svgEl("line", { x1: L, y1: B, x2: R, y2: B, stroke: "#333333" }));
   const vals = series.values;
   if (vals.length) {
     let lo = Math.min(0, ...vals);
-    let hi = Math.max(...vals);
+    let hi = Math.max(0, ...vals);
     if (hi === lo) hi = lo + 1;
     const bw = (R - L) / vals.length;
     const barFill = series.validCount === 0 && series.interruptedCount > 0 ? "#b36b2f" : "#2f5fb3";

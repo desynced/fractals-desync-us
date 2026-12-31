@@ -9,13 +9,13 @@
  * and a DEBUG density heatmap complete the viewer.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=76";
-import { createHashState } from "../hash-state.js?v=76";
+import { PANEL_HTML } from "./panel.js?v=77";
+import { createHashState } from "../hash-state.js?v=77";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=76";
+} from "../engine.js?v=77";
 
 export const ATTRACTOR_PRESETS = [
   { name: "Mackey-Glass Silk",       kind: 0, tau: 1.85, gain: 1.00, damp: 1.00, yaw: 0.42, pitch: 0.28, dist: 3.35 },
@@ -647,6 +647,8 @@ ${PANEL_HTML}
   let visMode = 0, heatOn = false, chrome = null;
   let interacting = false;
   let jitter = [0, 0];
+  const STILL_SAMPLES = 16;
+  let stillSamples = 0;
   let keepSize = false;
 
   const MAX_POINTS = 36000;
@@ -944,6 +946,7 @@ ${PANEL_HTML}
     gl.bindFramebuffer(gl.FRAMEBUFFER, accumFbo[write]);
     gl.viewport(0, 0, fboW, fboH);
     if (needClear) {
+      stillSamples = 0;
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
     } else {
@@ -1011,8 +1014,9 @@ ${PANEL_HTML}
       dirty = true;
       interacting = true;
       drs.markInteract();
-    } else if (!interacting && visMode === 0 && !heatOn) {
-      jitter = halton2((Math.floor(now / 32) % 16) + 1);
+    } else if (!interacting && visMode === 0 && !heatOn && stillSamples < STILL_SAMPLES) {
+      stillSamples++;
+      jitter = halton2(stillSamples);
       dirty = true;
     }
     drs.tick(now);

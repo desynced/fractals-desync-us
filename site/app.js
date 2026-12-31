@@ -1,12 +1,12 @@
 /* fractals.desync.us - directory index + SPA router with FLIP transitions. */
-import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=76";
-import { clearHash } from "./fractals/hash-state.js?v=76";
-import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=76";
-import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=76";
-import { metaForLoadedAssets, registerServiceWorker } from "./fractals/a11y.js?v=76";
+import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=77";
+import { clearHash } from "./fractals/hash-state.js?v=77";
+import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=77";
+import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=77";
+import { metaForLoadedAssets, registerServiceWorker } from "./fractals/a11y.js?v=77";
 import { FINDINGS } from "./fractals/research/catalog-data.js";
 
-import { buildBibtex, bibtexOptionsFromMeta } from "./fractals/citation-export.js?v=76";
+import { buildBibtex, bibtexOptionsFromMeta } from "./fractals/citation-export.js?v=77";
 
 async function currentCitation() {
   let meta = null;
@@ -283,6 +283,7 @@ function makeCard(f, i) {
   media.className = "card-media";
   const pic = document.createElement("picture");
   const img = document.createElement("img");
+  img.loading = "lazy";
   img.src = f.thumbnailFallback || f.thumbnail;
   if (f.thumbnail && f.thumbnail.endsWith(".webp")) {
     const src = document.createElement("source");
@@ -597,7 +598,7 @@ function ensureIndexConsole() {
   if (path !== "/" && path !== "/index.html") return;
   if (document.body.classList.contains("in-viewer")) return;
   indexConsoleStarted = true;
-  Promise.all([import("./doc-level.js?v=76"), import("./hub-console.js?v=76")])
+  Promise.all([import("./doc-level.js?v=77"), import("./hub-console.js?v=77")])
     .then(([lvl, hub]) => {
       hub.mountHubConsole("/");
       lvl.applyLevel(lvl.readLevelFromUrl(), { writeQuery: lvl.isLevelExplicitInUrl() });
@@ -654,7 +655,7 @@ function showIndex(focusSlug) {
   indexEl.hidden = false;
   indexEl.classList.remove("is-leaving", "is-returning");
   setRouteLabel(null);
-  const target = (focusSlug && indexItemFor(focusSlug)) || indexItems()[0];
+  const target = focusSlug && (indexItemFor(focusSlug) || indexItems()[0]);
   if (target && matchMedia("(hover: hover)").matches) target.focus({ preventScroll: true });
 }
 

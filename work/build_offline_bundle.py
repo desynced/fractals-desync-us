@@ -10,6 +10,8 @@ import hashlib
 import os
 import re
 import sys
+import json
+import subprocess
 import zipfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -187,9 +189,25 @@ def extract_sw_precache(sw_text: str) -> list[str]:
     return re.findall(r'"(/[^"]+)"', m.group(1))
 
 
-def build(dest):
+def build_release_meta(branch="main", commit=None, version_doi=None):
+    cmd = ["node", os.path.join(ROOT, "work", "stamp_build_meta.mjs"), "--stamp", "--dry-run", "--release-status", "release"]
+    if commit:
+        cmd.extend(["--commit", commit])
+    if version_doi:
+        cmd.extend(["--version-doi", version_doi])
+    proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise SystemExit("stamp_build_meta.mjs failed: " + (proc.stdout + proc.stderr).strip())
+    meta = json.loads(proc.stdout.strip())
+    if branch:
+        meta["branch"] = branch
+    return meta
+
+
+def build(dest, release=False, branch="main", commit=None, version_doi=None):
     if not os.path.isdir(SITE):
         raise SystemExit("site/ is missing")
+    release_meta = build_release_meta(branch=branch, commit=commit, version_doi=version_doi) if release else None
     count = 0
     with zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("README-OFFLINE.txt", README_OFFLINE)
@@ -198,7 +216,10 @@ def build(dest):
         zi.external_attr = 0o755 << 16
         zf.writestr(zi, SERVE_PY)
         for path, rel in iter_site_files():
-            zf.write(path, rel)
+            if release_meta is not None and rel == "build-meta.json":
+                zf.writestr(rel, json.dumps(release_meta, indent=2) + "\n")
+            else:
+                zf.write(path, rel)
             count += 1
         for extra in ("LICENSE", "LICENSE-CONTENT", "CITATION.cff"):
             extra_path = os.path.join(ROOT, extra)
@@ -207,7 +228,7 @@ def build(dest):
     return count
 
 
-def check_zip(dest):
+def check_zip(dest, require_release=False, expected_commit=None, expected_branch=None):
     with zipfile.ZipFile(dest, "r") as zf:
         names = set(zf.namelist())
         needed = [
@@ -272,6 +293,24 @@ def check_zip(dest):
                 missing_sw.append(entry)
         if missing_sw:
             raise SystemExit("sw.js PRECACHE entries missing from bundle: " + ", ".join(missing_sw))
+        if require_release:
+            if "build-meta.json" not in names:
+                raise SystemExit("offline bundle missing: build-meta.json")
+            meta = json.loads(zf.read("build-meta.json").decode("utf-8"))
+            disk_meta = json.loads(open(os.path.join(SITE, "build-meta.json"), "r", encoding="utf-8").read())
+            if meta.get("releaseStatus") != "release":
+                raise SystemExit("release bundle build-meta releaseStatus must be release, got " + str(meta.get("releaseStatus")))
+            c = meta.get("commit")
+            if not isinstance(c, str) or not re.fullmatch(r"[0-9a-f]{40}", c) or meta.get("gitCommit") != c:
+                raise SystemExit("release bundle build-meta commit must be a 40-char hex SHA, got " + str(c))
+            if expected_commit and c.lower() != expected_commit.lower():
+                raise SystemExit("release bundle build-meta commit mismatch: " + c + " != " + expected_commit)
+            if meta.get("version") != disk_meta.get("version"):
+                raise SystemExit("release bundle build-meta version mismatch: " + str(meta.get("version")))
+            if meta.get("assetVersion") != disk_meta.get("assetVersion"):
+                raise SystemExit("release bundle build-meta assetVersion mismatch: " + str(meta.get("assetVersion")))
+            if expected_branch and meta.get("branch") != expected_branch:
+                raise SystemExit("release bundle build-meta branch mismatch: " + str(meta.get("branch")))
         bad = zf.testzip()
         if bad:
             raise SystemExit("corrupt zip member: " + bad)
@@ -311,10 +350,14 @@ def main():
     parser = argparse.ArgumentParser(description="Build the air-gapped classroom bundle")
     parser.add_argument("--check", action="store_true", help="build, verify, then delete the zip")
     parser.add_argument("--out", default=OUT, help="output zip path")
+    parser.add_argument("--release", action="store_true", help="stamp build-meta.json as release inside the zip without modifying site/")
+    parser.add_argument("--branch", default="main", help="branch name when stamping a detached HEAD release bundle")
+    parser.add_argument("--commit", default=None, help="explicit 40-char commit SHA override for dry-run release bundle stamping")
+    parser.add_argument("--version-doi", default=None, help="optional --version-doi value forwarded to stamp_build_meta.mjs")
     args = parser.parse_args()
     dest = os.path.abspath(args.out)
-    count = build(dest)
-    n = check_zip(dest)
+    count = build(dest, release=args.release, branch=args.branch, commit=args.commit, version_doi=args.version_doi)
+    n = check_zip(dest, require_release=args.release, expected_commit=args.commit, expected_branch=(args.branch if args.release and args.commit else None))
     sums, readme = write_checksums(dest)
     check_checksums(dest, sums)
     print("bundled %d site files, %d zip members -> %s" % (count, n, dest))

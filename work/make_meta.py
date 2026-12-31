@@ -144,7 +144,7 @@ ENTRIES = [
         "slug": "genus2-richelot-humbert",
         "title": "Genus-2 / Superspecial Richelot Isogenies & Humbert Slice",
         "seo_title": "Genus-2 Richelot Isogenies and Humbert Slice | WebGL2",
-        "desc": "Live WebGL2 lattice of superspecial genus-2 Richelot (2,2)-isogenies, with a schematic Humbert H_1 membrane, gold splitting bridges, and Dirac walks.",
+        "desc": "Live WebGL2 graph of superspecial genus-2 Richelot (2,2)-isogenies, with a schematic Humbert H_1 membrane, gold splitting bridges, and Dirac walks.",
         "alt": "Genus-2 Richelot Humbert slice 3D preview in a green terminal frame",
         "level": "Graduate",
         "teaches": "Genus-2 Richelot isogenies and Humbert splitting"
@@ -272,13 +272,13 @@ SHELL = """<!DOCTYPE html>
   <section class="terminal" aria-labelledby="dirTitle">
     <div class="terminal-header"><h1 class="terminal-title" id="dirTitle">fractals.desync.us - Interactive Computational Mathematics Laboratory</h1></div>
     <div class="terminal-content">
-      <nav class="dir-start-here dir-new-row" aria-label="Entries 15 to 18">
+      <nav class="dir-start-here dir-new-row" aria-label="Gallery and entries 15 to 18">
+        <a href="#dirGroups">Jump to gallery</a>
         <span class="dir-start-label">Entries 15-18:</span>
         <a href="/slh-dsa-hypertree">15 SLH-DSA Hypertree</a>
         <a href="/falcon-fndsa-lattice">16 Falcon / FN-DSA</a>
         <a href="/fhe-noise-budget-cliff">17 FHE Noise Cliff</a>
         <a href="/tropical-padic-tree">18 Tropical &amp; p-adic</a>
-        <a href="#dirGroups">Jump to gallery</a>
       </nav>
       <div class="dir-intro">
         <p class="dir-line"><span class="prompt">&gt;</span> @@N@@ interactive WebGL2 instruments spanning geometry, dynamics, and post-quantum math.</p>
@@ -325,7 +325,7 @@ SHELL = """<!DOCTYPE html>
           <p>10 returns to an algebraic cubic: the Fricke-Vogt invariant surface of the KKT Fibonacci trace map, with Cayley pinch topology and quasicrystal Cantor-set bands.</p>
           <p>11 opens a coding-theory instrument: a real GF(2) quasi-cyclic HQC-style syndrome decoder on a 3D Tanner ring, with min-sum belief propagation and bit-flipping across the clean-rhythm vs structured-noise phase boundary.</p>
           <p>12 climbs a ZK-STARK instrument: exact FRI polynomial folding of a complex roots-of-unity Reed-Solomon codeword, with antipodal butterflies collapsing an honest low-degree oracle to a constant apex and a single-leaf evaluation corruption splintering that deterministic apex check.</p>
-          <p>13 opens a genus-2 isogeny instrument: the exact superspecial Richelot (2,2)-lattice over F_p^2, with Jacobian arches piercing a schematic translucent Humbert H_1 membrane and gold splitting bridges that drop walk mass onto elliptic products E_1 x E_2.</p>
+          <p>13 opens a genus-2 isogeny instrument: the superspecial Richelot (2,2)-isogeny graph over F_p^2, with Jacobian arches piercing a schematic translucent Humbert H_1 membrane and gold splitting bridges that drop walk mass onto elliptic products E_1 x E_2.</p>
           <p>14 opens a multivariate quadratic trapdoor: a real-valued R^3 / R^4 slice of a UOV / MAYO public key, with tangled intersecting quadric sheets, a secret twist T, and a gold isotropic Oil plane whose Oil-Oil block vanishes, distinct from production finite-field F_q signing.</p>
           <p>15 steps into hash-based signatures: a stateless SLH-DSA hypertree of Merkle trees with WOTS+ chains and FORS reuse leakage.</p>
           <p>16 shows the Falcon / FN-DSA NTRU lattice trapdoor, contrasting a short private basis with a skewed public basis (FIPS 206 in development).</p>

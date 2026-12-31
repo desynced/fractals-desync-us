@@ -1,5 +1,5 @@
 /* Educator portal for fractals.desync.us. Plain ASCII. */
-import { registerServiceWorker, announce } from "/fractals/a11y.js?v=73";
+import { registerServiceWorker, announce } from "/fractals/a11y.js?v=74";
 
 registerServiceWorker();
 
@@ -25,9 +25,9 @@ export const TEACH_ENTRIES = [
     shortTitle: "Henon-Atanh Bifolium Totem",
     hash: "v=1",
     notes: [
-      "Toggle the atanh branch-cut markers and read the abscissae +/- 1/beta from the HUD.",
+      "Read beta = 0.80. Predict the branch points at +/- 1.25, then toggle the guides in trap view.",
       "Raise the Henon warp and describe how the bifolium trap changes.",
-      "Conclude that the cuts sit at those abscissae because principal atanh(w) branches for |w| >= 1 and w = beta z.",
+      "The cuts of atanh(beta z) follow the real axis outward from +/- 1/beta. The guides mark their starting x coordinates.",
     ],
   },
   {
@@ -203,18 +203,26 @@ export function quartoSnippet(entry) {
   ].join("\n");
 }
 
+// Escape plain speaker notes separately from URLs. In a fragile frame
+// hyperref reads the literal fragment and all query parameters in each URL.
+function beamerText(s) {
+  const special = {
+    "\\": "\\textbackslash{}", "^": "\\textasciicircum{}", "~": "\\textasciitilde{}",
+    "<": "\\textless{}", ">": "\\textgreater{}", "|": "\\textbar{}",
+  };
+  return String(s).replace(/[\\^~<>|#$%&_{}]/g, (ch) => special[ch] || "\\" + ch);
+}
+
 export function beamerSnippet(entry) {
-  const live = ORIGIN + "/" + entry.slug;
   const demo = demoUrl(entry, false);
   return [
-    "\\begin{frame}{" + entry.title + "}",
-    "  Live instrument: \\href{" + demo + "}{" + live + "}",
-    "  Paper-Mode PNG: export from the viewer with P then S.",
-    "  Demo preset: \\url{" + demo + "}",
+    "\\begin{frame}[fragile]{" + beamerText(entry.title) + "}",
+    "  \\href{" + demo + "}{Open the live demonstration}\\par",
+    "  For a paper image, select [paper] and then [print png].\\par",
+    "  \\medskip",
+    "  {\\footnotesize\\url{" + demo + "}\\par}",
     "  \\note{",
-    "    " + entry.notes[0],
-    "    " + entry.notes[1],
-    "    " + entry.notes[2],
+    ...entry.notes.map((line) => "    " + beamerText(line) + "\\par"),
     "  }",
     "\\end{frame}",
     "",

@@ -9,7 +9,7 @@
  */
 
 import { listResearchExperiments, SMOKE_EXPERIMENT, createDefaultRecipe } from "./fractals/experiments/registry.js";
-import { registerServiceWorker } from "/fractals/a11y.js?v=73";
+import { metaForLoadedAssets, registerServiceWorker } from "/fractals/a11y.js?v=74";
 
 registerServiceWorker();
 import { createExperimentWorkerClient, buildSyntheticIncompleteReport, snapshotRecipeForDispatch } from "./fractals/experiments/worker.js";
@@ -63,6 +63,7 @@ function fetchBuildMetaOnce(runSignal) {
   return fetch("/build-meta.json", { cache: "no-store", signal: fetchController.signal })
     .then((r) => (r && r.ok ? r.json() : null))
     .then((j) => {
+      j = metaForLoadedAssets(j);
       if (j) cachedBuildMeta = j;
       return j;
     })

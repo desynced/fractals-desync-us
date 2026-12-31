@@ -52,7 +52,7 @@ export const MATH_SCOPE = {
     equations: [
       "Domain warp is the Henon map (x, y) <- (1 - a x^2 + y, b x).",
       "Complex step z <- gain * atanh(beta * z) - z^2 + c.",
-      "Principal atanh branch cuts sit at +/- 1/beta.",
+      "The real-axis cuts of atanh(beta z) start at +/- 1/beta and extend outward.",
     ],
     mathml: [
       "<math display=\"block\"><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>)</mo><mo>&mapsto;</mo><mo>(</mo><mn>1</mn><mo>&minus;</mo><mi>a</mi><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mi>y</mi><mo>,</mo><mi>b</mi><mi>x</mi><mo>)</mo></math>",
@@ -62,7 +62,7 @@ export const MATH_SCOPE = {
     derivation: [
       "The Henon map is area-contracting when |b| < 1, with Jacobian determinant equal to -b.",
       "The inverse hyperbolic tangent atanh(w) has principal branch cuts on the real axis for |w| >= 1.",
-      "Substituting w = beta z places those cuts at z = +/- 1/beta.",
+      "With beta = 0.80 the branch points are -1.25 and 1.25. The trap view marks their x coordinates in the warped plane.",
       "The live step composes the Henon warp of the plane with this branched quadratic recurrence.",
     ],
     exactNote: "Exact algebraic identity: the Henon warp, the atanh branch-cut abscissae +/- 1/beta, and the quadratic recurrence.",
@@ -528,7 +528,7 @@ export const MATH_SCOPE = {
       "The Bruhat-Tits tree T_p is the infinite (p+1)-regular tree encoding p-adic lattice classes in PGL_2(Q_p).",
     ],
     exactNote: "Integer p-adic valuations and finite ultrametric checks. Tropical polynomial values are evaluated numerically in Float64. WebGL2 geometry uses floating-point rendering.",
-    numericNote: "The shader is a finite-depth folded visualization inspired by the (p+1)-regular Bruhat-Tits tree. Its polar fold makes p + 1 branches at every level, while the abstract tree has p + 1 branches at the root and p children below it. The HUD reports the ridge gap at (0.42, -0.31). The CLI also reports the value there. The shader evaluates the full surface. CPU node counts describe the abstract truncated tree. The rendered geometry is schematic.",
+    numericNote: "The shader is a finite-depth folded visualization inspired by the (p+1)-regular Bruhat-Tits tree. Its polar fold makes p + 1 branches at every level, while the abstract tree has p + 1 branches at the root and p children below it. The HUD reports the tropical value and ridge gap at the movable probe. It starts at (0.42, -0.31), the fixed CLI sample. Links and recipes omit the probe. The shader evaluates the full surface. CPU node counts describe the abstract truncated tree. The rendered geometry is schematic.",
     disclosure: "The shader is a finite-depth folded visualization inspired by the (p+1)-regular Bruhat-Tits tree. CPU node counts describe the abstract truncated tree. The rendered geometry is schematic. Integer p-adic valuations and finite ultrametric checks are exact; tropical polynomial values are evaluated numerically in Float64.",
     citations: [
       "Maclagan, D. & Sturmfels, B. (2015). Introduction to Tropical Geometry. AMS Graduate Studies in Mathematics, Vol. 161.",

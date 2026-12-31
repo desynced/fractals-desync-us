@@ -8,7 +8,7 @@
  */
 
 import { listResearchExperiments, createDefaultRecipe } from "./fractals/experiments/registry.js";
-import { registerServiceWorker } from "/fractals/a11y.js?v=73";
+import { metaForLoadedAssets, registerServiceWorker } from "/fractals/a11y.js?v=74";
 
 registerServiceWorker();
 import { createExperimentWorkerClient, snapshotRecipeForDispatch } from "./fractals/experiments/worker.js";
@@ -100,6 +100,7 @@ function fetchBuildMetaOnce() {
   if (cachedBuildMeta) return Promise.resolve(cachedBuildMeta);
   // M2: bounded provenance fetch; on timeout or failure, build metadata stays unknown.
   return fetchJsonWithTimeout("/build-meta.json").then((j) => {
+    j = metaForLoadedAssets(j);
     if (j) cachedBuildMeta = j;
     return j;
   });

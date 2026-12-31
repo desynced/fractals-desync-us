@@ -4,14 +4,14 @@
  * and accumulate a local Lyapunov stretch of the surface-tangent Jacobian.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=73";
-import { GLSL_KERNEL_FRICKE_VOGT } from "../glsl-kernels.js?v=73";
-import { createHashState } from "../hash-state.js?v=73";
+import { PANEL_HTML } from "./panel.js?v=74";
+import { GLSL_KERNEL_FRICKE_VOGT } from "../glsl-kernels.js?v=74";
+import { createHashState } from "../hash-state.js?v=74";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_SAFEGUARDED_BISECT, GLSL_DOUBLE_FLOAT, halton2,
-} from "../engine.js?v=73";
+} from "../engine.js?v=74";
 
 export const VIEW_PRESETS = [
   { name: "Cayley Pinch (V = 0)", invC: 0.00, clipR: 2.45, dist: 4.55, yaw: 0.72, pitch: 0.38, target: [0.00, 0.00, 0.00], zoom: 1.00 },
@@ -840,8 +840,9 @@ void main() {
   }
 
   function cReadout(c) {
-    const v = Math.sqrt(Math.max(c, 0));
-    return "C " + c.toFixed(2) + "  V " + v.toFixed(2);
+    // Negative levels extend the geometry beyond the real-potential family.
+    const potential = c < 0 ? "no real V" : "V " + Math.sqrt(c).toFixed(3);
+    return "C " + c.toFixed(4) + "  " + potential;
   }
 
   function syncUI() {
@@ -964,10 +965,9 @@ void main() {
     onToggleUI: () => setUIVisible(!uiVisible),
     getTelemetry: () => {
       const c = liveC();
-      const v = Math.sqrt(Math.max(c, 0));
       return "10 FRICKE-VOGT  " + (["ART","MATH","DEBUG"][visMode]) +
         ((heatOn || visMode === 2) ? "  HEAT" : "") +
-        "  C " + c.toFixed(3) + "  V " + v.toFixed(3) +
+        "  " + cReadout(c) +
         "  N " + Math.round(state.depth) +
         "  R " + state.clipR.toFixed(2) +
         "  drs " + drs.scale().toFixed(2);

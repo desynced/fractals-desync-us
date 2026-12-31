@@ -87,15 +87,15 @@ export const TOURS = {
     steps: [
       {
         hash: "v=0",
-        caption: "How does the Henon warp organize the continuous atanh plus z^2 iteration across the full totem?",
+        caption: "Start with Henon Warp at zero. Predict what will move when you raise it.",
         check: {
-          prompt: "Predict: does the Henon warp act on the plane before the atanh plus z^2 iteration?",
+          prompt: "Which part of the calculation does the warp change?",
           choices: [
-            "Yes: the Henon map warps the domain, then z <- gain * atanh(beta z) - z^2 + c is iterated",
-            "No: the Henon map is only a palette transform",
-            "The totem is a loaded mesh with no iteration",
+            "The input coordinates before the complex iteration",
+            "Only the color palette",
+            "The sign of the quadratic term",
           ],
-          reveal: "The live map first applies the Henon domain warp, then iterates the continuous atanh plus z^2 step. v=0 is the Full Totem camera on that field.",
+          reveal: "At zero the input coordinates pass through unchanged. Raising the warp moves them toward the Henon map before iterating z <- gain * atanh(beta z) - z^2 + c.",
         },
       },
       {
@@ -104,7 +104,7 @@ export const TOURS = {
         check: {
           prompt: "Predict: is the bifolium a polar trap overlay, or a second independent iteration?",
           choices: [
-            "A polar trap painted on the same atanh plus z^2 orbit",
+            "A polar trap painted on the same atanh orbit with a negative quadratic term",
             "A second unrelated iteration with its own seed",
             "A texture loaded from a PNG",
           ],
@@ -117,17 +117,17 @@ export const TOURS = {
         check: {
           prompt: "Predict: on the Lyapunov Warp preset, what does the shader paint?",
           choices: [
-            "Finite-time Lyapunov stretch of the same warped atanh plus z^2 orbit",
+            "Finite-time Lyapunov stretch of the same warped atanh orbit with a negative quadratic term",
             "A second independent Julia set",
             "Only the branch-cut markers, with stretch hidden",
           ],
-          reveal: "v=3 is Lyapunov Warp. Hash decode turns viz on and sets Henon warp to 0.58. The shader paints finite-time Lyapunov stretch of the same iteration, largest where that stretch is largest.",
+          reveal: "v=3 is Lyapunov Warp. Hash decode turns viz on and sets Henon warp to 0.58. The shader averages the log of the derivative magnitude along each finite orbit. A positive average indicates local expansion over those steps.",
         },
       },
       {
         hash: "v=2&cu=1",
         mode: 1,
-        caption: "Do the MATH branch-cut markers sit at the predicted abscissae +/- 1/beta on the left rosette?",
+        caption: "The left rosette shows part of the warped plane. Which coordinates do the guides mark?",
         check: {
           prompt: "Predict: where should the atanh branch-cut markers sit?",
           choices: [
@@ -135,7 +135,7 @@ export const TOURS = {
             "Only at the origin",
             "On a circle of radius beta",
           ],
-          reveal: "The real atanh branch cuts of atanh(beta z) sit at +/- 1/beta. MATH mode draws those markers on the left rosette.",
+          reveal: "At beta = 0.80, the real-axis cuts extend outward from -1.25 and 1.25. The guides mark the x coordinates of those endpoints in the warped plane.",
         },
       },
     ],
@@ -592,11 +592,11 @@ export const TOURS = {
         check: {
           prompt: "Predict: at C = -0.22, what happens to the cavity?",
           choices: [
-            "The level set I = C closes into a compact pillow",
+            "The central component closes into a compact pillow",
             "The Cayley pinch remains an open cone",
             "The surface becomes a plane",
           ],
-          reveal: "v=2 is Closed Pillow with C = -0.22. The clipped level set I = C is compact.",
+          reveal: "At C = -0.22 the central component closes. The cubic still has outer branches. This negative level extends the geometry beyond C = V^2 for real V.",
         },
       },
       {

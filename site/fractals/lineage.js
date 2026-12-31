@@ -10,7 +10,7 @@ import {
   LINEAGE_NODE,
   LINEAGE_NODES,
   LINEAGE_VIEW,
-} from "./registry.js?v=73";
+} from "./registry.js?v=74";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const MAP_EDGES = LINEAGE_EDGES.concat(LINEAGE_MAP_EXTRA_EDGES);

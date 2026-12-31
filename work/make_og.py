@@ -41,7 +41,7 @@ ENTRIES = [
         "slug": "henon-atanh-bifolium-totem",
         "title": "Henon-Atanh Bifolium Totem",
         "short": "Henon-Atanh",
-        "blurb": "Continuous atanh + z^2 iteration under a Henon warp",
+        "blurb": "Complex atanh minus z^2 under a Henon warp",
         "family": "Henon / Atanh / Orbit trap",
         "tags": "webgl2 / henon / atanh / bifolium trap / interactive",
     },

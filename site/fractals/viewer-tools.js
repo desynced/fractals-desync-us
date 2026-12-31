@@ -5,14 +5,14 @@
  * Zero storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { ASSET_V } from "./a11y.js?v=73";
-import { fractals } from "./registry.js?v=73";
-import { getActiveHashState, wrapYaw, isPeriodicYaw } from "./hash-state.js?v=73";
-import { snapshotsFor } from "./snapshots.js?v=73";
-import { assessParameterReliability, unitForParam } from "./numerical.js?v=73";
+import { metaForLoadedAssets, ASSET_V } from "./a11y.js?v=74";
+import { fractals } from "./registry.js?v=74";
+import { getActiveHashState, wrapYaw, isPeriodicYaw } from "./hash-state.js?v=74";
+import { snapshotsFor } from "./snapshots.js?v=74";
+import { assessParameterReliability, unitForParam } from "./numerical.js?v=74";
 import { MAX_RECIPE_BYTES, utf8ByteLength } from "./research/custom-runner-core.js";
-import { buildRecipeObject, parseRecipeJson, applyRecipeToState, checkRecipeCombination, entryForSlug, DIAGNOSTIC_CLI_ENTRIES } from "./recipe.js?v=73";
-import { mountCompareMode } from "./compare-mode.js?v=73";
+import { buildRecipeObject, parseRecipeJson, applyRecipeToState, checkRecipeCombination, entryForSlug, DIAGNOSTIC_CLI_ENTRIES } from "./recipe.js?v=74";
+import { mountCompareMode } from "./compare-mode.js?v=74";
 import { mountExperimentDrawer } from "./experiments/drawer.js";
 
 function prefersReducedMotion() {
@@ -66,6 +66,7 @@ function fetchBuildMetaOnce() {
   }
   buildMetaPromise = fetch("/build-meta.json", { cache: "no-store" })
     .then((r) => (r && r.ok ? r.json() : null))
+    .then(metaForLoadedAssets)
     .then((j) => {
       cachedBuildMeta = {
         assetVersion: (j && j.assetVersion) || ("v" + ASSET_V),

@@ -278,6 +278,7 @@ SHELL = """<!DOCTYPE html>
         <a href="/falcon-fndsa-lattice">16 Falcon / FN-DSA</a>
         <a href="/fhe-noise-budget-cliff">17 FHE Noise Cliff</a>
         <a href="/tropical-padic-tree">18 Tropical &amp; p-adic</a>
+        <a href="#dirGroups">Jump to gallery</a>
       </nav>
       <div class="dir-intro">
         <p class="dir-line"><span class="prompt">&gt;</span> @@N@@ interactive WebGL2 instruments spanning geometry, dynamics, and post-quantum math.</p>

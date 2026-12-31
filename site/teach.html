@@ -27,8 +27,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=73">
-<link rel="stylesheet" href="/doc-theme.css?v=73">
+<link rel="stylesheet" href="/styles.css?v=74">
+<link rel="stylesheet" href="/doc-theme.css?v=74">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -76,9 +76,9 @@
     .teach-wrap, .bench-wrap, main { max-width: 100%; box-sizing: border-box; }
     code, a { overflow-wrap: anywhere; word-break: break-word; }
   </style>
-<script type="module" src="/doc-theme.js?v=73"></script>
-<link rel="stylesheet" href="/silo-nav.css?v=73">
-<link rel="stylesheet" href="/hub-console.css?v=73">
+<script type="module" src="/doc-theme.js?v=74"></script>
+<link rel="stylesheet" href="/silo-nav.css?v=74">
+<link rel="stylesheet" href="/hub-console.css?v=74">
 </head>
 <body class="teach-page">
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -116,7 +116,7 @@
     <p class="quickstart-tagline">Free, open-source interactive mathematics. No accounts or installation required.</p>
     <ol class="quickstart-steps">
       <li><span class="qs-num">01</span> <strong>Choose an instrument</strong> by subject or course level.</li>
-      <li><span class="qs-num">02</span> <strong>Open a 5-minute guided demo</strong> with clicker Presenter Mode: P + PageDown / PageUp.</li>
+      <li><span class="qs-num">02</span> <strong>Open a 5-minute guided demo</strong> by selecting a tour step. Press P for Presenter Mode and PageDown or PageUp to navigate.</li>
       <li><span class="qs-num">03</span> <strong>Embed or export a figure</strong> with ?embed=1 for Quarto / Reveal.js / LMS iframes, or Paper Mode 2x PNG.</li>
       <li><span class="qs-num">04</span> <strong>Assign a lab</strong> from the printable CC BY 4.0 worksheets and instructor keys on /labs.</li>
       <li><span class="qs-num">05</span> <strong>Review methods and verification</strong> on /verify, plus the Python / SageMath reference verifiers.</li>
@@ -156,14 +156,15 @@ format: revealjs
 - Conclude that these live primes satisfy p == 11 (mod 12), so |V| = floor(p/12)+2; the general count is floor(p/12)+e_2+e_3.
 :::
 </pre>
-    <pre id="b09" class="snippet">\begin{frame}{09 Supersingular Isogeny Expander}
-  Live instrument: \href{https://fractals.desync.us/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=1}{https://fractals.desync.us/supersingular-isogeny-expander}
-  Paper-Mode PNG: export from the viewer with P then S.
-  Demo preset: \url{https://fractals.desync.us/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=1}
+    <pre id="b09" class="snippet">\begin{frame}[fragile]{09 Supersingular Isogeny Expander}
+  \href{https://fractals.desync.us/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=1}{Open the live demonstration}\par
+  For a paper image, select [paper] and then [print png].\par
+  \medskip
+  {\footnotesize\url{https://fractals.desync.us/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=1}\par}
   \note{
-    Drop a Dirac impulse and watch TV(t) mix toward the Aut-weighted stationary law pi(j).
-    Switch p=419 versus p=1019 and compare |V| with log2(p).
-    Conclude that these live primes satisfy p == 11 (mod 12), so |V| = floor(p/12)+2; the general count is floor(p/12)+e_2+e_3.
+    Drop a Dirac impulse and watch TV(t) mix toward the Aut-weighted stationary law pi(j).\par
+    Switch p=419 versus p=1019 and compare \textbar{}V\textbar{} with log2(p).\par
+    Conclude that these live primes satisfy p == 11 (mod 12), so \textbar{}V\textbar{} = floor(p/12)+2; the general count is floor(p/12)+e\_2+e\_3.\par
   }
 \end{frame}
 </pre>
@@ -189,17 +190,18 @@ format: revealjs
 ::: {.notes}
 - Explain why the quadratic forms vanish when restricted to the Oil subspace.
 - Apply the secret transformation and observe the fixed-coordinate Oil-Oil block change.
-- Explain why fixing Vinegar variables leaves equations linear in the Oil variables.
+- Explain why fixing Vinegar variables leaves equations linear in the Oil variables, and distinguish schematic Oil width 2 - whip from integer dim(O) = 2.
 :::
 </pre>
-    <pre id="b14" class="snippet">\begin{frame}{14 Multivariate Quadratic Trapdoor (UOV / MAYO)}
-  Live instrument: \href{https://fractals.desync.us/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0}{https://fractals.desync.us/multivariate-quadric-trapdoor}
-  Paper-Mode PNG: export from the viewer with P then S.
-  Demo preset: \url{https://fractals.desync.us/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0}
+    <pre id="b14" class="snippet">\begin{frame}[fragile]{14 Multivariate Quadratic Trapdoor (UOV / MAYO)}
+  \href{https://fractals.desync.us/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0}{Open the live demonstration}\par
+  For a paper image, select [paper] and then [print png].\par
+  \medskip
+  {\footnotesize\url{https://fractals.desync.us/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0}\par}
   \note{
-    Explain why the quadratic forms vanish when restricted to the Oil subspace.
-    Apply the secret transformation and observe the fixed-coordinate Oil-Oil block change.
-    Explain why fixing Vinegar variables leaves equations linear in the Oil variables.
+    Explain why the quadratic forms vanish when restricted to the Oil subspace.\par
+    Apply the secret transformation and observe the fixed-coordinate Oil-Oil block change.\par
+    Explain why fixing Vinegar variables leaves equations linear in the Oil variables, and distinguish schematic Oil width 2 - whip from integer dim(O) = 2.\par
   }
 \end{frame}
 </pre>
@@ -232,14 +234,15 @@ format: revealjs
 - Conclude that syndrome linearity is exact over GF(2), while LOCKED versus STALLED is an empirical decoder outcome.
 :::
 </pre>
-    <pre id="b11" class="snippet">\begin{frame}{11 HQC / Quasi-Cyclic Syndrome Decoding}
-  Live instrument: \href{https://fractals.desync.us/hqc-syndrome-decoding#v=0&amp;t=6&amp;sd=3&amp;dec=0}{https://fractals.desync.us/hqc-syndrome-decoding}
-  Paper-Mode PNG: export from the viewer with P then S.
-  Demo preset: \url{https://fractals.desync.us/hqc-syndrome-decoding#v=0&amp;t=6&amp;sd=3&amp;dec=0}
+    <pre id="b11" class="snippet">\begin{frame}[fragile]{11 HQC / Quasi-Cyclic Syndrome Decoding}
+  \href{https://fractals.desync.us/hqc-syndrome-decoding#v=0&amp;t=6&amp;sd=3&amp;dec=0}{Open the live demonstration}\par
+  For a paper image, select [paper] and then [print png].\par
+  \medskip
+  {\footnotesize\url{https://fractals.desync.us/hqc-syndrome-decoding#v=0&amp;t=6&amp;sd=3&amp;dec=0}\par}
   \note{
-    Hold the teaching code and seed fixed, then compare a low error weight with a weight near the decoding cliff.
-    Watch syndrome weight and residual s_res, and write s = H e^T (mod 2).
-    Conclude that syndrome linearity is exact over GF(2), while LOCKED versus STALLED is an empirical decoder outcome.
+    Hold the teaching code and seed fixed, then compare a low error weight with a weight near the decoding cliff.\par
+    Watch syndrome weight and residual s\_res, and write s = H e\textasciicircum{}T (mod 2).\par
+    Conclude that syndrome linearity is exact over GF(2), while LOCKED versus STALLED is an empirical decoder outcome.\par
   }
 \end{frame}
 </pre>
@@ -267,18 +270,19 @@ format: revealjs
 
 ::: {.notes}
 - Confirm the honest apex ACCEPT, then inject single-leaf evaluation corruption and record REJECT.
-- Scrub folding rounds and watch discrepancy; it need not decrease monotonically.
+- Scrub folding rounds and watch oracle-reference discrepancy; it need not decrease monotonically.
 - Conclude that an honest fold halves the degree bound, and that detecting one fraudulent demo proof does not establish protocol soundness.
 :::
 </pre>
-    <pre id="b12" class="snippet">\begin{frame}{12 ZK-STARK / FRI Polynomial Folding}
-  Live instrument: \href{https://fractals.desync.us/fri-polynomial-folding#v=0&amp;fr=0&amp;hd=0}{https://fractals.desync.us/fri-polynomial-folding}
-  Paper-Mode PNG: export from the viewer with P then S.
-  Demo preset: \url{https://fractals.desync.us/fri-polynomial-folding#v=0&amp;fr=0&amp;hd=0}
+    <pre id="b12" class="snippet">\begin{frame}[fragile]{12 ZK-STARK / FRI Polynomial Folding}
+  \href{https://fractals.desync.us/fri-polynomial-folding#v=0&amp;fr=0&amp;hd=0}{Open the live demonstration}\par
+  For a paper image, select [paper] and then [print png].\par
+  \medskip
+  {\footnotesize\url{https://fractals.desync.us/fri-polynomial-folding#v=0&amp;fr=0&amp;hd=0}\par}
   \note{
-    Confirm the honest apex ACCEPT, then inject single-leaf evaluation corruption and record REJECT.
-    Scrub folding rounds and watch discrepancy; it need not decrease monotonically.
-    Conclude that an honest fold halves the degree bound, and that detecting one fraudulent demo proof does not establish protocol soundness.
+    Confirm the honest apex ACCEPT, then inject single-leaf evaluation corruption and record REJECT.\par
+    Scrub folding rounds and watch oracle-reference discrepancy; it need not decrease monotonically.\par
+    Conclude that an honest fold halves the degree bound, and that detecting one fraudulent demo proof does not establish protocol soundness.\par
   }
 \end{frame}
 </pre>
@@ -310,14 +314,15 @@ format: revealjs
 - Conclude that the fold is an arithmetic-group action on hyperbolic H^3, hence also a geometric group theory example.
 :::
 </pre>
-    <pre id="b06" class="snippet">\begin{frame}{06 Hyperbolic H3 Modular Honeycomb}
-  Live instrument: \href{https://fractals.desync.us/hyperbolic-modular-honeycomb#v=1}{https://fractals.desync.us/hyperbolic-modular-honeycomb}
-  Paper-Mode PNG: export from the viewer with P then S.
-  Demo preset: \url{https://fractals.desync.us/hyperbolic-modular-honeycomb#v=1}
+    <pre id="b06" class="snippet">\begin{frame}[fragile]{06 Hyperbolic H3 Modular Honeycomb}
+  \href{https://fractals.desync.us/hyperbolic-modular-honeycomb#v=1}{Open the live demonstration}\par
+  For a paper image, select [paper] and then [print png].\par
+  \medskip
+  {\footnotesize\url{https://fractals.desync.us/hyperbolic-modular-honeycomb#v=1}\par}
   \note{
-    Switch Picard-style PSL(2, Z[i]) and PSL(2, Z) slices, and write the H^3 metric ds^2 = (dx^2+dy^2+dz^2)/z^2.
-    Raise cusp height and describe the Ford-sphere proxies near the ideal boundary.
-    Conclude that the fold is an arithmetic-group action on hyperbolic H^3, hence also a geometric group theory example.
+    Switch Picard-style PSL(2, Z[i]) and PSL(2, Z) slices, and write the H\textasciicircum{}3 metric ds\textasciicircum{}2 = (dx\textasciicircum{}2+dy\textasciicircum{}2+dz\textasciicircum{}2)/z\textasciicircum{}2.\par
+    Raise cusp height and describe the Ford-sphere proxies near the ideal boundary.\par
+    Conclude that the fold is an arithmetic-group action on hyperbolic H\textasciicircum{}3, hence also a geometric group theory example.\par
   }
 \end{frame}
 </pre>
@@ -332,7 +337,7 @@ format: revealjs
       <button type="button" data-copy="b13">[ copy LaTeX Beamer ]</button>
     </p>
     <pre id="q13" class="snippet">---
-title: &quot;13 Genus-2 / Superspecial Richelot Isogenies &amp; Humbert Slice&quot;
+title: &quot;13 Genus-2 / Superspecial Richelot Isogenies and Humbert Slice&quot;
 format: revealjs
 ---
 
@@ -343,17 +348,18 @@ format: revealjs
 ::: {.notes}
 - Click a Jacobian vertex and watch walk mass fall onto H_1 along gold splitting bridges.
 - Identify a vanishing Richelot determinant and the resulting elliptic-product node.
-- Conclude that delta = 0 yields Jac(C&#x27;) isomorphic to E_1 x E_2, and that sum(mu)=1 is conserved.
+- Conclude that delta = 0 yields Jac(C') isomorphic to E_1 x E_2, and that sum(mu)=1 is conserved.
 :::
 </pre>
-    <pre id="b13" class="snippet">\begin{frame}{13 Genus-2 / Superspecial Richelot Isogenies &amp; Humbert Slice}
-  Live instrument: \href{https://fractals.desync.us/genus2-richelot-humbert#p=0}{https://fractals.desync.us/genus2-richelot-humbert}
-  Paper-Mode PNG: export from the viewer with P then S.
-  Demo preset: \url{https://fractals.desync.us/genus2-richelot-humbert#p=0}
+    <pre id="b13" class="snippet">\begin{frame}[fragile]{13 Genus-2 / Superspecial Richelot Isogenies and Humbert Slice}
+  \href{https://fractals.desync.us/genus2-richelot-humbert#p=0}{Open the live demonstration}\par
+  For a paper image, select [paper] and then [print png].\par
+  \medskip
+  {\footnotesize\url{https://fractals.desync.us/genus2-richelot-humbert#p=0}\par}
   \note{
-    Click a Jacobian vertex and watch walk mass fall onto H_1 along gold splitting bridges.
-    Identify a vanishing Richelot determinant and the resulting elliptic-product node.
-    Conclude that delta = 0 yields Jac(C&#x27;) isomorphic to E_1 x E_2, and that sum(mu)=1 is conserved.
+    Click a Jacobian vertex and watch walk mass fall onto H\_1 along gold splitting bridges.\par
+    Identify a vanishing Richelot determinant and the resulting elliptic-product node.\par
+    Conclude that delta = 0 yields Jac(C') isomorphic to E\_1 x E\_2, and that sum(mu)=1 is conserved.\par
   }
 \end{frame}
 </pre>
@@ -386,14 +392,15 @@ format: revealjs
 - Conclude that this viewer iterates Julia, not a Mobius group orbit, while composition of Mobius maps remains matrix multiplication in PSL(2, C).
 :::
 </pre>
-    <pre id="b01" class="snippet">\begin{frame}{01 Twin-Spiral Kleinian Column}
-  Live instrument: \href{https://fractals.desync.us/twin-spiral-kleinian-column#v=1}{https://fractals.desync.us/twin-spiral-kleinian-column}
-  Paper-Mode PNG: export from the viewer with P then S.
-  Demo preset: \url{https://fractals.desync.us/twin-spiral-kleinian-column#v=1}
+    <pre id="b01" class="snippet">\begin{frame}[fragile]{01 Twin-Spiral Kleinian Column}
+  \href{https://fractals.desync.us/twin-spiral-kleinian-column#v=1}{Open the live demonstration}\par
+  For a paper image, select [paper] and then [print png].\par
+  \medskip
+  {\footnotesize\url{https://fractals.desync.us/twin-spiral-kleinian-column#v=1}\par}
   \note{
-    Point out the twin Julia spirals wrapping the stacked-disc column, and name the quadratic recurrence z &lt;- z^2 + c.
-    Change the Julia seed and maxIter, and describe the Kleinian-inspired procedural hyperbolic stipple.
-    Conclude that this viewer iterates Julia, not a Mobius group orbit, while composition of Mobius maps remains matrix multiplication in PSL(2, C).
+    Point out the twin Julia spirals wrapping the stacked-disc column, and name the quadratic recurrence z \textless{}- z\textasciicircum{}2 + c.\par
+    Change the Julia seed and maxIter, and describe the Kleinian-inspired procedural hyperbolic stipple.\par
+    Conclude that this viewer iterates Julia, not a Mobius group orbit, while composition of Mobius maps remains matrix multiplication in PSL(2, C).\par
   }
 \end{frame}
 </pre>
@@ -426,14 +433,15 @@ format: revealjs
 - Conclude that B^T B* = I is the exact dual identity, basis-coordinate rounding is not exact Euclidean CVP on a skewed basis, and hashed error is a numerical teaching model of LWE.
 :::
 </pre>
-    <pre id="b07" class="snippet">\begin{frame}{07 LWE Lattice Horizon}
-  Live instrument: \href{https://fractals.desync.us/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0}{https://fractals.desync.us/lwe-lattice-horizon}
-  Paper-Mode PNG: export from the viewer with P then S.
-  Demo preset: \url{https://fractals.desync.us/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0}
+    <pre id="b07" class="snippet">\begin{frame}[fragile]{07 LWE Lattice Horizon}
+  \href{https://fractals.desync.us/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0}{Open the live demonstration}\par
+  For a paper image, select [paper] and then [print png].\par
+  \medskip
+  {\footnotesize\url{https://fractals.desync.us/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0}\par}
   \note{
-    Start from the clean-rhythm preset with sigma=0 and read det(B)=1 with the dual overlay.
-    Raise Basis Skew toward the Bad Basis preset and compare basis-coordinate rounding with nearest-site.
-    Conclude that B^T B* = I is the exact dual identity, basis-coordinate rounding is not exact Euclidean CVP on a skewed basis, and hashed error is a numerical teaching model of LWE.
+    Start from the clean-rhythm preset with sigma=0 and read det(B)=1 with the dual overlay.\par
+    Raise Basis Skew toward the Bad Basis preset and compare basis-coordinate rounding with nearest-site.\par
+    Conclude that B\textasciicircum{}T B* = I is the exact dual identity, basis-coordinate rounding is not exact Euclidean CVP on a skewed basis, and hashed error is a numerical teaching model of LWE.\par
   }
 \end{frame}
 </pre>
@@ -447,7 +455,7 @@ format: revealjs
     <h3>02 Henon-Atanh Bifolium Totem</h3>
     <p><strong>Subject:</strong> Dynamical Systems. <strong>Level:</strong> undergrad. <strong>Prerequisites:</strong> Iterated maps, complex functions, and branch cuts.</p>
     <p>5-minute demo: <a href="/henon-atanh-bifolium-totem#v=1">/henon-atanh-bifolium-totem#v=1</a></p>
-    <p>20-minute exercise: Toggle the atanh branch-cut markers. Record the abscissae +/- 1/beta from the HUD. Then raise the Henon warp and describe how the bifolium trap changes. Explain why the cuts sit at those abscissae.</p>
+    <p>20-minute exercise: Read beta = 0.80. Predict +/- 1/beta before turning on the guides in the Full Totem trap view. Vary the Henon warp. Which x coordinates stay fixed in the warped plane, and which features move on screen? Explain how the guide curves differ from the real-axis cuts.</p>
     <p>
       <button type="button" data-copy="q02">[ copy Quarto / Reveal.js ]</button>
       <button type="button" data-copy="b02">[ copy LaTeX Beamer ]</button>
@@ -462,19 +470,20 @@ format: revealjs
 &lt;iframe src=&quot;https://fractals.desync.us/henon-atanh-bifolium-totem?embed=1#v=1&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
 
 ::: {.notes}
-- Toggle the atanh branch-cut markers and read the abscissae +/- 1/beta from the HUD.
+- Read beta = 0.80. Predict the branch points at +/- 1.25, then toggle the guides in trap view.
 - Raise the Henon warp and describe how the bifolium trap changes.
-- Conclude that the cuts sit at those abscissae because principal atanh(w) branches for |w| &gt;= 1 and w = beta z.
+- The cuts of atanh(beta z) follow the real axis outward from +/- 1/beta. The guides mark their starting x coordinates.
 :::
 </pre>
-    <pre id="b02" class="snippet">\begin{frame}{02 Henon-Atanh Bifolium Totem}
-  Live instrument: \href{https://fractals.desync.us/henon-atanh-bifolium-totem#v=1}{https://fractals.desync.us/henon-atanh-bifolium-totem}
-  Paper-Mode PNG: export from the viewer with P then S.
-  Demo preset: \url{https://fractals.desync.us/henon-atanh-bifolium-totem#v=1}
+    <pre id="b02" class="snippet">\begin{frame}[fragile]{02 Henon-Atanh Bifolium Totem}
+  \href{https://fractals.desync.us/henon-atanh-bifolium-totem#v=1}{Open the live demonstration}\par
+  For a paper image, select [paper] and then [print png].\par
+  \medskip
+  {\footnotesize\url{https://fractals.desync.us/henon-atanh-bifolium-totem#v=1}\par}
   \note{
-    Toggle the atanh branch-cut markers and read the abscissae +/- 1/beta from the HUD.
-    Raise the Henon warp and describe how the bifolium trap changes.
-    Conclude that the cuts sit at those abscissae because principal atanh(w) branches for |w| &gt;= 1 and w = beta z.
+    Read beta = 0.80. Predict the branch points at +/- 1.25, then toggle the guides in trap view.\par
+    Raise the Henon warp and describe how the bifolium trap changes.\par
+    The cuts of atanh(beta z) follow the real axis outward from +/- 1/beta. The guides mark their starting x coordinates.\par
   }
 \end{frame}
 </pre>
@@ -503,14 +512,15 @@ format: revealjs
 - Conclude that integration runs on the CPU with a quantized delay history, the GPU renders that buffer, and Takens&#x27; embedding theorem needs extra hypotheses that the live plot does not verify.
 :::
 </pre>
-    <pre id="b08" class="snippet">\begin{frame}{08 Delay-Differential Silk Attractor}
-  Live instrument: \href{https://fractals.desync.us/delay-differential-silk-attractor#v=1}{https://fractals.desync.us/delay-differential-silk-attractor}
-  Paper-Mode PNG: export from the viewer with P then S.
-  Demo preset: \url{https://fractals.desync.us/delay-differential-silk-attractor#v=1}
+    <pre id="b08" class="snippet">\begin{frame}[fragile]{08 Delay-Differential Silk Attractor}
+  \href{https://fractals.desync.us/delay-differential-silk-attractor#v=1}{Open the live demonstration}\par
+  For a paper image, select [paper] and then [print png].\par
+  \medskip
+  {\footnotesize\url{https://fractals.desync.us/delay-differential-silk-attractor#v=1}\par}
   \note{
-    Increase delay tau and watch the delay-coordinate plot (x(t), x(t-tau), x(t-2 tau)).
-    Compare Mackey-Glass silk with the Ikeda ribbon, and write the Mackey-Glass equation.
-    Conclude that integration runs on the CPU with a quantized delay history, the GPU renders that buffer, and Takens&#x27; embedding theorem needs extra hypotheses that the live plot does not verify.
+    Increase delay tau and watch the delay-coordinate plot (x(t), x(t-tau), x(t-2 tau)).\par
+    Compare Mackey-Glass silk with the Ikeda ribbon, and write the Mackey-Glass equation.\par
+    Conclude that integration runs on the CPU with a quantized delay history, the GPU renders that buffer, and Takens' embedding theorem needs extra hypotheses that the live plot does not verify.\par
   }
 \end{frame}
 </pre>
@@ -539,14 +549,15 @@ format: revealjs
 - Conclude that the polynomial identity is exact, while the float32 raymarch of the level set I=C is numerical.
 :::
 </pre>
-    <pre id="b10" class="snippet">\begin{frame}{10 Fricke-Vogt / KKT Quasicrystal Cavity}
-  Live instrument: \href{https://fractals.desync.us/fricke-vogt-quasicrystal-cavity#c=0.20}{https://fractals.desync.us/fricke-vogt-quasicrystal-cavity}
-  Paper-Mode PNG: export from the viewer with P then S.
-  Demo preset: \url{https://fractals.desync.us/fricke-vogt-quasicrystal-cavity#c=0.20}
+    <pre id="b10" class="snippet">\begin{frame}[fragile]{10 Fricke-Vogt / KKT Quasicrystal Cavity}
+  \href{https://fractals.desync.us/fricke-vogt-quasicrystal-cavity#c=0.20}{Open the live demonstration}\par
+  For a paper image, select [paper] and then [print png].\par
+  \medskip
+  {\footnotesize\url{https://fractals.desync.us/fricke-vogt-quasicrystal-cavity#c=0.20}\par}
   \note{
-    Scrub C through the Cayley pinch at C=0 and name the four cone points.
-    Open [ math &amp; scope ] and follow the derivation of I(T(x))=I(x).
-    Conclude that the polynomial identity is exact, while the float32 raymarch of the level set I=C is numerical.
+    Scrub C through the Cayley pinch at C=0 and name the four cone points.\par
+    Open [ math \&amp; scope ] and follow the derivation of I(T(x))=I(x).\par
+    Conclude that the polynomial identity is exact, while the float32 raymarch of the level set I=C is numerical.\par
   }
 \end{frame}
 </pre>
@@ -578,14 +589,15 @@ format: revealjs
 - Conclude that step clamping mitigates numerical overshoot and does not automatically establish a globally conservative distance estimator.
 :::
 </pre>
-    <pre id="b03" class="snippet">\begin{frame}{03 3D Mandelbox Cathedral}
-  Live instrument: \href{https://fractals.desync.us/mandelbox-cathedral#v=1&amp;mt=1}{https://fractals.desync.us/mandelbox-cathedral}
-  Paper-Mode PNG: export from the viewer with P then S.
-  Demo preset: \url{https://fractals.desync.us/mandelbox-cathedral#v=1&amp;mt=1}
+    <pre id="b03" class="snippet">\begin{frame}[fragile]{03 3D Mandelbox Cathedral}
+  \href{https://fractals.desync.us/mandelbox-cathedral#v=1&amp;mt=1}{Open the live demonstration}\par
+  For a paper image, select [paper] and then [print png].\par
+  \medskip
+  {\footnotesize\url{https://fractals.desync.us/mandelbox-cathedral#v=1&amp;mt=1}\par}
   \note{
-    Load the matte-obsidian nave and identify the box-fold and sphere-fold architecture.
-    Raise Fold Twist and watch whether thin walls stay intact under the raymarch step clamp.
-    Conclude that step clamping mitigates numerical overshoot and does not automatically establish a globally conservative distance estimator.
+    Load the matte-obsidian nave and identify the box-fold and sphere-fold architecture.\par
+    Raise Fold Twist and watch whether thin walls stay intact under the raymarch step clamp.\par
+    Conclude that step clamping mitigates numerical overshoot and does not automatically establish a globally conservative distance estimator.\par
   }
 \end{frame}
 </pre>
@@ -617,14 +629,15 @@ format: revealjs
 - Conclude that a 3D hyperplane slice is one way to visualize a 4D set, and that dq = 2.0 * qMul(q, dq) is a scalar derivative-growth bound, not Df_q[h] = qh + hq.
 :::
 </pre>
-    <pre id="b04" class="snippet">\begin{frame}{04 4D Quaternion Julia Sculpture}
-  Live instrument: \href{https://fractals.desync.us/quaternion-julia-4d#v=1}{https://fractals.desync.us/quaternion-julia-4d}
-  Paper-Mode PNG: export from the viewer with P then S.
-  Demo preset: \url{https://fractals.desync.us/quaternion-julia-4d#v=1}
+    <pre id="b04" class="snippet">\begin{frame}[fragile]{04 4D Quaternion Julia Sculpture}
+  \href{https://fractals.desync.us/quaternion-julia-4d#v=1}{Open the live demonstration}\par
+  For a paper image, select [paper] and then [print png].\par
+  \medskip
+  {\footnotesize\url{https://fractals.desync.us/quaternion-julia-4d#v=1}\par}
   \note{
-    Scrub the W-slice of the 4D quaternion Julia set and name the recurrence q &lt;- q^2 + c.
-    Apply a small XW rotation and describe how the sculpture changes.
-    Conclude that a 3D hyperplane slice is one way to visualize a 4D set, and that dq = 2.0 * qMul(q, dq) is a scalar derivative-growth bound, not Df_q[h] = qh + hq.
+    Scrub the W-slice of the 4D quaternion Julia set and name the recurrence q \textless{}- q\textasciicircum{}2 + c.\par
+    Apply a small XW rotation and describe how the sculpture changes.\par
+    Conclude that a 3D hyperplane slice is one way to visualize a 4D set, and that dq = 2.0 * qMul(q, dq) is a scalar derivative-growth bound, not Df\_q[h] = qh + hq.\par
   }
 \end{frame}
 </pre>
@@ -653,14 +666,15 @@ format: revealjs
 - Conclude that the local Lipschitz factor is r^2 / |x-c|^2, which the viewer tracks as inversion scale.
 :::
 </pre>
-    <pre id="b05" class="snippet">\begin{frame}{05 Apollonian Crystal Tunnel}
-  Live instrument: \href{https://fractals.desync.us/apollonian-crystal-tunnel#v=1}{https://fractals.desync.us/apollonian-crystal-tunnel}
-  Paper-Mode PNG: export from the viewer with P then S.
-  Demo preset: \url{https://fractals.desync.us/apollonian-crystal-tunnel#v=1}
+    <pre id="b05" class="snippet">\begin{frame}[fragile]{05 Apollonian Crystal Tunnel}
+  \href{https://fractals.desync.us/apollonian-crystal-tunnel#v=1}{Open the live demonstration}\par
+  For a paper image, select [paper] and then [print png].\par
+  \medskip
+  {\footnotesize\url{https://fractals.desync.us/apollonian-crystal-tunnel#v=1}\par}
   \note{
-    Pause autopilot and compare Dispersion against Depth of Field.
-    Trace one sphere inversion x &lt;- c + r^2 (x-c)/|x-c|^2 and the accumulated inversion scale.
-    Conclude that the local Lipschitz factor is r^2 / |x-c|^2, which the viewer tracks as inversion scale.
+    Pause autopilot and compare Dispersion against Depth of Field.\par
+    Trace one sphere inversion x \textless{}- c + r\textasciicircum{}2 (x-c)/\textbar{}x-c\textbar{}\textasciicircum{}2 and the accumulated inversion scale.\par
+    Conclude that the local Lipschitz factor is r\textasciicircum{}2 / \textbar{}x-c\textbar{}\textasciicircum{}2, which the viewer tracks as inversion scale.\par
   }
 \end{frame}
 </pre>
@@ -669,7 +683,7 @@ format: revealjs
 
   <p class="teach-license">Educational content on this page is licensed CC BY 4.0. Faculty may remix and distribute it with attribution to Joseph Ball. See LICENSE-CONTENT. Viewer code is MIT. See LICENSE.</p>
 </main>
-<script type="module" src="/teach.js?v=73"></script>
-<script type="module" src="/doc-level.js?v=73"></script>
+<script type="module" src="/teach.js?v=74"></script>
+<script type="module" src="/doc-level.js?v=74"></script>
 </body>
 </html>

@@ -1,18 +1,18 @@
 /* fractals.desync.us - directory index + SPA router with FLIP transitions. */
-import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=73";
-import { clearHash } from "./fractals/hash-state.js?v=73";
-import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=73";
-import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=73";
-import { registerServiceWorker } from "./fractals/a11y.js?v=73";
+import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=74";
+import { clearHash } from "./fractals/hash-state.js?v=74";
+import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=74";
+import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=74";
+import { metaForLoadedAssets, registerServiceWorker } from "./fractals/a11y.js?v=74";
 import { FINDINGS } from "./fractals/research/catalog-data.js";
 
-import { buildBibtex, bibtexOptionsFromMeta } from "./fractals/citation-export.js?v=73";
+import { buildBibtex, bibtexOptionsFromMeta } from "./fractals/citation-export.js?v=74";
 
 async function currentCitation() {
   let meta = null;
   try {
     const response = await fetch("/build-meta.json", { cache: "no-store" });
-    if (response.ok) meta = await response.json();
+    if (response.ok) meta = metaForLoadedAssets(await response.json());
   } catch (_) {}
   return buildBibtex(bibtexOptionsFromMeta(meta));
 }
@@ -589,7 +589,7 @@ function ensureIndexConsole() {
   if (path !== "/" && path !== "/index.html") return;
   if (document.body.classList.contains("in-viewer")) return;
   indexConsoleStarted = true;
-  Promise.all([import("./doc-level.js?v=73"), import("./hub-console.js?v=73")])
+  Promise.all([import("./doc-level.js?v=74"), import("./hub-console.js?v=74")])
     .then(([lvl, hub]) => {
       hub.mountHubConsole("/");
       lvl.applyLevel(lvl.readLevelFromUrl(), { writeQuery: lvl.isLevelExplicitInUrl() });

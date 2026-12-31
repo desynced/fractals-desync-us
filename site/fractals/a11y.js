@@ -2,8 +2,18 @@
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-export const SW_URL = "/sw.js?v=73";
+export const SW_URL = "/sw.js?v=74";
 export const ASSET_V = SW_URL.split("?v=")[1];
+
+// A cached page can survive a deployment. Never attribute that page's
+// results to a newer set of assets just because the metadata endpoint changed.
+export function metaForLoadedAssets(meta) {
+  if (meta && meta.assetVersion === "v" + ASSET_V) return meta;
+  if (meta && typeof console !== "undefined") {
+    console.warn("Build metadata does not match this page. Reload before citing a commit.");
+  }
+  return null;
+}
 
 let cbPaletteOn = false;
 let paperModeOn = false;

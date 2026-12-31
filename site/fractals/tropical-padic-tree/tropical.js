@@ -1,16 +1,16 @@
 /* Tropical Polytope and p-adic Tree (18) - WebGL2 interactive raymarched viewer.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=73";
-import { createHashState } from "../hash-state.js?v=73";
+import { PANEL_HTML } from "./panel.js?v=74";
+import { createHashState } from "../hash-state.js?v=74";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady,
   createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum,
   nativeDpr, applyCanvasSize, bindStandardHotkeys, exportTiledPNG,
   stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=73";
-import { tropicalPadicMetrics, VIEW_PRESETS, viewPresetState, TROPICAL_SAMPLE } from "./math.js?v=73";
+} from "../engine.js?v=74";
+import { tropicalPadicMetrics, VIEW_PRESETS, viewPresetState, TROPICAL_SAMPLE } from "./math.js?v=74";
 
 export { VIEW_PRESETS };
 
@@ -687,6 +687,8 @@ void main() {
     const rAll = $("resetBtn");
     if (rAll) on(rAll, "click", () => {
       Object.assign(state, hashDefaults);
+      probe.probeX = TROPICAL_SAMPLE.x;
+      probe.probeY = TROPICAL_SAMPLE.y;
       if (reducedMotion) { state.anim = false; state.speed = 0; }
       simTime = 0;
       if (!(state.anim && state.speed > 0) && !keysHeld.size && !dragActive) { interacting = false; drs.markSettle(); }

@@ -153,9 +153,9 @@ ENTRIES = [
         "index": "14",
         "slug": "multivariate-quadric-trapdoor",
         "title": "Multivariate Quadratic Trapdoor (UOV / MAYO)",
-        "seo_title": "UOV / MAYO Multivariate Quadric Trapdoor | WebGL2 Demo",
-        "desc": "Live WebGL2 raymarch of a toy UOV-style quadric slice with a vanishing Oil-Oil block, twist T, and gold Oil plane. Square oil solve, ok only if nonsingular.",
-        "alt": "UOV MAYO multivariate quadric trapdoor 3D preview in a green terminal frame",
+        "seo_title": "Toy UOV-style Multivariate Quadric Trapdoor | WebGL2 Demo",
+        "desc": "3D affine slice of a toy UOV-style quadric system with a hidden Oil subspace and a secret twist T. Gold Oil plane and Vinegar fibers; not MAYO signing.",
+        "alt": "Toy UOV-style multivariate quadric trapdoor 3D preview in a green terminal frame",
         "level": "Graduate",
         "teaches": "UOV / MAYO Oil-subspace restriction"
     },

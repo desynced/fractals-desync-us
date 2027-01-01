@@ -10,6 +10,7 @@
 - **Exactness wording:** the scope notes for Entries 09, 11, and 13 separate exact finite-field relations from real-valued float64 probabilities and decoder messages. The Entry 13 panel describes the display graph.
 - **Entry 10 convention:** the scope and Teach notes state C = V^2 with V >= 0, and lambda = 2 V where a source writes the level as lambda^2 / 4.
 - **Corrections log:** added `CORRECTIONS.md` and the `/corrections` page, linked from Teach, Verify, and Benchmarks.
+- **Frozen Entry 14 subtitle correction:** the research index and directory card now describe a 3D affine slice of a toy UOV-style quadric system with a hidden Oil subspace and a secret twist T. The page descriptions and social image use the same toy UOV-style wording. This is a label-only change. The kernels and data results are unchanged. Earlier archives (v3.0.4 and before) keep the old text.
 - Preview stamp `3.0.5` / `v78` / `desync-v81`. Committed build metadata stays preview with `versionDoi: null`.
 
 ## [3.0.4] - 2026-12-31

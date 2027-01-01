@@ -81,3 +81,11 @@ assert.ok(fs.readFileSync(new URL("../site/sitemap.xml", import.meta.url), "utf8
 assert.ok(fs.readFileSync(new URL("../site/sw.js", import.meta.url), "utf8").includes('"/corrections.html"'));
 assert.ok(fs.existsSync(new URL("../CORRECTIONS.md", import.meta.url)));
 console.log("PASS test_spec_audit_v305");
+
+const { fractals: registeredFractals } = await import("../site/fractals/registry.js");
+const entry14Subtitle = "3D affine slice of a toy UOV-style quadric system with a hidden Oil subspace and a secret twist T";
+assert.equal(registeredFractals.find((f) => f.index === "14").subtitle, entry14Subtitle);
+const researchIndex = fs.readFileSync(new URL("../site/research-data/research-index.json", import.meta.url), "utf8");
+assert.ok(researchIndex.includes('"subtitle": "' + entry14Subtitle + '"'));
+assert.ok(!researchIndex.includes("3D affine slice of a UOV / MAYO quadric system"));
+console.log("PASS Entry 14 subtitle");

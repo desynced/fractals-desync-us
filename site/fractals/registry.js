@@ -348,7 +348,7 @@ export const fractals = [
     track: "pqzk",
     slug: "multivariate-quadric-trapdoor",
     title: "Multivariate Quadratic Trapdoor (UOV / MAYO)",
-    subtitle: "3D affine slice of a UOV / MAYO quadric system with a hidden isotropic Oil subspace and a secret twist T",
+    subtitle: "3D affine slice of a toy UOV-style quadric system with a hidden Oil subspace and a secret twist T",
     year: 2026,
     author: "Joseph Ball",
     family: "Post-Quantum / UOV MAYO Trapdoor",

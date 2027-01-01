@@ -147,11 +147,11 @@ ENTRIES = [
     {
         "index": "14",
         "slug": "multivariate-quadric-trapdoor",
-        "title": "Multivariate Quadratic Trapdoor (UOV / MAYO)",
+        "title": "Toy UOV-style Quadric Trapdoor",
         "short": "UOV MAYO",
-        "blurb": "Quadric slice with a hidden isotropic Oil plane and secret twist T",
-        "family": "Post-Quantum / UOV MAYO Trapdoor",
-        "tags": "webgl2 / 3d / uov / mayo / quadric / post-quantum",
+        "blurb": "3D affine slice of a toy UOV-style quadric system with a hidden Oil subspace and a secret twist T",
+        "family": "Post-Quantum / Toy UOV-style Trapdoor",
+        "tags": "webgl2 / 3d / uov / quadric / post-quantum",
     },
     {
         "index": "15",

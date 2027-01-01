@@ -448,27 +448,31 @@ export function assessParameterReliability(slug, state) {
   } else if (slug === "henon-atanh-bifolium-totem") {
     const gain = finiteNum(s.gain, 1.0);
     sensitivity = 1 / Math.max(0.05, 1.9 - gain);
-    if (gain >= 1.55) warnings.push("High gain (" + gain.toFixed(3) + ") approaches atanh(+/-1) pole");
+    if (gain >= 1.55) warnings.push("High gain (" + gain.toFixed(3) + ") scales the atanh term. Pole proximity depends on the orbit.");
   } else if (slug === "delay-differential-silk-attractor") {
     const tau = finiteNum(s.tau, 1.85);
     const damp = finiteNum(s.damp, 1.0);
     sensitivity = (tau / Math.max(0.15, damp)) * 3.2;
     if (damp < 0.35) warnings.push("Low damping (" + damp.toFixed(2) + ") increases stiff chaotic divergence");
-    if (tau > 2.8) warnings.push("Long delay tau (" + tau.toFixed(2) + ") increases attractor dimension and phase sensitivity");
+    if (s.escaped) warnings.unshift("Sampling stopped at the display limit. Lower gain or change preset.");
+    if (tau > 2.8) {
+      const label = s.view == null ? "Long model delay tau" : "High control u";
+      warnings.push(label + " (" + tau.toFixed(2) + "). Check the model readout.");
+    }
   } else if (slug === "hqc-syndrome-decoding") {
     const errT = finiteNum(s.errT, 6);
     sensitivity = 1 + errT * 0.8;
-    if (errT >= 22) warnings.push("Error weight t=" + Math.round(errT) + " exceeds clean iterative decoding threshold");
+    if (errT >= 22) warnings.push("Error weight t=" + Math.round(errT) + " is high for this toy display. Check the observed syndrome residual");
   } else if (slug === "multivariate-quadric-trapdoor") {
     const twist = Math.abs(finiteNum(s.twist, 1.08));
     const whip = finiteNum(s.whip, 0);
     sensitivity = 1 + twist * 4.5 + whip * 6.0;
-    if (twist < 0.03) warnings.push("Near-zero twist exposes exact secret Oil frame (M_OO = 0)");
-    if (whip > 0.9) warnings.push("Strong MAYO whipping (" + whip.toFixed(2) + ") increases public quadric curvature");
+    if (twist < 0.03) warnings.push("Small twist. The public and secret frames coincide at twist zero.");
+    if (whip > 0.9) warnings.push("Strong toy mixing (" + whip.toFixed(2) + ") changes the public quadrics");
   } else if (slug === "slh-dsa-hypertree") {
     const reuse = finiteNum(s.forsReuse, 0);
     sensitivity = 1 + reuse * 12;
-    if (reuse > 0.5) warnings.push("High toy FORS reuse (" + reuse.toFixed(2) + ") exposes authentication paths");
+    if (reuse > 0.5) warnings.push("High toy FORS reuse (" + reuse.toFixed(2) + ") increases expected leaf occupancy");
   } else if (slug === "falcon-fndsa-lattice") {
     const skew = finiteNum(s.skew, 0.12);
     const sig = finiteNum(s.sigma, 1.15);
@@ -477,7 +481,7 @@ export function assessParameterReliability(slug, state) {
   } else if (slug === "fhe-noise-budget-cliff") {
     const L = finiteNum(s.depth, 4);
     sensitivity = 1 + Math.pow(1.6, Math.min(12, L));
-    if (L >= 8.5) warnings.push("Multiplicative depth L=" + L.toFixed(1) + " approaches or exceeds the Q/(2t) decoding limit");
+    if (L >= 8.5) warnings.push("Multiplicative depth L=" + L.toFixed(1) + " is high. Check the budget readout for the actual modeled limit");
   } else if (slug === "tropical-padic-tree") {
     const d = finiteNum(s.depth, 4);
     sensitivity = 1 + d * 1.5;
@@ -489,13 +493,13 @@ export function assessParameterReliability(slug, state) {
   } else if (slug === "apollonian-crystal-tunnel") {
     const invScale = finiteNum(s.invScale, 1.28);
     sensitivity = 1 + Math.abs(invScale - 1.28) * 35;
-    if (invScale < 1.1 || invScale > 1.48) warnings.push("Extreme inversion scale (" + invScale.toFixed(3) + ") approaches degenerate gasket limit");
+    if (invScale < 1.1 || invScale > 1.48) warnings.push("Extreme inversion scale (" + invScale.toFixed(3) + ") is far from the reference setting");
   } else if (slug === "quaternion-julia-4d") {
     const wslice = Math.abs(finiteNum(s.wslice, 0));
     sensitivity = 1 + wslice * 14;
-    if (wslice > 0.48) warnings.push("High 4D W-slice (" + wslice.toFixed(3) + ") nears disconnected dust boundary");
+    if (wslice > 0.48) warnings.push("High base W-slice (" + wslice.toFixed(3) + ") is far from the central slice");
   } else if (slug === "fri-polynomial-folding") {
-    const fraudAmp = finiteNum(s.fraudAmp, 0);
+    const fraudAmp = s.fraudOn === false && !s.fraudList ? 0 : finiteNum(s.fraudAmp, 0);
     sensitivity = 1 + fraudAmp * 12;
     if (fraudAmp > 1.5) warnings.push("Large corruption amplitude (" + fraudAmp.toFixed(2) + ") saturates discrepancy scale");
   } else if (slug === "supersingular-isogeny-expander" || slug === "genus2-richelot-humbert") {

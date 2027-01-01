@@ -72,7 +72,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
 
     <section class="group">
       <h2>Math Notes</h2>
-      <p class="math-note">The translucent Humbert membrane is a schematic 3D embedding of the Humbert locus H_1. Elliptic-product vertices sit on that visual slice. The surface is not a literal Euclidean realization of the underlying moduli space of genus-2 curves.</p>
+      <p class="math-note">The translucent Humbert membrane is a schematic 3D embedding of the Humbert locus H_1. Elliptic-product vertices sit on that visual slice. The surface is not a literal Euclidean realization of the underlying moduli space of genus-2 curves. The drawn graph is the display graph: a superspecial Richelot (2,2)-isogeny graph whose edges are added from Jacobian vertices, with splitting edges leading to elliptic products. Edges that start at a product vertex are not enumerated, so the display graph is not the full Richelot correspondence.</p>
     </section>
 
     <section class="group">

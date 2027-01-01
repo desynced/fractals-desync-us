@@ -3,6 +3,7 @@
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
 
+import { fileURLToPath } from "node:url";
 import {
   EXP11_ID,
   isExactSixDecimalGrid,
@@ -277,7 +278,7 @@ function eq(a, b, msg) {
 
 // ------------------------------------------------------------ 7. CLI run / validate / export + Python cross-check
 {
-  const root = resolve(new URL("..", import.meta.url).pathname);
+  const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
   const cliPath = join(root, "cli", "fractals-cli.mjs");
   const fixturePath = join(root, "work", "fixtures", "exp11-reference-recipe.json");
   const tmp = mkdtempSync(join(tmpdir(), "exp11-cli-"));

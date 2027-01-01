@@ -3,6 +3,7 @@
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
 
+import { fileURLToPath } from "node:url";
 import {
   EXP13_ID,
   PARTITIONS_15,
@@ -346,7 +347,7 @@ const curveKeyOf = (F, poly) => curvePointsKey(weierstrassPointsExact(F, poly));
 
 // ------------------------------------------------------------ 7. CLI run / validate / export + Python cross-check
 {
-  const root = resolve(new URL("..", import.meta.url).pathname);
+  const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
   const cliPath = join(root, "cli", "fractals-cli.mjs");
   const fixturePath = join(root, "work", "fixtures", "exp13-reference-recipe.json");
   const tmp = mkdtempSync(join(tmpdir(), "exp13-cli-"));

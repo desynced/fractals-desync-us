@@ -49,7 +49,7 @@ export const TOURS = {
             "The seed jumps to a new c value",
             "The stipple field is replaced by a Mandelbox fold",
           ],
-          reveal: "View preset v=1 changes the camera window. The Julia seed remains the same parameter that painted the full column.",
+          reveal: "Giant Spiral changes the framing. The base c stays fixed. Set Breath to zero to remove its time-dependent offset.",
         },
       },
       {
@@ -76,7 +76,7 @@ export const TOURS = {
             "They are only a palette recolor of ART mode",
             "They mark WebGL sample noise",
           ],
-          reveal: "MATH mode paints the computed iteration field. Palette cycling is a separate ART control.",
+          reveal: "MATH keeps the largest iteration count across the Julia orbits sampled for a pixel. Palette cycling is a separate ART control.",
         },
       },
     ],
@@ -121,7 +121,7 @@ export const TOURS = {
             "A second independent Julia set",
             "Only the branch-cut markers, with stretch hidden",
           ],
-          reveal: "v=3 is Lyapunov Warp. Hash decode turns viz on and sets Henon warp to 0.58. The shader averages the log of the derivative magnitude along each finite orbit. A positive average indicates local expansion over those steps.",
+          reveal: "v=3 is Lyapunov Warp. Hash decode turns viz on and sets Henon warp to 0.58. The shader averages the log of the nominal recurrence derivative magnitude at the guarded input along each finite orbit (omitting the pole-projection derivative). A positive average indicates local expansion over those steps.",
         },
       },
       {
@@ -186,15 +186,15 @@ export const TOURS = {
       {
         hash: "v=2",
         mode: 1,
-        caption: "In MATH mode, how does fold depth vary through the recursive lattice walls?",
+        caption: "In MATH mode, where do the orbit-trap bands appear on the walls?",
         check: {
           prompt: "Predict: in MATH mode, what do the false-color bands on the Deep Lattice walls mark?",
           choices: [
-            "Fold-depth and trap metrics of the Mandelbox estimator",
+            "A blend of four orbit-trap minima",
             "Only the metallic ART palette",
             "WebGL sample noise",
           ],
-          reveal: "MATH mode paints a fold and trap metric ramp. v=2 is the Deep Lattice camera on the same Mandelbox estimator.",
+          reveal: "MATH mode blends the four trap minima. v=2 is the Deep Lattice camera on the same Mandelbox estimator.",
         },
       },
     ],
@@ -245,15 +245,15 @@ export const TOURS = {
       {
         hash: "v=1&ab=1.2",
         mode: 1,
-        caption: "In MATH mode, where does stronger Beer-Lambert absorption darken the crystal core?",
+        caption: "In MATH mode, does absorption still darken the crystal core?",
         check: {
           prompt: "Predict: in MATH mode with absorb 1.2, does Beer-Lambert still darken the ART crystal core?",
           choices: [
-            "No: MATH paints a trap and potential metric; Beer-Lambert darkening is an ART interior effect",
+            "No: MATH paints an orbit-trap metric; Beer-Lambert darkening is an ART interior effect",
             "Yes: MATH uses the same Beer-Lambert path as ART",
             "Absorption deletes the Julia set",
           ],
-          reveal: "Beer-Lambert absorption runs in ART when absorb > 0. MATH mode paints a trap and potential metric ramp and skips that ART absorption path. ab=1.2 still sets the absorb uniform, and v=1 is the Crystal Core camera.",
+          reveal: "Beer-Lambert absorption runs in ART when absorb > 0. MATH mode paints an orbit-trap metric ramp and skips that ART absorption path. ab=1.2 still sets the absorb uniform, and v=1 is the Crystal Core camera.",
         },
       },
     ],
@@ -331,20 +331,20 @@ export const TOURS = {
             "A Euclidean cubic lattice only",
             "The extruded PSL(2, Z) modular slice",
           ],
-          reveal: "Default group is 0, Picard-style PSL(2, Z[i]). v=0 is Arch Nave, with default cusp height 0.52.",
+          reveal: "Default group is 0, Picard-style PSL(2, Z[i]). v=0 is Arch Nave, with the cusp control at 0.52. This sets a Ford radius of 0.2152 before scaling.",
         },
       },
       {
         hash: "v=1&cu=0.88",
         caption: "As the camera drops, which spheres fill more of the view?",
         check: {
-          prompt: "Predict: raising cusp height mainly changes which geometric feature?",
+          prompt: "Predict: raising the cusp control mainly changes which geometric feature?",
           choices: [
             "Cusp and Ford-sphere prominence near the floor of H^3",
             "The modular group from PSL(2, Z[i]) to a Euclidean lattice",
             "The WebGL sample count only",
           ],
-          reveal: "cu is the cusp-height control. The honeycomb identifications stay Picard-style; the camera and cusp glow change.",
+          reveal: "Increasing cu enlarges the Ford spheres and shifts the glow band. The preset also moves the camera.",
         },
       },
       {
@@ -357,7 +357,7 @@ export const TOURS = {
             "The Picard PSL(2, Z[i]) nave unchanged",
             "A Euclidean grid with no hyperbolic metric",
           ],
-          reveal: "g=1 selects the PSL(2, Z) slice. v=3 is Modular Slice, and cu=0.46 is the cusp height on that preset.",
+          reveal: "g=1 selects the PSL(2, Z) slice. v=3 is Modular Slice, and cu=0.46 sets the cusp control on that preset.",
         },
       },
       {
@@ -383,7 +383,7 @@ export const TOURS = {
     caveat: TOUR_CAVEATS["lwe-lattice-horizon"],
     steps: [
       {
-        hash: "pr=1&sig=0&sk=0&mq=0.35&dm=0",
+        hash: "pr=1&sig=0&sk=0&mq=0.35&bl=0.95&dm=0",
         caption: "Defense: with sigma = 0 and a good basis, which lattice periods remain visible on the clean horizon?",
         check: {
           prompt: "Predict: with sigma = 0, should nearest-site decisions look periodic or noisy?",
@@ -405,7 +405,7 @@ export const TOURS = {
             "It changes det(B) away from 1",
             "It replaces the lattice with an isogeny graph",
           ],
-          reveal: "Isotropic ambient hashed error of scale sigma perturbs lattice sites y = B * z + e. The unimodular identity det(B) = 1 is unchanged.",
+          reveal: "Bounded deterministic jitter of scale sigma perturbs lattice sites y = B * z + e. The unimodular identity det(B) = 1 is unchanged.",
         },
       },
       {
@@ -424,7 +424,7 @@ export const TOURS = {
       {
         hash: "pr=2&sig=0.18&sk=1.65&bb=1",
         mode: 1,
-        caption: "Defense diagnostic: on a bad basis, where does basis-coordinate rounding disagree with the true nearest lattice site?",
+        caption: "Where does the local distance comparison light up on the skewed basis?",
         check: {
           prompt: "Predict: basis-coordinate rounding on a skewed basis is guaranteed to match the true nearest site?",
           choices: [
@@ -432,7 +432,7 @@ export const TOURS = {
             "Yes: basis-coordinate rounding is always exact for any unimodular basis",
             "Basis-coordinate rounding ignores the basis and rounds in Euclidean coordinates only",
           ],
-          reveal: "Basis-coordinate rounding uses B^{-1} and rounds lattice coordinates independently. That fast approximation is not exact Euclidean closest-vector CVP on a skewed basis, so it can miss the true nearest lattice site. MATH mode overlays that disagreement. The live shear has real det(B) = 1; that is distinct from an integer unimodular basis change and from finite-field LWE over Z_q.",
+          reveal: "Basis-coordinate rounding uses B^{-1} and rounds lattice coordinates independently. That fast approximation is not exact Euclidean closest-vector CVP on a skewed basis, so it can miss the true nearest lattice site. The overlay compares a rounded clean site with a local search among jittered sites. It cannot certify the true nearest site. The live shear has real det(B) = 1; that is distinct from an integer unimodular basis change and from finite-field LWE over Z_q.",
         },
       },
       {
@@ -497,15 +497,15 @@ export const TOURS = {
       {
         hash: "v=3&tau=1.55&g=1.1&dmp=0.92",
         mode: 1,
-        caption: "In MATH mode, where do velocity and curvature peak along the double-scroll filaments?",
+        caption: "In MATH mode, where do the two lag indicators peak on the double scroll?",
         check: {
           prompt: "Predict: MATH mode colors filaments by what?",
           choices: [
-            "Velocity and curvature of the integrated orbit, weighted by log density",
+            "Two lag-based color indicators, weighted by log density",
             "Only palette cycling",
             "WebGL sample noise",
           ],
-          reveal: "The Chua flow uses beta = 24 + 3.4u. MATH mixes velocity into cyan and curvature into orange-red, weighted by log density. v=3 is Double-Scroll Filaments.",
+          reveal: "The Chua flow uses beta = 24 + 3.4u. Cyan tracks displacement in the lagged xy plane. Orange-red is a lag-product proxy. Neither channel measures geometric curvature here. v=3 is Double-Scroll Filaments.",
         },
       },
     ],
@@ -642,12 +642,12 @@ export const TOURS = {
             "No: every nonzero t stalls the decoder",
             "The decoder ignores the syndrome",
           ],
-          reveal: "t = 6 is below the demo threshold. Min-sum can lock with a vanishing residual syndrome on this Tanner ring.",
+          reveal: "This seed uses t = 6. LOCKED means the residual syndrome is zero and the decoded error matches the planted error.",
         },
       },
       {
         hash: "v=1&t=14&sd=1&dec=0",
-        caption: "What changes in residual weight as t approaches the t = 14 threshold edge?",
+        caption: "What changes in residual weight at t = 14 for this seed?",
         check: {
           prompt: "Predict: at t = 14 with seed 1, does min-sum still lock on this live preset?",
           choices: [
@@ -660,7 +660,7 @@ export const TOURS = {
       },
       {
         hash: "v=2&t=28&sd=4&dec=0",
-        caption: "Past threshold, which Tanner-ring checks remain unsatisfied after the decoder stalls?",
+        caption: "At this error weight, which Tanner-ring checks remain unsatisfied after the decoder stalls?",
         check: {
           prompt: "Predict: at t = 28 seed 4, what remains after the decoder stalls?",
           choices: [
@@ -802,7 +802,7 @@ export const TOURS = {
             "Onto a genus-3 Jacobian",
             "Off the graph entirely",
           ],
-          reveal: "When the Richelot determinant vanishes, the codomain Jacobian splits as E_1 x E_2. Gold bridges mark those splitting edges.",
+          reveal: "When the Richelot determinant vanishes, the target is a product E_1 x E_2 of elliptic curves. Gold bridges mark those splitting edges.",
         },
       },
       {
@@ -823,7 +823,7 @@ export const TOURS = {
   },
   "multivariate-quadric-trapdoor": {
     id: "multivariate-quadric-trapdoor",
-    title: "Multivariate Quadratic Trapdoor (UOV / MAYO)",
+    title: "Multivariate Quadratic Trapdoor (toy UOV-style slice)",
     arc: "Attack vs Defense",
     caveat: TOUR_CAVEATS["multivariate-quadric-trapdoor"],
     steps: [
@@ -841,7 +841,7 @@ export const TOURS = {
         },
       },
       {
-        hash: "v=1&tw=0&rv=1&vg=0&wh=0",
+        hash: "v=1&tw=0&rv=1&vg=0&va=0&wh=0",
         caption: "Known-trapdoor view: after the twist is removed, where does the isotropic Oil plane become visible?",
         check: {
           prompt: "Predict: revealing the known Oil plane is a practical key-recovery attack?",
@@ -855,7 +855,7 @@ export const TOURS = {
       },
       {
         hash: "v=4&tw=0&rv=1&vg=0.34&va=0.26&wh=0",
-        caption: "Defense: with Vinegar fixed, which Oil variables drop out of the remaining linear solve?",
+        caption: "With Vinegar fixed, which quadratic terms disappear?",
         check: {
           prompt: "Predict: with Vinegar fixed, what happens to the Oil equations?",
           choices: [
@@ -863,21 +863,21 @@ export const TOURS = {
             "The Oil variables disappear entirely from the system",
             "A nonzero twist is required before the equations become linear",
           ],
-          reveal: "Central forms have M_OO = 0, so F(v, o) is affine in Oil when Vinegar is fixed. Oil variables remain the unknowns of that linear solve. This hash uses v=4, twist 0, reveal on, vg=0.34, va=0.26.",
+          reveal: "Central forms have M_OO = 0, so F(v, o) is affine in Oil when Vinegar is fixed. Oil variables remain the unknowns of that linear solve. At twist 0, vg=0.34 and va=0.26, the dot fits two equations. The third fails.",
         },
       },
       {
         hash: "v=3&tw=0.7&rv=1&vg=0.3&va=0.12&wh=0.84",
         mode: 1,
-        caption: "MAYO whip: under MATH residuals, how do |M_OO| and |P(o)| change?",
+        caption: "Toy Oil mix: under MATH residuals, how do |M_OO| and |P(T^-1 o)| change?",
         check: {
-          prompt: "Predict: under the MAYO whip, does secret |M_OO| stay zero?",
+          prompt: "Predict: under the toy mix, does secret |M_OO| stay zero?",
           choices: [
             "Yes: the whip is Oil-preserving, so secret |M_OO| stays 0 while public |M_OO| can be nonzero under twist",
             "No: the whip destroys Oil vanishing",
             "MATH mode hides the residuals",
           ],
-          reveal: "whip=0.84, twist=0.70, reveal=1. Secret Oil vanishing is preserved, so |P(o)| stays near 0 on Oil samples. Public |M_OO| is nonzero because of the twist. The HUD reports schematic Oil width 2 - whip beside the true integer dim(O) = 2. MATH false-colors Vinegar and Oil coordinates. Revealing a known trapdoor subspace is NOT a practical cryptanalytic key-recovery attack.",
+          reveal: "whip=0.84, twist=0.70, reveal=1. Secret Oil vanishing is preserved, so |P(T^-1 o)| stays near 0 on Oil samples. Public |M_OO| is nonzero because of the twist. The HUD reports schematic Oil width 2 - whip beside the true integer dim(O) = 2. MATH false-colors Vinegar and Oil coordinates. Revealing a known trapdoor subspace is NOT a practical cryptanalytic key-recovery attack.",
         },
       },
       {
@@ -907,14 +907,14 @@ export const TOURS = {
         caption: "Intact Merkle/XMSS hypertree converging to a single public root halo.",
         caveat: TOUR_CAVEATS["slh-dsa-hypertree"],
         check: {
-          prompt: "Predict: with FORS reuse at 0, does every Merkle authentication path reconstruct the public root?",
+          prompt: "Predict: at zero modeled reuse, does the checked leaf reconstruct the toy root?",
           choices: ["Yes: auth=OK and exposed FORS fraction is 0%", "No: the root changes on every leaf", "Only when depth is 2"],
-          reveal: "All 16 toy leaves verify cleanly against the public Merkle root (auth=OK) with 0% FORS reuse exposure.",
+          reveal: "There are 16 toy leaves. The readout checks the path for leaf 0. Modeled reuse exposure is separately 0%.",
         },
       },
       {
         hash: "v=1&d=4&fr=0.82&av=0.72",
-        caption: "High FORS reuse highlights exposed authentication paths in a toy tree.",
+        caption: "The reuse control colors the toy tree using an expected occupancy fraction.",
         caveat: TOUR_CAVEATS["slh-dsa-hypertree"],
         check: {
           prompt: "Predict: why does FIPS 205 use huge randomized hypertrees instead of a tiny 16-leaf FORS tree?",
@@ -954,7 +954,7 @@ export const TOURS = {
   },
   "fhe-noise-budget-cliff": {
     id: "fhe-noise-budget-cliff",
-    title: "FHE Noise-Budget Cliff (BFV / CKKS)",
+    title: "FHE Noise-Budget Cliff (BFV-style toy model)",
     arc: "Depth vs Bootstrapping",
     caveat: TOUR_CAVEATS["fhe-noise-budget-cliff"],
     steps: [

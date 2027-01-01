@@ -1,16 +1,16 @@
 /* Tropical Polytope and p-adic Tree (18) - WebGL2 interactive raymarched viewer.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=77";
-import { createHashState } from "../hash-state.js?v=77";
+import { PANEL_HTML } from "./panel.js?v=80";
+import { createHashState } from "../hash-state.js?v=80";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady,
   createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum,
   nativeDpr, applyCanvasSize, bindStandardHotkeys, exportTiledPNG,
   stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=77";
-import { tropicalPadicMetrics, VIEW_PRESETS, viewPresetState, TROPICAL_SAMPLE } from "./math.js?v=77";
+} from "../engine.js?v=80";
+import { tropicalPadicMetrics, VIEW_PRESETS, viewPresetState, TROPICAL_SAMPLE } from "./math.js?v=80";
 
 export { VIEW_PRESETS };
 
@@ -150,7 +150,7 @@ vec4 mapScene(vec3 p) {
   for (int i = 0; i < 6; i++) {
     if (float(i) >= depth) break;
     float fi = float(i);
-    float ang = atan(q.z, q.x);
+    float ang = all(equal(q.xz, vec2(0.0))) ? 0.0 : atan(q.z, q.x);
     float aFold = mod(ang + 0.5 * sector, sector) - 0.5 * sector;
     float r = length(q.xz);
     q.x = r * cos(aFold);

@@ -239,6 +239,7 @@ def check_zip(dest, require_release=False, expected_commit=None, expected_branch
             "benchmarks.html",
             "research.html",
             "findings.html",
+            "corrections.html",
             "learn/pqc.html",
             "learn/pqc.js",
             "learn/investigate/entry-04/index.html",

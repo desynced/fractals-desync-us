@@ -5,14 +5,14 @@
  * Zero storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { metaForLoadedAssets, ASSET_V } from "./a11y.js?v=77";
-import { fractals } from "./registry.js?v=77";
-import { getActiveHashState, wrapYaw, isPeriodicYaw } from "./hash-state.js?v=77";
-import { snapshotsFor } from "./snapshots.js?v=77";
-import { assessParameterReliability, unitForParam } from "./numerical.js?v=77";
+import { metaForLoadedAssets, ASSET_V } from "./a11y.js?v=80";
+import { fractals } from "./registry.js?v=80";
+import { getActiveHashState, wrapYaw, isPeriodicYaw } from "./hash-state.js?v=80";
+import { snapshotsFor } from "./snapshots.js?v=80";
+import { assessParameterReliability, unitForParam } from "./numerical.js?v=80";
 import { MAX_RECIPE_BYTES, utf8ByteLength } from "./research/custom-runner-core.js";
-import { buildRecipeObject, parseRecipeJson, applyRecipeToState, checkRecipeCombination, entryForSlug, DIAGNOSTIC_CLI_ENTRIES } from "./recipe.js?v=77";
-import { mountCompareMode } from "./compare-mode.js?v=77";
+import { buildRecipeObject, parseRecipeJson, applyRecipeToState, checkRecipeCombination, entryForSlug, DIAGNOSTIC_CLI_ENTRIES } from "./recipe.js?v=80";
+import { mountCompareMode } from "./compare-mode.js?v=80";
 import { mountExperimentDrawer } from "./experiments/drawer.js";
 
 function prefersReducedMotion() {
@@ -498,7 +498,13 @@ function injectHud(host) {
 function updateReliability(host, slug) {
   const badge = host.querySelector("#reliabilityBadge");
   if (!badge) return;
-  const report = assessParameterReliability(slug, readMath());
+  const inputs = readMath();
+  if (slug === "delay-differential-silk-attractor") {
+    // Escape is a runtime observation. Keep it out of hashes and recipes.
+    const banner = host.querySelector("#escapeBanner");
+    inputs.escaped = !!banner && !banner.hidden;
+  }
+  const report = assessParameterReliability(slug, inputs);
   badge.textContent = "Reliability: " + report.summary;
   badge.className = "reliability-badge reliability-" + report.status;
   badge.title = report.warnings.length ? report.warnings.join(" | ") : "Parameters within well-conditioned range";
@@ -1024,6 +1030,13 @@ export function mountViewerTools(host, opts) {
   on(host.querySelector("#perfHudBtn"), "click", () => { togglePerfHud(host); });
 
   const syncAll = pairNumericInputs(host, slug, on);
+  const escapeBanner = host.querySelector("#escapeBanner");
+  if (escapeBanner && signal) {
+    // Sampling may stop after the last input event.
+    const observer = new MutationObserver(() => updateReliability(host, slug));
+    observer.observe(escapeBanner, { attributes: true, attributeFilter: ["hidden"] });
+    signal.addEventListener("abort", () => observer.disconnect(), { once: true });
+  }
   mountCompareMode(host, {
     slug,
     signal,

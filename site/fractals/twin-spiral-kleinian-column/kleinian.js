@@ -7,13 +7,13 @@
  * Port of Joseph Ball's Shadertoy (Common + Buffer A + Image). MIT, (c) 2026 Joseph Ball.
  * Shadertoy's Buffer A texel state and bitmap HUD are replaced by JS state + HTML controls.
  */
-import { PANEL_HTML } from "./panel.js?v=77";
-import { createHashState } from "../hash-state.js?v=77";
+import { PANEL_HTML } from "./panel.js?v=80";
+import { createHashState } from "../hash-state.js?v=80";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=77";
+} from "../engine.js?v=80";
 
 export const VIEW_PRESETS = [
   { name: "Full Composition", center: [0.0, 0.0], zoom: 1.0 },
@@ -108,7 +108,7 @@ vec2 csqr(vec2 z) {
 }
 
 vec2 clog(vec2 z) {
-    return vec2(0.5 * log(max(dot(z, z), 1e-10)), atan(z.y, z.x));
+    return vec2(0.5 * log(max(dot(z, z), 1e-10)), (dot(z,z) > 0.0 ? atan(z.y, z.x) : 0.0));
 }
 
 vec2 cexp(vec2 z) {
@@ -176,19 +176,23 @@ vec3 evalJuliaSpiral(vec2 z, vec2 cJ, int maxIt) {
     }
     gSteps = max(gSteps, it);
     if (m2 <= 256.0) {
-        return vec3(float(maxIt), atan(z.y, z.x), 0.0);
+        return vec3(float(maxIt), (dot(z,z) > 0.0 ? atan(z.y, z.x) : 0.0), 0.0);
     }
     float nu = float(it) + 1.0 - log2(max(0.5 * log2(m2), 1e-6));
-    return vec3(nu, atan(z.y, z.x), 1.0);
+    return vec3(nu, (dot(z,z) > 0.0 ? atan(z.y, z.x) : 0.0), 1.0);
 }
 
-// Repelling spiral fixed point of z^2 + cJ (equals the original (0.4737, 0.1808) at the default cJ)
+// Fixed point of z^2 + cJ nearest the original eye, including at the default.
 vec2 spiralFixedPoint(vec2 cJ) {
-    if (abs(cJ.x - 0.2816) < 1e-7 && abs(cJ.y - 0.0094) < 1e-7) return vec2(0.4737, 0.1808);
     vec2 d = vec2(1.0, 0.0) - 4.0 * cJ;          // 1 - 4c
     float r = length(d);
     float sy = d.y < 0.0 ? -1.0 : 1.0;
-    vec2 sq = vec2(sqrt(max(0.5 * (r + d.x), 0.0)), sy * sqrt(max(0.5 * (r - d.x), 0.0)));
+    // Compute the larger component first. Near a real discriminant
+    // r - abs(d.x) can round to zero. Use 2 * Re(sq) * Im(sq) = d.y.
+    float large = sqrt(0.5 * (r + abs(d.x)));
+    if (large == 0.0) return vec2(0.5, 0.0);
+    float small = d.y / (2.0 * large);
+    vec2 sq = d.x >= 0.0 ? vec2(large, small) : vec2(abs(small), sy * large);
     vec2 za = 0.5 * (vec2(1.0, 0.0) + sq);
     vec2 zb = 0.5 * (vec2(1.0, 0.0) - sq);
     // pick the fixed point nearer the original eye so the spiral keeps its place
@@ -207,7 +211,7 @@ vec3 evaluateFractal(vec2 p, float t, bool stipOn, float palShift) {
     // Subtle live breathing of the Seahorse spiral parameter & phase
     float animPhase = 0.20 * uBreath * sin(t * 0.35);
     vec2  cJ        = vec2(uCJ.x + 0.0014 * uBreath * sin(t * 0.32), uCJ.y + 0.0008 * uBreath * cos(t * 0.27));
-    // Exact repelling spiral fixed point of z^2 + cJ
+    // Nearest spiral fixed point of z^2 + cJ
     vec2  zStar     = spiralFixedPoint(cJ);
     // Full-frame Julia orbit so MATH / DEBUG heatmaps stay meaningful off the spiral disks.
     if (uHeat == 1 || uMode != 0) {
@@ -215,6 +219,20 @@ vec3 evaluateFractal(vec2 p, float t, bool stipOn, float palShift) {
     }
 
     // ========================================================================
+    // Select the visible grain domain first. Compute fwidth after the
+    // loop has reconverged and before any pixel takes an early return.
+    vec2 grainUV = s * 1.65;
+    for (int k = 1; k <= 10; k++) {
+        float fk = float(k);
+        float cy = -0.072 + 0.046 * fk + 0.0019 * fk * fk;
+        float R = 0.098 + 0.0072 * fk + 0.00022 * fk * fk;
+        if (length(p - vec2(0.0, cy)) < R) {
+            grainUV = p * (1.4 + 0.18 * fk);
+            break;
+        }
+    }
+    float layerGrain = stipOn ? hyperbolicStipple(grainUV, t) * uStipStrength : 0.0;
+
     // 1. CENTRAL KLEINIAN STACKED-DISC COLUMN & SOLID MAROON CORE (Front-to-Back)
     // ========================================================================
     // Solid maroon period-2 bulb at (0, -0.092), radius 0.100
@@ -222,7 +240,7 @@ vec3 evaluateFractal(vec2 p, float t, bool stipOn, float palShift) {
     float rCore = length(dCore);
     if (rCore < 0.100) {
         // Subtle lower-rim shading blending into the lower twin spirals
-        float rim = smoothstep(0.100, 0.088, rCore);
+        float rim = (1.0 - smoothstep(0.088, 0.100, rCore));
         float sh  = 0.72 + 0.28 * smoothstep(-0.19, -0.03, p.y);
         vec3  maroon = vec3(0.48, 0.004, 0.015) * sh;
         return mix(sampleCyclicPalette(0.68 + palShift) * 0.65, maroon, rim);
@@ -249,13 +267,13 @@ vec3 evaluateFractal(vec2 p, float t, bool stipOn, float palShift) {
                            + 0.03 * sin(t * 0.55 - fk * 0.55);
 
             // Kleinian-inspired procedural hyperbolic stipple, not Mobius orbit iteration
-            float grain = stipOn ? hyperbolicStipple(p * (1.4 + 0.18 * fk), t) * uStipStrength : 0.0;
+            float grain = layerGrain;
             vec3  col   = sampleCyclicPalette(phase + grain * 0.055 + palShift);
 
             // Subtle dark bevel along the upper circular boundary
             float edgeDark = 1.0 - 0.35 * smoothstep(0.92, 1.0, rn);
             // Warm glowing highlight right along the inner overlap rim
-            float warmLip  = smoothstep(0.98, 0.86, rn) * smoothstep(0.32, 0.0, up);
+            float warmLip  = (1.0 - smoothstep(0.86, 0.98, rn)) * (1.0 - smoothstep(0.0, 0.32, up));
             col = mix(col, sampleCyclicPalette(0.48 + palShift), warmLip * 0.22);
             return clamp(col * edgeDark + grain * 0.045, 0.0, 1.0);
         }
@@ -280,7 +298,7 @@ vec3 evaluateFractal(vec2 p, float t, bool stipOn, float palShift) {
     float r3 = length(d3);
 
     // Evaluate Layer 2 base: radiating upper fans + concentric lower blue basin
-    float grainBase = stipOn ? hyperbolicStipple(s * 1.65, t) * uStipStrength : 0.0;
+    float grainBase = layerGrain;
 
     // Smooth global potential field wrapping around the 3 spiral poles & central column
     float colDist = abs(s.x) - (0.095 + 0.075 * smoothstep(-0.15, 0.45, s.y));
@@ -290,10 +308,11 @@ vec3 evaluateFractal(vec2 p, float t, bool stipOn, float palShift) {
     float potCore = log(max(rCore, 1e-4));
 
     // Upper radiating fluted fan petals (visible above/outside the giant spirals)
-    float fanAng   = atan(s.y + 0.22, s.x * 1.15);
+    vec2 fanDir = vec2(s.x * 1.15, s.y + 0.22);
+    float fanAng = all(equal(fanDir, vec2(0.0))) ? 0.0 : atan(fanDir.y, fanDir.x);
     float fanWave  = 0.5 + 0.5 * cos(fanAng * 28.0 + 1.8 * pot1 - t * 0.35);
     float fanMask  = smoothstep(0.02, 0.28, s.y) * smoothstep(0.16, 0.26, r1);
-    float fanPhase = 0.03 + 0.48 * pow(fanWave, 0.85) + 0.12 * smoothstep(0.28, 0.17, r1);
+    float fanPhase = 0.03 + 0.48 * pow(fanWave, 0.85) + 0.12 * (1.0 - smoothstep(0.17, 0.28, r1));
     vec3  fanCol   = sampleCyclicPalette(fanPhase + grainBase * 0.055 + palShift) + grainBase * 0.04;
 
     // Lower deep-indigo striped escape-time basin (concentric cobalt/indigo ripples)
@@ -303,16 +322,16 @@ vec3 evaluateFractal(vec2 p, float t, bool stipOn, float palShift) {
     float lowerVal    = mix(0.88 + 0.16 * pow(stripeWave, 2.2), 0.02 + 0.22 * pow(stripeWave, 1.4), upperFade);
     vec3  lowerCol    = sampleCyclicPalette(lowerVal + palShift);
     // Deepen the lower indigo valley for authentic dark-cobalt contrast
-    float darkValley  = smoothstep(0.05, -0.32, s.y) * smoothstep(0.055, 0.16, r2) * smoothstep(0.04, 0.14, r3);
+    float darkValley  = (1.0 - smoothstep(-0.32, 0.05, s.y)) * smoothstep(0.055, 0.16, r2) * smoothstep(0.04, 0.14, r3);
     lowerCol         *= mix(1.0, 0.52 + 0.30 * stripeWave, darkValley);
 
     vec3 bgCol = mix(lowerCol, fanCol, fanMask);
 
     // --- True Julia Escape-Time Evaluation for the Giant Upper Spiral -------
-    float w1 = smoothstep(0.32, 0.18, r1);
+    float w1 = (1.0 - smoothstep(0.18, 0.32, r1));
     vec3  sp1Col = bgCol;
     if (r1 < 0.33) {
-        // Conformal map into the repelling spiral fixed point of z^2 + cJ
+        // Conformal map into the selected spiral fixed point of z^2 + cJ
         vec2 z1 = zStar + rot2(0.85 + animPhase * 0.3) * (d1 * 1.92);
         vec3 j1 = evalJuliaSpiral(z1, cJ, scaledIter(220));
 
@@ -322,20 +341,20 @@ vec3 evaluateFractal(vec2 p, float t, bool stipOn, float palShift) {
             // High-frequency concentric blue/white spiral ridges + glowing amber/ivory rim
             float nuNorm = j1.x * 0.036;
             float ridge  = 0.5 + 0.5 * cos(j1.x * 1.55 - t * 0.65);
-            float rimG   = smoothstep(0.11, 0.21, r1) * smoothstep(0.28, 0.20, r1);
+            float rimG   = smoothstep(0.11, 0.21, r1) * (1.0 - smoothstep(0.20, 0.28, r1));
             float palT   = fract(nuNorm * 0.85 + 0.04 * ridge + 0.38 * rimG + palShift);
             sp1Col       = sampleCyclicPalette(palT);
             // Crisp fine white-cobalt ridge contrast inside the spiral eye
-            float eyeZone = smoothstep(0.19, 0.04, r1);
+            float eyeZone = (1.0 - smoothstep(0.04, 0.19, r1));
             sp1Col = mix(sp1Col, sampleCyclicPalette(0.02 + 0.25 * pow(ridge, 1.5) + palShift), eyeZone * 0.62);
             // Warm fiery-gold wreath highlighting the recursive sub-spiral necklace
-            float subRim = smoothstep(32.0, 78.0, j1.x) * smoothstep(145.0, 72.0, j1.x) * smoothstep(0.08, 0.18, r1);
+            float subRim = smoothstep(32.0, 78.0, j1.x) * (1.0 - smoothstep(72.0, 145.0, j1.x)) * smoothstep(0.08, 0.18, r1);
             sp1Col = mix(sp1Col, sampleCyclicPalette(0.44 + 0.12 * sin(j1.x * 0.4) + palShift), subRim * 0.55);
         }
     }
 
     // --- True Julia Escape-Time Evaluation for the Lower Twin Spiral --------
-    float w2 = smoothstep(0.125, 0.068, r2);
+    float w2 = (1.0 - smoothstep(0.068, 0.125, r2));
     vec3  sp2Col = bgCol;
     if (r2 < 0.13) {
         // Mirror chirality (conjugate y) so lower spirals curl opposite to upper spirals
@@ -345,14 +364,14 @@ vec3 evaluateFractal(vec2 p, float t, bool stipOn, float palShift) {
             sp2Col = vec3(0.02, 0.015, 0.05);
         } else {
             float ridge2 = 0.5 + 0.5 * cos(j2.x * 1.45 - t * 0.6);
-            float halo2  = smoothstep(0.03, 0.065, r2) * smoothstep(0.11, 0.068, r2);
+            float halo2  = smoothstep(0.03, 0.065, r2) * (1.0 - smoothstep(0.068, 0.11, r2));
             sp2Col = sampleCyclicPalette(j2.x * 0.032 + 0.32 * halo2 + palShift);
-            sp2Col = mix(sp2Col, sampleCyclicPalette(0.95 + 0.26 * ridge2 + palShift), smoothstep(0.075, 0.015, r2) * 0.55);
+            sp2Col = mix(sp2Col, sampleCyclicPalette(0.95 + 0.26 * ridge2 + palShift), (1.0 - smoothstep(0.015, 0.075, r2)) * 0.55);
         }
     }
 
     // --- True Julia Escape-Time Evaluation for Bottom-Edge Peeking Spirals --
-    float w3 = smoothstep(0.115, 0.055, r3);
+    float w3 = (1.0 - smoothstep(0.055, 0.115, r3));
     vec3  sp3Col = bgCol;
     if (r3 < 0.12) {
         vec2 z3 = zStar + rot2(1.10 + animPhase * 0.3) * (d3 * 5.5);
@@ -376,7 +395,7 @@ vec3 evaluateFractal(vec2 p, float t, bool stipOn, float palShift) {
             vec3 jF = evalJuliaSpiral(zF, cJ, scaledIter(140));
             vec3 fC = (jF.z < 0.5) ? vec3(0.02, 0.01, 0.04)
                                    : sampleCyclicPalette(jF.x * 0.038 + 0.30 + palShift);
-            float wF = smoothstep(0.042, 0.018, rFil) * smoothstep(-0.22, -0.14, s.y) * smoothstep(0.26, 0.18, s.y);
+            float wF = (1.0 - smoothstep(0.018, 0.042, rFil)) * smoothstep(-0.22, -0.14, s.y) * (1.0 - smoothstep(0.18, 0.26, s.y));
             col = mix(col, fC, wF * 0.85);
         }
     }
@@ -392,12 +411,12 @@ vec3 evaluateFractal(vec2 p, float t, bool stipOn, float palShift) {
         float fLoop   = length(qLoop - vec2(0.12, 0.0)) + 0.35 * length(qLoop - vec2(0.0, 0.22))
                       - 0.04 * cos(s.x * 14.0) - 0.365;
         float loopCarve = 1.0 - smoothstep(0.002, 0.014, abs(fLoop));
-        loopCarve      *= smoothstep(0.055, 0.105, r2) * smoothstep(-0.07, -0.11, s.y);
+        loopCarve      *= smoothstep(0.055, 0.105, r2) * (1.0 - smoothstep(-0.11, -0.07, s.y));
 
         // Sweeping outer diagonal dark arms framing the bottom corners
         float fArm     = (s.x - 0.44) - 0.85 * (s.y + 0.34) - 0.55 * (s.y + 0.34) * (s.y + 0.34);
         float armCarve = 1.0 - smoothstep(0.002, 0.015, abs(fArm));
-        armCarve      *= smoothstep(-0.18, -0.26, s.y) * smoothstep(0.32, 0.42, s.x);
+        armCarve      *= (1.0 - smoothstep(-0.26, -0.18, s.y)) * smoothstep(0.32, 0.42, s.x);
 
         float diffCut = clamp(max(loopCarve, armCarve), 0.0, 1.0);
         col *= (1.0 - 0.94 * diffCut);

@@ -3,7 +3,7 @@
  */
 export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal controls">
   <div class="panel-head">
-    <div class="brand"><strong>Controls</strong><span>14 / UOV MAYO Quadric Trapdoor</span></div>
+    <div class="brand"><strong>Controls</strong><span>14 / Toy UOV-style Quadrics</span></div>
     <div class="head-actions">
       <button class="icon-btn" id="collapseBtn" type="button" aria-expanded="true" aria-controls="panelBody" title="Collapse / expand panel"><span class="chev">[-]</span></button>
       <button class="icon-btn" id="hideBtn" type="button" title="Hide controls (H)" aria-label="[x] Hide controls">[x]</button>
@@ -18,7 +18,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
         <button type="button" data-view="0" aria-pressed="true">Public Key (Twisted)</button>
         <button type="button" data-view="1" aria-pressed="false">Reveal Oil Plane</button>
         <button type="button" data-view="2" aria-pressed="false">Hyperboloid Rulings</button>
-        <button type="button" data-view="3" aria-pressed="false">MAYO Whipped</button>
+        <button type="button" data-view="3" aria-pressed="false">Toy Oil Mix</button>
         <button type="button" data-view="4" aria-pressed="false">Linear Solve (v Fixed)</button>
       </div>
       <div class="slider-row">
@@ -34,7 +34,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
         <input type="range" id="vAnchor" data-range="vAnchor" min="-1.20" max="1.20" step="0.005">
       </div>
       <div class="slider-row">
-        <label for="whip">MAYO Whip</label><span class="val" data-val="whip"></span>
+        <label for="whip">Toy mix w</label><span class="val" data-val="whip"></span>
         <input type="range" id="whip" data-range="whip" min="0" max="1" step="0.005">
       </div>
       <div class="slider-row">
@@ -74,7 +74,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
 
     <section class="group">
       <h2>Math Notes</h2>
-      <p class="math-note">This is a real-valued R^3 / R^4 quadric slice demonstration of the UOV / MAYO isotropic Oil subspace trapdoor. The secret central map has a vanishing Oil-Oil block, so the Oil subspace is totally isotropic and fixing Vinegar reduces the system to linear equations in Oil. A secret invertible twist T hides that flat subspace inside the public quadratic forms. Production UOV / MAYO signing runs over a finite field F_q in large dimension. This viewer is a geometric slice, not a cryptographic implementation.</p>
+      <p class="math-note">This toy UOV-style slice uses real coordinates. The public slice fixes x2. A pick also sets x2 to the second secret Vinegar coordinate. At nonzero twist, picking again can move the slice again. The solve fixes secret Vinegar, so at nonzero twist its candidate can lie outside this slice. The gold Oil overlay shows the intersection with the slice, which can be empty. The dot marks a candidate from equations 1 and 2 when its guide line lies in the slice. Only the readout checks all 3 equations, even if contour 3 is hidden. It reports ok for a nonsingular square system (absolute determinant at least 1e-12) and full residual at most 1e-9. Equation 3 fails at the default. The mix is a toy interpolation inspired by MAYO. Neither finite-field signature scheme runs here.</p>
     </section>
 
     <section class="group">
@@ -87,7 +87,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
       <p class="hint">
         <kbd>Space</kbd> play / pause / <kbd>R</kbd> reset / <kbd>H</kbd> hide /
         <kbd>F</kbd> fullscreen / <kbd>M</kbd> ART MATH DEBUG / <kbd>D</kbd> heatmap /
-        <kbd>V</kbd> presets / <kbd>C</kbd> copy link / <kbd>S</kbd> save PNG / click to pick a Vinegar anchor /
+        <kbd>V</kbd> presets / <kbd>C</kbd> copy link / <kbd>S</kbd> save PNG / click to update the Vinegar anchor and slice together /
         drag to orbit / scroll to zoom
       </p>
     </section>

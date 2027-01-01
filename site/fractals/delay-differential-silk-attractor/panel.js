@@ -34,6 +34,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
         <input type="range" id="tau" aria-describedby="lagReadout" data-range="tau" min="0.55" max="3.20" step="0.01">
       </div>
       <p id="lagReadout"></p>
+      <p id="escapeNote" hidden></p>
       <p>Try Mackey-Glass Silk. If u goes from 1.85 to 1.95, how much will the delay change? Use 9 + 6.4u, then check Model delay.</p>
       <div class="slider-row">
         <label for="gain">Nonlinearity / Gain</label><span class="val" data-val="gain"></span>
@@ -84,6 +85,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
         <button class="btn" id="linkBtn" type="button">[ copy link ]</button>
         <button class="btn wide" id="resetAllBtn" type="button">Reset All</button>
       </div>
+      <p class="hint">A paused link restores the camera time and rebuilds the trail. Save a PNG to share a still.</p>
       <p class="hint">
         <kbd>Space</kbd> play / pause / <kbd>R</kbd> reset / <kbd>H</kbd> hide /
         <kbd>F</kbd> fullscreen / <kbd>M</kbd> ART MATH DEBUG / <kbd>D</kbd> heatmap /

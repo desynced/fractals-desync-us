@@ -47,7 +47,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
         <button type="button" data-viz="0">Bifolium Trap</button>
         <button type="button" data-viz="1">Lyapunov Stretch</button>
       </div>
-      <div class="row"><label for="cuts">Atanh Branch Cuts</label><label class="switch"><input type="checkbox" id="cuts" checked><span class="track"></span></label></div>
+      <div class="row"><label for="cuts">Atanh cut x guides</label><label class="switch"><input type="checkbox" id="cuts" checked><span class="track"></span></label></div>
       <div class="lbl" style="margin-top:6px">Symmetry</div>
       <div class="seg" id="symSeg" role="group" aria-label="Symmetry">
         <button type="button" data-sym="0">None</button>

@@ -1009,7 +1009,7 @@
       "family": "Post-Quantum / UOV MAYO Trapdoor",
       "id": "INS-014",
       "slug": "multivariate-quadric-trapdoor",
-      "subtitle": "3D affine slice of a UOV / MAYO quadric system with a hidden isotropic Oil subspace and a secret twist T",
+      "subtitle": "3D affine slice of a toy UOV-style quadric system with a hidden Oil subspace and a secret twist T",
       "thumbnail": "/fractals/multivariate-quadric-trapdoor/thumb.webp",
       "title": "Multivariate Quadratic Trapdoor (UOV / MAYO)",
       "track": "pqzk",

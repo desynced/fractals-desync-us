@@ -1,5 +1,22 @@
 # Changelog
 
+## [3.0.5] - 2027-01-01
+
+- **Ordered shader fades:** 20 descending fades in Entries 01, 04, 10, and 14 called `smoothstep` with the first edge greater than the second, which is undefined in GLSL ES. Each is now written `1.0 - smoothstep(low, high, x)`.
+- **CLI reliability inputs:** the reliability heuristic for Entries 10, 11, 13, and 17 now uses the effective kernel inputs (Entry 10 C, Entry 11 t, Entry 13 lazy, Entry 17 depth). These scores are heuristic labels, not measured accuracy.
+- **Entry 08 curvature:** the Mackey-Glass and sine-delay presets now color by the discrete curvature of three successive plotted positions on each strand. The previous value was identically zero.
+- **Entry 14 oil solve:** the oil solve is a square UOV-style solve of 2 oil variables from the first 2 equations. The viewer readout and the CLI `linearSolvable` field report ok only when that 2x2 system is nonsingular and the residual of all 3 equations, even when contour 3 is hidden, is at most 1e-9. At the default view the third equation excludes the candidate, so the solve is not ok. The candidate oil values are unchanged.
+- **Entry 07 Frobenius norm:** removed the undocumented `1 + 1e-12` factor from the Frobenius norms. At skew 0 the norm is sqrt(3).
+- **Exactness wording:** the scope notes for Entries 09, 11, and 13 separate exact finite-field relations from real-valued float64 walk probabilities and decoder messages stored in float32. The Entry 13 panel describes the display graph.
+- **Entry 10 convention:** the scope and Teach notes state C = V^2 with V >= 0, and lambda = 2 V where a source writes the level as lambda^2 / 4.
+- **Corrections log:** added `CORRECTIONS.md` and the `/corrections` page, linked from Teach, Verify, and Benchmarks.
+- **Frozen Entry 14 subtitle correction:** the research index and directory card now describe a 3D affine slice of a toy UOV-style quadric system with a hidden Oil subspace and a secret twist T. The page descriptions and social image use the same toy UOV-style wording. This is a label-only change. The kernels and data results are unchanged. Earlier archives (v3.0.4 and before) keep the old text.
+- **Follow-up corrections:** Entries 01, 02, 06 and 18 guard sensitive shader paths. Entry 08 stops sampling escaped strands and rejects model delays below 0.05 in the CLI. Entry 12 scores the active amplitude. Entry 14 restricts its overlays to the displayed slice and uses the actual quadratic block for mixed public norms. See the Corrections table for replay differences.
+- Named snapshots in Entries 07, 08 and 11 restore the model settings used in the lesson. The Entry 12 comparison clears previous edits before selecting one leaf. Teach links and speaker notes for 07, 13 and 14 match the examples.
+- Entry 11 counts a min-sum stall once per completed iteration. Manual edits respect the weight limit. Canceled canvas gestures no longer trigger picks in Entries 09, 11, 12 and 13.
+- A nonfinite Entry 02 CLI orbit reports at least caution, with null coordinates in JSON and empty fields in CSV. The gain score and default inputs are unchanged.
+- Preview stamp `3.0.5` / `v80` / `desync-v83`. Committed build metadata stays preview with `versionDoi: null`.
+
 ## [3.0.4] - 2026-12-31
 
 - **Offline release bundle stamping:** `work/build_offline_bundle.py --release` stamps `build-meta.json` inside the generated ZIP as `release` with the version, asset version, branch, and 40-character commit SHA without modifying the committed preview template in `site/build-meta.json`, and verifies those fields in `check_zip`.

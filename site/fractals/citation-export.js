@@ -19,7 +19,7 @@ export const CITATION_META = Object.freeze({
   doi: "10.5281/zenodo.25496500",
   url: "https://fractals.desync.us",
   repository: "https://github.com/desynced/fractals-desync-us",
-  version: "3.0.4",
+  version: "3.0.5",
 });
 
 // Map /build-meta.json provenance to buildBibtex() options. Only

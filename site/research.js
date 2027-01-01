@@ -9,7 +9,7 @@
  */
 
 import { listResearchExperiments, SMOKE_EXPERIMENT, createDefaultRecipe } from "./fractals/experiments/registry.js";
-import { metaForLoadedAssets, registerServiceWorker } from "/fractals/a11y.js?v=77";
+import { metaForLoadedAssets, registerServiceWorker } from "/fractals/a11y.js?v=80";
 
 registerServiceWorker();
 import { createExperimentWorkerClient, buildSyntheticIncompleteReport, snapshotRecipeForDispatch } from "./fractals/experiments/worker.js";

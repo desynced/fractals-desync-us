@@ -2,19 +2,19 @@
  * cascade. Exact roots-of-unity evaluations and FRI butterfly folds from fri.js.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=77";
-import { createHashState } from "../hash-state.js?v=77";
+import { PANEL_HTML } from "./panel.js?v=80";
+import { createHashState } from "../hash-state.js?v=80";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=77";
+} from "../engine.js?v=80";
 import {
   DOMAIN_SIZES, BLOWUPS, DEFAULT_N, DEFAULT_B, DEFAULT_SEED, DEFAULT_QUERY_SEED,
   DEFAULT_FRAUD_INDEX, DEFAULT_ALPHA_PHASE, DEFAULT_FRAUD_AMP, QUERY_COUNT,
   nFromIndex, bFromIndex, foldRounds, fraudMaskFromState, buildViewerInstance, queryPath,
   telemetry, cAbs, complexMean, friCsv,
-} from "./fri.js?v=77";
+} from "./fri.js?v=80";
 
 export const VIEW_PRESETS = [
   { name: "Honest Codeword", nIdx: 1, bIdx: 1, highDegree: false, fraudOn: false, cam: 0, foldFocus: 0 },
@@ -571,7 +571,7 @@ function hexToRgb(hex) {
 }
 
 export function mount(host, opts = {}) {
-  const MARKUP = `<canvas class="gl" aria-label="FRI Polynomial Folding 3D spectral cascade on the complex roots of unity. Drag to orbit, scroll to zoom, click a base leaf to corrupt it."></canvas>
+  const MARKUP = `<canvas class="gl" aria-label="FRI Polynomial Folding 3D spectral cascade on the complex roots of unity. Drag to orbit, scroll to zoom, click a base leaf to toggle its selection."></canvas>
 <div class="viewer-bar">
   <button class="bar-btn back-btn" type="button" title="Back to the index (Esc)"><- index</button>
   <div class="bar-route"><span class="dim">fractals.desync.us</span><span class="sep">/</span><span class="route-slug">fri-polynomial-folding</span></div>
@@ -868,6 +868,9 @@ ${PANEL_HTML}
     state.bIdx = p.bIdx;
     state.highDegree = p.highDegree;
     state.fraudOn = p.fraudOn;
+    // A named corruption example needs a nonzero amplitude. A direct hash,
+    // manual edit or imported recipe can still set an amplitude of zero.
+    if (p.fraudOn && !fraudAmpLive()) state.fraudAmp = DEFAULT_FRAUD_AMP;
     state.cam = p.cam;
     state.foldFocus = p.foldFocus;
     state.yawOff = 0; state.pitchOff = 0; state.zoom = 1;
@@ -1116,7 +1119,7 @@ ${PANEL_HTML}
     try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 1) { downPos = { x: e.clientX, y: e.clientY }; dragged = false; }
-    if (pointers.size === 2) lastPinch = pinchInfo();
+    if (pointers.size === 2) { lastPinch = pinchInfo(); dragged = true; }
     canvas.classList.add("dragging");
     drs.markInteract();
   });
@@ -1139,17 +1142,18 @@ ${PANEL_HTML}
   });
   function endPointer(e) {
     const wasDrag = dragged;
-    pointers.delete(e.pointerId);
+    if (!pointers.delete(e.pointerId)) return;
     if (pointers.size < 2) lastPinch = null;
     if (pointers.size === 0) {
       canvas.classList.remove("dragging");
       drs.markSettle();
-      if (!wasDrag && downPos) {
+      if (e.type === "pointerup" && !wasDrag && downPos) {
         const id = pickBase(e.clientX, e.clientY);
         if (id >= 0) {
           const onNow = !(fraudMask && fraudMask[id]);
           setFraudLeaf(id, onNow);
-          toast((onNow ? "Corrupted" : "Restored") + " leaf " + id);
+          toast(fraudAmpLive() ? (onNow ? "Corrupted" : "Restored") + " leaf " + id :
+            (onNow ? "Selected" : "Deselected") + " leaf " + id + ". Amplitude is zero.");
         }
       }
       downPos = null;
@@ -1344,7 +1348,8 @@ ${PANEL_HTML}
     bindRange("foldFocus", (v) => { state.foldFocus = Math.round(v); });
     on($("arcToggle"), "change", () => { state.butterflies = $("arcToggle").checked; uploadScene(); syncUI(); });
     on($("queryToggle"), "change", () => { state.queriesOn = $("queryToggle").checked; uploadScene(); syncUI(); });
-    on($("fraudBtn"), "click", () => { injectFraud(); toast(state.fraudOn ? "Injected single-leaf evaluation corruption" : "Corruption toggled off"); });
+    on($("fraudBtn"), "click", () => { injectFraud(); toast(!state.fraudOn ? "Corruption toggled off" :
+      fraudAmpLive() ? "Updated selected leaves" : "Selection updated. Amplitude is zero."); });
     on($("clearBtn"), "click", () => { clearFraud(); toast("Honest codeword restored"); });
     on($("polyBtn"), "click", () => { newPoly(); toast("New polynomial"); syncUI(); });
     on($("queryBtn"), "click", () => { newQueries(); toast("New queries"); syncUI(); });

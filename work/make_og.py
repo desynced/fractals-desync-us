@@ -147,11 +147,11 @@ ENTRIES = [
     {
         "index": "14",
         "slug": "multivariate-quadric-trapdoor",
-        "title": "Multivariate Quadratic Trapdoor (UOV / MAYO)",
-        "short": "UOV MAYO",
-        "blurb": "Quadric slice with a hidden isotropic Oil plane and secret twist T",
-        "family": "Post-Quantum / UOV MAYO Trapdoor",
-        "tags": "webgl2 / 3d / uov / mayo / quadric / post-quantum",
+        "title": "Toy UOV-style Quadric Trapdoor",
+        "short": "Toy UOV",
+        "blurb": "3D affine slice of a toy UOV-style quadric system with a hidden Oil subspace and a secret twist T",
+        "family": "Post-Quantum / Toy UOV-style Trapdoor",
+        "tags": "webgl2 / 3d / uov / quadric / post-quantum",
     },
     {
         "index": "15",
@@ -176,9 +176,9 @@ ENTRIES = [
         "slug": "fhe-noise-budget-cliff",
         "title": "FHE Noise-Budget Cliff",
         "short": "FHE Noise Cliff",
-        "blurb": "Homomorphic multiplicative depth, Q/(2t) decoding-limit cliff, and bootstrapping",
+        "blurb": "BFV-style toy noise budget, decoding limit Q/(2t) and modeled refresh",
         "family": "Post-Quantum / Homomorphic Encryption",
-        "tags": "webgl2 / 3d / post-quantum / fhe / bfv / ckks / interactive",
+        "tags": "webgl2 / 3d / post-quantum / fhe / bfv / interactive",
     },
     {
         "index": "18",

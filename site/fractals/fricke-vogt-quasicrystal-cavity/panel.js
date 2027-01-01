@@ -33,6 +33,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
         <label for="invC">Invariant C (V^2 for C &gt;= 0)</label><span class="val" data-val="invC"></span>
         <input type="range" id="invC" data-range="invC" min="-0.40" max="1.40" step="0.0025">
       </div>
+      <p class="hint">The sensitivity score switches formulas at |C| = 0.04. A jump in the score there comes from the scoring rule.</p>
       <div class="slider-row">
         <label for="depth">Trace Depth</label><span class="val" data-val="depth"></span>
         <input type="range" id="depth" data-range="depth" min="4" max="24" step="1">

@@ -58,6 +58,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
         <button class="btn" id="flipBtn" type="button">Flip Bit</button>
         <button class="btn wide" id="resetViewBtn" type="button">Reset View</button>
       </div>
+      <p class="hint">LOCKED means the residual syndrome is zero and the decoded error matches the planted error. Links and recipes save the seed and weight. Manual bit positions are temporary.</p>
     </section>
 
     <section class="group">

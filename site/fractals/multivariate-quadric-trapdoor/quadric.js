@@ -3,23 +3,23 @@
  * Oil subspace. Analytic gradients, clamped Newton / bisection hits,
  * and Entry 10 silhouette lighting. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=77";
-import { createHashState } from "../hash-state.js?v=77";
+import { PANEL_HTML } from "./panel.js?v=80";
+import { createHashState } from "../hash-state.js?v=80";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, GLSL_SAFEGUARDED_BISECT, GLSL_DOUBLE_FLOAT, halton2,
-} from "../engine.js?v=77";
+} from "../engine.js?v=80";
 import {
   CENTRAL, twistMatrix, mat4Inverse, mat4Vec, telemetry, formatSci,
   linearOilSystem, solveOil2, publicFromSecret, embedSlice, uovCsv,
-} from "./math.js?v=77";
+} from "./math.js?v=80";
 
 export const VIEW_PRESETS = [
   { name: "Public Key (Twisted)", twist: 1.08, vinegar: 0.46, vAnchor: 0.18, whip: 0.00, reveal: false, q3: true, dist: 6.85, yaw: 0.74, pitch: 0.36, zoom: 1.00 },
   { name: "Reveal Oil Plane", twist: 0.00, vinegar: 0.00, vAnchor: 0.00, whip: 0.00, reveal: true, q3: true, dist: 6.55, yaw: 0.92, pitch: 0.22, zoom: 1.00 },
   { name: "Hyperboloid Rulings", twist: 0.00, vinegar: 0.42, vAnchor: 0.00, whip: 0.00, reveal: true, q3: true, dist: 6.70, yaw: 0.88, pitch: 0.28, zoom: 1.00 },
-  { name: "MAYO Whipped", twist: 0.70, vinegar: 0.30, vAnchor: 0.12, whip: 0.84, reveal: true, q3: true, dist: 6.75, yaw: 0.70, pitch: 0.34, zoom: 1.00 },
+  { name: "Toy Oil Mix", twist: 0.70, vinegar: 0.30, vAnchor: 0.12, whip: 0.84, reveal: true, q3: true, dist: 6.75, yaw: 0.70, pitch: 0.34, zoom: 1.00 },
   { name: "Linear Solve (v Fixed)", twist: 0.00, vinegar: 0.34, vAnchor: 0.26, whip: 0.00, reveal: true, q3: true, dist: 6.40, yaw: 0.84, pitch: 0.20, zoom: 1.00 },
 ];
 
@@ -32,7 +32,7 @@ export const DEFAULTS = Object.freeze({
 });
 
 export function mount(host, opts = {}) {
-  const MARKUP = `<canvas class="gl" aria-label="UOV MAYO multivariate quadric trapdoor. Drag to orbit, scroll to zoom, click to pick a Vinegar anchor."></canvas>
+  const MARKUP = `<canvas class="gl" aria-label="Toy UOV-style multivariate quadric trapdoor. Drag to orbit, scroll to zoom, click to pick a Vinegar anchor."></canvas>
 <div class="viewer-bar">
   <button class="bar-btn back-btn" type="button" title="Back to the index (Esc)"><- index</button>
   <div class="bar-route"><span class="dim">fractals.desync.us</span><span class="sep">/</span><span class="route-slug">multivariate-quadric-trapdoor</span></div>
@@ -361,7 +361,7 @@ PalColors getPalette(int id) {
 vec3 studioEnv(vec3 r, PalColors pal) {
   float h = clamp(0.5 + 0.5 * r.y, 0.0, 1.0);
   vec3 env = mix(pal.smoke * 1.4, pal.glaze * 0.55, h);
-  float box = smoothstep(0.55, 0.92, r.y) * smoothstep(0.70, 0.08, abs(r.x));
+  float box = smoothstep(0.55, 0.92, r.y) * (1.0 - smoothstep(0.08, 0.70, abs(r.x)));
   env += pal.glaze * box * 1.15;
   float rimA = pow(max(dot(r, normalize(vec3(0.82, 0.28, 0.46))), 0.0), 14.0);
   float rimB = pow(max(dot(r, normalize(vec3(-0.78, 0.16, -0.54))), 0.0), 12.0);
@@ -432,13 +432,14 @@ vec3 applyOilOverlay(vec3 col, vec3 ro, vec3 rd, bool hit, float tHit, PalColors
     }
   }
 
-  if (hit) {
+  if (hit && uOilMode != 0) {
     float d = oilAmount(ro + rd * tHit);
     float collar = 1.0 - smoothstep(0.0, 0.055, d);
     col = mix(col, gold, collar * 0.70);
   }
 
-  // Straight-line Oil ruling fibers: public images of secret Oil axes.
+  // Both Oil axes lie in the slice only in plane mode.
+  if (uOilMode == 1) {
   vec3 o1 = normalize((uTinv * vec4(0.0, 0.0, 1.0, 0.0)).xzw);
   vec3 o2 = normalize((uTinv * vec4(0.0, 0.0, 0.0, 1.0)).xzw);
   vec3 origin = (uTinv * vec4(0.0, 0.0, 0.0, 0.0)).xzw;
@@ -465,6 +466,8 @@ vec3 applyOilOverlay(vec3 col, vec3 ro, vec3 rd, bool hit, float tHit, PalColors
     col += amber * exp(-dist * dist / 0.0018) * 0.45 * vis;
   }
 
+  }
+
   if (uShowFiber > 0.5) {
     vec3 w0 = ro - uFiberP;
     vec3 dir = normalize(uFiberD);
@@ -489,7 +492,7 @@ vec3 applyOilOverlay(vec3 col, vec3 ro, vec3 rd, bool hit, float tHit, PalColors
       }
     }
     float tS = dot(uSolveP - ro, rd);
-    if (tS > 0.02) {
+    if (tS > 0.02 && length(uSolveP) <= uClipR) {
       float dS = length(cross(uSolveP - ro, rd));
       float vis = (tS < tSurf) ? 1.0 : 0.30;
       col = mix(col, gold, (1.0 - smoothstep(0.018, 0.040, dS)) * vis);
@@ -750,7 +753,7 @@ void main() {
   let interacting = false;
 
   function liveReveal() {
-    return state.reveal || state.twist < 0.06;
+    return !!state.reveal;
   }
 
   function liveTelemetry() {
@@ -782,11 +785,13 @@ void main() {
       const on = Math.hypot(v0[0], v0[1]) < 1e-6;
       return { mode: on ? 1 : 0, p: [0, 0, 0], n: [1, 0, 0], d: [0, 1, 0] };
     }
-    if (cn < 1e-6) {
+    if (cn < 1e-12) {
       const n = nx >= ny ? ax : ay;
       const nn = nx >= ny ? nx : ny;
       const c0 = nx >= ny ? v0[0] : v0[1];
       const p = [-n[0] * c0 / (nn * nn), -n[1] * c0 / (nn * nn), -n[2] * c0 / (nn * nn)];
+      // A rank-one system may be inconsistent in this affine slice.
+      if (Math.hypot(...vin(p)) > 1e-12) return { mode: 0, p, n: [1, 0, 0], d: [0, 1, 0] };
       return { mode: 1, p, n: [n[0] / nn, n[1] / nn, n[2] / nn], d: [0, 1, 0] };
     }
     // Line: solve ax.p = -v0x, ay.p = -v0y, and p parallel to the free direction.
@@ -794,9 +799,9 @@ void main() {
     const A11 = ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2];
     const A12 = ax[0] * ay[0] + ax[1] * ay[1] + ax[2] * ay[2];
     const A22 = ay[0] * ay[0] + ay[1] * ay[1] + ay[2] * ay[2];
-    const det = A11 * A22 - A12 * A12;
+    const det = cn * cn;
     let p = [0, 0, 0];
-    if (Math.abs(det) > 1e-12) {
+    {
       const rx = -v0[0], ry = -v0[1];
       const lx = (A22 * rx - A12 * ry) / det;
       const ly = (A11 * ry - A12 * rx) / det;
@@ -818,7 +823,11 @@ void main() {
     const u1 = [state.vAnchor, state.vinegar, sol.o[0] + 0.8, sol.o[1]];
     const x1 = publicFromSecret(u1, state.twist);
     const dir = [x1[0] - x0[0], x1[2] - x0[2], x1[3] - x0[3]];
-    const show = liveReveal() || state.view === 4 ? 1 : 0;
+    // A projection of a 4D candidate need not solve even the first two
+    // equations in this slice. Draw only a contained point and direction.
+    const inside = Math.abs(x0[1] - state.vinegar) <= 1e-10 &&
+      Math.abs(x1[1] - state.vinegar) <= 1e-10;
+    const show = liveReveal() && sol.nonsingular && inside && sol.squareResidual <= 1e-9 ? 1 : 0;
     return { p: p0, d: dir, show, sol };
   }
 
@@ -918,12 +927,14 @@ void main() {
       "secret |M_OO| " + formatSci(tel.secretMOO) +
       "   public |M_OO| " + formatSci(tel.publicMOO) +
       "   ||U^T M_pub U|| " + formatSci(tel.hiddenMOO) +
-      "   |P(o)| " + formatSci(tel.oilResidual) +
+      "   |P(T^-1 o)| " + formatSci(tel.oilResidual) +
       "   MQ degree " + tel.mqDegree +
-      "   rank " + tel.mqRank +
+      "   sampled rank " + tel.mqRank +
       "   schematic Oil width " + tel.schematicOilWidth.toFixed(2) +
       "   dim(O) " + tel.oilDimInteger +
-      "   linear residual " + formatSci(tel.linearResidual);
+      "   rows 1-2 " + (tel.oilSolveNonsingular ? "solved" : "det guard") +
+      "   all 3 " + (tel.linearSolvable ? "ok" : "not ok") +
+      "   full residual " + (tel.oilSolveNonsingular ? formatSci(tel.linearResidual) : "n/a");
   }
 
   function render(opt) {
@@ -977,28 +988,29 @@ void main() {
 
   function canvasRay(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
-    const x = ((clientX - rect.left) / rect.width) * 2 - 1;
-    const y = 1 - ((clientY - rect.top) / rect.height) * 2;
+    // Match gl_FragCoord, normalized by the shorter framebuffer dimension.
+    const side = Math.max(1, Math.min(canvas.width, canvas.height));
+    const x = ((clientX - rect.left) / rect.width - 0.5) * canvas.width / side;
+    const y = (0.5 - (clientY - rect.top) / rect.height) * canvas.height / side;
     const cam = getCamera();
     const ww = (() => {
       const t = [cam.target[0] - cam.pos[0], cam.target[1] - cam.pos[1], cam.target[2] - cam.pos[2]];
       const n = Math.hypot(t[0], t[1], t[2]) || 1;
       return [t[0] / n, t[1] / n, t[2] / n];
     })();
-    let uu = [ww[2], 0, -ww[0]];
+    let uu = [-ww[2], 0, ww[0]];
     const un = Math.hypot(uu[0], uu[1], uu[2]) || 1;
     uu = [uu[0] / un, uu[1] / un, uu[2] / un];
     const vv = [
-      ww[1] * uu[2] - ww[2] * uu[1],
-      ww[2] * uu[0] - ww[0] * uu[2],
-      ww[0] * uu[1] - ww[1] * uu[0],
+      uu[1] * ww[2] - uu[2] * ww[1],
+      uu[2] * ww[0] - uu[0] * ww[2],
+      uu[0] * ww[1] - uu[1] * ww[0],
     ];
-    const aspect = canvas.clientWidth / Math.max(canvas.clientHeight, 1);
     const fov = 1.42;
     const rd = [
-      x * aspect * uu[0] / fov + y * vv[0] / fov + ww[0],
-      x * aspect * uu[1] / fov + y * vv[1] / fov + ww[1],
-      x * aspect * uu[2] / fov + y * vv[2] / fov + ww[2],
+      x * uu[0] / fov + y * vv[0] / fov + ww[0],
+      x * uu[1] / fov + y * vv[1] / fov + ww[1],
+      x * uu[2] / fov + y * vv[2] / fov + ww[2],
     ];
     const rn = Math.hypot(rd[0], rd[1], rd[2]) || 1;
     return { ro: cam.pos, rd: [rd[0] / rn, rd[1] / rn, rd[2] / rn] };
@@ -1006,22 +1018,11 @@ void main() {
 
   function pickVinegar(clientX, clientY) {
     const ray = canvasRay(clientX, clientY);
-    let best = null;
-    let bestD = 1e5;
-    for (let i = 0; i < 80; i++) {
-      const t = 0.4 + i * 0.08;
-      const p = [
-        ray.ro[0] + ray.rd[0] * t,
-        ray.ro[1] + ray.rd[1] * t,
-        ray.ro[2] + ray.rd[2] * t,
-      ];
-      if (Math.hypot(p[0], p[1], p[2]) > CLIP_R) continue;
-      const x = embedSlice(p, state.vinegar);
-      const u = mat4Vec(twistMatrix(state.twist), x);
-      const d = Math.hypot(p[0], p[1], p[2]);
-      if (d < bestD) { bestD = d; best = u; }
-    }
-    if (!best) return;
+    // Closest point on the viewing ray to the center of the clip sphere.
+    const t = Math.max(0, -ray.rd.reduce((sum, x, i) => sum + x * ray.ro[i], 0));
+    const point = ray.ro.map((x, i) => x + t * ray.rd[i]);
+    if (Math.hypot(...point) > CLIP_R) return;
+    const best = mat4Vec(twistMatrix(state.twist), embedSlice(point, state.vinegar));
     state.vAnchor = clamp(best[0], -1.20, 1.20);
     state.vinegar = clamp(best[1], -1.20, 1.20);
     syncUI();
@@ -1042,7 +1043,7 @@ void main() {
     try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     downPos = { x: e.clientX, y: e.clientY };
-    wasDrag = false;
+    wasDrag = pointers.size > 1;
     if (pointers.size === 2) lastPinch = pinchInfo();
     canvas.classList.add("dragging");
     interacting = true; drs.markInteract(); if (accum) accum.reset();
@@ -1067,12 +1068,12 @@ void main() {
     syncUI(); render();
   });
   function endPointer(e) {
-    pointers.delete(e.pointerId);
+    if (!pointers.delete(e.pointerId)) return;
     if (pointers.size < 2) lastPinch = null;
     if (pointers.size === 0) {
       canvas.classList.remove("dragging");
       interacting = false; drs.markSettle(); if (accum) accum.reset();
-      if (!wasDrag && downPos) pickVinegar(e.clientX, e.clientY);
+      if (e.type === "pointerup" && !wasDrag && downPos) pickVinegar(e.clientX, e.clientY);
     }
     downPos = pointers.size ? downPos : null;
   }
@@ -1313,14 +1314,14 @@ void main() {
     onToggleUI: () => setUIVisible(!uiVisible),
     getTelemetry: () => {
       const tel = liveTelemetry();
-      return "14 UOV MAYO  " + (["ART", "MATH", "DEBUG"][visMode]) +
+      return "14 TOY UOV  " + (["ART", "MATH", "DEBUG"][visMode]) +
         ((heatOn || visMode === 2) ? "  HEAT" : "") +
         "  |M_OO| sec " + formatSci(tel.secretMOO) +
         "  pub " + formatSci(tel.publicMOO) +
         "  UMU " + formatSci(tel.hiddenMOO) +
-        "  |P(o)| " + formatSci(tel.oilResidual) +
+        "  |P(T^-1 o)| " + formatSci(tel.oilResidual) +
         "  MQ deg " + tel.mqDegree +
-        "  rank " + tel.mqRank +
+        "  sampled rank " + tel.mqRank +
         "  schematic Oil width " + tel.schematicOilWidth.toFixed(2) +
         "  dim(O) " + tel.oilDimInteger;
     },

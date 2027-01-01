@@ -265,7 +265,22 @@ function cmdRecipe(opts) {
 
 const MAX_SWEEP_STEPS = 10000;
 
-function sweepValues(opts) {
+// Use integer weights when decimal time endpoints and products are safe.
+// A half-step such as 0.15 must give the same delay in either sweep direction.
+function delayGrid(from, to, count) {
+  if (from < 0.05 || to < 0.05) return null;
+  const n = count - 1;
+  for (let scale = 1; Number.isSafeInteger(n * scale); scale *= 10) {
+    const a = Math.round(from * scale), b = Math.round(to * scale);
+    if (!Number.isSafeInteger(n * Math.max(a, b))) break;
+    if (a / scale === from && b / scale === to) {
+      return Array.from({ length: count }, (_, i) => (a * (n - i) + b * i) / (n * scale));
+    }
+  }
+  return null;
+}
+
+function sweepValues(opts, entry) {
   const hasRange = opts.from !== null || opts.to !== null || opts.steps !== null;
   if (opts.values && opts.values.length) {
     if (hasRange) throw new Error("sweep takes either --values or --from --to --steps, not both");
@@ -282,8 +297,15 @@ function sweepValues(opts) {
     throw new Error("--steps must be an integer in [1, " + MAX_SWEEP_STEPS + "] (got " + steps + ")");
   }
   if (steps === 1) return [opts.from];
+  if (entry.entry === "08" && opts.sweepParam === "tau") {
+    const grid = delayGrid(opts.from, opts.to, steps);
+    if (grid) return grid;
+  }
   const out = [];
-  for (let i = 0; i < steps; i++) out.push(opts.from + (opts.to - opts.from) * (i / (steps - 1)));
+  for (let i = 0; i < steps; i++) {
+    // Preserve both user-supplied endpoints despite floating-point cancellation.
+    out.push(i === 0 ? opts.from : i === steps - 1 ? opts.to : opts.from + (opts.to - opts.from) * (i / (steps - 1)));
+  }
   return out;
 }
 
@@ -307,7 +329,7 @@ function cmdSweep(opts) {
   if (hasViewerSeed(entry.slug) && name === "seed" && seed != null) throw new Error("--seed conflicts with a sweep over seed");
   const base = toKernelParams(entry, flagInput);
   dropAliases(entry, base, { [name]: 0 });
-  const values = sweepValues(opts);
+  const values = sweepValues(opts, entry);
   const runs = [];
   for (let i = 0; i < values.length; i++) {
     let v = values[i];

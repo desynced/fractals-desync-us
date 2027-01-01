@@ -9,13 +9,13 @@
  * and a DEBUG density heatmap complete the viewer.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=77";
-import { createHashState } from "../hash-state.js?v=77";
+import { PANEL_HTML } from "./panel.js?v=80";
+import { createHashState } from "../hash-state.js?v=80";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=77";
+} from "../engine.js?v=80";
 
 export const ATTRACTOR_PRESETS = [
   { name: "Mackey-Glass Silk",       kind: 0, tau: 1.85, gain: 1.00, damp: 1.00, yaw: 0.42, pitch: 0.28, dist: 3.35 },
@@ -299,6 +299,23 @@ function mat4LookAt(eye, target, up) {
   ];
 }
 
+// Discrete curvature of the circle through three points A, B, C:
+// 2 * ||(B - A) x (C - A)|| / (||B - A|| * ||C - B|| * ||C - A||).
+// Collinear distinct points give 0. A repeated point is unavailable and returns 0.
+export function discreteCurvature(a, b, c) {
+  const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const cb = [c[0] - b[0], c[1] - b[1], c[2] - b[2]];
+  const ca = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const cross = [
+    ab[1] * ca[2] - ab[2] * ca[1],
+    ab[2] * ca[0] - ab[0] * ca[2],
+    ab[0] * ca[1] - ab[1] * ca[0],
+  ];
+  const denom = Math.hypot(...ab) * Math.hypot(...cb) * Math.hypot(...ca);
+  if (!(denom > 0)) return 0;
+  return 2 * Math.hypot(...cross) / denom;
+}
+
 function physTau(kind, tau) {
   if (kind === 0) return 9.0 + tau * 6.4;
   if (kind === 1) return 6.0 + tau * 5.0;
@@ -308,10 +325,11 @@ function physTau(kind, tau) {
 
 function chuaBeta(u) { return 24.0 + 3.4 * u; }
 
-function createSim(kind) {
+export function createSim(kind) {
   // Tighter ODE integration tolerance: Float64 history buffer, continuous
   // fractional delay interpolation, and 2x finer RK4 substeps.
-  const histMax = 8192;
+  // Chua uses two lags in its color proxy, up to 2*(8+5.2*3.2)/.006.
+  const histMax = kind === 3 ? 8224 : 8192;
   const strands = [];
   let dt = 0.04;
   let substeps = 2;
@@ -329,7 +347,7 @@ function createSim(kind) {
     if (kind === 2) { x = 0.35 + 0.05 * seed; y = 0.0; }
     if (kind === 3) { x = 0.12 + 0.03 * seed; y = 0.02 * seed; z = 0.04 * seed; }
     for (let i = 0; i < histMax; i++) { hx[i] = x; hy[i] = y; }
-    return { hx, hy, x, y, z, i: 0, seed };
+    return { hx, hy, x, y, z, i: 0, phaseStep: 0, seed, prevA: null, prevB: null };
   }
 
   function sampleHist(s, delay) {
@@ -351,6 +369,7 @@ function createSim(kind) {
   }
 
   function stepStrand(s, tau, gain, damp) {
+    if (s.escaped) return null;
     const d1 = sampleHist(s, delayExact);
     const d2 = sampleHist(s, delayExact * 2.0);
     if (kind === 0) {
@@ -398,6 +417,12 @@ function createSim(kind) {
       s.y += (dt / 6.0) * (k1y + 2 * k2y + 2 * k3y + k4y);
       s.z += (dt / 6.0) * (k1z + 2 * k2z + 2 * k3z + k4z);
     }
+    // Stop outside the finite display envelope used by packTrail.
+    // Never wrap a divergent orbit back into the attractor.
+    if (!(Math.max(Math.abs(s.x), Math.abs(s.y), Math.abs(s.z)) < 1e9)) {
+      s.escaped = true;
+      return null;
+    }
     s.i = (s.i + 1) % histMax;
     s.hx[s.i] = s.x;
     s.hy[s.i] = s.y;
@@ -414,8 +439,21 @@ function createSim(kind) {
     const vx = s.x - p1.x;
     const vy = (kind === 1) ? (s.y - p1.y) : ((kind === 3) ? (s.y - p1.y) : (p1.x - p2.x));
     const vel = Math.hypot(vx, vy);
-    const curv = Math.abs(vx * (p1.x - p2.x) - vy * (s.x - p1.x));
-    const phase = 0.5 + 0.5 * Math.sin(s.i * 0.017 + s.seed);
+    let curv;
+    if (kind === 0 || kind === 2) {
+      // Delay embeddings (x, x_tau, x_2tau): discrete curvature of three
+      // successive plotted positions on this strand. The old cross term
+      // vx * (p1.x - p2.x) - vy * (s.x - p1.x) was identically zero because
+      // vx = s.x - p1.x and vy = p1.x - p2.x.
+      curv = (s.prevA && s.prevB) ? discreteCurvature(s.prevA, s.prevB, [px, py, pz]) : 0;
+      s.prevA = s.prevB;
+      s.prevB = [px, py, pz];
+    } else {
+      curv = Math.abs(vx * (p1.x - p2.x) - vy * (s.x - p1.x));
+    }
+    // Keep the legacy palette phase independent of the history capacity.
+    s.phaseStep = (s.phaseStep + 1) % 8192;
+    const phase = 0.5 + 0.5 * Math.sin(s.phaseStep * 0.017 + s.seed);
     return { px, py, pz, vel, curv, phase, d2x: d2.x };
   }
 
@@ -450,6 +488,7 @@ export function mount(host, opts = {}) {
   <button class="bar-btn show-btn" id="showBtn" type="button" aria-controls="panel">[ controls ]</button>
 </div>
 ${PANEL_HTML}
+<div id="escapeBanner" role="status" hidden></div>
 <div class="toast" role="status" aria-live="polite"></div>
 <div class="error" hidden></div>`;
   host.insertAdjacentHTML("beforeend", MARKUP);
@@ -668,7 +707,13 @@ ${PANEL_HTML}
   let scaleN = 1.0;
   let velMax = 0.2, curvMax = 0.05;
 
+  let escaped = false;
   function resetSim() {
+    escaped = false;
+    $("escapeBanner").hidden = true;
+    $("escapeBanner").textContent = "";
+    const note = $("escapeNote");
+    if (note) { note.hidden = true; note.textContent = ""; }
     const preset = ATTRACTOR_PRESETS[state.view] || ATTRACTOR_PRESETS[0];
     sim = createSim(preset.kind);
     sim.rebuild(strandCount(), state.tau);
@@ -705,12 +750,24 @@ ${PANEL_HTML}
   }
 
   function ingest(steps) {
+    if (escaped) return;
     const strands = sim.strands();
     if (lastByStrand.length !== strands.length) lastByStrand = new Array(strands.length).fill(null);
     samplePhase = (samplePhase + 0.38196601125) % 1;
-    for (let n = 0; n < steps; n++) {
+    sampleLoop: for (let n = 0; n < steps; n++) {
       for (let i = 0; i < strands.length; i++) {
         const p = sim.stepStrand(strands[i], state.tau, state.gain, state.damp);
+        if (!p) {
+          escaped = true;
+          $("escapeBanner").hidden = false;
+          $("escapeBanner").textContent = "Sampling stopped at the display limit. Lower gain or change preset.";
+          const note = $("escapeNote");
+          if (note) {
+            note.hidden = false;
+            note.textContent = "Sampling stopped. A strand left the display range (abs coordinate >= 1e9). Change gain, damping or preset to restart.";
+          }
+          break sampleLoop;
+        }
         const prev = lastByStrand[i];
         const kind = (ATTRACTOR_PRESETS[state.view] || ATTRACTOR_PRESETS[0]).kind;
         if (prev && kind !== 1) {
@@ -1008,7 +1065,7 @@ ${PANEL_HTML}
     let dirty = false, zoomKey = false;
     if (keysHeld.has("ArrowUp")) { state.zoom = clamp(state.zoom * Math.exp(0.90 * dt), ZOOM_MIN, ZOOM_MAX); dirty = true; zoomKey = true; }
     if (keysHeld.has("ArrowDown")) { state.zoom = clamp(state.zoom * Math.exp(-0.90 * dt), ZOOM_MIN, ZOOM_MAX); dirty = true; zoomKey = true; }
-    if (state.anim && state.speed > 0) {
+    if (state.anim && state.speed > 0 && !escaped) {
       simTime += dt * state.speed;
       ingest(Math.max(1, Math.round(stepsPerFrame() * dt * 18 * state.speed)));
       dirty = true;
@@ -1021,7 +1078,7 @@ ${PANEL_HTML}
     }
     drs.tick(now);
     if (dirty) { if (zoomKey) syncUI(); render(); }
-    if (!(state.anim && state.speed > 0) && !keysHeld.size) interacting = false;
+    if (!(state.anim && state.speed > 0 && !escaped) && !keysHeld.size) interacting = false;
   }
 
   const pointers = new Map();
@@ -1302,7 +1359,7 @@ ${PANEL_HTML}
       const preset = ATTRACTOR_PRESETS[state.view] || ATTRACTOR_PRESETS[0];
       return "08 SILK ATTRACTOR  " + (["ART", "MATH", "DEBUG"][visMode]) +
         ((heatOn || visMode === 2) ? "  HEAT" : "") +
-        "  " + preset.name +
+        "  " + preset.name + (escaped ? "  ESCAPED" : "") +
         "  u " + state.tau.toFixed(2) +
         "  gain " + state.gain.toFixed(2) +
         "  damp " + state.damp.toFixed(2) +
@@ -1344,7 +1401,7 @@ ${PANEL_HTML}
     frame,
     shouldHalt: () => gpuIdleReady({
       drs,
-      animating: !!(state.anim && state.speed > 0),
+      animating: !!(state.anim && state.speed > 0 && !escaped),
       interacting: interacting || keysHeld.size > 0,
       needsMore: false,
     }),

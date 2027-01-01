@@ -1,17 +1,17 @@
 /* 4D Quaternion Julia Sculpture - WebGL2 real-time raymarched 4D viewer for fractals.desync.us.
- * Genuine 4D quaternion Julia set q_{n+1} = q_n^2 + c with analytic quaternion derivative DE,
+ * Genuine 4D quaternion Julia set q_{n+1} = q_n^2 + c with scalar derivative-growth DE (not the exact noncommutative Frechet derivative),
  * bounding-sphere acceleration, studio HDR chrome reflections, subsurface scattering glow,
  * and continuous 4D seed/W-slice morphing.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=77";
-import { GLSL_KERNEL_ROT2, GLSL_KERNEL_QUATERNION } from "../glsl-kernels.js?v=77";
-import { createHashState } from "../hash-state.js?v=77";
+import { PANEL_HTML } from "./panel.js?v=80";
+import { GLSL_KERNEL_ROT2, GLSL_KERNEL_QUATERNION } from "../glsl-kernels.js?v=80";
+import { createHashState } from "../hash-state.js?v=80";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=77";
+} from "../engine.js?v=80";
 
 export const VIEW_PRESETS = [
   { name: "Hero Sculpture", dist: 3.10, yaw: 0.62, pitch: 0.26, target: [0.52, 0.0, 0.0] },
@@ -262,7 +262,7 @@ vec3 sampleStudioEnv(vec3 r, PalColors pal) {
   float h = clamp(0.5 + 0.5 * r.y, 0.0, 1.0);
   vec3 env = mix(pal.bgLow * 2.2, pal.bgHigh * 2.8, h);
   // Overhead studio softbox strip
-  float softbox = smoothstep(0.62, 0.92, r.y) * smoothstep(0.65, 0.05, abs(r.x));
+  float softbox = smoothstep(0.62, 0.92, r.y) * (1.0 - smoothstep(0.05, 0.65, abs(r.x)));
   env += mix(vec3(1.0), pal.keyAccent, 0.35) * softbox * 1.8;
   // Side neon rim strips
   float rimA = pow(max(dot(r, normalize(vec3(0.85, 0.25, 0.45))), 0.0), 12.0);

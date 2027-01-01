@@ -3,17 +3,17 @@
  * elliptic-product nodes on H_1 and gold splitting bridges.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=77";
-import { createHashState } from "../hash-state.js?v=77";
+import { PANEL_HTML } from "./panel.js?v=80";
+import { createHashState } from "../hash-state.js?v=80";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT,
-} from "../engine.js?v=77";
+} from "../engine.js?v=80";
 import {
   PRIMES, buildGraph, walkInit, walkStep, massSum, splitMass,
   firstJacobian, firstProduct, presetImpulse, humbertHeight,
-} from "./richelot.js?v=77";
+} from "./richelot.js?v=80";
 
 export const VIEW_PRESETS = [
   { name: "Humbert Wall Overview", prime: 1, cam: 0, opacity: 0.52, wall: true, splitHi: true, impulse: "jac" },
@@ -1138,6 +1138,7 @@ ${PANEL_HTML}
 
   let dragging = false, lastX = 0, lastY = 0, downPos = null, wasDrag = false;
   on(canvas, "pointerdown", (e) => {
+    if (dragging) { wasDrag = true; return; }
     dragging = true; wasDrag = false;
     lastX = e.clientX; lastY = e.clientY;
     downPos = { x: e.clientX, y: e.clientY };
@@ -1160,7 +1161,7 @@ ${PANEL_HTML}
     dragging = false;
     canvas.classList.remove("dragging");
     drs.markSettle();
-    if (!wasDrag && downPos) {
+    if (e.type === "pointerup" && !wasDrag && downPos) {
       const id = pickNode(e.clientX, e.clientY);
       if (id >= 0) {
         dropImpulse(id, false);

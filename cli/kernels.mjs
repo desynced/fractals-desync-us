@@ -83,13 +83,13 @@ export const RESULT_SCOPE = Object.freeze({
   "05": { scope: "diagnostic", note: "period-two wrapped inversion orbit with a 0.065 floor, without camera or twist", unmodeled: ["twist"] },
   "06": { scope: "diagnostic", note: "folding orbit endpoint at one fixed point; not a viewer readout", unmodeled: ["group", "thick", "twist", "metric"] },
   "07": { scope: "viewer", note: "LWE basis norms shared with the viewer HUD", unmodeled: ["dualMix", "babai", "spectral"] },
-  "08": { scope: "diagnostic", note: "single seeded CPU trace. CLI tau is model time, viewer control u gives tau = 9 + 6.4*u. The GPU draws CPU history", unmodeled: ["view", "gain", "damp", "density"] },
+  "08": { scope: "diagnostic", note: "single seeded CPU trace. CLI tau is model time (minimum 0.05). delay is rounded in 0.1 time units, dt is the 0.025 substep. Viewer control u gives tau = 9 + 6.4*u. The GPU draws CPU history", unmodeled: ["view", "gain", "damp", "density"] },
   "09": { scope: "viewer", note: "isogeny graph and the TV walk from j=1728 at step " + 24, unmodeled: ["curve", "glow", "spine"] },
   "10": { scope: "diagnostic", note: "implicit residual at one fixed point; C is the stored invC before breathing", unmodeled: ["depth", "clipR", "phase", "breath"] },
   "11": { scope: "viewer", note: "decoder run from the seeded error until LOCKED or " + MAX_ITERS + " iterations", unmodeled: ["ball", "chords"] },
   "12": { scope: "viewer", note: "FRI folding instance shared with the viewer HUD", unmodeled: ["foldFocus", "butterflies", "queriesOn"] },
   "13": { scope: "viewer", note: "Richelot graph and the walk from the preset impulse at step 24; mass is the measured walk total", unmodeled: ["glow", "opacity", "wall", "splitHi"] },
-  "14": { scope: "viewer", note: "UOV/MAYO telemetry shared with the viewer HUD", unmodeled: ["glass", "reveal", "q3", "view"] },
+  "14": { scope: "viewer", note: "real toy UOV-style readouts shared with the viewer HUD", unmodeled: ["glass", "reveal", "q3", "view"] },
   "15": { scope: "viewer", note: "SLH-DSA toy metrics shared with the viewer HUD; avalanche is echoed but changes no computed metric, it only shapes the viewer geometry and glow", unmodeled: ["spread"] },
   "16": { scope: "viewer", note: "Falcon toy metrics shared with the viewer HUD", unmodeled: ["ortho", "rings"] },
   "17": { scope: "viewer", note: "FHE toy metrics shared with the viewer HUD", unmodeled: ["modRing"] },
@@ -324,7 +324,8 @@ function mackeyGlass(tau, steps, seed) {
   const substeps = 4;
   const dt = 0.1 / substeps;
   const delayExact = Math.max(2, tau / dt);
-  const histLen = Math.max(16, Math.ceil(delayExact) + 8);
+  // For lags beyond this trace every delayed sample is in the initial history.
+  const histLen = Math.max(16, Math.min(steps * substeps, Math.ceil(delayExact)) + 8);
   const hist = new Float64Array(histLen);
   hist.fill(0.9);
   let head = 0;
@@ -334,6 +335,8 @@ function mackeyGlass(tau, steps, seed) {
   function sampleFrac(back) {
     const i0 = Math.floor(back);
     const frac = back - i0;
+    // Keep the same interpolation rounding as the filled history.
+    if (back >= histLen - 2) return 0.9 * (1 - frac) + 0.9 * frac;
     const idx0 = (head - i0 + histLen * 4) % histLen;
     const idx1 = (head - i0 - 1 + histLen * 4) % histLen;
     return hist[idx0] * (1 - frac) + hist[idx1] * frac;
@@ -495,8 +498,23 @@ export function runKernel(entry, params, seed) {
   out.resultScope = scope.scope;
   out.resultNote = scope.note;
   out.unmodeledViewerFields = scope.unmodeled.join(" ");
-  const rel = assessParameterReliability(entry.slug, params || {});
+  // Use the effective kernel inputs, including aliases and omitted defaults.
+  // Keep unrelated viewer fields and leave the caller's params untouched.
+  const state = { ...params };
+  if (entry.entry === "10") state.invC = out.C;
+  if (entry.entry === "11") state.errT = out.t;
+  if (entry.entry === "12") state.fraudAmp = out.fraudAmp;
+  if (entry.entry === "13") state.lazy = out.lazy;
+  if (entry.entry === "17") state.depth = out.depth;
+  const rel = assessParameterReliability(entry.slug, state);
   out.reliabilityStatus = rel.status;
+  if (entry.entry === "02" && out.diverged) {
+    // The heuristic describes inputs. A nonfinite orbit overrides a nominal badge.
+    if (out.reliabilityStatus === "nominal") out.reliabilityStatus = "caution";
+    out.resultNote = "Orbit became nonfinite. The score describes the input gain. This is a " + scope.note + ".";
+    // Preserve any finite component and agree with JSON in the CSV output.
+    for (const k of ["x", "y", "r"]) if (!Number.isFinite(out[k])) out[k] = null;
+  }
   out.reliabilityMetricKind = rel.metricKind;
   if (rel.metricKind === "frobenius-condition-number") {
     out.frobeniusConditionNumber = rel.frobeniusConditionNumber;
@@ -554,7 +572,9 @@ function runKernelCore(entry, params, seed) {
     };
   }
   if (entry.entry === "08") {
-    const tau = num(p.tau, 1.85);
+    const tau = strictNum(p.tau, 1.85, "Entry 08 tau", { min: 0.05, max: Number.MAX_SAFE_INTEGER / 40 });
+    // The generic slider tolerance must not turn a half-step into delay 0.
+    if (tau < 0.05) throw new Error("Entry 08 tau out of range: minimum 0.05");
     const steps = budget(entry, p);
     return Object.assign({ entry: entry.entry, slug: entry.slug, kernel: entry.kernel, seed: s, tau: tau, steps: steps }, mackeyGlass(tau, steps, s));
   }
@@ -715,7 +735,9 @@ function runKernelCore(entry, params, seed) {
     oilDimInteger: tel.oilDimInteger,
     // A singular oil system has no residual; JSON cannot carry Infinity.
     linearResidual: Number.isFinite(tel.linearResidual) ? tel.linearResidual : null,
-    linearSolvable: Number.isFinite(tel.linearResidual),
+    // ok only when the square 2x2 oil system is nonsingular and the residual
+    // of all three rows is within tolerance.
+    linearSolvable: tel.linearSolvable === true,
   };
 }
 

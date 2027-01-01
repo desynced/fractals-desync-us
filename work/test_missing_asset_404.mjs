@@ -44,7 +44,7 @@ ok("site/404.html exists, is noindex, loads no scripts, and is plain ASCII");
 
 const sitemap = fs.readFileSync(path.join(SITE, "sitemap.xml"), "utf8");
 const routes = [...sitemap.matchAll(/<loc>https:\/\/fractals\.desync\.us([^<]*)<\/loc>/g)].map((m) => m[1] || "/");
-assert.equal(routes.length, 28, "sitemap route count");
+assert.equal(routes.length, 29, "sitemap route count");
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -122,9 +122,9 @@ if (!wr) {
     ok("/methods redirects answer 301 to /verify");
 
     const missing = [
-      "/fractals/tropical-padic-tree/math-missing.js?v=77",
+      "/fractals/tropical-padic-tree/math-missing.js?v=80",
       "/fractals/tropical-padic-tree/does-not-exist.js",
-      "/fractals/mandelbox-cathedral/missing.css?v=77",
+      "/fractals/mandelbox-cathedral/missing.css?v=80",
       "/missing-script.js",
       "/fractals/registry-missing.json",
       "/no-such-page",
@@ -140,7 +140,7 @@ if (!wr) {
     }
     ok("missing scripts, styles, data and unknown paths return 404 with Cache-Control no-store");
 
-    const real = await get(base, "/fractals/tropical-padic-tree/math.js?v=77");
+    const real = await get(base, "/fractals/tropical-padic-tree/math.js?v=80");
     assert.equal(real.status, 200);
     assert.match(real.type, /javascript/, "real module content type " + real.type);
     ok("real module files still return 200 JavaScript");

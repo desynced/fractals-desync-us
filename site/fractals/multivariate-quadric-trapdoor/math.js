@@ -201,15 +201,16 @@ export function evalWhippedCentral(u, whip) {
 
 export function publicForms(theta, whip) {
   const T = twistMatrix(theta);
-  const Tt = mat4Transpose(T);
-  const w = Number(whip) || 0;
+  const w = Math.abs(whip) >= 1e-15 ? Number(whip) : 0;
   const M = oilPreservingMix(w);
   return CENTRAL.map((f) => {
-    // Build whipped secret quadratic, then conjugate by T.
-    // For whip = 0 this is exact. For whip > 0 we evaluate P by whipping
-    // after applying T, which matches evalPublic.
-    const Ap = mat4Mul(Tt, mat4Mul(f.A, T));
-    const bp = mat4Vec(Tt, f.b);
+    // The quadratic part is pulled back by (I + w M) T.
+    // The linear part is b^T (I + w^2 M) T because the polar term is bilinear.
+    const MT = mat4Mul(M, T);
+    const Amap = T.map((x, k) => x + w * MT[k]);
+    const bmap = T.map((x, k) => x + w * w * MT[k]);
+    const Ap = mat4Mul(mat4Transpose(Amap), mat4Mul(f.A, Amap));
+    const bp = mat4Vec(mat4Transpose(bmap), f.b);
     return { A: Ap, b: bp, c: f.c, T, M, whip: w };
   });
 }
@@ -235,30 +236,7 @@ export function secretOilOilNorm() {
 }
 
 export function publicOilOilNorm(theta, whip) {
-  const T = twistMatrix(theta);
-  const Tt = mat4Transpose(T);
-  const forms = CENTRAL.map((f) => ({ A: mat4Mul(Tt, mat4Mul(f.A, T)) }));
-  let n = oilOilBlockNorm(forms);
-  const w = Number(whip) || 0;
-  if (Math.abs(w) > 1e-15) {
-    // Whipped public Oil-Oil mixing: sample the quadratic Oil-Oil part.
-    n = Math.max(n, publicOilOilSample(theta, whip));
-  }
-  return n;
-}
-
-function publicOilOilSample(theta, whip) {
-  const samples = [
-    [0, 0, 1, 0],
-    [0, 0, 0, 1],
-    [0, 0, 0.7, -0.4],
-  ];
-  let acc = 0;
-  for (let i = 0; i < samples.length; i++) {
-    const p = evalPublic(samples[i], theta, whip);
-    acc += p[0] * p[0] + p[1] * p[1] + p[2] * p[2];
-  }
-  return Math.sqrt(acc);
+  return oilOilBlockNorm(publicForms(theta, whip));
 }
 
 export function oilResidual(theta, whip, samples) {
@@ -330,19 +308,33 @@ export function linearityDefect(v1, v2, whip) {
   return worst;
 }
 
+// Square UOV oil solve. UOV fixes the vinegar variables and solves m equations
+// in m oil variables. Here m = 2 oil variables, so the square system is the
+// first two of the three rows. The third row is an extra equation: the
+// candidate is a solution of the full system only when that row also holds.
+// OIL_RESIDUAL_TOL is the absolute tolerance on the Euclidean residual of all
+// three rows. ok is true only when the 2x2 system is nonsingular and that
+// full residual is at most the tolerance.
+export const OIL_RESIDUAL_TOL = 1e-9;
+
 export function solveOil2(sys) {
-  // Least squares on the first two equations, then report residual of all three.
   const a = sys.L[0][0], b = sys.L[0][1], c = sys.L[1][0], d = sys.L[1][1];
   const det = a * d - b * c;
-  if (Math.abs(det) < 1e-12) return { ok: false, o: [0, 0], residual: Infinity, det: det };
+  if (!Number.isFinite(det) || Math.abs(det) < 1e-12) {
+    return { ok: false, nonsingular: false, o: [0, 0], residual: Infinity, squareResidual: Infinity, det: det, tolerance: OIL_RESIDUAL_TOL };
+  }
   const o1 = (sys.rhs[0] * d - b * sys.rhs[1]) / det;
   const o2 = (a * sys.rhs[1] - sys.rhs[0] * c) / det;
-  let res = 0;
+  let full = 0;
+  let square = 0;
   for (let i = 0; i < NEQ; i++) {
     const r = sys.L[i][0] * o1 + sys.L[i][1] * o2 - sys.rhs[i];
-    res += r * r;
+    full += r * r;
+    if (i < 2) square += r * r;
   }
-  return { ok: true, o: [o1, o2], residual: Math.sqrt(res), det };
+  const residual = Math.sqrt(full);
+  const ok = Number.isFinite(residual) && residual <= OIL_RESIDUAL_TOL;
+  return { ok, nonsingular: true, o: [o1, o2], residual, squareResidual: Math.sqrt(square), det, tolerance: OIL_RESIDUAL_TOL };
 }
 
 export function mqRank(theta, whip) {
@@ -462,11 +454,13 @@ export function telemetry(theta, whip, vinegar) {
     schematicOilWidth: schematicOilWidth(whip),
     oilDimInteger: oilDimInteger(),
     linearResidual: sol.residual,
+    linearSolvable: sol.ok,
+    oilSolveNonsingular: sol.nonsingular,
     oilSolve: sol.o,
   };
 }
 
-export const LAB_BUILD = "v1.8.0 / ?v=77";
+export const LAB_BUILD = "v1.8.0 / ?v=80";
 
 /* CPU-only CSV snapshot. Independent of WebGL frames and GPU readbacks. */
 export function uovCsv(opts) {
@@ -477,10 +471,10 @@ export function uovCsv(opts) {
   const tel = telemetry(twist, whip, vinegar);
   const ver = o.version || LAB_BUILD;
   const lines = [
-    "# Entry 14 UOV / MAYO quadric trapdoor",
+    "# Entry 14 toy UOV-style quadric trapdoor",
     "# public |M_OO| is the fixed-coordinate Oil-Oil block",
     "# ||U^T M_pub U|| is the transformed hidden Oil subspace restriction",
-    "# U = S^{-1}(Oil); the hidden restriction stays 0 under secret twist",
+    "# U spans T^{-1}(Oil), the hidden restriction stays 0 under secret twist",
     "# schematic Oil width is 2 - whip and is not an algebraic dimension",
     "# dim(O) is the integer dimension of the verified hidden Oil subspace",
     "# twist " + twist,

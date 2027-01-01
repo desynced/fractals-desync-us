@@ -68,7 +68,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
 
     <section class="group">
       <h2>Math Notes</h2>
-      <p class="math-note">Educational toy visualization of Fully Homomorphic Encryption (BFV / CKKS) noise-budget dynamics. Each homomorphic multiplication amplifies ciphertext error against the decoding limit Q/(2t) = 2048, with ciphertext modulus Q = 65536, plaintext modulus t = 16 and Delta = Q/t = 4096. Budget compares modeled noise with Q/(2t). Round trip reports the result of a separate toy decoding check. CLEAN requires both; past the cliff the budget is exceeded unless bootstrapping refreshes it. Toy educational values; no real-world cryptanalytic break is claimed.</p>
+      <p class="math-note">This BFV-style toy uses integer rounding. CKKS uses approximate arithmetic and is outside this model. Each homomorphic multiplication amplifies ciphertext error against the decoding limit Q/(2t) = 2048, with ciphertext modulus Q = 65536, plaintext modulus t = 16 and Delta = Q/t = 4096. Budget compares modeled noise with Q/(2t). Round trip reports the result of a separate toy decoding check. CLEAN requires both; past the cliff the budget is exceeded unless bootstrapping refreshes it. Toy educational values; no real-world cryptanalytic break is claimed.</p>
     </section>
 
     <section class="group">

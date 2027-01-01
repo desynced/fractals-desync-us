@@ -1,4 +1,4 @@
-# Public Research Roadmap: v1.4 to v3.0.4
+# Public Research Roadmap: v1.4 to v3.0.5
 
 Concise public summary of the research roadmap for fractals.desync.us. It separates what is shipped and verified, what is deployed untagged, what is on the active preview branch, and what is deferred. All text is plain ASCII.
 
@@ -17,7 +17,8 @@ Concise public summary of the research roadmap for fractals.desync.us. It separa
 | v3.0.1 | Tagged, live & Zenodo archived | `07db1fc` (`v73`, `desync-v76`), Version DOI `10.5281/zenodo.25817338`; Corrective fixes over `v3.0.0` | Copy Recipe and homepage citation from build metadata, Entry 15-18 JSON-LD and Copy Recipe / Copy Embed controls, tour and card wording aligned with scope notes, directory theme and level kept in filter links, mobile [H] overlap, accessibility, print, canonical URL and docs fixes, Entry 18 probe |
 | v3.0.2 | Tagged, live & Zenodo archived | `dc4381e` (`v74`, `desync-v77`), Version DOI `10.5281/zenodo.25821121`; Corrective fixes over `v3.0.1` | Teach Beamer exports, build attribution when metadata and loaded assets differ, Entry 02 and Entry 10 presentation, Entry 18 Reset All, tour keyboard focus, directory gallery link |
 | v3.0.3 | Tagged, live & Zenodo archived | `63dcb49` (`v76`, `desync-v79`), Version DOI `10.5281/zenodo.25846711`; Polish fixes over `v3.0.2` | Entry 10 lesson numbers, mobile telemetry over open controls, tour slider precision, Research and gallery navigation, Entry 06 Quarto metric carets, embed format and view choice, Entry 03 opening scene, Entry 18 ridge exercise, drawer provenance guard, Entry 06 and 12 subtitle corrections |
-| v3.0.4 | Preview (`v77`, `desync-v80`) | Polish fixes over `v3.0.3` | Release-stamped offline bundle option, two-line custom chart titles and negative-series domain fix, Entry 08 deterministic still refinement, lazy gallery thumbnails, keyboard focus on return, mobile hub orientation, tour step labels and clarity, Entry 08 delay prompt, Entry 15 toy scope, five verified classroom checks |
+| v3.0.4 | Tagged and live | `2827b0c` (`v77`, `desync-v80`); Polish fixes over `v3.0.3` | Release-stamped offline bundle option, two-line custom chart titles and negative-series domain fix, Entry 08 deterministic still refinement, lazy gallery thumbnails, keyboard focus on return, mobile hub orientation, tour step labels and clarity, Entry 08 delay prompt, Entry 15 toy scope, five verified classroom checks |
+| v3.0.5 | Preview (`v80`, `desync-v83`) | Formula and readout corrections over `v3.0.4` | Ordered smoothstep fades in Entries 01, 04, 10 and 14, CLI reliability inputs for Entries 10, 11, 13 and 17, Entry 08 discrete curvature, Entry 14 square oil solve status, Entry 07 Frobenius norm, exactness wording, and a corrections log |
 
 ## Deferred Beyond v2.7.0 (Post-JOSS)
 

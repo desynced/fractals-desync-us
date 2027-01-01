@@ -3,6 +3,7 @@
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
 
+import { fileURLToPath } from "node:url";
 import {
   EXP09_ID,
   RAMANUJAN_BOUND,
@@ -281,7 +282,7 @@ function near(a, b, tol, msg) {
 
 // ------------------------------------------------------------ 7. CLI run / validate / export (json, csv, tex) + Python cross-check
 {
-  const root = resolve(new URL("..", import.meta.url).pathname);
+  const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
   const cliPath = join(root, "cli", "fractals-cli.mjs");
   const fixturePath = join(root, "work", "fixtures", "exp09-reference-recipe.json");
   const tmp = mkdtempSync(join(tmpdir(), "exp09-cli-"));

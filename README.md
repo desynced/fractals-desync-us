@@ -6,7 +6,7 @@ Interactive WebGL2 directory of 18 mathematical instruments by Joseph Ball.
 
 Live site: https://fractals.desync.us
 
-Current release target: v3.0.4 preview (polish fixes over released v3.0.3). Released v3.0.3 (commit `63dcb49`, `v76`, `desync-v79`, Zenodo Version DOI `10.5281/zenodo.25846711`) ships 18 viewers while preserving the frozen scientific baseline for Entries 01-14. See [CHANGELOG.md](CHANGELOG.md) for the release history.
+Current release target: v3.0.5 preview (formula and readout corrections over released v3.0.4). Released v3.0.4 (commit `2827b0c`, `v77`, `desync-v80`). Released v3.0.3 (commit `63dcb49`, `v76`, `desync-v79`, Zenodo Version DOI `10.5281/zenodo.25846711`) ships 18 viewers while preserving the frozen scientific baseline for Entries 01-14. See [CHANGELOG.md](CHANGELOG.md) for the release history.
 
 ## Entries
 
@@ -66,9 +66,9 @@ python3 -m zipfile -e offline-bundle.zip .local-offline
 python3 .local-offline/serve.py 8000 --dir site
 ```
 
-Open `http://127.0.0.1:8000/`. Asset URLs use `?v=77` (service worker cache `desync-v80`).
+Open `http://127.0.0.1:8000/`. Asset URLs use `?v=80` (service worker cache `desync-v83`).
 
-Runtime floor: Node >= 20 for the headless CLI and the 69 Node test suites (`work/test_*.mjs`). Python 3 is used for the reference verifiers and bundle checks.
+Runtime floor: Node >= 20 for the headless CLI and the 71 Node test suites (`work/test_*.mjs`). Python 3 is used for the reference verifiers and bundle checks.
 
 Headless CLI (no graphics):
 

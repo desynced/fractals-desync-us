@@ -4,13 +4,13 @@
  * No hard-cut regions, no pixel stipple. Same viewer architecture as entry 01 (scoped DOM,
  * AbortController listeners, unmount frees the GL context). MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=77";
-import { createHashState } from "../hash-state.js?v=77";
+import { PANEL_HTML } from "./panel.js?v=80";
+import { createHashState } from "../hash-state.js?v=80";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=77";
+} from "../engine.js?v=80";
 
 export const VIEW_PRESETS = [
   { name: "Full Totem", center: [-0.45, 0.0], zoom: 1.0 },
@@ -63,14 +63,19 @@ uniform vec2 uJitter; uniform vec2 uTileOrigin; uniform vec2 uFullRes;
 int gSteps;
 vec2 cmul(vec2 a, vec2 b){ return vec2(a.x*b.x-a.y*b.y, a.x*b.y+a.y*b.x); }
 vec2 cdiv(vec2 a, vec2 b){ return vec2(a.x*b.x+a.y*b.y, a.y*b.x-a.x*b.y)/max(dot(b,b),1e-12); }
-vec2 clog(vec2 z){ return vec2(0.5*log(max(dot(z,z),1e-20)), atan(z.y, z.x)); }
+vec2 clog(vec2 z){
+  // Both signs of zero on the positive real axis have argument zero.
+  float angle = (z.y == 0.0 && z.x >= 0.0) ? 0.0 : atan(z.y, z.x);
+  return vec2(0.5*log(max(dot(z,z),1e-20)), angle);
+}
 vec2 catanh(vec2 z){ return 0.5*clog(cdiv(vec2(1.0+z.x, z.y), vec2(1.0-z.x, -z.y))); }
 vec2 safeAtanhIn(vec2 w){
   const float eps = 0.03;
   vec2 a = vec2(1.0,0.0);
   float d1 = length(w - a); float d2 = length(w + a);
-  if (d1 < eps) w = a + (w - a) * (eps / max(d1, 1e-6));
-  if (d2 < eps) w = -a + (w + a) * (eps / max(d2, 1e-6));
+  // At a pole the radial direction is undefined. Choose the inner real side.
+  if (d1 < eps) return d1 > 0.0 ? a + (w - a) * (eps / d1) : a * (1.0 - eps);
+  if (d2 < eps) return d2 > 0.0 ? -a + (w + a) * (eps / d2) : -a * (1.0 - eps);
   return w;
 }
 vec3 palN(float t, vec3 c0, vec3 c1, vec3 c2, vec3 c3){
@@ -114,7 +119,7 @@ vec4 orbit(vec2 q){
     z = uAtanhGain * catanh(wSafe) - cmul(z,z) + c;
     r2 = dot(z,z);
     float r = sqrt(r2);
-    float th = atan(z.y, z.x);
+    float th = r2 > 0.0 ? atan(z.y, z.x) : 0.0;
     float ct = cos(th);
     float bif = abs(r - uTrapScale*abs(sin(th))*ct*ct);
     minB = min(minB, bif);
@@ -138,7 +143,7 @@ vec2 planeAt(vec2 frag){
   else if (uSym == 2) {
     vec2 d = p - uSymC;
     float rr = length(d);
-    float an = atan(d.y, d.x);
+    float an = rr > 0.0 ? atan(d.y, d.x) : 0.0;
     float sec = 1.5707963;
     an = abs(mod(an + 0.7853982, sec) - 0.7853982);
     p = uSymC + rr * vec2(cos(an), sin(an));
@@ -733,7 +738,7 @@ void main(){
     getTelemetry: () => "02 HENON  " + (["ART","MATH","DEBUG"][visMode]) +
       ((heatOn || visMode === 2) ? "  HEAT" : "") +
       "  viz " + (state.viz ? "lyapunov" : "trap") +
-      "  cuts " + (state.cuts ? "on" : "off") +
+      "  cuts " + (!state.cuts ? "off" : (heatOn || visMode === 2) ? "hidden(heat)" : state.viz ? "hidden(lyap)" : "on") +
       "  beta 0.80  endpoints +/-1.25  drs " + drs.scale().toFixed(2),
   });
 

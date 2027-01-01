@@ -1,13 +1,23 @@
 // Independent checks of the geometry diagnostics, not the frozen research kernels.
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 import path from "node:path";
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const load = (p) => import(pathToFileURL(path.join(root, p)).href);
 const { runKernel, resolveEntry } = await load("cli/kernels.mjs");
 const { tropicalPoly } = await load("site/fractals/tropical-padic-tree/math.js");
 const tests = [];
+const scalar = resolveEntry("02");
+const divergent = runKernel(scalar, {}, 1);
+assert.equal(divergent.diverged, true);
+assert.equal(divergent.reliabilityStatus, "caution");
+assert.deepEqual([divergent.x, divergent.y, divergent.r], [null, null, null]);
+const short = runKernel(scalar, { maxIter: 4 }, 1);
+assert.equal(short.diverged, false);
+assert.equal(short.reliabilityStatus, "nominal");
+assert.ok(Number.isFinite(short.r));
+assert.equal(short.heuristicNumericalSensitivity, divergent.heuristicNumericalSensitivity);
 function check(label, actual, expected) {
   const ok = Number.isFinite(actual) && Math.abs(actual - expected) < 1e-10;
   console.log(ok ? "PASS" : "FAIL", label, actual, expected);

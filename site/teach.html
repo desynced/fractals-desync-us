@@ -27,8 +27,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=77">
-<link rel="stylesheet" href="/doc-theme.css?v=77">
+<link rel="stylesheet" href="/styles.css?v=80">
+<link rel="stylesheet" href="/doc-theme.css?v=80">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -76,9 +76,9 @@
     .teach-wrap, .bench-wrap, main { max-width: 100%; box-sizing: border-box; }
     code, a { overflow-wrap: anywhere; word-break: break-word; }
   </style>
-<script type="module" src="/doc-theme.js?v=77"></script>
-<link rel="stylesheet" href="/silo-nav.css?v=77">
-<link rel="stylesheet" href="/hub-console.css?v=77">
+<script type="module" src="/doc-theme.js?v=80"></script>
+<link rel="stylesheet" href="/silo-nav.css?v=80">
+<link rel="stylesheet" href="/hub-console.css?v=80">
 </head>
 <body class="teach-page">
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -104,6 +104,7 @@
     <a href="/learn/investigate/entry-08/">Entry 08 Investigation</a>
     <a href="/learn/pqc">PQC Academy</a>
     <a href="/labs">Interactive Labs</a>
+    <a href="/corrections">Corrections</a>
   </nav>
 </header>
 <main id="main" class="teach-wrap">
@@ -209,43 +210,43 @@ format: revealjs
 </pre>
   </article>
   <article class="teach-card" id="e14" data-subject="Post-Quantum Cryptography">
-    <h3>14 Multivariate Quadratic Trapdoor (UOV / MAYO)</h3>
+    <h3>14 Multivariate Quadratic Trapdoor (toy UOV-style slice)</h3>
     <p><strong>Subject:</strong> Post-Quantum Cryptography. <span class="teach-cross">Also: Linear Algebra.</span> <strong>Level:</strong> grad. <strong>Prerequisites:</strong> Quadratic forms, linear algebra, and multivariate cryptography.</p>
-    <p>5-minute demo: <a href="/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0">/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0</a></p>
-    <p>20-minute exercise: Run Lab 4 on /labs. At twist 0 with Oil revealed, read |M_OO|. Raise Secret Twist T and watch public |M_OO| leave zero. Distinguish the fixed coordinate block M_OO in standard coordinates from the transformed hidden isotropic subspace U under the secret linear map S. Derive U^T P_i U = 0 from the vanishing Oil-Oil block.</p>
+    <p>5-minute demo: <a href="/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;va=0&amp;wh=0">/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;va=0&amp;wh=0</a></p>
+    <p>20-minute exercise: Run Lab 4 on /labs. At twist 0 with Oil revealed, read |M_OO|. Raise Secret Twist T and watch public |M_OO| leave zero. Distinguish the fixed coordinate block M_OO in standard coordinates from the transformed hidden isotropic subspace U with basis U = T^(-1) E, where E spans the secret Oil plane. Derive U^T P_i U = 0 from the vanishing Oil-Oil block.</p>
     <p>
       <button type="button" data-copy="q14">[ copy Quarto / Reveal.js ]</button>
       <button type="button" data-copy="b14">[ copy LaTeX Beamer ]</button>
     </p>
     <pre id="q14" class="snippet">---
-title: &quot;14 Multivariate Quadratic Trapdoor (UOV / MAYO)&quot;
+title: &quot;14 Multivariate Quadratic Trapdoor (toy UOV-style slice)&quot;
 format: revealjs
 ---
 
-## Multivariate Quadratic Trapdoor (UOV / MAYO)
+## Multivariate Quadratic Trapdoor (toy UOV-style slice)
 
-&lt;iframe src=&quot;https://fractals.desync.us/multivariate-quadric-trapdoor?embed=1#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0&quot; title=&quot;Multivariate Quadratic Trapdoor (UOV / MAYO)&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
+&lt;iframe src=&quot;https://fractals.desync.us/multivariate-quadric-trapdoor?embed=1#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;va=0&amp;wh=0&quot; title=&quot;Multivariate Quadratic Trapdoor (toy UOV-style slice)&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
 
 ::: {.notes}
 - Explain why the quadratic forms vanish when restricted to the Oil subspace.
 - Apply the secret transformation and observe the fixed-coordinate Oil-Oil block change.
-- Explain why fixing Vinegar variables leaves equations linear in the Oil variables, and distinguish schematic Oil width 2 - whip from integer dim(O) = 2.
+- Fix Vinegar and explain why the equations are linear in Oil. Move Toy mix w and compare the schematic width 2 - w with the fixed dimension 2.
 :::
 </pre>
-    <pre id="b14" class="snippet">\begin{frame}[fragile]{14 Multivariate Quadratic Trapdoor (UOV / MAYO)}
-  \href{https://fractals.desync.us/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0}{Open the live demonstration}\par
+    <pre id="b14" class="snippet">\begin{frame}[fragile]{14 Multivariate Quadratic Trapdoor (toy UOV-style slice)}
+  \href{https://fractals.desync.us/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;va=0&amp;wh=0}{Open the live demonstration}\par
   For a paper image, select [paper] and then [print png].\par
   \medskip
-  {\footnotesize\url{https://fractals.desync.us/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0}\par}
+  {\footnotesize\url{https://fractals.desync.us/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;va=0&amp;wh=0}\par}
   \note{
     Explain why the quadratic forms vanish when restricted to the Oil subspace.\par
     Apply the secret transformation and observe the fixed-coordinate Oil-Oil block change.\par
-    Explain why fixing Vinegar variables leaves equations linear in the Oil variables, and distinguish schematic Oil width 2 - whip from integer dim(O) = 2.\par
+    Fix Vinegar and explain why the equations are linear in Oil. Move Toy mix w and compare the schematic width 2 - w with the fixed dimension 2.\par
   }
 \end{frame}
 </pre>
   </article>
-  <article class="teach-card teach-cross-card" id="x07-pqc"><h3>07 LWE Lattice Horizon</h3><p>Cross-listed from Linear Algebra. Open the full card at <a href="#e07">#e07</a>.</p><p>5-minute demo: <a href="/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0">/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0</a></p></article>
+  <article class="teach-card teach-cross-card" id="x07-pqc"><h3>07 LWE Lattice Horizon</h3><p>Cross-listed from Linear Algebra. Open the full card at <a href="#e07">#e07</a>.</p><p>5-minute demo: <a href="/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0&amp;mq=0.35&amp;bl=0.95">/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0&amp;mq=0.35&amp;bl=0.95</a></p></article>
   </section>
   <section class="teach-card" id="coding">
     <h2>Coding Theory</h2>
@@ -270,7 +271,7 @@ format: revealjs
 ::: {.notes}
 - Hold the teaching code and seed fixed, then compare a low error weight with a weight near the decoding cliff.
 - Watch syndrome weight and residual s_res, and write s = H e\^T (mod 2).
-- Conclude that syndrome linearity is exact over GF(2), while LOCKED versus STALLED is an empirical decoder outcome.
+- LOCKED requires both zero residual syndrome and a match to the planted error. Test how the outcome changes with the seed.
 :::
 </pre>
     <pre id="b11" class="snippet">\begin{frame}[fragile]{11 HQC / Quasi-Cyclic Syndrome Decoding}
@@ -281,7 +282,7 @@ format: revealjs
   \note{
     Hold the teaching code and seed fixed, then compare a low error weight with a weight near the decoding cliff.\par
     Watch syndrome weight and residual s\_res, and write s = H e\textasciicircum{}T (mod 2).\par
-    Conclude that syndrome linearity is exact over GF(2), while LOCKED versus STALLED is an empirical decoder outcome.\par
+    LOCKED requires both zero residual syndrome and a match to the planted error. Test how the outcome changes with the seed.\par
   }
 \end{frame}
 </pre>
@@ -387,7 +388,7 @@ format: revealjs
 ::: {.notes}
 - Click a Jacobian vertex and watch walk mass fall onto H_1 along gold splitting bridges.
 - Identify a vanishing Richelot determinant and the resulting elliptic-product node.
-- Conclude that delta = 0 yields Jac(C&#x27;) isomorphic to E_1 x E_2, and that sum(mu)=1 is conserved.
+- When delta = 0, the target A splits as E_1 x E_2. Check that the total walk mass stays at 1.
 :::
 </pre>
     <pre id="b13" class="snippet">\begin{frame}[fragile]{13 Genus-2 / Superspecial Richelot Isogenies and Humbert Slice}
@@ -398,7 +399,7 @@ format: revealjs
   \note{
     Click a Jacobian vertex and watch walk mass fall onto H\_1 along gold splitting bridges.\par
     Identify a vanishing Richelot determinant and the resulting elliptic-product node.\par
-    Conclude that delta = 0 yields Jac(C') isomorphic to E\_1 x E\_2, and that sum(mu)=1 is conserved.\par
+    When delta = 0, the target A splits as E\_1 x E\_2. Check that the total walk mass stays at 1.\par
   }
 \end{frame}
 </pre>
@@ -411,7 +412,7 @@ format: revealjs
     <h3>01 Twin-Spiral Kleinian Column</h3>
     <p><strong>Subject:</strong> Abstract Algebra. <strong>Level:</strong> undergrad. <strong>Prerequisites:</strong> Complex numbers, groups, and Mobius maps.</p>
     <p>5-minute demo: <a href="/twin-spiral-kleinian-column#v=1">/twin-spiral-kleinian-column#v=1</a></p>
-    <p>20-minute exercise: Open the demo preset. Identify one Julia seed that keeps the twin spirals connected, then increase maxIter and describe the Kleinian-inspired procedural hyperbolic stipple. Write the Julia recurrence z &lt;- z^2 + c, and note that this viewer does not iterate a Mobius group orbit.</p>
+    <p>20-minute exercise: Open the demo preset. Set Breath to zero to hold c fixed. Increase Max Iterations and describe the procedural stipple. Write the Julia recurrence z &lt;- z^2 + c, and note that this viewer does not iterate a Mobius group orbit.</p>
     <p>
       <button type="button" data-copy="q01">[ copy Quarto / Reveal.js ]</button>
       <button type="button" data-copy="b01">[ copy LaTeX Beamer ]</button>
@@ -427,7 +428,7 @@ format: revealjs
 
 ::: {.notes}
 - Point out the twin Julia spirals wrapping the stacked-disc column, and name the quadratic recurrence z &lt;- z\^2 + c.
-- Change the Julia seed and maxIter, and describe the Kleinian-inspired procedural hyperbolic stipple.
+- Set Breath to zero to hold c fixed. Change Max Iterations and describe the procedural stipple.
 - Conclude that this viewer iterates Julia, not a Mobius group orbit, while composition of Mobius maps remains matrix multiplication in PSL(2, C).
 :::
 </pre>
@@ -438,7 +439,7 @@ format: revealjs
   {\footnotesize\url{https://fractals.desync.us/twin-spiral-kleinian-column#v=1}\par}
   \note{
     Point out the twin Julia spirals wrapping the stacked-disc column, and name the quadratic recurrence z \textless{}- z\textasciicircum{}2 + c.\par
-    Change the Julia seed and maxIter, and describe the Kleinian-inspired procedural hyperbolic stipple.\par
+    Set Breath to zero to hold c fixed. Change Max Iterations and describe the procedural stipple.\par
     Conclude that this viewer iterates Julia, not a Mobius group orbit, while composition of Mobius maps remains matrix multiplication in PSL(2, C).\par
   }
 \end{frame}
@@ -451,8 +452,8 @@ format: revealjs
   <article class="teach-card" id="e07" data-subject="Linear Algebra">
     <h3>07 LWE Lattice Horizon</h3>
     <p><strong>Subject:</strong> Linear Algebra. <span class="teach-cross">Also: Post-Quantum Cryptography.</span> <strong>Level:</strong> undergrad. <strong>Prerequisites:</strong> Matrices, determinants, and dual bases. Lattice cryptography is helpful.</p>
-    <p>5-minute demo: <a href="/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0">/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0</a></p>
-    <p>20-minute exercise: Start from the clean-rhythm preset with sigma=0. Raise Basis Skew toward the Bad Basis preset and compare basis-coordinate rounding with nearest-site. Derive B^T B* = I from B* = B^{-T} and check det(B)=1 on /verify.</p>
+    <p>5-minute demo: <a href="/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0&amp;mq=0.35&amp;bl=0.95">/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0&amp;mq=0.35&amp;bl=0.95</a></p>
+    <p>20-minute exercise: Start from Clean Rhythm with sigma=0. Turn on Rounding vs Local Search and raise Basis Skew. Compare the rounded site with the local search. Derive B^T B* = I from B* = B^{-T} and check det(B)=1 on /verify.</p>
     <p>
       <button type="button" data-copy="q07">[ copy Quarto / Reveal.js ]</button>
       <button type="button" data-copy="b07">[ copy LaTeX Beamer ]</button>
@@ -464,29 +465,29 @@ format: revealjs
 
 ## LWE Lattice Horizon
 
-&lt;iframe src=&quot;https://fractals.desync.us/lwe-lattice-horizon?embed=1#pr=1&amp;sig=0&amp;sk=0&quot; title=&quot;LWE Lattice Horizon&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
+&lt;iframe src=&quot;https://fractals.desync.us/lwe-lattice-horizon?embed=1#pr=1&amp;sig=0&amp;sk=0&amp;mq=0.35&amp;bl=0.95&quot; title=&quot;LWE Lattice Horizon&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
 
 ::: {.notes}
-- Start from the clean-rhythm preset with sigma=0 and read det(B)=1 with the dual overlay.
-- Raise Basis Skew toward the Bad Basis preset and compare basis-coordinate rounding with nearest-site.
-- Conclude that B\^T B* = I is the exact dual identity, basis-coordinate rounding is not exact Euclidean CVP on a skewed basis, and hashed error is a numerical teaching model of LWE.
+- Start from Clean Rhythm with sigma=0. Check det(B)=1 on /verify.
+- Turn on Rounding vs Local Search and raise Basis Skew. Compare the rounded site with the local search.
+- Derive B\^T B* = I. The q control folds space like a mirror. The shader uses a real shear and bounded jitter.
 :::
 </pre>
     <pre id="b07" class="snippet">\begin{frame}[fragile]{07 LWE Lattice Horizon}
-  \href{https://fractals.desync.us/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0}{Open the live demonstration}\par
+  \href{https://fractals.desync.us/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0&amp;mq=0.35&amp;bl=0.95}{Open the live demonstration}\par
   For a paper image, select [paper] and then [print png].\par
   \medskip
-  {\footnotesize\url{https://fractals.desync.us/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0}\par}
+  {\footnotesize\url{https://fractals.desync.us/lwe-lattice-horizon#pr=1&amp;sig=0&amp;sk=0&amp;mq=0.35&amp;bl=0.95}\par}
   \note{
-    Start from the clean-rhythm preset with sigma=0 and read det(B)=1 with the dual overlay.\par
-    Raise Basis Skew toward the Bad Basis preset and compare basis-coordinate rounding with nearest-site.\par
-    Conclude that B\textasciicircum{}T B* = I is the exact dual identity, basis-coordinate rounding is not exact Euclidean CVP on a skewed basis, and hashed error is a numerical teaching model of LWE.\par
+    Start from Clean Rhythm with sigma=0. Check det(B)=1 on /verify.\par
+    Turn on Rounding vs Local Search and raise Basis Skew. Compare the rounded site with the local search.\par
+    Derive B\textasciicircum{}T B* = I. The q control folds space like a mirror. The shader uses a real shear and bounded jitter.\par
   }
 \end{frame}
 </pre>
   </article>
   <article class="teach-card teach-cross-card" id="x11-la"><h3>11 HQC / Quasi-Cyclic Syndrome Decoding</h3><p>Cross-listed from Coding Theory. Open the full card at <a href="#e11">#e11</a>.</p><p>5-minute demo: <a href="/hqc-syndrome-decoding#v=0&amp;t=6&amp;sd=3&amp;dec=0">/hqc-syndrome-decoding#v=0&amp;t=6&amp;sd=3&amp;dec=0</a></p></article>
-  <article class="teach-card teach-cross-card" id="x14-la"><h3>14 Multivariate Quadratic Trapdoor (UOV / MAYO)</h3><p>Cross-listed from Post-Quantum Cryptography. Open the full card at <a href="#e14">#e14</a>.</p><p>5-minute demo: <a href="/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0">/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0</a></p></article>
+  <article class="teach-card teach-cross-card" id="x14-la"><h3>14 Multivariate Quadratic Trapdoor (toy UOV-style slice)</h3><p>Cross-listed from Post-Quantum Cryptography. Open the full card at <a href="#e14">#e14</a>.</p><p>5-minute demo: <a href="/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;va=0&amp;wh=0">/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;va=0&amp;wh=0</a></p></article>
   </section>
   <section class="teach-card" id="dynamical-systems">
     <h2>Dynamical Systems</h2>
@@ -568,7 +569,7 @@ format: revealjs
     <h3>10 Fricke-Vogt / KKT Quasicrystal Cavity</h3>
     <p><strong>Subject:</strong> Dynamical Systems. <span class="teach-cross">Also: Algebraic Geometry.</span> <strong>Level:</strong> grad. <strong>Prerequisites:</strong> Trace maps, polynomials in three variables, and level sets.</p>
     <p>5-minute demo: <a href="/fricke-vogt-quasicrystal-cavity#v=1&amp;c=0.2025&amp;r=2.55">/fricke-vogt-quasicrystal-cavity#v=1&amp;c=0.2025&amp;r=2.55</a></p>
-    <p>20-minute exercise: Check that 0.45 squared is 0.2025, then lower C to the Cayley pinch at zero. Open [ math &amp; scope ] and follow the 5-line derivation of I(T(x))=I(x). Distinguish the polynomial identity from the float32 raymarch of the level set.</p>
+    <p>20-minute exercise: Check that 0.45 squared is 0.2025, then lower C to the Cayley pinch at zero. The level convention is C = V^2 with V >= 0; a source that writes lambda^2 / 4 uses lambda = 2 V, so lambda = 0.9 is V = 0.45. Open [ math &amp; scope ] and follow the 5-line derivation of I(T(x))=I(x). Distinguish the polynomial identity from the float32 raymarch of the level set.</p>
     <p>
       <button type="button" data-copy="q10">[ copy Quarto / Reveal.js ]</button>
       <button type="button" data-copy="b10">[ copy LaTeX Beamer ]</button>
@@ -663,7 +664,7 @@ format: revealjs
 &lt;iframe src=&quot;https://fractals.desync.us/quaternion-julia-4d?embed=1#v=1&quot; title=&quot;4D Quaternion Julia Sculpture&quot; width=&quot;960&quot; height=&quot;540&quot;&gt;&lt;/iframe&gt;
 
 ::: {.notes}
-- Scrub the W-slice of the 4D quaternion Julia set and name the recurrence q &lt;- q\^2 + c.
+- Move Base W-Slice and name the recurrence q &lt;- q\^2 + c. Animation shifts the slice around that base.
 - Apply a small XW rotation and describe how the sculpture changes.
 - Conclude that a 3D hyperplane slice is one way to visualize a 4D set, and that dq = 2.0 * qMul(q, dq) is a scalar derivative-growth bound, not Df_q[h] = qh + hq.
 :::
@@ -674,7 +675,7 @@ format: revealjs
   \medskip
   {\footnotesize\url{https://fractals.desync.us/quaternion-julia-4d#v=1}\par}
   \note{
-    Scrub the W-slice of the 4D quaternion Julia set and name the recurrence q \textless{}- q\textasciicircum{}2 + c.\par
+    Move Base W-Slice and name the recurrence q \textless{}- q\textasciicircum{}2 + c. Animation shifts the slice around that base.\par
     Apply a small XW rotation and describe how the sculpture changes.\par
     Conclude that a 3D hyperplane slice is one way to visualize a 4D set, and that dq = 2.0 * qMul(q, dq) is a scalar derivative-growth bound, not Df\_q[h] = qh + hq.\par
   }
@@ -722,7 +723,7 @@ format: revealjs
 
   <p class="teach-license">Educational content on this page is licensed CC BY 4.0. Faculty may remix and distribute it with attribution to Joseph Ball. See LICENSE-CONTENT. Viewer code is MIT. See LICENSE.</p>
 </main>
-<script type="module" src="/teach.js?v=77"></script>
-<script type="module" src="/doc-level.js?v=77"></script>
+<script type="module" src="/teach.js?v=80"></script>
+<script type="module" src="/doc-level.js?v=80"></script>
 </body>
 </html>

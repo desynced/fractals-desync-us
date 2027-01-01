@@ -2,6 +2,8 @@
 
 ## [3.0.5] - 2027-01-01
 
+Post-release maintenance: recorded the archived v3.0.5 Zenodo Version DOI `10.5281/zenodo.25874519` (commit `62620d107670348b03fc96813a05fb5cb69c1ccf`) in `README.md`, `CITATION.cff`, `HANDOFF.md`, `docs/ROADMAP.md` and `work/release-dois.json`.
+
 - **Ordered shader fades:** 20 descending fades in Entries 01, 04, 10, and 14 called `smoothstep` with the first edge greater than the second, which is undefined in GLSL ES. Each is now written `1.0 - smoothstep(low, high, x)`.
 - **CLI reliability inputs:** the reliability heuristic for Entries 10, 11, 13, and 17 now uses the effective kernel inputs (Entry 10 C, Entry 11 t, Entry 13 lazy, Entry 17 depth). These scores are heuristic labels, not measured accuracy.
 - **Entry 08 curvature:** the Mackey-Glass and sine-delay presets now color by the discrete curvature of three successive plotted positions on each strand. The previous value was identically zero.
@@ -15,7 +17,7 @@
 - Named snapshots in Entries 07, 08 and 11 restore the model settings used in the lesson. The Entry 12 comparison clears previous edits before selecting one leaf. Teach links and speaker notes for 07, 13 and 14 match the examples.
 - Entry 11 counts a min-sum stall once per completed iteration. Manual edits respect the weight limit. Canceled canvas gestures no longer trigger picks in Entries 09, 11, 12 and 13.
 - A nonfinite Entry 02 CLI orbit reports at least caution, with null coordinates in JSON and empty fields in CSV. The gain score and default inputs are unchanged.
-- Preview stamp `3.0.5` / `v80` / `desync-v83`. Committed build metadata stays preview with `versionDoi: null`.
+- Release stamp `3.0.5` / `v80` / `desync-v83`. Committed build metadata stays preview with `versionDoi: null`.
 
 ## [3.0.4] - 2026-12-31
 

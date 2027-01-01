@@ -6,7 +6,7 @@ Interactive WebGL2 directory of 18 mathematical instruments by Joseph Ball.
 
 Live site: https://fractals.desync.us
 
-Current release target: v3.0.5 preview (formula and readout corrections over released v3.0.4). Released v3.0.4 (commit `2827b0c`, `v77`, `desync-v80`). Released v3.0.3 (commit `63dcb49`, `v76`, `desync-v79`, Zenodo Version DOI `10.5281/zenodo.25846711`) ships 18 viewers while preserving the frozen scientific baseline for Entries 01-14. See [CHANGELOG.md](CHANGELOG.md) for the release history.
+Current release: v3.0.5 (formula and readout corrections over released v3.0.4). Released v3.0.4 (commit `2827b0c`, `v77`, `desync-v80`). Released v3.0.3 (commit `63dcb49`, `v76`, `desync-v79`, Zenodo Version DOI `10.5281/zenodo.25846711`) ships 18 viewers while preserving the frozen scientific baseline for Entries 01-14. See [CHANGELOG.md](CHANGELOG.md) for the release history.
 
 ## Entries
 
@@ -114,9 +114,10 @@ See `CITATION.cff`.
 - v3.0.1 Version DOI: `10.5281/zenodo.25817338` (https://doi.org/10.5281/zenodo.25817338, commit `07db1fcc46a18b562567eeca150391c2c87a9eab`)
 - v3.0.2 Version DOI: `10.5281/zenodo.25821121` (https://doi.org/10.5281/zenodo.25821121, commit `dc4381e633e1d60cf99bc87b2a683ef37fe36004`)
 - v3.0.3 Version DOI: `10.5281/zenodo.25846711` (https://doi.org/10.5281/zenodo.25846711, commit `63dcb49772710ab80401f2d7e01b8988d61e5964`)
+- v3.0.5 Version DOI: `10.5281/zenodo.25874519` (https://doi.org/10.5281/zenodo.25874519, commit `62620d107670348b03fc96813a05fb5cb69c1ccf`)
 
 ## v2.7.0 Quickstart, DOIs & Staged JOSS Manuscript
 
 - **CLI custom replay example:** `node cli/fractals-cli.mjs run-custom <recipe.json> > bundle.json && node cli/fractals-cli.mjs verify-receipt bundle.json` (emits `{recipe, result, receipt}` and verifies canonical replay byte-for-byte).
-- **DOIs:** Concept DOI `10.5281/zenodo.25496500` (general citation); archived `v3.0.1` Version DOI `10.5281/zenodo.25817338` (commit `07db1fcc46a18b562567eeca150391c2c87a9eab`, 2026-12-30); archived `v3.0.0` Version DOI `10.5281/zenodo.25756298` (commit `8a3d66bc3c80fcb6c666e7c708190153797ec29b`, 2026-12-29); archived `v2.7.1` Version DOI `10.5281/zenodo.25722441` (commit `71ad9eabe6505813c8566317b97287a3daf5ad72`, 2026-12-28); archived `v2.7.0` Version DOI `10.5281/zenodo.25719661` (commit `655f85b662495ca959d46d5e906fad2ecb151b28`, 2026-12-28); archived `v2.5.0` Version DOI `10.5281/zenodo.25661376`. `v2.6.0` was deployed untagged at `45b0222a522749d275107f9947645450b97b6d29` (2026-12-28). Historical Version DOIs remain bound to their archived commits and are never reassigned to subsequent commits.
+- **DOIs:** Concept DOI `10.5281/zenodo.25496500` (general citation); archived `v3.0.5` Version DOI `10.5281/zenodo.25874519` (commit `62620d107670348b03fc96813a05fb5cb69c1ccf`, 2027-01-01); archived `v3.0.1` Version DOI `10.5281/zenodo.25817338` (commit `07db1fcc46a18b562567eeca150391c2c87a9eab`, 2026-12-30); archived `v3.0.0` Version DOI `10.5281/zenodo.25756298` (commit `8a3d66bc3c80fcb6c666e7c708190153797ec29b`, 2026-12-29); archived `v2.7.1` Version DOI `10.5281/zenodo.25722441` (commit `71ad9eabe6505813c8566317b97287a3daf5ad72`, 2026-12-28); archived `v2.7.0` Version DOI `10.5281/zenodo.25719661` (commit `655f85b662495ca959d46d5e906fad2ecb151b28`, 2026-12-28); archived `v2.5.0` Version DOI `10.5281/zenodo.25661376`. `v2.6.0` was deployed untagged at `45b0222a522749d275107f9947645450b97b6d29` (2026-12-28). Historical Version DOIs remain bound to their archived commits and are never reassigned to subsequent commits.
 - **Manuscript selection:** Root `paper.md` and `paper.bib` remain frozen in `work/frozen_baseline_manifest.sha256`. The updated v2.7.0 JOSS manuscript is staged at `paper/joss/paper.md` and `paper/joss/paper.bib`.

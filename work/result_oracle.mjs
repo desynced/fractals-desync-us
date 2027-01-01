@@ -165,7 +165,7 @@ export function compareRow(want, row) {
     const w = want[k], g = row[k];
     if (w && typeof w === "object" && "near" in w) {
       const tol = (w.tol || 1e-10) * Math.max(1, Math.abs(w.near));
-      if (!(Math.abs(g - w.near) <= tol)) bad.push(k + ": got " + g + ", want ~" + w.near);
+      if (!Number.isFinite(g) || !(Math.abs(g - w.near) <= tol)) bad.push(k + ": got " + g + ", want ~" + w.near);
     } else if (g !== w) bad.push(k + ": got " + g + ", want " + w);
   }
   return bad;

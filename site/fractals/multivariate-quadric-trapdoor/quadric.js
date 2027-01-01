@@ -3,17 +3,17 @@
  * Oil subspace. Analytic gradients, clamped Newton / bisection hits,
  * and Entry 10 silhouette lighting. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=79";
-import { createHashState } from "../hash-state.js?v=79";
+import { PANEL_HTML } from "./panel.js?v=80";
+import { createHashState } from "../hash-state.js?v=80";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, GLSL_SAFEGUARDED_BISECT, GLSL_DOUBLE_FLOAT, halton2,
-} from "../engine.js?v=79";
+} from "../engine.js?v=80";
 import {
   CENTRAL, twistMatrix, mat4Inverse, mat4Vec, telemetry, formatSci,
   linearOilSystem, solveOil2, publicFromSecret, embedSlice, uovCsv,
-} from "./math.js?v=79";
+} from "./math.js?v=80";
 
 export const VIEW_PRESETS = [
   { name: "Public Key (Twisted)", twist: 1.08, vinegar: 0.46, vAnchor: 0.18, whip: 0.00, reveal: false, q3: true, dist: 6.85, yaw: 0.74, pitch: 0.36, zoom: 1.00 },
@@ -753,7 +753,7 @@ void main() {
   let interacting = false;
 
   function liveReveal() {
-    return state.reveal || state.twist < 0.06;
+    return !!state.reveal;
   }
 
   function liveTelemetry() {
@@ -932,7 +932,7 @@ void main() {
       "   sampled rank " + tel.mqRank +
       "   schematic Oil width " + tel.schematicOilWidth.toFixed(2) +
       "   dim(O) " + tel.oilDimInteger +
-      "   rows 1-2 " + (tel.oilSolveNonsingular ? "solved" : "singular") +
+      "   rows 1-2 " + (tel.oilSolveNonsingular ? "solved" : "det guard") +
       "   all 3 " + (tel.linearSolvable ? "ok" : "not ok") +
       "   full residual " + (tel.oilSolveNonsingular ? formatSci(tel.linearResidual) : "n/a");
   }
@@ -988,28 +988,29 @@ void main() {
 
   function canvasRay(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
-    const x = ((clientX - rect.left) / rect.width) * 2 - 1;
-    const y = 1 - ((clientY - rect.top) / rect.height) * 2;
+    // Match gl_FragCoord, normalized by the shorter framebuffer dimension.
+    const side = Math.max(1, Math.min(canvas.width, canvas.height));
+    const x = ((clientX - rect.left) / rect.width - 0.5) * canvas.width / side;
+    const y = (0.5 - (clientY - rect.top) / rect.height) * canvas.height / side;
     const cam = getCamera();
     const ww = (() => {
       const t = [cam.target[0] - cam.pos[0], cam.target[1] - cam.pos[1], cam.target[2] - cam.pos[2]];
       const n = Math.hypot(t[0], t[1], t[2]) || 1;
       return [t[0] / n, t[1] / n, t[2] / n];
     })();
-    let uu = [ww[2], 0, -ww[0]];
+    let uu = [-ww[2], 0, ww[0]];
     const un = Math.hypot(uu[0], uu[1], uu[2]) || 1;
     uu = [uu[0] / un, uu[1] / un, uu[2] / un];
     const vv = [
-      ww[1] * uu[2] - ww[2] * uu[1],
-      ww[2] * uu[0] - ww[0] * uu[2],
-      ww[0] * uu[1] - ww[1] * uu[0],
+      uu[1] * ww[2] - uu[2] * ww[1],
+      uu[2] * ww[0] - uu[0] * ww[2],
+      uu[0] * ww[1] - uu[1] * ww[0],
     ];
-    const aspect = canvas.clientWidth / Math.max(canvas.clientHeight, 1);
     const fov = 1.42;
     const rd = [
-      x * aspect * uu[0] / fov + y * vv[0] / fov + ww[0],
-      x * aspect * uu[1] / fov + y * vv[1] / fov + ww[1],
-      x * aspect * uu[2] / fov + y * vv[2] / fov + ww[2],
+      x * uu[0] / fov + y * vv[0] / fov + ww[0],
+      x * uu[1] / fov + y * vv[1] / fov + ww[1],
+      x * uu[2] / fov + y * vv[2] / fov + ww[2],
     ];
     const rn = Math.hypot(rd[0], rd[1], rd[2]) || 1;
     return { ro: cam.pos, rd: [rd[0] / rn, rd[1] / rn, rd[2] / rn] };
@@ -1017,22 +1018,11 @@ void main() {
 
   function pickVinegar(clientX, clientY) {
     const ray = canvasRay(clientX, clientY);
-    let best = null;
-    let bestD = 1e5;
-    for (let i = 0; i < 80; i++) {
-      const t = 0.4 + i * 0.08;
-      const p = [
-        ray.ro[0] + ray.rd[0] * t,
-        ray.ro[1] + ray.rd[1] * t,
-        ray.ro[2] + ray.rd[2] * t,
-      ];
-      if (Math.hypot(p[0], p[1], p[2]) > CLIP_R) continue;
-      const x = embedSlice(p, state.vinegar);
-      const u = mat4Vec(twistMatrix(state.twist), x);
-      const d = Math.hypot(p[0], p[1], p[2]);
-      if (d < bestD) { bestD = d; best = u; }
-    }
-    if (!best) return;
+    // Closest point on the viewing ray to the center of the clip sphere.
+    const t = Math.max(0, -ray.rd.reduce((sum, x, i) => sum + x * ray.ro[i], 0));
+    const point = ray.ro.map((x, i) => x + t * ray.rd[i]);
+    if (Math.hypot(...point) > CLIP_R) return;
+    const best = mat4Vec(twistMatrix(state.twist), embedSlice(point, state.vinegar));
     state.vAnchor = clamp(best[0], -1.20, 1.20);
     state.vinegar = clamp(best[1], -1.20, 1.20);
     syncUI();
@@ -1083,7 +1073,7 @@ void main() {
     if (pointers.size === 0) {
       canvas.classList.remove("dragging");
       interacting = false; drs.markSettle(); if (accum) accum.reset();
-      if (!wasDrag && downPos) pickVinegar(e.clientX, e.clientY);
+      if (e.type === "pointerup" && !wasDrag && downPos) pickVinegar(e.clientX, e.clientY);
     }
     downPos = pointers.size ? downPos : null;
   }

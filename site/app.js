@@ -1,12 +1,12 @@
 /* fractals.desync.us - directory index + SPA router with FLIP transitions. */
-import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=79";
-import { clearHash } from "./fractals/hash-state.js?v=79";
-import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=79";
-import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=79";
-import { metaForLoadedAssets, registerServiceWorker } from "./fractals/a11y.js?v=79";
+import { fractals, bySlug, TRACKS } from "./fractals/registry.js?v=80";
+import { clearHash } from "./fractals/hash-state.js?v=80";
+import { renderLineageMap, setLineageTrack, lineageNodes, lineageNodeFor, previewLineageNode } from "./fractals/lineage.js?v=80";
+import { numericEditActive, applyEmbedMode } from "./fractals/viewer-chrome.js?v=80";
+import { metaForLoadedAssets, registerServiceWorker } from "./fractals/a11y.js?v=80";
 import { FINDINGS } from "./fractals/research/catalog-data.js";
 
-import { buildBibtex, bibtexOptionsFromMeta } from "./fractals/citation-export.js?v=79";
+import { buildBibtex, bibtexOptionsFromMeta } from "./fractals/citation-export.js?v=80";
 
 async function currentCitation() {
   let meta = null;
@@ -598,7 +598,7 @@ function ensureIndexConsole() {
   if (path !== "/" && path !== "/index.html") return;
   if (document.body.classList.contains("in-viewer")) return;
   indexConsoleStarted = true;
-  Promise.all([import("./doc-level.js?v=79"), import("./hub-console.js?v=79")])
+  Promise.all([import("./doc-level.js?v=80"), import("./hub-console.js?v=80")])
     .then(([lvl, hub]) => {
       hub.mountHubConsole("/");
       lvl.applyLevel(lvl.readLevelFromUrl(), { writeQuery: lvl.isLevelExplicitInUrl() });

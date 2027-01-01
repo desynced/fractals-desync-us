@@ -42,8 +42,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="stylesheet" href="/styles.css?v=79">
-<link rel="stylesheet" href="/doc-theme.css?v=79">
+<link rel="stylesheet" href="/styles.css?v=80">
+<link rel="stylesheet" href="/doc-theme.css?v=80">
 <style>
   .spot-scroll-hint { display: none; }
   body.labs-page { overflow: auto; }
@@ -91,7 +91,7 @@
   }
   @media (max-width: 760px) { .spot-scroll-hint { display: block; font-size: 12px; margin: 6px 0 2px; } }
 </style>
-<link rel="stylesheet" href="/silo-nav.css?v=79">
+<link rel="stylesheet" href="/silo-nav.css?v=80">
 <style>
   /* v2.3.0 PQC Audit Prep Kit */
   .audit-kit h3 { font-size: 16px; margin: 18px 0 6px; font-weight: normal; }
@@ -204,7 +204,7 @@
     body[data-print-only] #decryptWorkbench, body[data-print-only] .decrypt-workbench { display: none !important; }
   }
 </style>
-<link rel="stylesheet" href="/hub-console.css?v=79">
+<link rel="stylesheet" href="/hub-console.css?v=80">
 </head>
 <body class="labs-page">
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -268,7 +268,7 @@
       <p>Estimated completion time: 15-25 minutes</p>
       <p>Prerequisites: Finite fields, elliptic curves over F_p^2, random walks, and total variation distance.</p>
       <p>Learning objective: After this lab you should be able to read TV(t) against the mixing threshold t_0.01 = min { t >= 0 : TV(t) <= 0.01 }, compare two supersingular graphs, and distinguish a computational observation from a general mathematical law.</p>
-      <p>Version: v1.8.0 (?v=79)</p>
+      <p>Version: v1.8.0 (?v=80)</p>
     </div>
     <p>Load preset: <a href="/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=0">/supersingular-isogeny-expander#p=1&amp;lz=0.18&amp;ai=0</a></p>
     <p>Mixing threshold used in this lab: t_0.01 = min { t >= 0 : TV(t) <= 0.01 }. Record the first step t at which TV(t) falls to 0.01 or below. The telemetry bar shows step t and TV(t). Keep Auto-Impulse Loop off so the walk is not reset after mixing.</p>
@@ -297,7 +297,7 @@
       <p>Estimated completion time: 15-25 minutes</p>
       <p>Prerequisites: Linear codes over GF(2), parity-check matrices, Hamming weight, and iterative decoding.</p>
       <p>Learning objective: After this lab you should be able to hold code parameters and seed constant while sweeping error weight w across the decoding cliff, then repeat across multiple seeds and compute an empirical decoding success rate.</p>
-      <p>Version: v1.8.0 (?v=79)</p>
+      <p>Version: v1.8.0 (?v=80)</p>
     </div>
     <p>Controlled experimental design: hold the teaching code parameters and seed constant, and sweep error weight w (the viewer control t) across the cliff. Then repeat the same sweep for additional seeds.</p>
     <p>Fixed-seed sweep, seed sd=3: <a href="/hqc-syndrome-decoding#t=6&amp;sd=3&amp;dec=0">#t=6&amp;sd=3&amp;dec=0</a>, <a href="/hqc-syndrome-decoding#t=10&amp;sd=3&amp;dec=0">#t=10&amp;sd=3&amp;dec=0</a>, <a href="/hqc-syndrome-decoding#t=14&amp;sd=3&amp;dec=0">#t=14&amp;sd=3&amp;dec=0</a>, <a href="/hqc-syndrome-decoding#t=18&amp;sd=3&amp;dec=0">#t=18&amp;sd=3&amp;dec=0</a>.</p>
@@ -325,7 +325,7 @@
       <p>Estimated completion time: 15-25 minutes</p>
       <p>Prerequisites: Polynomials, even/odd decomposition, roots of unity, and a first look at interactive oracle proofs.</p>
       <p>Learning objective: After this lab you should be able to trace FRI discrepancy across folding rounds, explain degree halving on an honest fold, and state why detecting one fraudulent proof does not by itself establish protocol soundness.</p>
-      <p>Version: v1.8.0 (?v=79)</p>
+      <p>Version: v1.8.0 (?v=80)</p>
     </div>
     <p>Load preset: <a href="/fri-polynomial-folding#v=1&amp;fr=1&amp;hd=0">/fri-polynomial-folding#v=1&amp;fr=1&amp;hd=0</a></p>
     <p>Discrepancy need not decrease monotonically across folding rounds. Record the CSV values round by round rather than assuming a strictly decreasing sequence. Layer discrepancy is an oracle-reference teaching diagnostic: a real FRI verifier does not hold the honest polynomial to compute that residual.</p>
@@ -349,30 +349,30 @@
   </section>
 
   <section class="labs-card" id="lab4">
-    <h2>Lab 4 (Entry 14): UOV / MAYO Oil Subspace Collapse (|M_OO| = 0)</h2>
+    <h2>Lab 4 (Entry 14): Toy UOV-style Oil Subspace (|M_OO| = 0)</h2>
     <div class="lab-meta">
       <p>Estimated completion time: 15-25 minutes</p>
       <p>Prerequisites: Quadratic forms, symmetric matrices, linear changes of coordinates, and the Oil / Vinegar split.</p>
-      <p>Learning objective: After this lab you should be able to distinguish the fixed coordinate block M_OO in standard coordinates from the transformed hidden isotropic subspace U under the secret linear map S, and explain why a public twist hides the Oil-Oil collapse.</p>
-      <p>Version: v1.8.0 (?v=79)</p>
+      <p>Learning objective: After this lab you should be able to distinguish the fixed coordinate block M_OO in standard coordinates from the transformed hidden isotropic subspace U under the secret linear map T, and explain why a public twist hides the Oil-Oil collapse.</p>
+      <p>Version: v1.8.0 (?v=80)</p>
     </div>
-    <p>Load preset: <a href="/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0">/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;wh=0</a></p>
-    <p>Keep two objects distinct: the fixed coordinate block M_OO in standard coordinates, and the transformed hidden isotropic subspace U under the secret linear map S.</p>
+    <p>Load preset: <a href="/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;va=0&amp;wh=0">/multivariate-quadric-trapdoor#v=1&amp;tw=0&amp;rv=1&amp;vg=0&amp;va=0&amp;wh=0</a></p>
+    <p>Keep two objects distinct: the fixed coordinate block M_OO in standard coordinates, and the transformed hidden isotropic subspace U under the secret linear map T.</p>
     <ol>
-      <li>Open the revealed Oil preset with twist T = 0. Read public |M_OO| and ||U^T M_pub U|| on the MATH HUD. At twist 0, the fixed coordinate block M_OO coincides with the secret Oil restriction.</li>
+      <li>Open the revealed Oil preset with twist angle 0. Read public |M_OO| and ||U^T M_pub U|| on the MATH HUD. At twist 0, the fixed coordinate block M_OO coincides with the secret Oil restriction.</li>
       <li>Export CSV with <code>[ csv ]</code>.</li>
-      <li>Raise Secret Twist T using <a href="/multivariate-quadric-trapdoor#v=0&amp;tw=1.08&amp;rv=0&amp;wh=0">#v=0&amp;tw=1.08&amp;rv=0&amp;wh=0</a> and export a second CSV. After the secret linear map S is applied, public |M_OO| is the fixed-coordinate block, while the hidden isotropic subspace is U = S^{-1}(Oil). The HUD quantity ||U^T M_pub U|| is that transformed hidden restriction and stays 0 under the secret twist.</li>
+      <li>Raise the twist angle using <a href="/multivariate-quadric-trapdoor#v=0&amp;tw=1.08&amp;rv=0&amp;wh=0">#v=0&amp;tw=1.08&amp;rv=0&amp;wh=0</a> and export a second CSV. After the secret linear map T is applied, public |M_OO| is the fixed-coordinate block, while the hidden isotropic subspace is U = T^{-1}(Oil). The HUD quantity ||U^T M_pub U|| is that transformed hidden restriction and stays near zero under the secret twist.</li>
     </ol>
     <p>Questions:</p>
     <ol>
-      <li>At twist 0 with Oil revealed, is public |M_OO| numerically 0 within the displayed precision? Read integer dim(O) and, after raising the MAYO whip, the schematic Oil width.</li>
+      <li>At twist 0 with Oil revealed, is public |M_OO| numerically 0 within the displayed precision? Read integer dim(O) and, after raising the toy Oil mix, the schematic Oil width.</li>
       <li>After the secret twist is applied, what happens to the fixed-coordinate block public |M_OO|?</li>
       <li>Why does |M_OO| = 0 identify the Oil subspace in the secret frame, and why does the transformed hidden isotropic subspace U remain isotropic even after the public |M_OO| leaves 0?</li>
     </ol>
-    <p class="lab-extend">Extension question: In production UOV / MAYO the secret map S is an invertible linear change over F_q, and Oil dimension is unbalanced. Derive U^T P_i U = 0 from P(x) = F(S x) and explain why recovering U from the public quadrics is the MQ trapdoor problem.</p>
+    <p class="lab-extend">Extension question: In this real toy model, let E be a basis matrix for the secret Oil plane. If P(x) = F(T x), explain why the columns of U = T^{-1} E satisfy U^T P_i U = 0 for each public quadratic block P_i.</p>
     <details class="instructor-key">
       <summary>[ instructor key &amp; notes ]</summary>
-      <p>Expected trend: at twist 0 with Oil revealed, the fixed coordinate block public |M_OO| is numerically 0 and ||U^T M_pub U|| is numerically 0. After twist T=1.08, public |M_OO| leaves 0 because it is no longer the hidden subspace, while ||U^T M_pub U|| stays 0. The transformed hidden isotropic subspace U under the secret linear map S still satisfies U^T P_i U = 0. Grade on both HUD readings and the distinction between M_OO and U. Discussion: this is an R^4 slice, not production F_q signing.</p>
+      <p>Expected trend: at twist 0 with Oil revealed, the fixed coordinate block public |M_OO| is numerically 0 and ||U^T M_pub U|| is numerically 0. At twist angle 1.08, public |M_OO| leaves 0 because it is no longer the hidden subspace, while ||U^T M_pub U|| stays near zero. The transformed hidden isotropic subspace U under the secret linear map T still satisfies U^T P_i U = 0. Grade on both HUD readings and the distinction between M_OO and U. Discussion: this is an R^4 slice, not production F_q signing.</p>
     </details>
   </section>
 
@@ -511,11 +511,11 @@
 
   <p class="labs-license">These worksheets are licensed CC BY 4.0. Faculty may remix and distribute them with attribution to Joseph Ball. See LICENSE-CONTENT. Viewer code is MIT. See LICENSE.</p>
 </main>
-<script type="module" src="/doc-theme.js?v=79"></script>
-<script type="module" src="/labs.js?v=79"></script>
-<script type="module" src="/labs-audit-kit.js?v=79"></script>
-<script type="module" src="/labs-decrypt.js?v=79"></script>
-<script type="module" src="/doc-level.js?v=79"></script>
-<script type="module" src="/hub-console.js?v=79"></script>
+<script type="module" src="/doc-theme.js?v=80"></script>
+<script type="module" src="/labs.js?v=80"></script>
+<script type="module" src="/labs-audit-kit.js?v=80"></script>
+<script type="module" src="/labs-decrypt.js?v=80"></script>
+<script type="module" src="/doc-level.js?v=80"></script>
+<script type="module" src="/hub-console.js?v=80"></script>
 </body>
 </html>

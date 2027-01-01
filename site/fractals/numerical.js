@@ -454,7 +454,8 @@ export function assessParameterReliability(slug, state) {
     const damp = finiteNum(s.damp, 1.0);
     sensitivity = (tau / Math.max(0.15, damp)) * 3.2;
     if (damp < 0.35) warnings.push("Low damping (" + damp.toFixed(2) + ") increases stiff chaotic divergence");
-    if (tau > 2.8) warnings.push("Long delay tau (" + tau.toFixed(2) + ") is a large setting. Its effect depends on the selected model");
+    if (tau > 2.8) warnings.push((s.model === 3 ? "High control u (" : "Long delay tau (") + tau.toFixed(2) + ") is a large setting. Its effect depends on the selected model");
+    if (s.escaped) warnings.push("Trajectory escaped display bounds before completing the trail");
   } else if (slug === "hqc-syndrome-decoding") {
     const errT = finiteNum(s.errT, 6);
     sensitivity = 1 + errT * 0.8;

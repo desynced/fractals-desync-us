@@ -4,13 +4,13 @@
  * No hard-cut regions, no pixel stipple. Same viewer architecture as entry 01 (scoped DOM,
  * AbortController listeners, unmount frees the GL context). MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=79";
-import { createHashState } from "../hash-state.js?v=79";
+import { PANEL_HTML } from "./panel.js?v=80";
+import { createHashState } from "../hash-state.js?v=80";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=79";
+} from "../engine.js?v=80";
 
 export const VIEW_PRESETS = [
   { name: "Full Totem", center: [-0.45, 0.0], zoom: 1.0 },
@@ -63,7 +63,11 @@ uniform vec2 uJitter; uniform vec2 uTileOrigin; uniform vec2 uFullRes;
 int gSteps;
 vec2 cmul(vec2 a, vec2 b){ return vec2(a.x*b.x-a.y*b.y, a.x*b.y+a.y*b.x); }
 vec2 cdiv(vec2 a, vec2 b){ return vec2(a.x*b.x+a.y*b.y, a.y*b.x-a.x*b.y)/max(dot(b,b),1e-12); }
-vec2 clog(vec2 z){ return vec2(0.5*log(max(dot(z,z),1e-20)), atan(z.y, z.x)); }
+vec2 clog(vec2 z){
+  // Both signs of zero on the positive real axis have argument zero.
+  float angle = (z.y == 0.0 && z.x >= 0.0) ? 0.0 : atan(z.y, z.x);
+  return vec2(0.5*log(max(dot(z,z),1e-20)), angle);
+}
 vec2 catanh(vec2 z){ return 0.5*clog(cdiv(vec2(1.0+z.x, z.y), vec2(1.0-z.x, -z.y))); }
 vec2 safeAtanhIn(vec2 w){
   const float eps = 0.03;
@@ -734,7 +738,7 @@ void main(){
     getTelemetry: () => "02 HENON  " + (["ART","MATH","DEBUG"][visMode]) +
       ((heatOn || visMode === 2) ? "  HEAT" : "") +
       "  viz " + (state.viz ? "lyapunov" : "trap") +
-      "  cuts " + (state.cuts ? "on" : "off") +
+      "  cuts " + (state.cuts ? (state.viz ? "hidden(lyap)" : "on") : "off") +
       "  beta 0.80  endpoints +/-1.25  drs " + drs.scale().toFixed(2),
   });
 

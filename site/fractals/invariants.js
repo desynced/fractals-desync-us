@@ -348,7 +348,7 @@ export const INVARIANTS = [
     name: "Oil subspace restriction U^T P_i U = 0",
     category: "analytic property",
     layer: "Shared CPU Generator",
-    formula: "|M_OO| = 0 and P(o) = 0 on Oil vectors in the secret frame",
+    formula: "|M_OO| = 0 and P(T^-1 o) = 0 for secret Oil vectors o",
     tolerance: "1e-12",
     precision: "IEEE-754 float64",
     evaluation: "exact algebraic identity U^T P_i U = 0 and |M_OO|=0; finite-precision float64 residual",

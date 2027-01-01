@@ -9,13 +9,13 @@
  * and a DEBUG density heatmap complete the viewer.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=79";
-import { createHashState } from "../hash-state.js?v=79";
+import { PANEL_HTML } from "./panel.js?v=80";
+import { createHashState } from "../hash-state.js?v=80";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=79";
+} from "../engine.js?v=80";
 
 export const ATTRACTOR_PRESETS = [
   { name: "Mackey-Glass Silk",       kind: 0, tau: 1.85, gain: 1.00, damp: 1.00, yaw: 0.42, pitch: 0.28, dist: 3.35 },
@@ -328,7 +328,8 @@ function chuaBeta(u) { return 24.0 + 3.4 * u; }
 export function createSim(kind) {
   // Tighter ODE integration tolerance: Float64 history buffer, continuous
   // fractional delay interpolation, and 2x finer RK4 substeps.
-  const histMax = 8192;
+  // Chua uses two lags in its color proxy, up to 2*(8+5.2*3.2)/.006.
+  const histMax = kind === 3 ? 8224 : 8192;
   const strands = [];
   let dt = 0.04;
   let substeps = 2;
@@ -346,7 +347,7 @@ export function createSim(kind) {
     if (kind === 2) { x = 0.35 + 0.05 * seed; y = 0.0; }
     if (kind === 3) { x = 0.12 + 0.03 * seed; y = 0.02 * seed; z = 0.04 * seed; }
     for (let i = 0; i < histMax; i++) { hx[i] = x; hy[i] = y; }
-    return { hx, hy, x, y, z, i: 0, seed, prevA: null, prevB: null };
+    return { hx, hy, x, y, z, i: 0, phaseStep: 0, seed, prevA: null, prevB: null };
   }
 
   function sampleHist(s, delay) {
@@ -450,7 +451,9 @@ export function createSim(kind) {
     } else {
       curv = Math.abs(vx * (p1.x - p2.x) - vy * (s.x - p1.x));
     }
-    const phase = 0.5 + 0.5 * Math.sin(s.i * 0.017 + s.seed);
+    // Keep the legacy palette phase independent of the history capacity.
+    s.phaseStep = (s.phaseStep + 1) % 8192;
+    const phase = 0.5 + 0.5 * Math.sin(s.phaseStep * 0.017 + s.seed);
     return { px, py, pz, vel, curv, phase, d2x: d2.x };
   }
 
@@ -485,6 +488,7 @@ export function mount(host, opts = {}) {
   <button class="bar-btn show-btn" id="showBtn" type="button" aria-controls="panel">[ controls ]</button>
 </div>
 ${PANEL_HTML}
+<div id="escapeBanner" role="status" hidden></div>
 <div class="toast" role="status" aria-live="polite"></div>
 <div class="error" hidden></div>`;
   host.insertAdjacentHTML("beforeend", MARKUP);
@@ -706,6 +710,8 @@ ${PANEL_HTML}
   let escaped = false;
   function resetSim() {
     escaped = false;
+    $("escapeBanner").hidden = true;
+    $("escapeBanner").textContent = "";
     const note = $("escapeNote");
     if (note) { note.hidden = true; note.textContent = ""; }
     const preset = ATTRACTOR_PRESETS[state.view] || ATTRACTOR_PRESETS[0];
@@ -753,6 +759,8 @@ ${PANEL_HTML}
         const p = sim.stepStrand(strands[i], state.tau, state.gain, state.damp);
         if (!p) {
           escaped = true;
+          $("escapeBanner").hidden = false;
+          $("escapeBanner").textContent = "Sampling stopped at the display limit. Lower gain or change preset.";
           const note = $("escapeNote");
           if (note) {
             note.hidden = false;
@@ -1057,7 +1065,7 @@ ${PANEL_HTML}
     let dirty = false, zoomKey = false;
     if (keysHeld.has("ArrowUp")) { state.zoom = clamp(state.zoom * Math.exp(0.90 * dt), ZOOM_MIN, ZOOM_MAX); dirty = true; zoomKey = true; }
     if (keysHeld.has("ArrowDown")) { state.zoom = clamp(state.zoom * Math.exp(-0.90 * dt), ZOOM_MIN, ZOOM_MAX); dirty = true; zoomKey = true; }
-    if (state.anim && state.speed > 0) {
+    if (state.anim && state.speed > 0 && !escaped) {
       simTime += dt * state.speed;
       ingest(Math.max(1, Math.round(stepsPerFrame() * dt * 18 * state.speed)));
       dirty = true;
@@ -1070,7 +1078,7 @@ ${PANEL_HTML}
     }
     drs.tick(now);
     if (dirty) { if (zoomKey) syncUI(); render(); }
-    if (!(state.anim && state.speed > 0) && !keysHeld.size) interacting = false;
+    if (!(state.anim && state.speed > 0 && !escaped) && !keysHeld.size) interacting = false;
   }
 
   const pointers = new Map();
@@ -1393,7 +1401,7 @@ ${PANEL_HTML}
     frame,
     shouldHalt: () => gpuIdleReady({
       drs,
-      animating: !!(state.anim && state.speed > 0),
+      animating: !!(state.anim && state.speed > 0 && !escaped),
       interacting: interacting || keysHeld.size > 0,
       needsMore: false,
     }),

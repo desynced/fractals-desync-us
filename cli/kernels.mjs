@@ -566,6 +566,8 @@ function runKernelCore(entry, params, seed) {
   }
   if (entry.entry === "08") {
     const tau = strictNum(p.tau, 1.85, "Entry 08 tau", { min: 0.05, max: Number.MAX_SAFE_INTEGER / 40 });
+    // The generic slider tolerance must not turn a half-step into delay 0.
+    if (tau < 0.05) throw new Error("Entry 08 tau out of range: minimum 0.05");
     const steps = budget(entry, p);
     return Object.assign({ entry: entry.entry, slug: entry.slug, kernel: entry.kernel, seed: s, tau: tau, steps: steps }, mackeyGlass(tau, steps, s));
   }

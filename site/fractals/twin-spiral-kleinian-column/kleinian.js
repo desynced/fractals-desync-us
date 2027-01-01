@@ -7,13 +7,13 @@
  * Port of Joseph Ball's Shadertoy (Common + Buffer A + Image). MIT, (c) 2026 Joseph Ball.
  * Shadertoy's Buffer A texel state and bitmap HUD are replaced by JS state + HTML controls.
  */
-import { PANEL_HTML } from "./panel.js?v=79";
-import { createHashState } from "../hash-state.js?v=79";
+import { PANEL_HTML } from "./panel.js?v=80";
+import { createHashState } from "../hash-state.js?v=80";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=79";
+} from "../engine.js?v=80";
 
 export const VIEW_PRESETS = [
   { name: "Full Composition", center: [0.0, 0.0], zoom: 1.0 },
@@ -187,7 +187,12 @@ vec2 spiralFixedPoint(vec2 cJ) {
     vec2 d = vec2(1.0, 0.0) - 4.0 * cJ;          // 1 - 4c
     float r = length(d);
     float sy = d.y < 0.0 ? -1.0 : 1.0;
-    vec2 sq = vec2(sqrt(max(0.5 * (r + d.x), 0.0)), sy * sqrt(max(0.5 * (r - d.x), 0.0)));
+    // Compute the larger component first. Near a real discriminant
+    // r - abs(d.x) can round to zero. Use 2 * Re(sq) * Im(sq) = d.y.
+    float large = sqrt(0.5 * (r + abs(d.x)));
+    if (large == 0.0) return vec2(0.5, 0.0);
+    float small = d.y / (2.0 * large);
+    vec2 sq = d.x >= 0.0 ? vec2(large, small) : vec2(abs(small), sy * large);
     vec2 za = 0.5 * (vec2(1.0, 0.0) + sq);
     vec2 zb = 0.5 * (vec2(1.0, 0.0) - sq);
     // pick the fixed point nearer the original eye so the spiral keeps its place
@@ -303,7 +308,8 @@ vec3 evaluateFractal(vec2 p, float t, bool stipOn, float palShift) {
     float potCore = log(max(rCore, 1e-4));
 
     // Upper radiating fluted fan petals (visible above/outside the giant spirals)
-    float fanAng   = atan(s.y + 0.22, s.x * 1.15);
+    vec2 fanDir = vec2(s.x * 1.15, s.y + 0.22);
+    float fanAng = all(equal(fanDir, vec2(0.0))) ? 0.0 : atan(fanDir.y, fanDir.x);
     float fanWave  = 0.5 + 0.5 * cos(fanAng * 28.0 + 1.8 * pot1 - t * 0.35);
     float fanMask  = smoothstep(0.02, 0.28, s.y) * smoothstep(0.16, 0.26, r1);
     float fanPhase = 0.03 + 0.48 * pow(fanWave, 0.85) + 0.12 * (1.0 - smoothstep(0.17, 0.28, r1));
@@ -325,7 +331,7 @@ vec3 evaluateFractal(vec2 p, float t, bool stipOn, float palShift) {
     float w1 = (1.0 - smoothstep(0.18, 0.32, r1));
     vec3  sp1Col = bgCol;
     if (r1 < 0.33) {
-        // Conformal map into the repelling spiral fixed point of z^2 + cJ
+        // Conformal map into the selected spiral fixed point of z^2 + cJ
         vec2 z1 = zStar + rot2(0.85 + animPhase * 0.3) * (d1 * 1.92);
         vec3 j1 = evalJuliaSpiral(z1, cJ, scaledIter(220));
 

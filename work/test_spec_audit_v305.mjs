@@ -80,7 +80,13 @@ for (const f of [
 assert.ok(fs.readFileSync(new URL("../site/sitemap.xml", import.meta.url), "utf8").includes("/corrections<"));
 assert.ok(fs.readFileSync(new URL("../site/sw.js", import.meta.url), "utf8").includes('"/corrections.html"'));
 assert.ok(fs.existsSync(new URL("../CORRECTIONS.md", import.meta.url)));
-console.log("PASS test_spec_audit_v305");
+// A missing result must not pass a zero-valued numeric tolerance check.
+const { compareRow } = await import("./result_oracle.mjs");
+for (const missing of [null, false, "", "0", undefined, NaN, Infinity]) {
+  assert.equal(compareRow({linearResidual: {near: 0}}, {linearResidual: missing}).length, 1);
+}
+assert.deepEqual(compareRow({linearResidual: {near: 0}}, {linearResidual: 0}), []);
+assert.deepEqual(compareRow({linearResidual: null}, {linearResidual: null}), []);
 
 const { fractals: registeredFractals } = await import("../site/fractals/registry.js");
 const entry14Subtitle = "3D affine slice of a toy UOV-style quadric system with a hidden Oil subspace and a secret twist T";
@@ -112,7 +118,7 @@ import { evalPublic, evalForm, publicForms, publicOilOilNorm } from "../site/fra
   }
   assert.ok(stoppedAt > 0 && stoppedAt < 6000, "Ikeda escape should stop cleanly, got " + stoppedAt);
   const e08 = CATALOG.find((r) => r.entry === "08");
-  for (const badTau of [-1, 0, 0.0499]) {
+  for (const badTau of [-1, 0, 0.0499, 0.0499999999]) {
     assert.throws(() => runKernel(e08, Object.freeze({ tau: badTau })));
   }
   const ok08 = runKernel(e08, Object.freeze({ tau: 0.05 }));
@@ -188,9 +194,59 @@ import { evalPublic, evalForm, publicForms, publicOilOilNorm } from "../site/fra
   assert.equal(mdRows.length, 31, "1 header + 30 rows");
   assert.equal(htmlRows.length, 31, "1 header + 30 rows");
   for (let i = 0; i < mdRows.length; i++) {
+    assert.equal(mdRows[i].length, 6, "six columns at " + i);
     assert.deepEqual(htmlRows[i], mdRows[i], "corrections row mismatch at " + i);
   }
   assert.ok(html.includes("background: var(--card);") && html.includes("background: var(--chrome);"));
   assert.ok(fs.readFileSync(new URL("../site/doc-theme.js", import.meta.url), "utf8").includes('"/corrections": 1'));
+  assert.ok(fs.readFileSync(new URL("../site/doc-theme.js", import.meta.url), "utf8").includes('"/corrections.html": 1'));
 }
+console.log("PASS test_spec_audit_v305");
 console.log("PASS follow-up audit checks");
+
+// Audit 306 follow-up regression checks: snapshot resets, shader guards, CLI sweep endpoint
+{
+  const { SNAPSHOTS } = await import("../site/fractals/snapshots.js");
+  // Entry 12: every snapshot must explicitly clear fraudList and set canonical fraud fields
+  const friSnaps = SNAPSHOTS["fri-polynomial-folding"];
+  assert.ok(Array.isArray(friSnaps) && friSnaps.length >= 3);
+  for (const snap of friSnaps) {
+    assert.strictEqual(snap.state.fraudList, "", "Entry 12 snapshot must clear fraudList: " + snap.id);
+    assert.strictEqual(typeof snap.state.fraudOn, "boolean", "Entry 12 snapshot must set fraudOn: " + snap.id);
+    assert.strictEqual(typeof snap.state.highDegree, "boolean", "Entry 12 snapshot must set highDegree: " + snap.id);
+    assert.strictEqual(typeof snap.state.fraudAmp, "number", "Entry 12 snapshot must set fraudAmp: " + snap.id);
+  }
+  const s12 = Object.assign({ fraudList: "11", fraudOn: true, fraudAmp: 0.85 }, friSnaps[0].state);
+  assert.strictEqual(s12.fraudOn, false);
+  assert.strictEqual(s12.fraudList, "");
+
+  // Entry 14: every snapshot must explicitly reset slice, anchor, whip, twist, reveal, q3
+  const q14Snaps = SNAPSHOTS["multivariate-quadric-trapdoor"];
+  assert.ok(Array.isArray(q14Snaps) && q14Snaps.length >= 3);
+  for (const snap of q14Snaps) {
+    for (const k of ["twist", "vinegar", "vAnchor", "whip", "reveal", "q3"]) {
+      assert.ok(k in snap.state, "Entry 14 snapshot missing " + k + ": " + snap.id);
+    }
+  }
+  const revealSnap = q14Snaps.find((x) => x.id === "detail");
+  assert.strictEqual(revealSnap.state.vinegar, 0);
+  assert.strictEqual(revealSnap.state.vAnchor, 0);
+  assert.strictEqual(revealSnap.state.whip, 0);
+
+  // Entry 01 & Entry 02 shader guards
+  const k01 = fs.readFileSync(new URL("../site/fractals/twin-spiral-kleinian-column/kleinian.js", import.meta.url), "utf8");
+  assert.ok(k01.includes("float large = sqrt(0.5 * (r + abs(d.x)));"), "Entry 01 stable sqrt");
+  assert.ok(k01.includes("all(equal(fanDir, vec2(0.0)))"), "Entry 01 fanDir zero guard");
+  const h02 = fs.readFileSync(new URL("../site/fractals/henon-atanh-bifolium-totem/henon.js", import.meta.url), "utf8");
+  assert.ok(h02.includes("(z.y == 0.0 && z.x >= 0.0) ? 0.0 : atan(z.y, z.x)"), "Entry 02 clog nonnegative real guard");
+
+  // Entry 08 CLI sweep endpoint parity
+  const { execFileSync } = await import("node:child_process");
+  const cliPath = new URL("../cli/fractals-cli.mjs", import.meta.url).pathname;
+  const swOut = JSON.parse(execFileSync(process.execPath, [cliPath, "sweep", "08", "--param", "tau", "--from", "0.25", "--to", "0.05", "--steps", "3", "--json"], { encoding: "utf8" }));
+  const rows = swOut.rows || swOut.results || swOut;
+  const lastRow = rows[rows.length - 1];
+  assert.strictEqual(lastRow.tau, 0.05);
+  assert.strictEqual(lastRow.delay, 1);
+}
+console.log("PASS audit-306 regression checks");

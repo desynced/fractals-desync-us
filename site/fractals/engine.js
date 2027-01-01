@@ -4,13 +4,13 @@
  * and a 5-second 30fps loop recorder. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { bindVisModeHash, getActiveHashState, scheduleActiveHash } from "./hash-state.js?v=79";
-import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=79";
-import { mountA11yChrome, prefersReducedMotion, announce, applyReducedMotionDefaults } from "./a11y.js?v=79";
-import { mountViewerTools, togglePerfHud, viewerToolsHotkeys } from "./viewer-tools.js?v=79";
-import { GLSL_SAFEGUARDED_BISECT, GLSL_DOUBLE_FLOAT, kahanSum, createKahanAccumulator, safeguardedBisect, assessParameterReliability } from "./numerical.js?v=79";
+import { bindVisModeHash, getActiveHashState, scheduleActiveHash } from "./hash-state.js?v=80";
+import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=80";
+import { mountA11yChrome, prefersReducedMotion, announce, applyReducedMotionDefaults } from "./a11y.js?v=80";
+import { mountViewerTools, togglePerfHud, viewerToolsHotkeys } from "./viewer-tools.js?v=80";
+import { GLSL_SAFEGUARDED_BISECT, GLSL_DOUBLE_FLOAT, kahanSum, createKahanAccumulator, safeguardedBisect, assessParameterReliability } from "./numerical.js?v=80";
 
-export const ASSET_V = "79";
+export const ASSET_V = "80";
 export { prefersReducedMotion };
 export const MODE_ART = 0;
 export const MODE_MATH = 1;

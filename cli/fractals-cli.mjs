@@ -283,7 +283,10 @@ function sweepValues(opts) {
   }
   if (steps === 1) return [opts.from];
   const out = [];
-  for (let i = 0; i < steps; i++) out.push(opts.from + (opts.to - opts.from) * (i / (steps - 1)));
+  for (let i = 0; i < steps; i++) {
+    // Preserve both user-supplied endpoints despite floating-point cancellation.
+    out.push(i === 0 ? opts.from : i === steps - 1 ? opts.to : opts.from + (opts.to - opts.from) * (i / (steps - 1)));
+  }
   return out;
 }
 

@@ -121,7 +121,7 @@ export const TOURS = {
             "A second independent Julia set",
             "Only the branch-cut markers, with stretch hidden",
           ],
-          reveal: "v=3 is Lyapunov Warp. Hash decode turns viz on and sets Henon warp to 0.58. The shader averages the log of the derivative magnitude along each finite orbit. A positive average indicates local expansion over those steps.",
+          reveal: "v=3 is Lyapunov Warp. Hash decode turns viz on and sets Henon warp to 0.58. The shader averages the log of the nominal recurrence derivative magnitude at the guarded input along each finite orbit (omitting the pole-projection derivative). A positive average indicates local expansion over those steps.",
         },
       },
       {
@@ -331,20 +331,20 @@ export const TOURS = {
             "A Euclidean cubic lattice only",
             "The extruded PSL(2, Z) modular slice",
           ],
-          reveal: "Default group is 0, Picard-style PSL(2, Z[i]). v=0 is Arch Nave, with default cusp height 0.52.",
+          reveal: "Default group is 0, Picard-style PSL(2, Z[i]). v=0 is Arch Nave, with the cusp control at 0.52. This sets a Ford radius of 0.2152 before scaling.",
         },
       },
       {
         hash: "v=1&cu=0.88",
         caption: "As the camera drops, which spheres fill more of the view?",
         check: {
-          prompt: "Predict: raising cusp height mainly changes which geometric feature?",
+          prompt: "Predict: raising the cusp control mainly changes which geometric feature?",
           choices: [
             "Cusp and Ford-sphere prominence near the floor of H^3",
             "The modular group from PSL(2, Z[i]) to a Euclidean lattice",
             "The WebGL sample count only",
           ],
-          reveal: "cu is the cusp-height control. The honeycomb identifications stay Picard-style; the camera and cusp glow change.",
+          reveal: "Increasing cu enlarges the Ford spheres and shifts the glow band. The preset also moves the camera.",
         },
       },
       {
@@ -357,7 +357,7 @@ export const TOURS = {
             "The Picard PSL(2, Z[i]) nave unchanged",
             "A Euclidean grid with no hyperbolic metric",
           ],
-          reveal: "g=1 selects the PSL(2, Z) slice. v=3 is Modular Slice, and cu=0.46 is the cusp height on that preset.",
+          reveal: "g=1 selects the PSL(2, Z) slice. v=3 is Modular Slice, and cu=0.46 sets the cusp control on that preset.",
         },
       },
       {
@@ -405,7 +405,7 @@ export const TOURS = {
             "It changes det(B) away from 1",
             "It replaces the lattice with an isogeny graph",
           ],
-          reveal: "Isotropic ambient hashed error of scale sigma perturbs lattice sites y = B * z + e. The unimodular identity det(B) = 1 is unchanged.",
+          reveal: "Bounded deterministic jitter of scale sigma perturbs lattice sites y = B * z + e. The unimodular identity det(B) = 1 is unchanged.",
         },
       },
       {
@@ -660,7 +660,7 @@ export const TOURS = {
       },
       {
         hash: "v=2&t=28&sd=4&dec=0",
-        caption: "Past threshold, which Tanner-ring checks remain unsatisfied after the decoder stalls?",
+        caption: "At this error weight, which Tanner-ring checks remain unsatisfied after the decoder stalls?",
         check: {
           prompt: "Predict: at t = 28 seed 4, what remains after the decoder stalls?",
           choices: [
@@ -802,7 +802,7 @@ export const TOURS = {
             "Onto a genus-3 Jacobian",
             "Off the graph entirely",
           ],
-          reveal: "When the Richelot determinant vanishes, the codomain Jacobian splits as E_1 x E_2. Gold bridges mark those splitting edges.",
+          reveal: "When the Richelot determinant vanishes, the target is a product E_1 x E_2 of elliptic curves. Gold bridges mark those splitting edges.",
         },
       },
       {
@@ -823,7 +823,7 @@ export const TOURS = {
   },
   "multivariate-quadric-trapdoor": {
     id: "multivariate-quadric-trapdoor",
-    title: "Multivariate Quadratic Trapdoor (UOV / MAYO)",
+    title: "Multivariate Quadratic Trapdoor (toy UOV-style slice)",
     arc: "Attack vs Defense",
     caveat: TOUR_CAVEATS["multivariate-quadric-trapdoor"],
     steps: [
@@ -914,7 +914,7 @@ export const TOURS = {
       },
       {
         hash: "v=1&d=4&fr=0.82&av=0.72",
-        caption: "High FORS reuse highlights exposed authentication paths in a toy tree.",
+        caption: "The reuse control colors the toy tree using an expected occupancy fraction.",
         caveat: TOUR_CAVEATS["slh-dsa-hypertree"],
         check: {
           prompt: "Predict: why does FIPS 205 use huge randomized hypertrees instead of a tiny 16-leaf FORS tree?",

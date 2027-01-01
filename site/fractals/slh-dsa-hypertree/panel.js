@@ -68,7 +68,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
 
     <section class="group">
       <h2>Math Notes</h2>
-      <p class="math-note">Educational toy visualization of a NIST FIPS 205 (SLH-DSA / SPHINCS+) stateless hash-based signature hypertree. Clean Merkle/XMSS branching symmetry converges to a single public root while WOTS+ hash chains and FORS few-time leaf subsets inject cryptographic avalanche diffusion. Increasing FORS Reuse highlights how reusing a few-time leaf subset exposes authentication paths in a toy tree; real FIPS 205 parameters use randomized indexing over enormous trees. Toy educational values; no real-world cryptanalytic break is claimed.</p>
+      <p class="math-note">Educational toy visualization of a NIST FIPS 205 (SLH-DSA / SPHINCS+) stateless hash-based signature hypertree. Clean Merkle/XMSS branching symmetry converges to a single public root while WOTS+ hash chains and FORS few-time leaf subsets inject cryptographic avalanche diffusion. The FORS Reuse control colors a toy tree from an expected occupancy fraction. The authentication check uses leaf 0. Toy educational values; no real-world cryptanalytic break is claimed.</p>
     </section>
 
     <section class="group">

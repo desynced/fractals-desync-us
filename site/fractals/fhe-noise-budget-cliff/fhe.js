@@ -1,16 +1,16 @@
 /* FHE Noise-Budget Cliff (17) - WebGL2 interactive raymarched viewer.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=79";
-import { createHashState } from "../hash-state.js?v=79";
+import { PANEL_HTML } from "./panel.js?v=80";
+import { createHashState } from "../hash-state.js?v=80";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady,
   createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum,
   nativeDpr, applyCanvasSize, bindStandardHotkeys, exportTiledPNG,
   stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=79";
-import { fheMetrics, VIEW_PRESETS, viewPresetState } from "./math.js?v=79";
+} from "../engine.js?v=80";
+import { fheMetrics, VIEW_PRESETS, viewPresetState } from "./math.js?v=80";
 
 export { VIEW_PRESETS };
 
@@ -791,7 +791,7 @@ void main() {
     getTelemetry: () => {
       
       const m = fheMetrics(state.depth, state.baseNoise, state.bootstrap);
-      return "17 FHE Noise Cliff (BFV/CKKS)  " + (["ART","MATH","DEBUG"][visMode]) +
+      return "17 FHE Noise Cliff (BFV-style toy)  " + (["ART","MATH","DEBUG"][visMode]) +
         "  L=" + fmtPrec(m.depth, 1) + " effL=" + fmtPrec(m.effectiveDepth, 1) +
         "  budget=" + m.budgetBits.toFixed(2) + "b" +
         "  noise/(Q/(2t))=" + m.ratio.toFixed(2) +

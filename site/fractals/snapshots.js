@@ -3,10 +3,10 @@
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { VIEW_PRESETS as P15, viewPresetState as S15 } from "./slh-dsa-hypertree/math.js?v=79";
-import { VIEW_PRESETS as P16, viewPresetState as S16 } from "./falcon-fndsa-lattice/math.js?v=79";
-import { VIEW_PRESETS as P17, viewPresetState as S17 } from "./fhe-noise-budget-cliff/math.js?v=79";
-import { VIEW_PRESETS as P18, viewPresetState as S18 } from "./tropical-padic-tree/math.js?v=79";
+import { VIEW_PRESETS as P15, viewPresetState as S15 } from "./slh-dsa-hypertree/math.js?v=80";
+import { VIEW_PRESETS as P16, viewPresetState as S16 } from "./falcon-fndsa-lattice/math.js?v=80";
+import { VIEW_PRESETS as P17, viewPresetState as S17 } from "./fhe-noise-budget-cliff/math.js?v=80";
+import { VIEW_PRESETS as P18, viewPresetState as S18 } from "./tropical-padic-tree/math.js?v=80";
 
 function fromPreset(id, presets, stateFor, idx) {
   return { id: id, name: presets[idx].name, state: stateFor(idx) };
@@ -69,9 +69,9 @@ export const SNAPSHOTS = {
     { id: "edge", name: "Syndrome Chaos", state: { view: 2, errT: 28, decoder: 0, zoom: 1.0 } },
   ],
   "fri-polynomial-folding": [
-    { id: "overview", name: "Honest Codeword", state: { view: 0, highDegree: false, fraudOn: false, zoom: 1.0 } },
-    { id: "detail", name: "Leaf Corruption", state: { view: 1, fraudOn: true, highDegree: false, zoom: 1.0 } },
-    { id: "edge", name: "Degree Cheat", state: { view: 2, highDegree: true, fraudOn: false, zoom: 1.0 } },
+    { id: "overview", name: "Honest Codeword", state: { view: 0, nIdx: 1, bIdx: 1, cam: 0, foldFocus: 0, highDegree: false, fraudOn: false, fraudList: "", fraudIdx: 11, fraudAmp: 0.85, alphaPhase: 0.70, zoom: 1.0, yawOff: 0, pitchOff: 0 } },
+    { id: "detail", name: "Leaf Corruption", state: { view: 1, nIdx: 1, bIdx: 1, cam: 0, foldFocus: 0, highDegree: false, fraudOn: true, fraudList: "", fraudIdx: 11, fraudAmp: 0.85, alphaPhase: 0.70, zoom: 1.0, yawOff: 0, pitchOff: 0 } },
+    { id: "edge", name: "Degree Cheat", state: { view: 2, nIdx: 1, bIdx: 1, cam: 0, foldFocus: 0, highDegree: true, fraudOn: false, fraudList: "", fraudIdx: 11, fraudAmp: 0.85, alphaPhase: 0.70, zoom: 1.0, yawOff: 0, pitchOff: 0 } },
   ],
   "genus2-richelot-humbert": [
     { id: "overview", name: "Humbert Wall", state: { view: 0, cam: 0, zoom: 1.0, yawOff: 0, pitchOff: 0 } },
@@ -79,9 +79,9 @@ export const SNAPSHOTS = {
     { id: "edge", name: "Compact p=11", state: { view: 3, prime: 0, cam: 0, zoom: 1.0 } },
   ],
   "multivariate-quadric-trapdoor": [
-    { id: "overview", name: "Public Key", state: { view: 0, twist: 1.08, reveal: false, zoom: 1.0 } },
-    { id: "detail", name: "Reveal Oil Plane", state: { view: 1, twist: 0.0, reveal: true, zoom: 1.0 } },
-    { id: "edge", name: "Toy Oil Mix", state: { view: 3, twist: 0.70, whip: 0.84, reveal: true, zoom: 1.0 } },
+    { id: "overview", name: "Public Key", state: { view: 0, twist: 1.08, vinegar: 0.46, vAnchor: 0.18, whip: 0, reveal: false, q3: true, zoom: 1.0, yawOff: 0, pitchOff: 0 } },
+    { id: "detail", name: "Reveal Oil Plane", state: { view: 1, twist: 0, vinegar: 0, vAnchor: 0, whip: 0, reveal: true, q3: true, zoom: 1.0, yawOff: 0, pitchOff: 0 } },
+    { id: "edge", name: "Toy Oil Mix", state: { view: 3, twist: 0.7, vinegar: 0.3, vAnchor: 0.12, whip: 0.84, reveal: true, q3: true, zoom: 1.0, yawOff: 0, pitchOff: 0 } },
   ],
   "slh-dsa-hypertree": [
     fromPreset("overview", P15, S15, 0),

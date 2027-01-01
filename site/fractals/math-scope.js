@@ -65,7 +65,7 @@ export const MATH_SCOPE = {
       "With beta = 0.80 the branch points are -1.25 and 1.25. The trap view marks their x coordinates in the warped plane.",
       "The live step composes the Henon warp of the plane with this branched quadratic recurrence.",
     ],
-    exactNote: "Exact algebraic identity: the Henon warp, the atanh branch-cut abscissae +/- 1/beta, and the quadratic recurrence.",
+    exactNote: "Exact algebraic identity: the nominal Henon warp, the atanh branch-cut abscissae +/- 1/beta, and the quadratic recurrence; the live shader blends the warp and guards inputs within radius 0.03 of +/-1.",
     numericNote: "Finite-precision evaluation: IEEE-754 / WebGL2 float32 escape-time coloring, finite-time Lyapunov stretch, and trap intensity.",
     disclosure: "A blended Henon warp sets the input. The shader pushes atanh inputs inside radius 0.03 of either pole to the circle boundary, choosing the inner real side at a pole. The stretch proxy uses the nominal recurrence derivative at that guarded input and omits the projection derivative. Totem layout and palette are an artistic composition.",
     citations: [
@@ -419,7 +419,7 @@ export const MATH_SCOPE = {
     ],
     exactNote: "Exact algebraic identity: secret M_OO = 0, F(o) = 0 on Oil, and U^T P_i U = 0 for the public basis U = T^(-1) E.",
     numericNote: "Finite-precision evaluation: float64 residuals with a 1e-9 solve tolerance and a 1e-12 determinant guard, and WebGL2 float32 raymarch of the R^3 quadric slice. This is not production F_q signing.",
-    disclosure: "The vanishing Oil-Oil block, twist T, and Oil residuals are exact real linear algebra on an R^4 slice. The verified hidden Oil subspace has integer dimension dim(O) = 2. The toy mix is inspired by MAYO. The readout 2 - w is a schematic width. Quadric sheets in R^3 are a schematic embedding of those level sets. Glass, whip animation, and palettes are an artistic composition. This is not production finite-field F_q UOV / MAYO signing.",
+    disclosure: "The Oil restriction is an algebraic identity over the reals. The viewer measures its residuals in float64 on an R^4 model. The verified hidden Oil subspace has integer dimension dim(O) = 2. The toy mix is inspired by MAYO. The readout 2 - w is a schematic width. Quadric sheets in R^3 are a schematic embedding of those level sets. Glass, whip animation, and palettes are an artistic composition. This is not production finite-field F_q UOV / MAYO signing.",
     citations: [
       "Kipnis, A., Patarin, J., Goubin, L. (1999). Unbalanced Oil and Vinegar signature schemes. EUROCRYPT 1999.",
       "Beullens, W. (2022). MAYO: practical post-quantum signatures from Oil-and-Vinegar maps. SAC 2021 / ePrint 2021/1144.",
@@ -514,7 +514,7 @@ export const MATH_SCOPE = {
     title: "Tropical Polytope and p-adic Tree",
     badges: ["EXACT ULTRAMETRIC", "NUMERICAL MODEL", "SCHEMATIC GEOMETRY", "ARTISTIC COMPOSITION"],
     equations: [
-      "Tropical max-plus polynomial: f_trop(x, y) = max_i (a_i x + b_i y + c_i).",
+      "Real max-affine envelope (tropical-style max-plus form with real slopes a_i, b_i): f_trop(x, y) = max_i (a_i x + b_i y + c_i).",
       "p-adic norm: |n|_p = p^{-v_p(n)}, obeying |a + b|_p <= max(|a|_p, |b|_p).",
       "Bruhat-Tits tree vertex degree: deg(T_p) = p + 1.",
     ],
@@ -527,7 +527,7 @@ export const MATH_SCOPE = {
       "Over the p-adic numbers Q_p, the valuation v_p(n) induces an ultrametric where every triangle is isosceles and balls are either disjoint or nested.",
       "The Bruhat-Tits tree T_p is the infinite (p+1)-regular tree encoding p-adic lattice classes in PGL_2(Q_p).",
     ],
-    exactNote: "Integer p-adic valuations and finite ultrametric checks. Tropical polynomial values are evaluated numerically in Float64. WebGL2 geometry uses floating-point rendering.",
+    exactNote: "Integer p-adic valuations and finite ultrametric checks. Real max-affine envelope values are evaluated numerically in Float64. WebGL2 geometry uses floating-point rendering.",
     numericNote: "The shader is a finite-depth folded visualization inspired by the (p+1)-regular Bruhat-Tits tree. Its polar fold makes p + 1 branches at every level, while the abstract tree has p + 1 branches at the root and p children below it. The HUD reports the tropical value and ridge gap at the movable probe. It starts at (0.42, -0.31), the fixed CLI sample. Links and recipes omit the probe. The shader evaluates the full surface. CPU node counts describe the abstract truncated tree. The rendered geometry is schematic.",
     disclosure: "The shader is a finite-depth folded visualization inspired by the (p+1)-regular Bruhat-Tits tree. CPU node counts describe the abstract truncated tree. The rendered geometry is schematic. Integer p-adic valuations and finite ultrametric checks are exact; tropical polynomial values are evaluated numerically in Float64.",
     citations: [

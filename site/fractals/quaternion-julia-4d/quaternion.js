@@ -1,17 +1,17 @@
 /* 4D Quaternion Julia Sculpture - WebGL2 real-time raymarched 4D viewer for fractals.desync.us.
- * Genuine 4D quaternion Julia set q_{n+1} = q_n^2 + c with analytic quaternion derivative DE,
+ * Genuine 4D quaternion Julia set q_{n+1} = q_n^2 + c with scalar derivative-growth DE (not the exact noncommutative Frechet derivative),
  * bounding-sphere acceleration, studio HDR chrome reflections, subsurface scattering glow,
  * and continuous 4D seed/W-slice morphing.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=79";
-import { GLSL_KERNEL_ROT2, GLSL_KERNEL_QUATERNION } from "../glsl-kernels.js?v=79";
-import { createHashState } from "../hash-state.js?v=79";
+import { PANEL_HTML } from "./panel.js?v=80";
+import { GLSL_KERNEL_ROT2, GLSL_KERNEL_QUATERNION } from "../glsl-kernels.js?v=80";
+import { createHashState } from "../hash-state.js?v=80";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=79";
+} from "../engine.js?v=80";
 
 export const VIEW_PRESETS = [
   { name: "Hero Sculpture", dist: 3.10, yaw: 0.62, pitch: 0.26, target: [0.52, 0.0, 0.0] },

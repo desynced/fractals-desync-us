@@ -961,11 +961,17 @@ ${PANEL_HTML}
   function flipVar(v) {
     if (!dec) return;
     const i = (v == null ? selectedVar : v) | 0;
+    if (i < 0 || i >= dec.e.length) return;
+    if (!dec.e[i] && dec.t >= MAX_ERROR_WEIGHT) {
+      toast("At the " + MAX_ERROR_WEIGHT + "-bit limit. Remove an error first.");
+      return;
+    }
     selectedVar = i;
     flipErrorBit(dec, i);
-    state.errT = clamp(dec.t | 0, 0, 48);
+    state.errT = dec.t;
     uploadAttr();
     syncUI();
+    toast("Flipped variable " + i);
   }
 
   const pointers = new Map();
@@ -980,7 +986,7 @@ ${PANEL_HTML}
     try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 1) { downPos = { x: e.clientX, y: e.clientY }; dragged = false; }
-    if (pointers.size === 2) lastPinch = pinchInfo();
+    if (pointers.size === 2) { lastPinch = pinchInfo(); dragged = true; }
     canvas.classList.add("dragging");
     drs.markInteract();
   });
@@ -1002,18 +1008,15 @@ ${PANEL_HTML}
     syncUI();
   });
   function endPointer(e) {
+    if (!pointers.delete(e.pointerId)) return;
     const wasDrag = dragged;
-    pointers.delete(e.pointerId);
     if (pointers.size < 2) lastPinch = null;
     if (pointers.size === 0) {
       canvas.classList.remove("dragging");
       drs.markSettle();
-      if (!wasDrag && downPos) {
+      if (e.type === "pointerup" && !wasDrag && downPos) {
         const id = pickVar(e.clientX, e.clientY);
-        if (id >= 0) {
-          flipVar(id);
-          toast("Flipped variable " + id);
-        }
+        if (id >= 0) flipVar(id);
       }
       downPos = null;
       dragged = false;
@@ -1192,7 +1195,7 @@ ${PANEL_HTML}
     on($("newErrBtn"), "click", () => { newError(); toast("New error"); syncUI(); });
     on($("stepBtn"), "click", () => { stepOnce(); });
     on($("playBtn"), "click", () => { state.anim = !state.anim; syncUI(); });
-    on($("flipBtn"), "click", () => { flipVar(selectedVar); toast("Flipped variable " + selectedVar); });
+    on($("flipBtn"), "click", () => { flipVar(selectedVar); });
     on($("resetViewBtn"), "click", () => { resetView(); toast("View reset"); });
     on($("resetAllBtn"), "click", () => { resetAll(); toast("All controls reset"); });
     on($("saveBtn"), "click", () => { saveHiRes(); });

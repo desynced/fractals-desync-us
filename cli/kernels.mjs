@@ -508,6 +508,13 @@ export function runKernel(entry, params, seed) {
   if (entry.entry === "17") state.depth = out.depth;
   const rel = assessParameterReliability(entry.slug, state);
   out.reliabilityStatus = rel.status;
+  if (entry.entry === "02" && out.diverged) {
+    // The heuristic describes inputs. A nonfinite orbit overrides a nominal badge.
+    if (out.reliabilityStatus === "nominal") out.reliabilityStatus = "caution";
+    out.resultNote = "Orbit became nonfinite. The score describes the input gain. This is a " + scope.note + ".";
+    // Preserve any finite component and agree with JSON in the CSV output.
+    for (const k of ["x", "y", "r"]) if (!Number.isFinite(out[k])) out[k] = null;
+  }
   out.reliabilityMetricKind = rel.metricKind;
   if (rel.metricKind === "frobenius-condition-number") {
     out.frobeniusConditionNumber = rel.frobeniusConditionNumber;

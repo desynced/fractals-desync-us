@@ -12,7 +12,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
   <div class="panel-body" id="panelBody">
 
     <section class="group">
-      <h2>NTRU Trapdoor &amp; Sampler</h2>
+      <h2>NTRU Trapdoor &amp; Ring Model</h2>
       <div class="lbl">Presets</div>
       <div class="seg2" id="viewSeg" role="group" aria-label="View preset">
         <button type="button" data-view="0" aria-pressed="true">Short Private Basis</button>
@@ -31,8 +31,9 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
       </div>
       <div class="slider-row">
         <label for="ortho">FFO Reveal</label><span class="val" data-val="ortho"></span>
-        <input type="range" id="ortho" data-range="ortho" min="0" max="1" step="0.01">
+        <input type="range" id="ortho" data-range="ortho" aria-describedby="orthoHint" min="0" max="1" step="0.01">
       </div>
+      <p class="math-note" id="orthoHint">Set FFO Reveal to 1 for the clearest rings. Lower settings can show only a glow.</p>
       <div class="slider-row">
         <label for="rings">Lattice Rings</label><span class="val" data-val="rings"></span>
         <input type="range" id="rings" data-range="rings" min="0.2" max="1.6" step="0.01">

@@ -33,7 +33,7 @@ export const CAMERA_SYNC_KEYS = Object.freeze([
 // Curated scientific A/B comparison pairs across every instrument (same camera, distinct math).
 export const SCIENTIFIC_COMPARE_PAIRS = Object.freeze({
   "twin-spiral-kleinian-column": {
-    labelA: "Symmetric Mobius",
+    labelA: "Base spiral (Breath off)",
     stateA: { cjRe: 0.2816, cjIm: 0.0094, breath: 0.0 },
     labelB: "Perturbed Spiral",
     stateB: { cjRe: 0.3400, cjIm: 0.0420, breath: 0.55 },
@@ -41,7 +41,7 @@ export const SCIENTIFIC_COMPARE_PAIRS = Object.freeze({
   "henon-atanh-bifolium-totem": {
     labelA: "Mild Nonlinearity",
     stateA: { gain: 0.85, warp: 0.15 },
-    labelB: "Near-Pole Fold",
+    labelB: "Stronger warp (gain=1.45)",
     stateB: { gain: 1.45, warp: 0.65 },
   },
   "mandelbox-cathedral": {
@@ -51,9 +51,9 @@ export const SCIENTIFIC_COMPARE_PAIRS = Object.freeze({
     stateB: { scale: -2.18, minR: 0.32, twist: 0.36 },
   },
   "quaternion-julia-4d": {
-    labelA: "Zero W-Slice (w=0)",
+    labelA: "Base W=0, XW=0.20",
     stateA: { wslice: 0.0, rotXW: 0.20 },
-    labelB: "4D Cross-Section (w=0.38)",
+    labelB: "Base W=0.38, XW=0.85",
     stateB: { wslice: 0.38, rotXW: 0.85 },
   },
   "apollonian-crystal-tunnel": {
@@ -75,9 +75,9 @@ export const SCIENTIFIC_COMPARE_PAIRS = Object.freeze({
     stateB: { sigma: 0.38, skew: 0.45, dualMix: 0.0 },
   },
   "delay-differential-silk-attractor": {
-    labelA: "Periodic Limit (tau=1.2)",
+    labelA: "Control u=1.2, damping=1.15",
     stateA: { tau: 1.20, damp: 1.15 },
-    labelB: "Chaotic Attractor (tau=2.4)",
+    labelB: "Control u=2.4, damping=0.65",
     stateB: { tau: 2.40, damp: 0.65 },
   },
   "supersingular-isogeny-expander": {
@@ -93,16 +93,16 @@ export const SCIENTIFIC_COMPARE_PAIRS = Object.freeze({
     stateB: { invC: -0.22, depth: 18 },
   },
   "hqc-syndrome-decoding": {
-    labelA: "Clean Decode (t=4)",
+    labelA: "Low weight (t=4)",
     stateA: { errT: 4 },
     labelB: "High Error Weight (t=18)",
     stateB: { errT: 18 },
   },
   "fri-polynomial-folding": {
-    labelA: "Honest Low-Degree (fraud=0)",
-    stateA: { fraudAmp: 0.0, foldFocus: 0 },
-    labelB: "Corrupted Witness (fraud=0.85)",
-    stateB: { fraudAmp: 0.85, foldFocus: 2 },
+    labelA: "Honest low degree",
+    stateA: { fraudAmp: 0.0, fraudOn: false, fraudList: "", fraudIdx: 11, highDegree: false, foldFocus: 0 },
+    labelB: "Leaf 11 (amplitude=0.85)",
+    stateB: { fraudAmp: 0.85, fraudOn: true, fraudList: "11", fraudIdx: 11, highDegree: false, foldFocus: 0 },
   },
   "genus2-richelot-humbert": {
     labelA: "Rapid Richelot Mixing",
@@ -113,13 +113,13 @@ export const SCIENTIFIC_COMPARE_PAIRS = Object.freeze({
   "multivariate-quadric-trapdoor": {
     labelA: "Secret Oil Frame (twist=0)",
     stateA: { twist: 0.00, whip: 0.0 },
-    labelB: "Public Twisted Basis (twist=1.08)",
+    labelB: "Twist=1.08, toy mix=0.35",
     stateB: { twist: 1.08, whip: 0.35 },
   },
   "slh-dsa-hypertree": {
     labelA: "Intact Hypertree (reuse=0)",
     stateA: { forsReuse: 0.0 },
-    labelB: "FORS Reuse Leak (reuse=0.82)",
+    labelB: "Expected occupancy (reuse=0.82)",
     stateB: { forsReuse: 0.82 },
   },
   "falcon-fndsa-lattice": {
@@ -129,9 +129,9 @@ export const SCIENTIFIC_COMPARE_PAIRS = Object.freeze({
     stateB: { skew: 1.85, ortho: 0.25 },
   },
   "fhe-noise-budget-cliff": {
-    labelA: "Fresh Ciphertext (L=1.5)",
+    labelA: "Lower depth (L=1.5)",
     stateA: { depth: 1.5, bootstrap: 0.0 },
-    labelB: "Past the Decoding Limit (L=10.8)",
+    labelB: "Higher depth (L=10.8)",
     stateB: { depth: 10.8, bootstrap: 0.0 },
   },
   "tropical-padic-tree": {

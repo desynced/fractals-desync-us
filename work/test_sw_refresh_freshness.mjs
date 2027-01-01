@@ -1,9 +1,10 @@
 // Guard the service worker refresh path and the bare module cache keys.
 import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 import path from "node:path";
 import assert from "node:assert/strict";
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const sw = fs.readFileSync(path.join(root, "site/sw.js"), "utf8");
 const engine = fs.readFileSync(path.join(root, "site/fractals/engine.js"), "utf8");
 const asset = /export const ASSET_V = "(\d+)"/.exec(engine);

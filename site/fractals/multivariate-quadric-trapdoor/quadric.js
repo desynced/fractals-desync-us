@@ -1043,7 +1043,7 @@ void main() {
     try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     downPos = { x: e.clientX, y: e.clientY };
-    wasDrag = false;
+    wasDrag = pointers.size > 1;
     if (pointers.size === 2) lastPinch = pinchInfo();
     canvas.classList.add("dragging");
     interacting = true; drs.markInteract(); if (accum) accum.reset();
@@ -1068,7 +1068,7 @@ void main() {
     syncUI(); render();
   });
   function endPointer(e) {
-    pointers.delete(e.pointerId);
+    if (!pointers.delete(e.pointerId)) return;
     if (pointers.size < 2) lastPinch = null;
     if (pointers.size === 0) {
       canvas.classList.remove("dragging");

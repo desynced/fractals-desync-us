@@ -75,6 +75,21 @@ assert.equal(SCIENTIFIC_COMPARE_PAIRS["lwe-lattice-horizon"].stateA.sigma, 0);
 assert.ok(SCIENTIFIC_COMPARE_PAIRS["lwe-lattice-horizon"].stateB.sigma > 0.2);
 assert.equal(SCIENTIFIC_COMPARE_PAIRS["fri-polynomial-folding"].stateA.fraudAmp, 0);
 assert.ok(SCIENTIFIC_COMPARE_PAIRS["fri-polynomial-folding"].stateB.fraudAmp > 0.5);
+// Compare should change one leaf even after a high-degree or multi-leaf view.
+const { buildViewerInstance, fraudMaskFromState } = await import("../site/fractals/fri-polynomial-folding/fri.js");
+const { DEFAULTS } = await import("../site/fractals/fri-polynomial-folding/folding.js");
+const fri = SCIENTIFIC_COMPARE_PAIRS["fri-polynomial-folding"];
+for (const initial of [DEFAULTS, { ...DEFAULTS, highDegree: true, fraudOn: true, fraudList: "2,17" }]) {
+  const a = { ...initial, ...fri.stateA };
+  const b = { ...a, ...fri.stateB };
+  for (const [s, n, status] of [[a, 0, "ACCEPT"], [b, 1, "REJECT"]]) {
+    const mask = fraudMaskFromState(128, s.fraudList, s.fraudOn, s.fraudIdx);
+    const instance = buildViewerInstance(128, 4, s, mask);
+    assert.equal(instance.frauds.length, n);
+    assert.equal(instance.status, status);
+    if (n) assert.equal(instance.frauds[0].index, 11);
+  }
+}
 assert.equal(SCIENTIFIC_COMPARE_PAIRS["multivariate-quadric-trapdoor"].stateA.twist, 0);
 assert.ok(SCIENTIFIC_COMPARE_PAIRS["multivariate-quadric-trapdoor"].stateB.twist > 0.5);
 

@@ -1,5 +1,5 @@
 /* Deterministic tropical max-plus geometry and p-adic ultrametric math.
- * Evaluates a piecewise-linear tropical polynomial (ReLU decision ridges) and
+ * Evaluates a real max-affine envelope with piecewise-linear ridges and
  * exact p-adic valuation / ultrametric strong triangle inequality on Z.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */

@@ -972,7 +972,7 @@ ${PANEL_HTML}
     try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 1) { downPos = { x: e.clientX, y: e.clientY }; dragged = false; }
-    if (pointers.size === 2) lastPinch = pinchInfo();
+    if (pointers.size === 2) { lastPinch = pinchInfo(); dragged = true; }
     canvas.classList.add("dragging");
     drs.markInteract();
   });
@@ -995,12 +995,12 @@ ${PANEL_HTML}
   });
   function endPointer(e) {
     const wasDrag = dragged;
-    pointers.delete(e.pointerId);
+    if (!pointers.delete(e.pointerId)) return;
     if (pointers.size < 2) lastPinch = null;
     if (pointers.size === 0) {
       canvas.classList.remove("dragging");
       drs.markSettle();
-      if (!wasDrag && downPos) {
+      if (e.type === "pointerup" && !wasDrag && downPos) {
         const id = pickNode(e.clientX, e.clientY);
         if (id >= 0) {
           dropImpulse(id, false);

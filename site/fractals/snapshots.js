@@ -44,14 +44,14 @@ export const SNAPSHOTS = {
     { id: "edge", name: "Modular Slice", state: { view: 3, zoom: 1.0, yawOff: 0, pitchOff: 0, group: 1 } },
   ],
   "lwe-lattice-horizon": [
-    { id: "overview", name: "Quantum Horizon", state: { preset: 0, sigma: 0.28, skew: 0.45, dualMix: 0, zoom: 1.0 } },
-    { id: "detail", name: "Clean Rhythm", state: { preset: 1, sigma: 0.0, skew: 0.0, dualMix: 0, zoom: 1.04 } },
-    { id: "edge", name: "Bad Basis SVP", state: { preset: 2, sigma: 0.18, skew: 1.65, dualMix: 0, zoom: 0.96 } },
+    { id: "overview", name: "Quantum Horizon", state: { preset: 0, sigma: 0.28, skew: 0.45, dualMix: 0, modQ: 0.65, bloom: 1.05, yawOff: 0, pitchOff: 0, zFree: 0, zoom: 1.0 } },
+    { id: "detail", name: "Clean Rhythm", state: { preset: 1, sigma: 0.0, skew: 0.0, dualMix: 0, modQ: 0.35, bloom: 0.95, yawOff: 0, pitchOff: 0, zFree: 0, zoom: 1.04 } },
+    { id: "edge", name: "Bad Basis SVP", state: { preset: 2, sigma: 0.18, skew: 1.65, dualMix: 0, modQ: 0.55, bloom: 1.15, yawOff: 0, pitchOff: 0, zFree: 0, zoom: 0.96 } },
   ],
   "delay-differential-silk-attractor": [
-    { id: "overview", name: "Mackey-Glass Silk", state: { view: 0, tau: 1.85, zoom: 1.0, yawOff: 0, pitchOff: 0 } },
-    { id: "detail", name: "Ikeda Ribbon", state: { view: 1, tau: 1.15, zoom: 1.0, yawOff: 0, pitchOff: 0 } },
-    { id: "edge", name: "Double-Scroll", state: { view: 3, tau: 1.55, zoom: 1.0, yawOff: 0, pitchOff: 0 } },
+    { id: "overview", name: "Mackey-Glass Silk", state: { view: 0, tau: 1.85, gain: 1.00, damp: 1.00, zoom: 1.0, yawOff: 0, pitchOff: 0 } },
+    { id: "detail", name: "Ikeda Ribbon", state: { view: 1, tau: 1.15, gain: 1.00, damp: 0.88, zoom: 1.0, yawOff: 0, pitchOff: 0 } },
+    { id: "edge", name: "Double-Scroll", state: { view: 3, tau: 1.55, gain: 1.10, damp: 0.92, zoom: 1.0, yawOff: 0, pitchOff: 0 } },
   ],
   "supersingular-isogeny-expander": [
     { id: "overview", name: "Constellation", state: { cam: 0, zoom: 1.0, yawOff: 0, pitchOff: 0 } },
@@ -64,9 +64,9 @@ export const SNAPSHOTS = {
     { id: "edge", name: "Deep Throat", state: { view: 3, invC: 0.45, zoom: 1.28, yawOff: 0, pitchOff: 0 } },
   ],
   "hqc-syndrome-decoding": [
-    { id: "overview", name: "Clean Decode", state: { view: 0, errT: 6, decoder: 0, zoom: 1.0, yawOff: 0, pitchOff: 0 } },
-    { id: "detail", name: "Threshold Edge", state: { view: 1, errT: 14, decoder: 0, zoom: 1.0 } },
-    { id: "edge", name: "Syndrome Chaos", state: { view: 2, errT: 28, decoder: 0, zoom: 1.0 } },
+    { id: "overview", name: "Clean Decode", state: { view: 0, errT: 6, decoder: 0, nIdx: 1, seed: 3, alpha: 0.80, cam: 0, zoom: 1.0, yawOff: 0, pitchOff: 0 } },
+    { id: "detail", name: "Threshold Edge", state: { view: 1, errT: 14, decoder: 0, nIdx: 1, seed: 1, alpha: 0.80, cam: 0, zoom: 1.0, yawOff: 0, pitchOff: 0 } },
+    { id: "edge", name: "Syndrome Chaos", state: { view: 2, errT: 28, decoder: 0, nIdx: 1, seed: 4, alpha: 0.80, cam: 0, zoom: 1.0, yawOff: 0, pitchOff: 0 } },
   ],
   "fri-polynomial-folding": [
     { id: "overview", name: "Honest Codeword", state: { view: 0, nIdx: 1, bIdx: 1, cam: 0, foldFocus: 0, highDegree: false, fraudOn: false, fraudList: "", fraudIdx: 11, fraudAmp: 0.85, alphaPhase: 0.70, zoom: 1.0, yawOff: 0, pitchOff: 0 } },

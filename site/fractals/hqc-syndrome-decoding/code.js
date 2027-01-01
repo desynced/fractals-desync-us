@@ -248,7 +248,7 @@ export function setDecoderKind(dec, kind) {
   dec.decoder = kind | 0;
 }
 
-function refreshHard(dec) {
+function refreshHard(dec, update = true) {
   const n = dec.code.length;
   const L0 = dec.L0;
   const tanner = dec.tanner;
@@ -261,7 +261,7 @@ function refreshHard(dec) {
   }
   dec.sRes = residualSyndrome(dec.code, dec.eHat, dec.s);
   computeUpc(dec);
-  updateStatus(dec);
+  if (update) updateStatus(dec);
 }
 
 function computeUpc(dec) {
@@ -295,7 +295,9 @@ function updateStatus(dec) {
     dec.status = "STALLED";
     return;
   }
-  if (res >= dec.prevRes) dec.stall += 1;
+  // Min-sum initialization establishes the baseline before any iteration.
+  if (dec.decoder === 0 && dec.iter === 0) dec.stall = 0;
+  else if (res >= dec.prevRes) dec.stall += 1;
   else dec.stall = 0;
   dec.prevRes = res;
   if ((dec.stall >= 10 && dec.iter >= 8) || dec.iter >= 24) dec.status = "STALLED";
@@ -418,7 +420,7 @@ export function stepDecoder(dec) {
   if (dec.decoder === 1) bitFlipStep(dec);
   else {
     minSumStep(dec);
-    refreshHard(dec);
+    refreshHard(dec, false); // Count the iteration only after advancing iter.
   }
   dec.iter += 1;
   updateStatus(dec);

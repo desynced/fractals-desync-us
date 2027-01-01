@@ -448,7 +448,7 @@ export function assessParameterReliability(slug, state) {
   } else if (slug === "henon-atanh-bifolium-totem") {
     const gain = finiteNum(s.gain, 1.0);
     sensitivity = 1 / Math.max(0.05, 1.9 - gain);
-    if (gain >= 1.55) warnings.push("High gain (" + gain.toFixed(3) + ") approaches atanh(+/-1) pole");
+    if (gain >= 1.55) warnings.push("High gain (" + gain.toFixed(3) + ") scales the atanh term. Pole proximity depends on the orbit.");
   } else if (slug === "delay-differential-silk-attractor") {
     const tau = finiteNum(s.tau, 1.85);
     const damp = finiteNum(s.damp, 1.0);
@@ -497,7 +497,7 @@ export function assessParameterReliability(slug, state) {
   } else if (slug === "quaternion-julia-4d") {
     const wslice = Math.abs(finiteNum(s.wslice, 0));
     sensitivity = 1 + wslice * 14;
-    if (wslice > 0.48) warnings.push("High 4D W-slice (" + wslice.toFixed(3) + ") is far from the central slice");
+    if (wslice > 0.48) warnings.push("High base W-slice (" + wslice.toFixed(3) + ") is far from the central slice");
   } else if (slug === "fri-polynomial-folding") {
     const fraudAmp = s.fraudOn === false && !s.fraudList ? 0 : finiteNum(s.fraudAmp, 0);
     sensitivity = 1 + fraudAmp * 12;

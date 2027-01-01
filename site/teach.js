@@ -14,7 +14,7 @@ export const TEACH_ENTRIES = [
     hash: "v=1",
     notes: [
       "Point out the twin Julia spirals wrapping the stacked-disc column, and name the quadratic recurrence z <- z^2 + c.",
-      "Change the Julia seed and maxIter, and describe the Kleinian-inspired procedural hyperbolic stipple.",
+      "Set Breath to zero to hold c fixed. Change Max Iterations and describe the procedural stipple.",
       "Conclude that this viewer iterates Julia, not a Mobius group orbit, while composition of Mobius maps remains matrix multiplication in PSL(2, C).",
     ],
   },
@@ -49,7 +49,7 @@ export const TEACH_ENTRIES = [
     shortTitle: "4D Quaternion Julia Sculpture",
     hash: "v=1",
     notes: [
-      "Scrub the W-slice of the 4D quaternion Julia set and name the recurrence q <- q^2 + c.",
+      "Move Base W-Slice and name the recurrence q <- q^2 + c. Animation shifts the slice around that base.",
       "Apply a small XW rotation and describe how the sculpture changes.",
       "Conclude that a 3D hyperplane slice is one way to visualize a 4D set, and that dq = 2.0 * qMul(q, dq) is a scalar derivative-growth bound, not Df_q[h] = qh + hq.",
     ],
@@ -83,11 +83,11 @@ export const TEACH_ENTRIES = [
     slug: "lwe-lattice-horizon",
     title: "07 LWE Lattice Horizon",
     shortTitle: "LWE Lattice Horizon",
-    hash: "pr=1&sig=0&sk=0",
+    hash: "pr=1&sig=0&sk=0&mq=0.35&bl=0.95",
     notes: [
-      "Start from the clean-rhythm preset with sigma=0 and read det(B)=1 with the dual overlay.",
-      "Raise Basis Skew toward the Bad Basis preset and compare basis-coordinate rounding with nearest-site.",
-      "Conclude that B^T B* = I is the exact dual identity, basis-coordinate rounding is not exact Euclidean CVP on a skewed basis, and hashed error is a numerical teaching model of LWE.",
+      "Start from Clean Rhythm with sigma=0. Check det(B)=1 on /verify.",
+      "Turn on Rounding vs Local Search and raise Basis Skew. Compare the rounded site with the local search.",
+      "Derive B^T B* = I. The q control folds space like a mirror. The shader uses a real shear and bounded jitter.",
     ],
   },
   {
@@ -135,7 +135,7 @@ export const TEACH_ENTRIES = [
     notes: [
       "Hold the teaching code and seed fixed, then compare a low error weight with a weight near the decoding cliff.",
       "Watch syndrome weight and residual s_res, and write s = H e^T (mod 2).",
-      "Conclude that syndrome linearity is exact over GF(2), while LOCKED versus STALLED is an empirical decoder outcome.",
+      "LOCKED requires both zero residual syndrome and a match to the planted error. Test how the outcome changes with the seed.",
     ],
   },
   {
@@ -159,19 +159,19 @@ export const TEACH_ENTRIES = [
     notes: [
       "Click a Jacobian vertex and watch walk mass fall onto H_1 along gold splitting bridges.",
       "Identify a vanishing Richelot determinant and the resulting elliptic-product node.",
-      "Conclude that delta = 0 yields Jac(C') isomorphic to E_1 x E_2, and that sum(mu)=1 is conserved.",
+      "When delta = 0, the target A splits as E_1 x E_2. Check that the total walk mass stays at 1.",
     ],
   },
   {
     id: "14",
     slug: "multivariate-quadric-trapdoor",
-    title: "14 Multivariate Quadratic Trapdoor (UOV / MAYO)",
-    shortTitle: "Multivariate Quadratic Trapdoor (UOV / MAYO)",
-    hash: "v=1&tw=0&rv=1&vg=0&wh=0",
+    title: "14 Multivariate Quadratic Trapdoor (toy UOV-style slice)",
+    shortTitle: "Multivariate Quadratic Trapdoor (toy UOV-style slice)",
+    hash: "v=1&tw=0&rv=1&vg=0&va=0&wh=0",
     notes: [
       "Explain why the quadratic forms vanish when restricted to the Oil subspace.",
       "Apply the secret transformation and observe the fixed-coordinate Oil-Oil block change.",
-      "Explain why fixing Vinegar variables leaves equations linear in the Oil variables, and distinguish schematic Oil width 2 - whip from integer dim(O) = 2.",
+      "Fix Vinegar and explain why the equations are linear in Oil. Move Toy mix w and compare the schematic width 2 - w with the fixed dimension 2.",
     ],
   },
 ];

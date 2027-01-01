@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { discreteCurvature, createSim } from "../site/fractals/delay-differential-silk-attractor/silk.js";
+import { ATTRACTOR_PRESETS, discreteCurvature, createSim } from "../site/fractals/delay-differential-silk-attractor/silk.js";
 import { solveOil2, linearOilSystem, telemetry, OIL_RESIDUAL_TOL } from "../site/fractals/multivariate-quadric-trapdoor/math.js";
 import { frobeniusNorm, buildLweBasis } from "../site/fractals/engine.js";
 import { CATALOG, runKernel } from "../cli/kernels.mjs";
@@ -13,20 +13,52 @@ assert.equal(discreteCurvature([0, 0, 0], [1, 1, 1], [2, 2, 2]), 0);
 assert.equal(discreteCurvature([1, 0, 0], [1, 0, 0], [0, 1, 0]), 0);
 // Right triangle legs 1: circumradius sqrt(2)/2, curvature sqrt(2).
 assert.ok(Math.abs(discreteCurvature([0, 0, 0], [1, 0, 0], [1, 1, 0]) - Math.SQRT2) < 1e-12);
+// Independent sine rule: 2 sin(angle ABC) = |u-v| |u+v| for the unit
+// vectors from B to A and C. Use only plotted positions, never sim history.
+function curvatureABC(a, b, c) {
+  const sub = (p, q) => p.map((x, i) => x - q[i]);
+  const ba = sub(a, b), bc = sub(c, b);
+  const la = Math.hypot(...ba), lc = Math.hypot(...bc), chord = Math.hypot(...sub(a, c));
+  if (la === 0 || lc === 0 || chord === 0) return 0;
+  const u = ba.map(x => x / la), v = bc.map(x => x / lc);
+  return Math.hypot(...sub(u, v)) * Math.hypot(...u.map((x, i) => x + v[i])) / chord;
+}
+
 for (const kind of [0, 2]) {
+  const { name, tau, gain, damp } = ATTRACTOR_PRESETS[kind];
   const sim = createSim(kind);
-  sim.rebuild(8, 1.85);
-  sim.preroll(1.85, 1, 1, 2400);
-  let nz = 0, n = 0;
-  for (let t = 0; t < 512; t++) {
-    for (const s of sim.strands()) {
-      const p = sim.stepStrand(s, 1.85, 1, 1);
-      n++;
-      if (p.curv > 0) nz++;
+  sim.rebuild(8, tau);
+  const strands = sim.strands();
+  let checks = 0, positive = 0, worst = 0, afterPreroll;
+  // Cross the 8192-slot history wrap on all eight strands at each actual preset.
+  for (const strand of strands) {
+    let a, b;
+    for (let step = 1; step <= 9000; step++) {
+      const p = sim.stepStrand(strand, tau, gain, damp);
+      assert.ok(p && Number.isFinite(p.curv), name);
+      const c = [p.px, p.py, p.pz];
+      assert.ok(c.every(Number.isFinite), name);
+      if (step <= 2) {
+        assert.equal(p.curv, 0);
+      } else {
+        const k = curvatureABC(a, b, c);
+        const error = Math.abs(p.curv - k) / Math.max(1, k);
+        assert.ok(error < 1e-8, name + " curvature at step " + step + " error " + error);
+        worst = Math.max(worst, error);
+        checks++;
+      }
+      if (step === 2401 && strand === strands[0]) afterPreroll = p.curv;
+      if (step > 2400 && step <= 2912 && p.curv > 0) positive++;
+      a = b;
+      b = c;
     }
   }
-  assert.equal(n, 4096);
-  assert.ok(nz > 4000, "kind " + kind + " curvature nonzero count " + nz);
+  assert.equal(checks, 71984);
+  assert.ok(positive > 4000, name + " expected varying strand positions");
+  sim.rebuild(8, tau);
+  sim.preroll(tau, gain, damp, 2400);
+  assert.equal(sim.stepStrand(sim.strands()[0], tau, gain, damp).curv, afterPreroll);
+  console.log("PASS", name, tau, gain, damp, checks, "curvatures, max scaled error", worst);
 }
 
 // Entry 14: default is nonsingular but inconsistent. Reference residual 0.15819959121664756, minor 0.2005248.
@@ -67,18 +99,60 @@ assert.ok(Math.abs(b1.specB - 1.8226652448206169) < 1e-14);
 assert.ok(!/return Math\.hypot\([^)]*\) \* \(1 \+ 1e-12\)/.test(fs.readFileSync(new URL("../site/fractals/engine.js", import.meta.url), "utf8")));
 assert.equal(typeof frobeniusNorm, "function");
 
-// Ordered smoothstep edges: no literal call has edge0 > edge1.
-for (const f of [
-  "site/fractals/twin-spiral-kleinian-column/kleinian.js",
-  "site/fractals/quaternion-julia-4d/quaternion.js",
-  "site/fractals/fricke-vogt-quasicrystal-cavity/cavity.js",
-  "site/fractals/multivariate-quadric-trapdoor/quadric.js",
-]) {
-  const src = fs.readFileSync(new URL("../" + f, import.meta.url), "utf8");
-  for (const m of src.matchAll(/smoothstep\(\s*(-?[0-9.]+)\s*,\s*(-?[0-9.]+)\s*,/g)) {
-    assert.ok(Number(m[1]) < Number(m[2]), f + " reversed " + m[0]);
+// Preserve the complete fade statements from 3.0.4, including the two products
+// with two descending factors. Here fall(hi,lo,x) denotes a mathematical cubic,
+// never a call to GLSL smoothstep with reversed edges.
+const boxFade = "float box = smoothstep(0.55,0.92,r.y) * fall(0.70,0.08,abs(r.x));";
+const fades = {
+  "twin-spiral-kleinian-column/kleinian.js": [
+    "float rim = fall(0.100,0.088,rCore);",
+    "float warmLip = fall(0.98,0.86,rn) * fall(0.32,0.0,up);",
+    "float fanPhase = 0.03 + 0.48 * pow(fanWave,0.85) + 0.12 * fall(0.28,0.17,r1);",
+    "float darkValley = fall(0.05,-0.32,s.y) * smoothstep(0.055,0.16,r2) * smoothstep(0.04,0.14,r3);",
+    "float w1 = fall(0.32,0.18,r1);",
+    "float rimG = smoothstep(0.11,0.21,r1) * fall(0.28,0.20,r1);",
+    "float eyeZone = fall(0.19,0.04,r1);",
+    "float subRim = smoothstep(32.0,78.0,j1.x) * fall(145.0,72.0,j1.x) * smoothstep(0.08,0.18,r1);",
+    "float w2 = fall(0.125,0.068,r2);",
+    "float halo2 = smoothstep(0.03,0.065,r2) * fall(0.11,0.068,r2);",
+    "sp2Col = mix(sp2Col,sampleCyclicPalette(0.95+0.26*ridge2+palShift),fall(0.075,0.015,r2)*0.55);",
+    "float w3 = fall(0.115,0.055,r3);",
+    "float wF = fall(0.042,0.018,rFil) * smoothstep(-0.22,-0.14,s.y) * fall(0.26,0.18,s.y);",
+    "loopCarve *= smoothstep(0.055,0.105,r2) * fall(-0.07,-0.11,s.y);",
+    "armCarve *= fall(-0.18,-0.26,s.y) * smoothstep(0.32,0.42,s.x);",
+  ],
+  "quaternion-julia-4d/quaternion.js": [
+    "float softbox = smoothstep(0.62,0.92,r.y) * fall(0.65,0.05,abs(r.x));",
+  ],
+  "fricke-vogt-quasicrystal-cavity/cavity.js": [boxFade],
+  "multivariate-quadric-trapdoor/quadric.js": [boxFade],
+};
+let fadeChecks = 0;
+for (const [file, statements] of Object.entries(fades)) {
+  const src = fs.readFileSync(new URL("../site/fractals/" + file, import.meta.url), "utf8");
+  const code = src.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|\s+/g, "");
+  for (const m of code.matchAll(/smoothstep\(([-\d.]+),([-\d.]+),/g)) {
+    assert.ok(Number(m[1]) < Number(m[2]), file + " unordered " + m[0]);
+  }
+  for (const statement of statements) {
+    const expected = statement.replace(/\s+/g, "").replace(
+      /fall\(([-\d.]+),([-\d.]+),(abs\(r\.x\)|[\w.]+)\)/g, "(1.0-smoothstep($2,$1,$3))");
+    assert.ok(code.includes(expected), file + " missing fade " + statement);
+    for (const [, l, h] of expected.matchAll(/\(1\.0-smoothstep\(([-\d.]+),([-\d.]+),/g)) {
+      const lo = Number(l), hi = Number(h);
+      for (let j = -10; j <= 110; j++) {
+        const x = lo + (hi - lo) * j / 100;
+        const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo)));
+        const u = Math.min(1, Math.max(0, (hi - x) / (hi - lo)));
+        const actual = 1 - t * t * (3 - 2 * t);
+        assert.ok(Math.abs(actual - u * u * (3 - 2 * u)) < 2e-15, statement);
+        fadeChecks++;
+      }
+    }
   }
 }
+assert.equal(fadeChecks, 2420);
+console.log("PASS 20 descending fades,", fadeChecks, "analytic samples");
 
 // Corrections page is listed for offline and precache.
 assert.ok(fs.readFileSync(new URL("../site/sitemap.xml", import.meta.url), "utf8").includes("/corrections<"));
@@ -211,6 +285,31 @@ console.log("PASS follow-up audit checks");
 // v3.0.5 follow-up regression checks: snapshot resets, shader guards, CLI sweep endpoint
 {
   const { SNAPSHOTS } = await import("../site/fractals/snapshots.js");
+  // A named lesson should reproduce the same inputs after a different preset.
+  for (const { state: s } of SNAPSHOTS["delay-differential-silk-attractor"]) {
+    const p = ATTRACTOR_PRESETS[s.view];
+    for (const k of ["tau", "gain", "damp"]) assert.equal(s[k], p[k]);
+  }
+  const hqc = await import("../site/fractals/hqc-syndrome-decoding/syndrome.js");
+  for (const { state: s } of SNAPSHOTS["hqc-syndrome-decoding"]) {
+    const p = hqc.VIEW_PRESETS[s.view];
+    assert.deepEqual([s.errT, s.decoder, s.seed, s.nIdx, s.alpha, s.cam],
+      [p.t, p.decoder, p.seed, hqc.DEFAULTS.nIdx, hqc.DEFAULTS.alpha, p.cam]);
+  }
+  const c = await import("../site/fractals/hqc-syndrome-decoding/code.js");
+  const dec = c.createHqcRun(c.buildCode(101, c.TAP_WEIGHT), 22, 3, 0, 0.8);
+  let last = c.telemetry(dec).sres, streak = 0;
+  assert.equal(dec.stall, 0);
+  for (let step = 1; step <= 10; step++) {
+    c.stepDecoder(dec);
+    const res = c.telemetry(dec).sres;
+    streak = res >= last ? streak + 1 : 0;
+    assert.equal(dec.stall, streak);
+    last = res;
+  }
+  assert.equal(streak, 5);
+  assert.equal(dec.status, "DECODING");
+
   // Entry 12: every snapshot must explicitly clear fraudList and set canonical fraud fields
   const friSnaps = SNAPSHOTS["fri-polynomial-folding"];
   assert.ok(Array.isArray(friSnaps) && friSnaps.length >= 3);

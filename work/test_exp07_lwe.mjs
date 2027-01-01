@@ -4,6 +4,7 @@
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Daniel Ball.
  */
 
+import { fileURLToPath } from "node:url";
 import {
   gcdBig, rat, ratAdd, ratSub, ratMul, ratDiv, ratCmp, ratFloor, ratRoundHalfUp,
   isqrtBig, ratToNumber, ratSqrtToNumber, isExactSixDecimalGrid, ratFromDecimal,
@@ -579,7 +580,7 @@ function rehash(rep) {
 
 // ------------------------------------------------------------ 10. CLI run / validate / export (json, csv, tex) + Python cross-check
 {
-  const root = resolve(new URL("..", import.meta.url).pathname);
+  const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
   const cliPath = join(root, "cli", "fractals-cli.mjs");
   const fixturePath = join(root, "work", "fixtures", "exp07-reference-recipe.json");
   const tmp = mkdtempSync(join(tmpdir(), "exp07-cli-"));
@@ -710,7 +711,7 @@ function rehash(rep) {
     "N03 fault injection: tampered reducedBabaiF64ExecutionStatus rejected");
 
   // S01: Entry 07 shader strict cubic fast path + corrected second-nearest distance
-  const shaderSrc = readFileSync(join(resolve(new URL("..", import.meta.url).pathname), "site", "fractals", "lwe-lattice-horizon", "lwe.js"), "utf8");
+  const shaderSrc = readFileSync(join(resolve(fileURLToPath(new URL("..", import.meta.url))), "site", "fractals", "lwe-lattice-horizon", "lwe.js"), "utf8");
   ok(shaderSrc.includes("if (uSigma == 0.0 && uSkew == 0.0) {"), "S01 strict cubic fast path guard uSigma == 0.0 && uSkew == 0.0");
   ok(!/uSigma\s*<\s*0\.005\s*&&\s*uSkew\s*<\s*0\.05/.test(shaderSrc), "S01 loose fast path guard removed");
   ok(shaderSrc.includes("d2 = LAT_A * sqrt(max(0.0, dSq + 1.0 - 2.0 * fMax));"), "S01 corrected second-nearest distance formula");

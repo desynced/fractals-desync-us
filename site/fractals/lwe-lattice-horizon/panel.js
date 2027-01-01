@@ -53,14 +53,14 @@ export const PANEL_HTML = `
         <input type="range" id="skew" data-range="skew" min="0" max="1.8" step="0.01">
       </div>
       <div class="slider-row">
-        <label for="modQ">Modulus q Fold</label><span class="val" data-val="modQ"></span>
+        <label for="modQ">Mirror Fold (q)</label><span class="val" data-val="modQ"></span>
         <input type="range" id="modQ" data-range="modQ" min="0" max="1.5" step="0.01">
       </div>
       <div class="slider-row">
         <label for="bloom">Bloom &amp; DoF</label><span class="val" data-val="bloom"></span>
         <input type="range" id="bloom" data-range="bloom" min="0" max="2.0" step="0.01">
       </div>
-      <div class="row"><label for="babai">Basis-Coordinate Rounding vs Nearest Site</label><label class="switch"><input type="checkbox" id="babai"><span class="track"></span></label></div>
+      <div class="row"><label for="babai">Rounding vs Local Search</label><label class="switch"><input type="checkbox" id="babai"><span class="track"></span></label></div>
       <div class="row"><label for="spectral">Spectral Reciprocal</label><label class="switch"><input type="checkbox" id="spectral"><span class="track"></span></label></div>
     </section>
 

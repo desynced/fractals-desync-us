@@ -49,7 +49,7 @@ export const TOURS = {
             "The seed jumps to a new c value",
             "The stipple field is replaced by a Mandelbox fold",
           ],
-          reveal: "View preset v=1 changes the camera window. The Julia seed remains the same parameter that painted the full column.",
+          reveal: "Giant Spiral changes the framing. The base c stays fixed. Set Breath to zero to remove its time-dependent offset.",
         },
       },
       {
@@ -76,7 +76,7 @@ export const TOURS = {
             "They are only a palette recolor of ART mode",
             "They mark WebGL sample noise",
           ],
-          reveal: "MATH mode paints the computed iteration field. Palette cycling is a separate ART control.",
+          reveal: "MATH keeps the largest iteration count across the Julia orbits sampled for a pixel. Palette cycling is a separate ART control.",
         },
       },
     ],
@@ -383,7 +383,7 @@ export const TOURS = {
     caveat: TOUR_CAVEATS["lwe-lattice-horizon"],
     steps: [
       {
-        hash: "pr=1&sig=0&sk=0&mq=0.35&dm=0",
+        hash: "pr=1&sig=0&sk=0&mq=0.35&bl=0.95&dm=0",
         caption: "Defense: with sigma = 0 and a good basis, which lattice periods remain visible on the clean horizon?",
         check: {
           prompt: "Predict: with sigma = 0, should nearest-site decisions look periodic or noisy?",
@@ -841,7 +841,7 @@ export const TOURS = {
         },
       },
       {
-        hash: "v=1&tw=0&rv=1&vg=0&wh=0",
+        hash: "v=1&tw=0&rv=1&vg=0&va=0&wh=0",
         caption: "Known-trapdoor view: after the twist is removed, where does the isotropic Oil plane become visible?",
         check: {
           prompt: "Predict: revealing the known Oil plane is a practical key-recovery attack?",

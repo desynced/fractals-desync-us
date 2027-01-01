@@ -23,7 +23,7 @@ export const MATH_SCOPE = {
     equations: [
       "Julia iteration z <- z^2 + c with escape radius and maxIter.",
       "The stipple is Kleinian-inspired procedural hyperbolic geometry, not Mobius orbit iteration.",
-      "Stipple uses an analytic fwidth Nyquist weight.",
+      "Breath shifts c around the slider values. Set Breath to zero to keep c fixed. MATH uses the largest iteration count across the Julia orbits sampled for each pixel.",
     ],
     mathml: [
       "<math display=\"block\"><mi>g</mi><mo>(</mo><mi>z</mi><mo>)</mo><mo>=</mo><mfrac><mrow><mi>a</mi><mi>z</mi><mo>+</mo><mi>b</mi></mrow><mrow><mi>c</mi><mi>z</mi><mo>+</mo><mi>d</mi></mrow></mfrac></math>",
@@ -211,8 +211,8 @@ export const MATH_SCOPE = {
       "The live shear has det(B) = 1 as a real matrix. That is distinct from an integer unimodular basis change in GL(3, Z), and distinct from finite-field LWE over Z_q.",
     ],
     exactNote: "Exact algebraic identity: det(B) = 1, B* = B^{-T}, and dual orthogonality B^T B* = I.",
-    numericNote: "Finite-precision evaluation: IEEE-754 float64 CPU checks at 1e-12, and WebGL2 float32 Voronoi distances, modulus-q fold shading, and hashed Gaussian-like error. Raymarch steps use the Frobenius bound ||B||_2 <= ||B||_F.",
-    disclosure: "The real det(B) = 1 shear, dual basis, and basis-coordinate rounding are linear algebra on this teaching slice. Basis-coordinate rounding is not exact Euclidean CVP for skewed bases. Integer unimodular basis changes and finite-field LWE over Z_q are different objects. Gaussian-like hashed error, modulus-q fold shading, and Voronoi distances are a numerical model. The shader's 27-neighbor GPU nearest-site search is a local nearest-site approximation, distinct from the CPU exact CVP solvers in EXP-07-001. This is a 3D teaching slice, not a production LWE cryptosystem.",
+    numericNote: "Finite-precision evaluation: IEEE-754 float64 CPU checks at 1e-12, and WebGL2 float32 distances, continuous q mirror folding, and bounded deterministic jitter. Raymarch steps use the Frobenius bound ||B||_2 <= ||B||_F.",
+    disclosure: "The real det(B) = 1 shear, dual basis, and basis-coordinate rounding are linear algebra on this teaching slice. Basis-coordinate rounding is not exact Euclidean CVP for skewed bases. Integer unimodular basis changes and finite-field LWE over Z_q are different objects. In lattice space the q control blends in a triangle-wave mirror fold. The shader adds bounded jitter to the sites. The shader's 27-neighbor GPU nearest-site search is a local nearest-site approximation, distinct from the CPU exact CVP solvers in EXP-07-001. This is a 3D teaching slice, not a production LWE cryptosystem.",
     citations: [
       "Regev, O. (2005). On lattices, learning with errors, random linear codes, and cryptography. STOC 2005.",
       "NIST (2024). FIPS 203: Module-Lattice-Based Key-Encapsulation Mechanism Standard (ML-KEM).",
@@ -398,7 +398,7 @@ export const MATH_SCOPE = {
   },
   "multivariate-quadric-trapdoor": {
     index: "14",
-    title: "Multivariate Quadratic Trapdoor (UOV / MAYO)",
+    title: "Multivariate Quadratic Trapdoor (toy UOV-style slice)",
     badges: ["EXACT ALGEBRA", "SCHEMATIC GEOMETRY", "ARTISTIC COMPOSITION"],
     equations: [
       "Central forms F_i with Oil-Oil block M_OO = 0.",

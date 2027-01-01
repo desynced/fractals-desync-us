@@ -1138,6 +1138,7 @@ ${PANEL_HTML}
 
   let dragging = false, lastX = 0, lastY = 0, downPos = null, wasDrag = false;
   on(canvas, "pointerdown", (e) => {
+    if (dragging) { wasDrag = true; return; }
     dragging = true; wasDrag = false;
     lastX = e.clientX; lastY = e.clientY;
     downPos = { x: e.clientX, y: e.clientY };
@@ -1160,7 +1161,7 @@ ${PANEL_HTML}
     dragging = false;
     canvas.classList.remove("dragging");
     drs.markSettle();
-    if (!wasDrag && downPos) {
+    if (e.type === "pointerup" && !wasDrag && downPos) {
       const id = pickNode(e.clientX, e.clientY);
       if (id >= 0) {
         dropImpulse(id, false);

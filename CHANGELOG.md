@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.0.5] - preview
+## [3.0.5] - 2027-01-01
 
 - **Ordered shader fades:** 20 descending fades in Entries 01, 04, 10, and 14 called `smoothstep` with the first edge greater than the second, which is undefined in GLSL ES. Each is now written `1.0 - smoothstep(low, high, x)`.
 - **CLI reliability inputs:** the reliability heuristic for Entries 10, 11, 13, and 17 now uses the effective kernel inputs (Entry 10 C, Entry 11 t, Entry 13 lazy, Entry 17 depth). These scores are heuristic labels, not measured accuracy.

@@ -31,7 +31,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
         <input type="range" id="phase" data-range="phase" min="0" max="6.283" step="0.01">
       </div>
       <div class="slider-row">
-        <label for="wslice">4D W-Slice</label><span class="val" data-val="wslice"></span>
+        <label for="wslice">Base W-Slice</label><span class="val" data-val="wslice"></span>
         <input type="range" id="wslice" data-range="wslice" min="-0.55" max="0.55" step="0.005">
       </div>
       <div class="slider-row">

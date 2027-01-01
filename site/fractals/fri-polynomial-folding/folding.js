@@ -868,6 +868,9 @@ ${PANEL_HTML}
     state.bIdx = p.bIdx;
     state.highDegree = p.highDegree;
     state.fraudOn = p.fraudOn;
+    // A named corruption example needs a nonzero amplitude. A direct hash,
+    // manual edit or imported recipe can still set an amplitude of zero.
+    if (p.fraudOn && !fraudAmpLive()) state.fraudAmp = DEFAULT_FRAUD_AMP;
     state.cam = p.cam;
     state.foldFocus = p.foldFocus;
     state.yawOff = 0; state.pitchOff = 0; state.zoom = 1;
@@ -1344,7 +1347,8 @@ ${PANEL_HTML}
     bindRange("foldFocus", (v) => { state.foldFocus = Math.round(v); });
     on($("arcToggle"), "change", () => { state.butterflies = $("arcToggle").checked; uploadScene(); syncUI(); });
     on($("queryToggle"), "change", () => { state.queriesOn = $("queryToggle").checked; uploadScene(); syncUI(); });
-    on($("fraudBtn"), "click", () => { injectFraud(); toast(state.fraudOn ? "Injected single-leaf evaluation corruption" : "Corruption toggled off"); });
+    on($("fraudBtn"), "click", () => { injectFraud(); toast(!state.fraudOn ? "Corruption toggled off" :
+      fraudAmpLive() ? "Updated selected leaves" : "Amplitude is zero. Selected leaves are unchanged."); });
     on($("clearBtn"), "click", () => { clearFraud(); toast("Honest codeword restored"); });
     on($("polyBtn"), "click", () => { newPoly(); toast("New polynomial"); syncUI(); });
     on($("queryBtn"), "click", () => { newQueries(); toast("New queries"); syncUI(); });

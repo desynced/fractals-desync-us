@@ -193,7 +193,7 @@ void traceMap(vec3 p, vec3 n, out float escapeNu, out float lyap) {
     }
   }
   if (!escaped) {
-    // Bounded traces stay on the compact spectrum; fold a smooth trap into
+    // For traces that survive the iteration budget, fold a smooth trap into
     // the escape coordinate so the closed pillow still shows nested bands.
     escapeNu = float(nIter) * (0.42 + 0.58 * clamp(trap * 1.8, 0.0, 1.0));
   }

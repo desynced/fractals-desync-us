@@ -273,7 +273,7 @@ export const fractals = [
     summary:
       "A live WebGL2 raymarch of the Fricke-Vogt invariant cubic I(x,y,z) = x^2 + y^2 + z^2 - 2xyz - 1 = C, " +
       "clipped by a bounding sphere. Scrubbing C opens the closed central pillow (C < 0), pinches it at the four Cayley cones (C = 0), " +
-      "and flares four hyperbolic horns (C > 0). Each surface hit iterates the KKT Fibonacci trace map and paints smooth escape-rate bands (remapping bounded traces onto a compact trap spectrum) plus a finite-step directional stretch proxy. " +
+      "and flares four hyperbolic horns (C > 0). Each surface hit iterates the KKT Fibonacci trace map and paints smooth escape-rate bands (using a trap color for traces that survive the iteration budget) plus a finite-step directional stretch proxy. " +
       "Toggle Cayley cone markers to draw gold ray-space reticles at the four tetrahedral pinch points, breathe C, orbit the cavity, and switch ART ceramic glass, MATH Lyapunov coloring, and a DEBUG map of step count and small-gradient highlights.",
     thumbnail: "/fractals/fricke-vogt-quasicrystal-cavity/thumb.webp",
     thumbnailFallback: "/fractals/fricke-vogt-quasicrystal-cavity/thumb.png",

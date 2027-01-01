@@ -642,7 +642,7 @@ export const TOURS = {
             "No: every nonzero t stalls the decoder",
             "The decoder ignores the syndrome",
           ],
-          reveal: "This seed uses t = 6. Min-sum can lock with a vanishing residual syndrome on this Tanner ring.",
+          reveal: "This seed uses t = 6. LOCKED means the residual syndrome is zero and the decoded error matches the planted error.",
         },
       },
       {

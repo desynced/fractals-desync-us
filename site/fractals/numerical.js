@@ -454,8 +454,11 @@ export function assessParameterReliability(slug, state) {
     const damp = finiteNum(s.damp, 1.0);
     sensitivity = (tau / Math.max(0.15, damp)) * 3.2;
     if (damp < 0.35) warnings.push("Low damping (" + damp.toFixed(2) + ") increases stiff chaotic divergence");
-    if (tau > 2.8) warnings.push((s.model === 3 ? "High control u (" : "Long delay tau (") + tau.toFixed(2) + ") is a large setting. Its effect depends on the selected model");
-    if (s.escaped) warnings.push("Trajectory escaped display bounds before completing the trail");
+    if (s.escaped) warnings.unshift("Sampling stopped at the display limit. Lower gain or change preset.");
+    if (tau > 2.8) {
+      const label = s.view == null ? "Long model delay tau" : "High control u";
+      warnings.push(label + " (" + tau.toFixed(2) + "). Check the model readout.");
+    }
   } else if (slug === "hqc-syndrome-decoding") {
     const errT = finiteNum(s.errT, 6);
     sensitivity = 1 + errT * 0.8;
@@ -469,7 +472,7 @@ export function assessParameterReliability(slug, state) {
   } else if (slug === "slh-dsa-hypertree") {
     const reuse = finiteNum(s.forsReuse, 0);
     sensitivity = 1 + reuse * 12;
-    if (reuse > 0.5) warnings.push("High toy FORS reuse (" + reuse.toFixed(2) + ") exposes authentication paths");
+    if (reuse > 0.5) warnings.push("High toy FORS reuse (" + reuse.toFixed(2) + ") increases expected leaf occupancy");
   } else if (slug === "falcon-fndsa-lattice") {
     const skew = finiteNum(s.skew, 0.12);
     const sig = finiteNum(s.sigma, 1.15);

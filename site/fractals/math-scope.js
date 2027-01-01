@@ -529,7 +529,7 @@ export const MATH_SCOPE = {
     ],
     exactNote: "Integer p-adic valuations and finite ultrametric checks. Real max-affine envelope values are evaluated numerically in Float64. WebGL2 geometry uses floating-point rendering.",
     numericNote: "The shader is a finite-depth folded visualization inspired by the (p+1)-regular Bruhat-Tits tree. Its polar fold makes p + 1 branches at every level, while the abstract tree has p + 1 branches at the root and p children below it. The HUD reports the tropical value and ridge gap at the movable probe. It starts at (0.42, -0.31), the fixed CLI sample. Links and recipes omit the probe. The shader evaluates the full surface. CPU node counts describe the abstract truncated tree. The rendered geometry is schematic.",
-    disclosure: "The shader is a finite-depth folded visualization inspired by the (p+1)-regular Bruhat-Tits tree. CPU node counts describe the abstract truncated tree. The rendered geometry is schematic. Integer p-adic valuations and finite ultrametric checks are exact; tropical polynomial values are evaluated numerically in Float64.",
+    disclosure: "The shader is a finite-depth folded visualization inspired by the (p+1)-regular Bruhat-Tits tree. CPU node counts describe the abstract truncated tree. The rendered geometry is schematic. Integer p-adic valuations and finite ultrametric checks are exact. The real max-affine envelope is evaluated numerically in Float64.",
     citations: [
       "Maclagan, D. & Sturmfels, B. (2015). Introduction to Tropical Geometry. AMS Graduate Studies in Mathematics, Vol. 161.",
       "Zhang, L., Naitzat, G., Lim, L.-H. (2018). Tropical Geometry of Deep Neural Networks. ICML 2018.",

@@ -738,7 +738,7 @@ void main(){
     getTelemetry: () => "02 HENON  " + (["ART","MATH","DEBUG"][visMode]) +
       ((heatOn || visMode === 2) ? "  HEAT" : "") +
       "  viz " + (state.viz ? "lyapunov" : "trap") +
-      "  cuts " + (state.cuts ? (state.viz ? "hidden(lyap)" : "on") : "off") +
+      "  cuts " + (!state.cuts ? "off" : (heatOn || visMode === 2) ? "hidden(heat)" : state.viz ? "hidden(lyap)" : "on") +
       "  beta 0.80  endpoints +/-1.25  drs " + drs.scale().toFixed(2),
   });
 

@@ -105,6 +105,15 @@ export async function makeOracles(load) {
     },
     "14": (s) => {
       const t = uov.telemetry(s.twist, s.whip, [s.vAnchor, s.vinegar]);
+      // Recover the symmetric block from point evaluations. Even parts
+      // cancel the linear term. These forms have zero constant term.
+      const at = (a, b) => uov.evalPublic([0, 0, a, b], s.twist, s.whip);
+      const e = at(1, 0), ne = at(-1, 0), f = at(0, 1), nf = at(0, -1), ef = at(1, 1);
+      let block2 = 0;
+      for (let i = 0; i < e.length; i++) {
+        const cross = (ef[i] - e[i] - f[i]) / 2;
+        block2 += ((e[i] + ne[i]) / 2) ** 2 + ((f[i] + nf[i]) / 2) ** 2 + 2 * cross ** 2;
+      }
       // Check the first-two-row candidate by evaluating the original three
       // forms directly. Avoid asking the production solve for its own verdict.
       const { L, rhs } = uov.linearOilSystem(s.vAnchor, s.vinegar, s.whip);
@@ -117,7 +126,7 @@ export async function makeOracles(load) {
         lin = Math.hypot(...uov.evalWhippedCentral([s.vAnchor, s.vinegar, x, y], s.whip));
       }
       return Object.assign(pick(s, "twist", "whip", "vinegar", "vAnchor"), {
-        secretMOO: t.secretMOO, publicMOO: t.publicMOO, hiddenMOO: t.hiddenMOO, oilResidual: t.oilResidual,
+        secretMOO: t.secretMOO, publicMOO: { near: Math.sqrt(block2) }, hiddenMOO: t.hiddenMOO, oilResidual: t.oilResidual,
         mqDegree: t.mqDegree, rank: t.mqRank, schematicOilWidth: t.schematicOilWidth, oilDimInteger: t.oilDimInteger,
         linearResidual: Number.isFinite(lin) ? { near: lin } : null, linearSolvable: Number.isFinite(lin) && lin <= 1e-9,
       });

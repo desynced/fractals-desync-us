@@ -12,7 +12,7 @@
 - **Corrections log:** added `CORRECTIONS.md` and the `/corrections` page, linked from Teach, Verify, and Benchmarks.
 - **Frozen Entry 14 subtitle correction:** the research index and directory card now describe a 3D affine slice of a toy UOV-style quadric system with a hidden Oil subspace and a secret twist T. The page descriptions and social image use the same toy UOV-style wording. This is a label-only change. The kernels and data results are unchanged. Earlier archives (v3.0.4 and before) keep the old text.
 - **Follow-up corrections:** Entries 01, 02, 06 and 18 guard sensitive shader paths. Entry 08 stops sampling escaped strands and rejects model delays below 0.05 in the CLI. Entry 12 scores the active amplitude. Entry 14 restricts its overlays to the displayed slice and uses the actual quadratic block for mixed public norms. See the Corrections table for replay differences.
-- Preview stamp `3.0.5` / `v79` / `desync-v82`. Committed build metadata stays preview with `versionDoi: null`.
+- Preview stamp `3.0.5` / `v80` / `desync-v83`. Committed build metadata stays preview with `versionDoi: null`.
 
 ## [3.0.4] - 2026-12-31
 

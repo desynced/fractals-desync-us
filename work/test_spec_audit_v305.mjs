@@ -50,6 +50,10 @@ const bad = solveOil2({ L: [[1, 0], [0, 1], [1, 1]], rhs: [2, 3, 6] });
 assert.equal(bad.nonsingular, true);
 assert.ok(Math.abs(bad.residual - 1) < 1e-12);
 assert.equal(bad.ok, false);
+for (const [residual, accept] of [[9.99e-10, true], [1e-9, true], [1.001e-9, false]]) {
+  const edge = solveOil2({ L: [[1, 0], [0, 1], [0, 0]], rhs: [0, 0, residual] });
+  assert.equal(edge.ok, accept);
+}
 const cli = runKernel(CATALOG.find((r) => r.entry === "14"), Object.freeze({}));
 assert.equal(cli.linearSolvable, false);
 assert.ok(Math.abs(cli.linearResidual - 0.15819959121664756) < 1e-12);
@@ -204,7 +208,7 @@ import { evalPublic, evalForm, publicForms, publicOilOilNorm } from "../site/fra
 console.log("PASS test_spec_audit_v305");
 console.log("PASS follow-up audit checks");
 
-// Audit 306 follow-up regression checks: snapshot resets, shader guards, CLI sweep endpoint
+// v3.0.5 follow-up regression checks: snapshot resets, shader guards, CLI sweep endpoint
 {
   const { SNAPSHOTS } = await import("../site/fractals/snapshots.js");
   // Entry 12: every snapshot must explicitly clear fraudList and set canonical fraud fields
@@ -242,11 +246,18 @@ console.log("PASS follow-up audit checks");
 
   // Entry 08 CLI sweep endpoint parity
   const { execFileSync } = await import("node:child_process");
-  const cliPath = new URL("../cli/fractals-cli.mjs", import.meta.url).pathname;
+  const { fileURLToPath } = await import("node:url");
+  const cliPath = fileURLToPath(new URL("../cli/fractals-cli.mjs", import.meta.url));
   const swOut = JSON.parse(execFileSync(process.execPath, [cliPath, "sweep", "08", "--param", "tau", "--from", "0.25", "--to", "0.05", "--steps", "3", "--json"], { encoding: "utf8" }));
   const rows = swOut.rows || swOut.results || swOut;
   const lastRow = rows[rows.length - 1];
   assert.strictEqual(lastRow.tau, 0.05);
   assert.strictEqual(lastRow.delay, 1);
+  for (const [from, to] of [["0.05", "0.4"], ["0.4", "0.05"]]) {
+    const grid = JSON.parse(execFileSync(process.execPath, [cliPath, "sweep", "08", "--param", "tau", "--from", from, "--to", to, "--steps", "8", "--json"], { encoding: "utf8" }));
+    const point = grid[Number(from) < Number(to) ? 2 : 5];
+    assert.equal(point.tau, 0.15);
+    assert.equal(point.delay, 2);
+  }
 }
-console.log("PASS audit-306 regression checks");
+console.log("PASS v3.0.5 snapshot, shader and sweep regressions");

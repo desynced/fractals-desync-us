@@ -186,15 +186,15 @@ export const TOURS = {
       {
         hash: "v=2",
         mode: 1,
-        caption: "In MATH mode, how does fold depth vary through the recursive lattice walls?",
+        caption: "In MATH mode, where do the orbit-trap bands appear on the walls?",
         check: {
           prompt: "Predict: in MATH mode, what do the false-color bands on the Deep Lattice walls mark?",
           choices: [
-            "Fold-depth and trap metrics of the Mandelbox estimator",
+            "A blend of four orbit-trap minima",
             "Only the metallic ART palette",
             "WebGL sample noise",
           ],
-          reveal: "MATH mode paints a fold and trap metric ramp. v=2 is the Deep Lattice camera on the same Mandelbox estimator.",
+          reveal: "MATH mode blends the four trap minima. v=2 is the Deep Lattice camera on the same Mandelbox estimator.",
         },
       },
     ],
@@ -245,15 +245,15 @@ export const TOURS = {
       {
         hash: "v=1&ab=1.2",
         mode: 1,
-        caption: "In MATH mode, where does stronger Beer-Lambert absorption darken the crystal core?",
+        caption: "In MATH mode, does absorption still darken the crystal core?",
         check: {
           prompt: "Predict: in MATH mode with absorb 1.2, does Beer-Lambert still darken the ART crystal core?",
           choices: [
-            "No: MATH paints a trap and potential metric; Beer-Lambert darkening is an ART interior effect",
+            "No: MATH paints an orbit-trap metric; Beer-Lambert darkening is an ART interior effect",
             "Yes: MATH uses the same Beer-Lambert path as ART",
             "Absorption deletes the Julia set",
           ],
-          reveal: "Beer-Lambert absorption runs in ART when absorb > 0. MATH mode paints a trap and potential metric ramp and skips that ART absorption path. ab=1.2 still sets the absorb uniform, and v=1 is the Crystal Core camera.",
+          reveal: "Beer-Lambert absorption runs in ART when absorb > 0. MATH mode paints an orbit-trap metric ramp and skips that ART absorption path. ab=1.2 still sets the absorb uniform, and v=1 is the Crystal Core camera.",
         },
       },
     ],
@@ -424,7 +424,7 @@ export const TOURS = {
       {
         hash: "pr=2&sig=0.18&sk=1.65&bb=1",
         mode: 1,
-        caption: "Defense diagnostic: on a bad basis, where does basis-coordinate rounding disagree with the true nearest lattice site?",
+        caption: "Where does the local distance comparison light up on the skewed basis?",
         check: {
           prompt: "Predict: basis-coordinate rounding on a skewed basis is guaranteed to match the true nearest site?",
           choices: [
@@ -432,7 +432,7 @@ export const TOURS = {
             "Yes: basis-coordinate rounding is always exact for any unimodular basis",
             "Basis-coordinate rounding ignores the basis and rounds in Euclidean coordinates only",
           ],
-          reveal: "Basis-coordinate rounding uses B^{-1} and rounds lattice coordinates independently. That fast approximation is not exact Euclidean closest-vector CVP on a skewed basis, so it can miss the true nearest lattice site. MATH mode overlays that disagreement. The live shear has real det(B) = 1; that is distinct from an integer unimodular basis change and from finite-field LWE over Z_q.",
+          reveal: "Basis-coordinate rounding uses B^{-1} and rounds lattice coordinates independently. That fast approximation is not exact Euclidean closest-vector CVP on a skewed basis, so it can miss the true nearest lattice site. The overlay compares a rounded clean site with a local search among jittered sites. It cannot certify the true nearest site. The live shear has real det(B) = 1; that is distinct from an integer unimodular basis change and from finite-field LWE over Z_q.",
         },
       },
       {
@@ -497,15 +497,15 @@ export const TOURS = {
       {
         hash: "v=3&tau=1.55&g=1.1&dmp=0.92",
         mode: 1,
-        caption: "In MATH mode, where do velocity and curvature peak along the double-scroll filaments?",
+        caption: "In MATH mode, where do the two lag indicators peak on the double scroll?",
         check: {
           prompt: "Predict: MATH mode colors filaments by what?",
           choices: [
-            "Velocity and curvature of the integrated orbit, weighted by log density",
+            "Two lag-based color indicators, weighted by log density",
             "Only palette cycling",
             "WebGL sample noise",
           ],
-          reveal: "The Chua flow uses beta = 24 + 3.4u. MATH mixes velocity into cyan and curvature into orange-red, weighted by log density. v=3 is Double-Scroll Filaments.",
+          reveal: "The Chua flow uses beta = 24 + 3.4u. Cyan tracks displacement in the lagged xy plane. Orange-red is a lag-product proxy. Neither channel measures geometric curvature here. v=3 is Double-Scroll Filaments.",
         },
       },
     ],
@@ -642,12 +642,12 @@ export const TOURS = {
             "No: every nonzero t stalls the decoder",
             "The decoder ignores the syndrome",
           ],
-          reveal: "t = 6 is below the demo threshold. Min-sum can lock with a vanishing residual syndrome on this Tanner ring.",
+          reveal: "This seed uses t = 6. Min-sum can lock with a vanishing residual syndrome on this Tanner ring.",
         },
       },
       {
         hash: "v=1&t=14&sd=1&dec=0",
-        caption: "What changes in residual weight as t approaches the t = 14 threshold edge?",
+        caption: "What changes in residual weight at t = 14 for this seed?",
         check: {
           prompt: "Predict: at t = 14 with seed 1, does min-sum still lock on this live preset?",
           choices: [
@@ -855,7 +855,7 @@ export const TOURS = {
       },
       {
         hash: "v=4&tw=0&rv=1&vg=0.34&va=0.26&wh=0",
-        caption: "Defense: with Vinegar fixed, which Oil variables drop out of the remaining linear solve?",
+        caption: "With Vinegar fixed, which quadratic terms disappear?",
         check: {
           prompt: "Predict: with Vinegar fixed, what happens to the Oil equations?",
           choices: [
@@ -863,21 +863,21 @@ export const TOURS = {
             "The Oil variables disappear entirely from the system",
             "A nonzero twist is required before the equations become linear",
           ],
-          reveal: "Central forms have M_OO = 0, so F(v, o) is affine in Oil when Vinegar is fixed. Oil variables remain the unknowns of that linear solve. This hash uses v=4, twist 0, reveal on, vg=0.34, va=0.26.",
+          reveal: "Central forms have M_OO = 0, so F(v, o) is affine in Oil when Vinegar is fixed. Oil variables remain the unknowns of that linear solve. At twist 0, vg=0.34 and va=0.26, the dot fits two equations. The third fails.",
         },
       },
       {
         hash: "v=3&tw=0.7&rv=1&vg=0.3&va=0.12&wh=0.84",
         mode: 1,
-        caption: "MAYO whip: under MATH residuals, how do |M_OO| and |P(o)| change?",
+        caption: "Toy Oil mix: under MATH residuals, how do |M_OO| and |P(T^-1 o)| change?",
         check: {
-          prompt: "Predict: under the MAYO whip, does secret |M_OO| stay zero?",
+          prompt: "Predict: under the toy mix, does secret |M_OO| stay zero?",
           choices: [
             "Yes: the whip is Oil-preserving, so secret |M_OO| stays 0 while public |M_OO| can be nonzero under twist",
             "No: the whip destroys Oil vanishing",
             "MATH mode hides the residuals",
           ],
-          reveal: "whip=0.84, twist=0.70, reveal=1. Secret Oil vanishing is preserved, so |P(o)| stays near 0 on Oil samples. Public |M_OO| is nonzero because of the twist. The HUD reports schematic Oil width 2 - whip beside the true integer dim(O) = 2. MATH false-colors Vinegar and Oil coordinates. Revealing a known trapdoor subspace is NOT a practical cryptanalytic key-recovery attack.",
+          reveal: "whip=0.84, twist=0.70, reveal=1. Secret Oil vanishing is preserved, so |P(T^-1 o)| stays near 0 on Oil samples. Public |M_OO| is nonzero because of the twist. The HUD reports schematic Oil width 2 - whip beside the true integer dim(O) = 2. MATH false-colors Vinegar and Oil coordinates. Revealing a known trapdoor subspace is NOT a practical cryptanalytic key-recovery attack.",
         },
       },
       {
@@ -907,9 +907,9 @@ export const TOURS = {
         caption: "Intact Merkle/XMSS hypertree converging to a single public root halo.",
         caveat: TOUR_CAVEATS["slh-dsa-hypertree"],
         check: {
-          prompt: "Predict: with FORS reuse at 0, does every Merkle authentication path reconstruct the public root?",
+          prompt: "Predict: at zero modeled reuse, does the checked leaf reconstruct the toy root?",
           choices: ["Yes: auth=OK and exposed FORS fraction is 0%", "No: the root changes on every leaf", "Only when depth is 2"],
-          reveal: "All 16 toy leaves verify cleanly against the public Merkle root (auth=OK) with 0% FORS reuse exposure.",
+          reveal: "There are 16 toy leaves. The readout checks the path for leaf 0. Modeled reuse exposure is separately 0%.",
         },
       },
       {
@@ -954,7 +954,7 @@ export const TOURS = {
   },
   "fhe-noise-budget-cliff": {
     id: "fhe-noise-budget-cliff",
-    title: "FHE Noise-Budget Cliff (BFV / CKKS)",
+    title: "FHE Noise-Budget Cliff (BFV-style toy model)",
     arc: "Depth vs Bootstrapping",
     caveat: TOUR_CAVEATS["fhe-noise-budget-cliff"],
     steps: [

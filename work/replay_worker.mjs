@@ -15,7 +15,7 @@ const hud = {};
 // Exponent-form HUD values. Engines round the last bits differently, so
 // these accept the same rounding as the numeric comparison.
 const sci = (label, x, digits = 3, residual = false) => ({ label, x: Number(x) || 0, digits, residual });
-// Entry 14 UMU and |P(o)| are residuals that should be zero. Browser and Node
+// Entry 14 UMU and |P(T^-1 o)| are residuals that should be zero. Browser and Node
 // math differ only in rounding noise (around 1e-16), so both readouts count as
 // equal when both are below this bound. A residual of real size is still
 // compared by its printed digits.
@@ -52,7 +52,7 @@ Object.assign(hud, {
   "11": (r) => ["n " + r.n + " ", "t " + r.wt + " ", "iter " + r.iter + " ", "|s_res| " + r.residual + " ", "err " + r.err + " ", r.status],
   "12": (r) => ["N " + r.N + " ", "deg <= " + r.D + " ", "rho 1/" + r.B + " ", "rounds " + r.R + " ", sci("apex std ", r.apexStd), "  " + r.status],
   "13": (r) => ["p " + r.p + " ", "|J| " + r.nJ + " ", "|E x E| " + r.nE + " ", "split edges " + r.splitEdges + " ", "t " + r.walkStep + " ", "H_1 mass " + (100 * r.splitMass).toFixed(1) + "%", "sum " + r.mass.toFixed(6)],
-  "14": (r) => [sci("|M_OO| sec ", r.secretMOO), sci("pub ", r.publicMOO), sci("UMU ", r.hiddenMOO, 3, true), sci("|P(o)| ", r.oilResidual, 3, true), "MQ deg " + r.mqDegree + " ", "rank " + r.rank + " ", "width " + r.schematicOilWidth.toFixed(2), "dim(O) " + r.oilDimInteger],
+  "14": (r) => [sci("|M_OO| sec ", r.secretMOO), sci("pub ", r.publicMOO), sci("UMU ", r.hiddenMOO, 3, true), sci("|P(T^-1 o)| ", r.oilResidual, 3, true), "MQ deg " + r.mqDegree + " ", "sampled rank " + r.rank + " ", "width " + r.schematicOilWidth.toFixed(2), "dim(O) " + r.oilDimInteger],
   "15": (r) => ["d=" + r.depth + " ", "leaves=" + r.leaves + " ", "root=0x" + r.rootHex, "auth=" + (r.authOk ? "OK" : "FAIL"), "rootFlip=" + (r.rootAvalanche * 100).toFixed(0) + "%", "FORS_exposed=" + (r.forsExposed * 100).toFixed(1) + "%"],
   "16": (r) => ["q=" + r.q, "intDet=" + r.det, "defect-1=" + (r.orthogonalityDefect - 1).toFixed(3), "anisotropy=" + r.anisotropy.toFixed(3)],
   "17": (r) => ["budget=" + r.budgetBits.toFixed(2) + "b", "noise/(Q/(2t))=" + r.ratio.toFixed(2), "rt=" + (r.roundTripOk ? "OK" : "FAIL"), "decode=" + r.status],

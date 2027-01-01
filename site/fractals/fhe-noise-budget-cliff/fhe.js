@@ -1,16 +1,16 @@
 /* FHE Noise-Budget Cliff (17) - WebGL2 interactive raymarched viewer.
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=78";
-import { createHashState } from "../hash-state.js?v=78";
+import { PANEL_HTML } from "./panel.js?v=79";
+import { createHashState } from "../hash-state.js?v=79";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady,
   createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum,
   nativeDpr, applyCanvasSize, bindStandardHotkeys, exportTiledPNG,
   stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=78";
-import { fheMetrics, VIEW_PRESETS, viewPresetState } from "./math.js?v=78";
+} from "../engine.js?v=79";
+import { fheMetrics, VIEW_PRESETS, viewPresetState } from "./math.js?v=79";
 
 export { VIEW_PRESETS };
 
@@ -31,7 +31,7 @@ export const DEFAULTS = Object.freeze({
 });
 
 export function mount(host, opts = {}) {
-  const MARKUP = `<canvas class="gl" aria-label="FHE BFV CKKS noise-budget cliff and modular wrap boundary. Drag to orbit, scroll to zoom."></canvas>
+  const MARKUP = `<canvas class="gl" aria-label="FHE BFV-style toy noise-budget cliff and visual boundary ring. Drag to orbit, scroll to zoom."></canvas>
 <div class="viewer-bar">
   <button class="bar-btn back-btn" type="button" title="Back to the index (Esc)"><- index</button>
   <div class="bar-route"><span class="dim">fractals.desync.us</span><span class="sep">/</span><span class="route-slug">fhe-noise-budget-cliff</span></div>

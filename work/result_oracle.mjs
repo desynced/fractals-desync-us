@@ -105,12 +105,21 @@ export async function makeOracles(load) {
     },
     "14": (s) => {
       const t = uov.telemetry(s.twist, s.whip, [s.vAnchor, s.vinegar]);
-      const solved = uov.solveOil2(uov.linearOilSystem(s.vAnchor, s.vinegar, s.whip));
-      const lin = solved.residual;
+      // Check the first-two-row candidate by evaluating the original three
+      // forms directly. Avoid asking the production solve for its own verdict.
+      const { L, rhs } = uov.linearOilSystem(s.vAnchor, s.vinegar, s.whip);
+      const [[a, b], [c, d]] = L;
+      const det = a * d - b * c;
+      let lin = Infinity;
+      if (Number.isFinite(det) && Math.abs(det) >= 1e-12) {
+        const x = (rhs[0] * d - b * rhs[1]) / det;
+        const y = (a * rhs[1] - rhs[0] * c) / det;
+        lin = Math.hypot(...uov.evalWhippedCentral([s.vAnchor, s.vinegar, x, y], s.whip));
+      }
       return Object.assign(pick(s, "twist", "whip", "vinegar", "vAnchor"), {
         secretMOO: t.secretMOO, publicMOO: t.publicMOO, hiddenMOO: t.hiddenMOO, oilResidual: t.oilResidual,
         mqDegree: t.mqDegree, rank: t.mqRank, schematicOilWidth: t.schematicOilWidth, oilDimInteger: t.oilDimInteger,
-        linearResidual: Number.isFinite(lin) ? lin : null, linearSolvable: solved.ok === true,
+        linearResidual: Number.isFinite(lin) ? { near: lin } : null, linearSolvable: Number.isFinite(lin) && lin <= 1e-9,
       });
     },
     "15": (s) => {

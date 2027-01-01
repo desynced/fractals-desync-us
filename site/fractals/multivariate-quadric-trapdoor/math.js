@@ -201,15 +201,16 @@ export function evalWhippedCentral(u, whip) {
 
 export function publicForms(theta, whip) {
   const T = twistMatrix(theta);
-  const Tt = mat4Transpose(T);
-  const w = Number(whip) || 0;
+  const w = Math.abs(whip) >= 1e-15 ? Number(whip) : 0;
   const M = oilPreservingMix(w);
   return CENTRAL.map((f) => {
-    // Build whipped secret quadratic, then conjugate by T.
-    // For whip = 0 this is exact. For whip > 0 we evaluate P by whipping
-    // after applying T, which matches evalPublic.
-    const Ap = mat4Mul(Tt, mat4Mul(f.A, T));
-    const bp = mat4Vec(Tt, f.b);
+    // The quadratic part is pulled back by (I + w M) T.
+    // The linear part is b^T (I + w^2 M) T because the polar term is bilinear.
+    const MT = mat4Mul(M, T);
+    const Amap = T.map((x, k) => x + w * MT[k]);
+    const bmap = T.map((x, k) => x + w * w * MT[k]);
+    const Ap = mat4Mul(mat4Transpose(Amap), mat4Mul(f.A, Amap));
+    const bp = mat4Vec(mat4Transpose(bmap), f.b);
     return { A: Ap, b: bp, c: f.c, T, M, whip: w };
   });
 }
@@ -235,30 +236,7 @@ export function secretOilOilNorm() {
 }
 
 export function publicOilOilNorm(theta, whip) {
-  const T = twistMatrix(theta);
-  const Tt = mat4Transpose(T);
-  const forms = CENTRAL.map((f) => ({ A: mat4Mul(Tt, mat4Mul(f.A, T)) }));
-  let n = oilOilBlockNorm(forms);
-  const w = Number(whip) || 0;
-  if (Math.abs(w) > 1e-15) {
-    // Whipped public Oil-Oil mixing: sample the quadratic Oil-Oil part.
-    n = Math.max(n, publicOilOilSample(theta, whip));
-  }
-  return n;
-}
-
-function publicOilOilSample(theta, whip) {
-  const samples = [
-    [0, 0, 1, 0],
-    [0, 0, 0, 1],
-    [0, 0, 0.7, -0.4],
-  ];
-  let acc = 0;
-  for (let i = 0; i < samples.length; i++) {
-    const p = evalPublic(samples[i], theta, whip);
-    acc += p[0] * p[0] + p[1] * p[1] + p[2] * p[2];
-  }
-  return Math.sqrt(acc);
+  return oilOilBlockNorm(publicForms(theta, whip));
 }
 
 export function oilResidual(theta, whip, samples) {
@@ -482,7 +460,7 @@ export function telemetry(theta, whip, vinegar) {
   };
 }
 
-export const LAB_BUILD = "v1.8.0 / ?v=78";
+export const LAB_BUILD = "v1.8.0 / ?v=79";
 
 /* CPU-only CSV snapshot. Independent of WebGL frames and GPU readbacks. */
 export function uovCsv(opts) {
@@ -493,10 +471,10 @@ export function uovCsv(opts) {
   const tel = telemetry(twist, whip, vinegar);
   const ver = o.version || LAB_BUILD;
   const lines = [
-    "# Entry 14 UOV / MAYO quadric trapdoor",
+    "# Entry 14 toy UOV-style quadric trapdoor",
     "# public |M_OO| is the fixed-coordinate Oil-Oil block",
     "# ||U^T M_pub U|| is the transformed hidden Oil subspace restriction",
-    "# U = S^{-1}(Oil); the hidden restriction stays 0 under secret twist",
+    "# U spans T^{-1}(Oil), the hidden restriction stays 0 under secret twist",
     "# schematic Oil width is 2 - whip and is not an algebraic dimension",
     "# dim(O) is the integer dimension of the verified hidden Oil subspace",
     "# twist " + twist,

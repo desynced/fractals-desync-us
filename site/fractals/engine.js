@@ -4,13 +4,13 @@
  * and a 5-second 30fps loop recorder. Plain ASCII. MIT, (c) 2026 Joseph Ball.
  */
 
-import { bindVisModeHash, getActiveHashState, scheduleActiveHash } from "./hash-state.js?v=78";
-import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=78";
-import { mountA11yChrome, prefersReducedMotion, announce, applyReducedMotionDefaults } from "./a11y.js?v=78";
-import { mountViewerTools, togglePerfHud, viewerToolsHotkeys } from "./viewer-tools.js?v=78";
-import { GLSL_SAFEGUARDED_BISECT, GLSL_DOUBLE_FLOAT, kahanSum, createKahanAccumulator, safeguardedBisect, assessParameterReliability } from "./numerical.js?v=78";
+import { bindVisModeHash, getActiveHashState, scheduleActiveHash } from "./hash-state.js?v=79";
+import { mountAcademicChrome, applyEmbedMode } from "./viewer-chrome.js?v=79";
+import { mountA11yChrome, prefersReducedMotion, announce, applyReducedMotionDefaults } from "./a11y.js?v=79";
+import { mountViewerTools, togglePerfHud, viewerToolsHotkeys } from "./viewer-tools.js?v=79";
+import { GLSL_SAFEGUARDED_BISECT, GLSL_DOUBLE_FLOAT, kahanSum, createKahanAccumulator, safeguardedBisect, assessParameterReliability } from "./numerical.js?v=79";
 
-export const ASSET_V = "78";
+export const ASSET_V = "79";
 export { prefersReducedMotion };
 export const MODE_ART = 0;
 export const MODE_MATH = 1;
@@ -1167,8 +1167,8 @@ export function mat3Transpose(a) {
 
 // Frobenius norm of a 3x3 matrix, with no scale guard. An earlier version
 // multiplied by (1 + 1e-12), an undocumented upward nudge smaller than one
-// binary32 ulp, so it never changed a float32 shader value but shifted the
-// float64 readout away from the true norm (sqrt(3) at skew 0).
+// binary32 ulp. It shifted the float64 readout away from the true norm
+// (sqrt(3) at skew 0) and could cross a float32 rounding midpoint.
 export function frobeniusNorm(m) {
   return Math.hypot(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8]);
 }

@@ -3,10 +3,10 @@
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { VIEW_PRESETS as P15, viewPresetState as S15 } from "./slh-dsa-hypertree/math.js?v=78";
-import { VIEW_PRESETS as P16, viewPresetState as S16 } from "./falcon-fndsa-lattice/math.js?v=78";
-import { VIEW_PRESETS as P17, viewPresetState as S17 } from "./fhe-noise-budget-cliff/math.js?v=78";
-import { VIEW_PRESETS as P18, viewPresetState as S18 } from "./tropical-padic-tree/math.js?v=78";
+import { VIEW_PRESETS as P15, viewPresetState as S15 } from "./slh-dsa-hypertree/math.js?v=79";
+import { VIEW_PRESETS as P16, viewPresetState as S16 } from "./falcon-fndsa-lattice/math.js?v=79";
+import { VIEW_PRESETS as P17, viewPresetState as S17 } from "./fhe-noise-budget-cliff/math.js?v=79";
+import { VIEW_PRESETS as P18, viewPresetState as S18 } from "./tropical-padic-tree/math.js?v=79";
 
 function fromPreset(id, presets, stateFor, idx) {
   return { id: id, name: presets[idx].name, state: stateFor(idx) };
@@ -81,7 +81,7 @@ export const SNAPSHOTS = {
   "multivariate-quadric-trapdoor": [
     { id: "overview", name: "Public Key", state: { view: 0, twist: 1.08, reveal: false, zoom: 1.0 } },
     { id: "detail", name: "Reveal Oil Plane", state: { view: 1, twist: 0.0, reveal: true, zoom: 1.0 } },
-    { id: "edge", name: "MAYO Whipped", state: { view: 3, twist: 0.70, whip: 0.84, reveal: true, zoom: 1.0 } },
+    { id: "edge", name: "Toy Oil Mix", state: { view: 3, twist: 0.70, whip: 0.84, reveal: true, zoom: 1.0 } },
   ],
   "slh-dsa-hypertree": [
     fromPreset("overview", P15, S15, 0),

@@ -9,13 +9,13 @@
  * and a DEBUG density heatmap complete the viewer.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=78";
-import { createHashState } from "../hash-state.js?v=78";
+import { PANEL_HTML } from "./panel.js?v=79";
+import { createHashState } from "../hash-state.js?v=79";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=78";
+} from "../engine.js?v=79";
 
 export const ATTRACTOR_PRESETS = [
   { name: "Mackey-Glass Silk",       kind: 0, tau: 1.85, gain: 1.00, damp: 1.00, yaw: 0.42, pitch: 0.28, dist: 3.35 },
@@ -368,6 +368,7 @@ export function createSim(kind) {
   }
 
   function stepStrand(s, tau, gain, damp) {
+    if (s.escaped) return null;
     const d1 = sampleHist(s, delayExact);
     const d2 = sampleHist(s, delayExact * 2.0);
     if (kind === 0) {
@@ -414,6 +415,12 @@ export function createSim(kind) {
       s.x += (dt / 6.0) * (k1x + 2 * k2x + 2 * k3x + k4x);
       s.y += (dt / 6.0) * (k1y + 2 * k2y + 2 * k3y + k4y);
       s.z += (dt / 6.0) * (k1z + 2 * k2z + 2 * k3z + k4z);
+    }
+    // Stop outside the finite display envelope used by packTrail.
+    // Never wrap a divergent orbit back into the attractor.
+    if (!(Math.max(Math.abs(s.x), Math.abs(s.y), Math.abs(s.z)) < 1e9)) {
+      s.escaped = true;
+      return null;
     }
     s.i = (s.i + 1) % histMax;
     s.hx[s.i] = s.x;
@@ -696,7 +703,11 @@ ${PANEL_HTML}
   let scaleN = 1.0;
   let velMax = 0.2, curvMax = 0.05;
 
+  let escaped = false;
   function resetSim() {
+    escaped = false;
+    const note = $("escapeNote");
+    if (note) { note.hidden = true; note.textContent = ""; }
     const preset = ATTRACTOR_PRESETS[state.view] || ATTRACTOR_PRESETS[0];
     sim = createSim(preset.kind);
     sim.rebuild(strandCount(), state.tau);
@@ -733,12 +744,22 @@ ${PANEL_HTML}
   }
 
   function ingest(steps) {
+    if (escaped) return;
     const strands = sim.strands();
     if (lastByStrand.length !== strands.length) lastByStrand = new Array(strands.length).fill(null);
     samplePhase = (samplePhase + 0.38196601125) % 1;
-    for (let n = 0; n < steps; n++) {
+    sampleLoop: for (let n = 0; n < steps; n++) {
       for (let i = 0; i < strands.length; i++) {
         const p = sim.stepStrand(strands[i], state.tau, state.gain, state.damp);
+        if (!p) {
+          escaped = true;
+          const note = $("escapeNote");
+          if (note) {
+            note.hidden = false;
+            note.textContent = "Sampling stopped. A strand left the display range (abs coordinate >= 1e9). Change gain, damping or preset to restart.";
+          }
+          break sampleLoop;
+        }
         const prev = lastByStrand[i];
         const kind = (ATTRACTOR_PRESETS[state.view] || ATTRACTOR_PRESETS[0]).kind;
         if (prev && kind !== 1) {
@@ -1330,7 +1351,7 @@ ${PANEL_HTML}
       const preset = ATTRACTOR_PRESETS[state.view] || ATTRACTOR_PRESETS[0];
       return "08 SILK ATTRACTOR  " + (["ART", "MATH", "DEBUG"][visMode]) +
         ((heatOn || visMode === 2) ? "  HEAT" : "") +
-        "  " + preset.name +
+        "  " + preset.name + (escaped ? "  ESCAPED" : "") +
         "  u " + state.tau.toFixed(2) +
         "  gain " + state.gain.toFixed(2) +
         "  damp " + state.damp.toFixed(2) +

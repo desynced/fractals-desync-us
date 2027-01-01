@@ -14,7 +14,7 @@ import {
   encodeRecipeToUrlParam, decodeRecipeFromUrlParam,
 } from "./custom-runner-core.js";
 
-const WORKER_URL = "/fractals/research/custom-runner-worker.js?v=78";
+const WORKER_URL = "/fractals/research/custom-runner-worker.js?v=79";
 
 const $ = (id) => document.getElementById(id);
 

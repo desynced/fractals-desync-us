@@ -7,13 +7,13 @@
  * Port of Joseph Ball's Shadertoy (Common + Buffer A + Image). MIT, (c) 2026 Joseph Ball.
  * Shadertoy's Buffer A texel state and bitmap HUD are replaced by JS state + HTML controls.
  */
-import { PANEL_HTML } from "./panel.js?v=78";
-import { createHashState } from "../hash-state.js?v=78";
+import { PANEL_HTML } from "./panel.js?v=79";
+import { createHashState } from "../hash-state.js?v=79";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=78";
+} from "../engine.js?v=79";
 
 export const VIEW_PRESETS = [
   { name: "Full Composition", center: [0.0, 0.0], zoom: 1.0 },
@@ -108,7 +108,7 @@ vec2 csqr(vec2 z) {
 }
 
 vec2 clog(vec2 z) {
-    return vec2(0.5 * log(max(dot(z, z), 1e-10)), atan(z.y, z.x));
+    return vec2(0.5 * log(max(dot(z, z), 1e-10)), (dot(z,z) > 0.0 ? atan(z.y, z.x) : 0.0));
 }
 
 vec2 cexp(vec2 z) {
@@ -176,15 +176,14 @@ vec3 evalJuliaSpiral(vec2 z, vec2 cJ, int maxIt) {
     }
     gSteps = max(gSteps, it);
     if (m2 <= 256.0) {
-        return vec3(float(maxIt), atan(z.y, z.x), 0.0);
+        return vec3(float(maxIt), (dot(z,z) > 0.0 ? atan(z.y, z.x) : 0.0), 0.0);
     }
     float nu = float(it) + 1.0 - log2(max(0.5 * log2(m2), 1e-6));
-    return vec3(nu, atan(z.y, z.x), 1.0);
+    return vec3(nu, (dot(z,z) > 0.0 ? atan(z.y, z.x) : 0.0), 1.0);
 }
 
-// Repelling spiral fixed point of z^2 + cJ (equals the original (0.4737, 0.1808) at the default cJ)
+// Fixed point of z^2 + cJ nearest the original eye, including at the default.
 vec2 spiralFixedPoint(vec2 cJ) {
-    if (abs(cJ.x - 0.2816) < 1e-7 && abs(cJ.y - 0.0094) < 1e-7) return vec2(0.4737, 0.1808);
     vec2 d = vec2(1.0, 0.0) - 4.0 * cJ;          // 1 - 4c
     float r = length(d);
     float sy = d.y < 0.0 ? -1.0 : 1.0;
@@ -207,7 +206,7 @@ vec3 evaluateFractal(vec2 p, float t, bool stipOn, float palShift) {
     // Subtle live breathing of the Seahorse spiral parameter & phase
     float animPhase = 0.20 * uBreath * sin(t * 0.35);
     vec2  cJ        = vec2(uCJ.x + 0.0014 * uBreath * sin(t * 0.32), uCJ.y + 0.0008 * uBreath * cos(t * 0.27));
-    // Exact repelling spiral fixed point of z^2 + cJ
+    // Nearest spiral fixed point of z^2 + cJ
     vec2  zStar     = spiralFixedPoint(cJ);
     // Full-frame Julia orbit so MATH / DEBUG heatmaps stay meaningful off the spiral disks.
     if (uHeat == 1 || uMode != 0) {
@@ -215,6 +214,20 @@ vec3 evaluateFractal(vec2 p, float t, bool stipOn, float palShift) {
     }
 
     // ========================================================================
+    // Select the visible grain domain first. Compute fwidth after the
+    // loop has reconverged and before any pixel takes an early return.
+    vec2 grainUV = s * 1.65;
+    for (int k = 1; k <= 10; k++) {
+        float fk = float(k);
+        float cy = -0.072 + 0.046 * fk + 0.0019 * fk * fk;
+        float R = 0.098 + 0.0072 * fk + 0.00022 * fk * fk;
+        if (length(p - vec2(0.0, cy)) < R) {
+            grainUV = p * (1.4 + 0.18 * fk);
+            break;
+        }
+    }
+    float layerGrain = stipOn ? hyperbolicStipple(grainUV, t) * uStipStrength : 0.0;
+
     // 1. CENTRAL KLEINIAN STACKED-DISC COLUMN & SOLID MAROON CORE (Front-to-Back)
     // ========================================================================
     // Solid maroon period-2 bulb at (0, -0.092), radius 0.100
@@ -249,7 +262,7 @@ vec3 evaluateFractal(vec2 p, float t, bool stipOn, float palShift) {
                            + 0.03 * sin(t * 0.55 - fk * 0.55);
 
             // Kleinian-inspired procedural hyperbolic stipple, not Mobius orbit iteration
-            float grain = stipOn ? hyperbolicStipple(p * (1.4 + 0.18 * fk), t) * uStipStrength : 0.0;
+            float grain = layerGrain;
             vec3  col   = sampleCyclicPalette(phase + grain * 0.055 + palShift);
 
             // Subtle dark bevel along the upper circular boundary
@@ -280,7 +293,7 @@ vec3 evaluateFractal(vec2 p, float t, bool stipOn, float palShift) {
     float r3 = length(d3);
 
     // Evaluate Layer 2 base: radiating upper fans + concentric lower blue basin
-    float grainBase = stipOn ? hyperbolicStipple(s * 1.65, t) * uStipStrength : 0.0;
+    float grainBase = layerGrain;
 
     // Smooth global potential field wrapping around the 3 spiral poles & central column
     float colDist = abs(s.x) - (0.095 + 0.075 * smoothstep(-0.15, 0.45, s.y));

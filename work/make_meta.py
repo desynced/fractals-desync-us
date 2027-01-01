@@ -157,7 +157,7 @@ ENTRIES = [
         "desc": "3D affine slice of a toy UOV-style quadric system with a hidden Oil subspace and a secret twist T. Gold Oil plane and Vinegar fibers; not MAYO signing.",
         "alt": "Toy UOV-style multivariate quadric trapdoor 3D preview in a green terminal frame",
         "level": "Graduate",
-        "teaches": "UOV / MAYO Oil-subspace restriction"
+        "teaches": "Toy UOV-style Oil-subspace restriction"
     },
     {
         "index": "15",
@@ -183,9 +183,9 @@ ENTRIES = [
         "index": "17",
         "slug": "fhe-noise-budget-cliff",
         "title": "FHE Noise-Budget Cliff",
-        "seo_title": "FHE Noise-Budget Cliff (BFV / CKKS) | Interactive WebGL2",
+        "seo_title": "FHE Noise-Budget Cliff (BFV-style toy model) | Interactive WebGL2",
         "desc": "Live WebGL2 3D raymarch of a BFV-style teaching model showing how depth changes noise, the Q/(2t) limit and the effect of an earlier refresh.",
-        "alt": "FHE BFV CKKS noise-budget cliff 3D preview in a green terminal frame",
+        "alt": "FHE BFV-style toy noise-budget cliff 3D preview in a green terminal frame",
         "level": "Graduate",
         "teaches": "Multiplicative depth, modeled noise growth and a toy decoding limit"
     },

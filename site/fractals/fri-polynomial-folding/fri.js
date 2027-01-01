@@ -505,7 +505,7 @@ export function telemetry(inst, visMode, heatOn) {
     "  " + inst.status;
 }
 
-export const LAB_BUILD = "v1.8.0 / ?v=78";
+export const LAB_BUILD = "v1.8.0 / ?v=79";
 
 export function friModeName(inst) {
   if (!inst) return "unknown";

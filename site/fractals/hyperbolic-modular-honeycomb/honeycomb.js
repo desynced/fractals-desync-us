@@ -5,13 +5,13 @@
  * a slice. Ford spheres and a cusp horosphere sit on the ideal boundary.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=78";
-import { createHashState } from "../hash-state.js?v=78";
+import { PANEL_HTML } from "./panel.js?v=79";
+import { createHashState } from "../hash-state.js?v=79";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, halton2,
-} from "../engine.js?v=78";
+} from "../engine.js?v=79";
 
 export const VIEW_PRESETS = [
   { name: "Arch Nave",      dist: 3.55, yaw: 0.00, pitch: 0.22, target: [0.00, 0.55, 0.98], group: 0, cusp: 0.52 },
@@ -391,7 +391,7 @@ void main() {
     col += mix(pal.glowCol, pal.rim, 0.40) * cuspAcc * 0.55 * uGlow;
   }
 
-  if (uMode == 1) {
+  if (uMode == 1 && uHeat == 0) {
     // MATH is applied after base lighting / fog / glow so later writes cannot hide it.
     float foldT = 0.0;
     float cuspT = 0.0;
@@ -422,6 +422,9 @@ void main() {
     mathCol = mix(mathCol, vec3(1.00, 0.28, 0.08), cuspT);
     mathCol += vec3(0.95, 0.90, 0.20) * metricT * 0.55;
     mathCol = mix(mathCol, vec3(0.20, 1.00, 0.45), fordMask * 0.70);
+    // The derivative must run on both sides of the hit mask.
+    float oct = log2(max((ro + rd * t).z, 1e-4));
+    float aa = max(fwidth(oct), 1e-4);
     if (hit > 0.5) {
       vec3 p = ro + rd * t;
       vec3 n = calcNormal(p, t);
@@ -429,9 +432,7 @@ void main() {
       float fres = pow(1.0 - max(dot(n, -rd), 0.0), 3.0);
       mathCol += vec3(0.16, 0.38, 0.52) * fres * 0.42;
       // Upper half-space height is p.z. Octave horosphere contours at z = 1, 2, 4, ...
-      float oct = log2(max(p.z, 1e-4));
       float dOct = abs(fract(oct + 0.5) - 0.5);
-      float aa = max(fwidth(oct), 1e-4);
       float contour = 1.0 - smoothstep(0.0, aa * 1.35, dOct);
       mathCol += vec3(0.42, 0.78, 0.95) * contour * 0.20;
     }

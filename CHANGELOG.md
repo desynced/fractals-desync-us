@@ -5,13 +5,14 @@
 - **Ordered shader fades:** 20 descending fades in Entries 01, 04, 10, and 14 called `smoothstep` with the first edge greater than the second, which is undefined in GLSL ES. Each is now written `1.0 - smoothstep(low, high, x)`.
 - **CLI reliability inputs:** the reliability heuristic for Entries 10, 11, 13, and 17 now uses the effective kernel inputs (Entry 10 C, Entry 11 t, Entry 13 lazy, Entry 17 depth). These scores are heuristic labels, not measured accuracy.
 - **Entry 08 curvature:** the Mackey-Glass and sine-delay presets now color by the discrete curvature of three successive plotted positions on each strand. The previous value was identically zero.
-- **Entry 14 oil solve:** the oil solve is a square UOV-style solve of 2 oil variables from the first 2 equations. The viewer readout and the CLI `linearSolvable` field report ok only when that 2x2 system is nonsingular and the residual of all 3 displayed equations is at most 1e-9. At the default view the third equation excludes the candidate, so the solve is not ok. The candidate oil values are unchanged.
+- **Entry 14 oil solve:** the oil solve is a square UOV-style solve of 2 oil variables from the first 2 equations. The viewer readout and the CLI `linearSolvable` field report ok only when that 2x2 system is nonsingular and the residual of all 3 equations, even when contour 3 is hidden, is at most 1e-9. At the default view the third equation excludes the candidate, so the solve is not ok. The candidate oil values are unchanged.
 - **Entry 07 Frobenius norm:** removed the undocumented `1 + 1e-12` factor from the Frobenius norms. At skew 0 the norm is sqrt(3).
-- **Exactness wording:** the scope notes for Entries 09, 11, and 13 separate exact finite-field relations from real-valued float64 probabilities and decoder messages. The Entry 13 panel describes the display graph.
+- **Exactness wording:** the scope notes for Entries 09, 11, and 13 separate exact finite-field relations from real-valued float64 walk probabilities and decoder messages stored in float32. The Entry 13 panel describes the display graph.
 - **Entry 10 convention:** the scope and Teach notes state C = V^2 with V >= 0, and lambda = 2 V where a source writes the level as lambda^2 / 4.
 - **Corrections log:** added `CORRECTIONS.md` and the `/corrections` page, linked from Teach, Verify, and Benchmarks.
 - **Frozen Entry 14 subtitle correction:** the research index and directory card now describe a 3D affine slice of a toy UOV-style quadric system with a hidden Oil subspace and a secret twist T. The page descriptions and social image use the same toy UOV-style wording. This is a label-only change. The kernels and data results are unchanged. Earlier archives (v3.0.4 and before) keep the old text.
-- Preview stamp `3.0.5` / `v78` / `desync-v81`. Committed build metadata stays preview with `versionDoi: null`.
+- **Follow-up corrections:** Entries 01, 02, 06 and 18 guard sensitive shader paths. Entry 08 stops sampling escaped strands and rejects model delays below 0.05 in the CLI. Entry 12 scores the active amplitude. Entry 14 restricts its overlays to the displayed slice and uses the actual quadratic block for mixed public norms. See the Corrections table for replay differences.
+- Preview stamp `3.0.5` / `v79` / `desync-v82`. Committed build metadata stays preview with `versionDoi: null`.
 
 ## [3.0.4] - 2026-12-31
 

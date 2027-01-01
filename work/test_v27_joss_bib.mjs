@@ -54,6 +54,8 @@ check("P2-07: commit-bound v2.7.0 DOI manifest and preview build-meta consistenc
   assert.equal(dois.versions["3.0.0"].commit, "8a3d66bc3c80fcb6c666e7c708190153797ec29b");
   assert.equal(dois.versions["3.0.1"].versionDoi, "10.5281/zenodo.25817338");
   assert.equal(dois.versions["3.0.1"].commit, "07db1fcc46a18b562567eeca150391c2c87a9eab");
+  assert.equal(dois.versions["3.0.5"].versionDoi, "10.5281/zenodo.25874519");
+  assert.equal(dois.versions["3.0.5"].commit, "62620d107670348b03fc96813a05fb5cb69c1ccf");
 
   const meta = JSON.parse(fs.readFileSync(path.join(ROOT, "site/build-meta.json"), "utf8"));
   assert.equal(meta.version, "3.0.5");
@@ -70,6 +72,8 @@ check("P2-07: commit-bound v2.7.0 DOI manifest and preview build-meta consistenc
   assert.ok(fs.readFileSync(path.join(ROOT, "CITATION.cff"), "utf8").includes("10.5281/zenodo.25756298"), "v3.0.0 Version DOI missing in CITATION.cff");
   assert.ok(readme.includes("10.5281/zenodo.25817338"), "v3.0.1 Version DOI missing in README");
   assert.ok(fs.readFileSync(path.join(ROOT, "CITATION.cff"), "utf8").includes("10.5281/zenodo.25817338"), "v3.0.1 Version DOI missing in CITATION.cff");
+  assert.ok(readme.includes("10.5281/zenodo.25874519"), "v3.0.5 Version DOI missing in README");
+  assert.ok(fs.readFileSync(path.join(ROOT, "CITATION.cff"), "utf8").includes("10.5281/zenodo.25874519"), "v3.0.5 Version DOI missing in CITATION.cff");
 });
 
 console.log("PASS test_v27_joss_bib (" + passed + " checks)");

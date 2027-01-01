@@ -330,19 +330,33 @@ export function linearityDefect(v1, v2, whip) {
   return worst;
 }
 
+// Square UOV oil solve. UOV fixes the vinegar variables and solves m equations
+// in m oil variables. Here m = 2 oil variables, so the square system is the
+// first two of the three rows. The third row is an extra equation: the
+// candidate is a solution of the full system only when that row also holds.
+// OIL_RESIDUAL_TOL is the absolute tolerance on the Euclidean residual of all
+// three rows. ok is true only when the 2x2 system is nonsingular and that
+// full residual is at most the tolerance.
+export const OIL_RESIDUAL_TOL = 1e-9;
+
 export function solveOil2(sys) {
-  // Least squares on the first two equations, then report residual of all three.
   const a = sys.L[0][0], b = sys.L[0][1], c = sys.L[1][0], d = sys.L[1][1];
   const det = a * d - b * c;
-  if (Math.abs(det) < 1e-12) return { ok: false, o: [0, 0], residual: Infinity, det: det };
+  if (!Number.isFinite(det) || Math.abs(det) < 1e-12) {
+    return { ok: false, nonsingular: false, o: [0, 0], residual: Infinity, squareResidual: Infinity, det: det, tolerance: OIL_RESIDUAL_TOL };
+  }
   const o1 = (sys.rhs[0] * d - b * sys.rhs[1]) / det;
   const o2 = (a * sys.rhs[1] - sys.rhs[0] * c) / det;
-  let res = 0;
+  let full = 0;
+  let square = 0;
   for (let i = 0; i < NEQ; i++) {
     const r = sys.L[i][0] * o1 + sys.L[i][1] * o2 - sys.rhs[i];
-    res += r * r;
+    full += r * r;
+    if (i < 2) square += r * r;
   }
-  return { ok: true, o: [o1, o2], residual: Math.sqrt(res), det };
+  const residual = Math.sqrt(full);
+  const ok = Number.isFinite(residual) && residual <= OIL_RESIDUAL_TOL;
+  return { ok, nonsingular: true, o: [o1, o2], residual, squareResidual: Math.sqrt(square), det, tolerance: OIL_RESIDUAL_TOL };
 }
 
 export function mqRank(theta, whip) {
@@ -462,11 +476,13 @@ export function telemetry(theta, whip, vinegar) {
     schematicOilWidth: schematicOilWidth(whip),
     oilDimInteger: oilDimInteger(),
     linearResidual: sol.residual,
+    linearSolvable: sol.ok,
+    oilSolveNonsingular: sol.nonsingular,
     oilSolve: sol.o,
   };
 }
 
-export const LAB_BUILD = "v1.8.0 / ?v=77";
+export const LAB_BUILD = "v1.8.0 / ?v=78";
 
 /* CPU-only CSV snapshot. Independent of WebGL frames and GPU readbacks. */
 export function uovCsv(opts) {

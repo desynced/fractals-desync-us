@@ -8,8 +8,7 @@ authors:
     orcid: "https://orcid.org/0009-0007-3980-6895"
 url: "https://fractals.desync.us"
 repository-code: "https://github.com/desynced/fractals-desync-us"
-date-released: "2026-12-31"
-version: "3.0.4"
+version: "3.0.5"
 doi: "10.5281/zenodo.25496500"
 identifiers:
   - type: doi

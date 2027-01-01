@@ -105,11 +105,12 @@ export async function makeOracles(load) {
     },
     "14": (s) => {
       const t = uov.telemetry(s.twist, s.whip, [s.vAnchor, s.vinegar]);
-      const lin = uov.solveOil2(uov.linearOilSystem(s.vAnchor, s.vinegar, s.whip)).residual;
+      const solved = uov.solveOil2(uov.linearOilSystem(s.vAnchor, s.vinegar, s.whip));
+      const lin = solved.residual;
       return Object.assign(pick(s, "twist", "whip", "vinegar", "vAnchor"), {
         secretMOO: t.secretMOO, publicMOO: t.publicMOO, hiddenMOO: t.hiddenMOO, oilResidual: t.oilResidual,
         mqDegree: t.mqDegree, rank: t.mqRank, schematicOilWidth: t.schematicOilWidth, oilDimInteger: t.oilDimInteger,
-        linearResidual: Number.isFinite(lin) ? lin : null, linearSolvable: Number.isFinite(lin),
+        linearResidual: Number.isFinite(lin) ? lin : null, linearSolvable: solved.ok === true,
       });
     },
     "15": (s) => {

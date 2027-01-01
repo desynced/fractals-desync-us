@@ -272,7 +272,7 @@ export const MATH_SCOPE = {
     ],
     exactNote: "Exact algebraic identity: the supersingular j-set, Phi_2 neighbor relation, |V| = floor(p/12)+e_2+e_3 (equal to floor(p/12)+2 for the live primes p == 11 (mod 12)), and degree multiplicity 3.",
     numericNote: "Finite-precision evaluation: IEEE-754 float64 walk mass and TV(t); the 3D constellation layout is schematic, not a geometric j-line.",
-    disclosure: "The supersingular j-set, Phi_2 neighbor relation, Aut weights, and random-walk probabilities are computed exactly over F_p^2. The 3D constellation layout, arc curvature, and glow are a schematic embedding of that graph, not a geometric realization of the j-line.",
+    disclosure: "The supersingular j-set, Phi_2 neighbor relation, and Aut weights are computed exactly over F_p^2. The random-walk probabilities are real-valued float64 numbers on that finite graph, not finite-field elements. The 3D constellation layout, arc curvature, and glow are a schematic embedding of that graph, not a geometric realization of the j-line.",
     citations: [
       "Pizer, A. K. (1990). Ramanujan graphs and Hecke operators. Bulletin of the AMS 23, 127-137.",
       "Charles, D., Goren, E., Lauter, K. (2009). Cryptographic hash functions from expander graphs. Journal of Cryptology 22, 93-113.",
@@ -301,7 +301,7 @@ export const MATH_SCOPE = {
     ],
     exactNote: "Exact algebraic identity: I(T(x,y,z)) = I(x,y,z) as a polynomial identity over Z[x,y,z].",
     numericNote: "Finite-precision evaluation: IEEE-754 float64 CPU residual |I(T)-I| at 1e-12, and WebGL2 float32 raymarch hits on the level set I = C.",
-    disclosure: "The Fricke-Vogt cubic and Fibonacci trace map are exact. Raymarch hits, Lyapunov stretch, and escape bands are a numerical model of that surface. Ceramic glass, pinch markers, and lighting are an artistic composition. The live shader uses I = x^2 + y^2 + z^2 - 2 x y z - 1, the half-trace form of the classical Fricke identity.",
+    disclosure: "The Fricke-Vogt cubic and Fibonacci trace map are exact. Raymarch hits, Lyapunov stretch, and escape bands are a numerical model of that surface. Ceramic glass, pinch markers, and lighting are an artistic composition. The live shader uses I = x^2 + y^2 + z^2 - 2 x y z - 1, the half-trace form of the classical Fricke identity. Convention: the cavity level is C = V^2 with V >= 0. Where a source writes the level as lambda^2 / 4, this viewer uses lambda = 2 V, so lambda = 0.9 corresponds to V = 0.45 and C = 0.2025.",
     citations: [
       "Kohmoto, M., Kadanoff, L. P., Tang, C. (1983). Localization problem in one dimension: mapping and escape. Physical Review Letters 50, 1870-1872.",
       "Ostlund, S., Pandit, R., Rand, D., Schellnhuber, H. J., Siggia, E. D. (1983). One-dimensional Schrodinger equation with an almost periodic potential. Physical Review Letters 50, 1873-1876.",
@@ -330,7 +330,7 @@ export const MATH_SCOPE = {
     ],
     exactNote: "Exact algebraic identity: GF(2) linearity of s = H e^T and the quasi-cyclic parity-check layout.",
     numericNote: "Finite-precision evaluation: min-sum LLRs use IEEE-754 floats; hard decisions and syndrome bits remain exact mod 2. The 3D Tanner ring is schematic.",
-    disclosure: "The quasi-cyclic code, syndrome, and iterative decoder states are exact GF(2) arithmetic. The 3D Tanner ring is a schematic layout of that bipartite graph. Lighting and pulse animation are presentation, not part of the decoder.",
+    disclosure: "The quasi-cyclic code and syndrome are exact GF(2) arithmetic. The iterative min-sum decoder carries real-valued float messages; only its hard decisions and syndrome checks are GF(2). The 3D Tanner ring is a schematic layout of that bipartite graph. Lighting and pulse animation are presentation, not part of the decoder.",
     citations: [
       "Melchor, C. A. et al. (2018-2025). HQC: Hamming Quasi-Cyclic, NIST Round 4 / selected KEM submission.",
       "Gallager, R. G. (1962). Low-density parity-check codes. IRE Transactions on Information Theory 8, 21-28.",
@@ -389,7 +389,7 @@ export const MATH_SCOPE = {
     ],
     exactNote: "Exact algebraic identity: Richelot (2,2)-neighbors over F_p^2, splitting when delta = 0, and probability conservation sum(mu) = 1.",
     numericNote: "Finite-precision evaluation: IEEE-754 float64 walk mass at 1e-12. The Humbert membrane is a schematic 3D embedding, not a Euclidean moduli space.",
-    disclosure: "Igusa-Clebsch classes, Richelot neighbors, splitting edges, and walk mass are computed exactly over F_p^2. The translucent Humbert H_1 membrane and Jacobian arches are a schematic 3D embedding of that locus, not a Euclidean model of the genus-2 moduli space.",
+    disclosure: "Igusa-Clebsch classes, Richelot neighbors, and splitting edges are computed exactly over F_p^2. The walk mass is a real-valued float64 probability vector on the displayed graph. That display graph adds edges from Jacobian vertices only and does not enumerate edges that start at a product vertex, so it is a projected incidence graph, not the full Richelot correspondence. The translucent Humbert H_1 membrane and Jacobian arches are a schematic 3D embedding of that locus, not a Euclidean model of the genus-2 moduli space.",
     citations: [
       "Richelot, F. J. (1836). De transformatione integralium Abelianorum primi ordinis commentatio. Journal fur die reine und angewandte Mathematik 16, 221-341. Bost, J.-B., Mestre, J.-F. (1988). Moyenne arithmetico-geometrique et periodes des courbes de genre 1 et 2.",
       "Smith, B. (2005). Explicit endomorphisms and correspondences. University of Sydney. Katsura, T., Takashima, K. (2020). Counting superspecial Richelot isogenies and its application to cryptography. ANTS XIV.",

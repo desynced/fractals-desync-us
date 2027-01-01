@@ -8,7 +8,7 @@
  */
 
 import { listResearchExperiments, createDefaultRecipe } from "./fractals/experiments/registry.js";
-import { metaForLoadedAssets, registerServiceWorker } from "/fractals/a11y.js?v=77";
+import { metaForLoadedAssets, registerServiceWorker } from "/fractals/a11y.js?v=78";
 
 registerServiceWorker();
 import { createExperimentWorkerClient, snapshotRecipeForDispatch } from "./fractals/experiments/worker.js";

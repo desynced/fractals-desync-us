@@ -74,7 +74,7 @@ export const PANEL_HTML = `<aside class="panel" id="panel" aria-label="Fractal c
 
     <section class="group">
       <h2>Math Notes</h2>
-      <p class="math-note">This is a real-valued R^3 / R^4 quadric slice demonstration of the UOV / MAYO isotropic Oil subspace trapdoor. The secret central map has a vanishing Oil-Oil block, so the Oil subspace is totally isotropic and fixing Vinegar reduces the system to linear equations in Oil. A secret invertible twist T hides that flat subspace inside the public quadratic forms. Production UOV / MAYO signing runs over a finite field F_q in large dimension. This viewer is a geometric slice, not a cryptographic implementation.</p>
+      <p class="math-note">This is a real-valued R^3 / R^4 quadric slice demonstration of the UOV / MAYO isotropic Oil subspace trapdoor. The secret central map has a vanishing Oil-Oil block, so the Oil subspace is totally isotropic and fixing Vinegar reduces the system to linear equations in Oil. The oil solve is a square UOV-style solve: 2 oil variables from the first 2 equations. It reports ok only when that 2x2 system is nonsingular and the residual of all 3 displayed equations is at most 1e-9. At the default view the third equation excludes the candidate, so the solve is not ok. A secret invertible twist T hides that flat subspace inside the public quadratic forms. Production UOV / MAYO signing runs over a finite field F_q in large dimension. This viewer is a geometric slice, not a cryptographic implementation.</p>
     </section>
 
     <section class="group">

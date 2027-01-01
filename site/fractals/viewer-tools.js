@@ -5,14 +5,14 @@
  * Zero storage. Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
 
-import { metaForLoadedAssets, ASSET_V } from "./a11y.js?v=77";
-import { fractals } from "./registry.js?v=77";
-import { getActiveHashState, wrapYaw, isPeriodicYaw } from "./hash-state.js?v=77";
-import { snapshotsFor } from "./snapshots.js?v=77";
-import { assessParameterReliability, unitForParam } from "./numerical.js?v=77";
+import { metaForLoadedAssets, ASSET_V } from "./a11y.js?v=78";
+import { fractals } from "./registry.js?v=78";
+import { getActiveHashState, wrapYaw, isPeriodicYaw } from "./hash-state.js?v=78";
+import { snapshotsFor } from "./snapshots.js?v=78";
+import { assessParameterReliability, unitForParam } from "./numerical.js?v=78";
 import { MAX_RECIPE_BYTES, utf8ByteLength } from "./research/custom-runner-core.js";
-import { buildRecipeObject, parseRecipeJson, applyRecipeToState, checkRecipeCombination, entryForSlug, DIAGNOSTIC_CLI_ENTRIES } from "./recipe.js?v=77";
-import { mountCompareMode } from "./compare-mode.js?v=77";
+import { buildRecipeObject, parseRecipeJson, applyRecipeToState, checkRecipeCombination, entryForSlug, DIAGNOSTIC_CLI_ENTRIES } from "./recipe.js?v=78";
+import { mountCompareMode } from "./compare-mode.js?v=78";
 import { mountExperimentDrawer } from "./experiments/drawer.js";
 
 function prefersReducedMotion() {

@@ -1,7 +1,7 @@
 /* Viewer module interface for SLH-DSA / SPHINCS+ Hypertree (15).
  * Plain ASCII. MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { mount as mountHypertree, DEFAULTS, VIEW_PRESETS } from "./hypertree.js?v=77";
+import { mount as mountHypertree, DEFAULTS, VIEW_PRESETS } from "./hypertree.js?v=78";
 
 export const defaults = DEFAULTS;
 export const presets = { views: VIEW_PRESETS };

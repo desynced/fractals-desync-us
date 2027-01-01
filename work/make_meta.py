@@ -154,7 +154,7 @@ ENTRIES = [
         "slug": "multivariate-quadric-trapdoor",
         "title": "Multivariate Quadratic Trapdoor (UOV / MAYO)",
         "seo_title": "UOV / MAYO Multivariate Quadric Trapdoor | WebGL2 Demo",
-        "desc": "Live WebGL2 raymarch of a real-valued UOV / MAYO quadric slice, with vanishing Oil-Oil block, twist T, gold Oil plane, and Vinegar fibers. Not F_q signing.",
+        "desc": "Live WebGL2 raymarch of a toy UOV-style quadric slice with a vanishing Oil-Oil block, twist T, and gold Oil plane. Square oil solve, ok only if nonsingular.",
         "alt": "UOV MAYO multivariate quadric trapdoor 3D preview in a green terminal frame",
         "level": "Graduate",
         "teaches": "UOV / MAYO Oil-subspace restriction"
@@ -326,7 +326,7 @@ SHELL = """<!DOCTYPE html>
           <p>11 opens a coding-theory instrument: a real GF(2) quasi-cyclic HQC-style syndrome decoder on a 3D Tanner ring, with min-sum belief propagation and bit-flipping across the clean-rhythm vs structured-noise phase boundary.</p>
           <p>12 climbs a ZK-STARK instrument: exact FRI polynomial folding of a complex roots-of-unity Reed-Solomon codeword, with antipodal butterflies collapsing an honest low-degree oracle to a constant apex and a single-leaf evaluation corruption splintering that deterministic apex check.</p>
           <p>13 opens a genus-2 isogeny instrument: the superspecial Richelot (2,2)-isogeny graph over F_p^2, with Jacobian arches piercing a schematic translucent Humbert H_1 membrane and gold splitting bridges that drop walk mass onto elliptic products E_1 x E_2.</p>
-          <p>14 opens a multivariate quadratic trapdoor: a real-valued R^3 / R^4 slice of a UOV / MAYO public key, with tangled intersecting quadric sheets, a secret twist T, and a gold isotropic Oil plane whose Oil-Oil block vanishes, distinct from production finite-field F_q signing.</p>
+          <p>14 opens a multivariate quadratic trapdoor: a real-valued R^3 / R^4 toy UOV-style quadric slice, with tangled intersecting quadric sheets, a secret twist T, and a gold isotropic Oil plane whose Oil-Oil block vanishes. The oil solve is a square UOV-style solve, and a schematic whip is not MAYO signing. Distinct from production finite-field F_q signing.</p>
           <p>15 steps into hash-based signatures: a stateless SLH-DSA hypertree of Merkle trees with WOTS+ chains and FORS reuse leakage.</p>
           <p>16 shows the Falcon / FN-DSA NTRU lattice trapdoor, contrasting a short private basis with a skewed public basis (FIPS 206 in development).</p>
           <p>17 tracks an FHE noise budget as multiplication depth grows toward the decoding limit Q/(2t), with a bootstrap refresh.</p>

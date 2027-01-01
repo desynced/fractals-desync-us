@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="slate" data-default-theme="slate">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<title>Corrections Log Since Version 3.0.0 | fractals.desync.us</title>
+<meta name="description" content="Corrections log for fractals.desync.us since v3.0.0: what was wrong, versions affected, what changed, the version that fixed it, and recipe impact.">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://fractals.desync.us/corrections">
+<meta property="og:site_name" content="fractals.desync.us">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Corrections Log Since Version 3.0.0 | fractals.desync.us">
+<meta property="og:description" content="Corrections log for fractals.desync.us since v3.0.0: what was wrong, versions affected, what changed, the version that fixed it, and recipe impact.">
+<meta property="og:url" content="https://fractals.desync.us/corrections">
+<meta property="og:image" content="https://fractals.desync.us/og/index.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Corrections Log Since Version 3.0.0 | fractals.desync.us">
+<meta name="twitter:description" content="Corrections log for fractals.desync.us since v3.0.0: what was wrong, versions affected, what changed, the version that fixed it, and recipe impact.">
+<meta name="twitter:image" content="https://fractals.desync.us/og/index.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Corrections Log Since Version 3.0.0 | fractals.desync.us",
+  "name": "fractals.desync.us Corrections",
+  "description": "Corrections log for fractals.desync.us since v3.0.0: what was wrong, versions affected, what changed, the version that fixed it, and recipe impact.",
+  "url": "https://fractals.desync.us/corrections",
+  "author": { "@type": "Person", "name": "Joseph Ball" },
+  "license": "https://opensource.org/licenses/MIT",
+  "isAccessibleForFree": true,
+  "inLanguage": "en",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "fractals.desync.us",
+    "url": "https://fractals.desync.us/"
+  }
+}
+</script>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+<link rel="stylesheet" href="/styles.css?v=78">
+<link rel="stylesheet" href="/doc-theme.css?v=78">
+<style>
+  body.corrections-page { overflow: auto; }
+  .corrections-wrap { max-width: 1180px; margin: 0 auto; padding: calc(var(--topbar-h) + 24px) 20px 40px; }
+  .corrections-card { border: var(--frame); box-shadow: var(--glow); background: #000; padding: 18px 20px 22px; }
+  .corrections-card h1 { margin: 0 0 10px; font-size: 20px; font-weight: normal; }
+  .corrections-card p { font-size: 14px; line-height: 1.45; }
+  .table-scroll { overflow-x: auto; max-width: 100%; }
+  .corrections-table { width: 100%; min-width: 980px; border-collapse: collapse; margin-top: 10px; font-size: 12.5px; }
+  .corrections-table th, .corrections-table td { border: 1px solid rgba(0, 255, 0, 0.45); padding: 6px 7px; text-align: left; vertical-align: top; }
+  .corrections-table th { background: #111; font-weight: normal; }
+  a:focus-visible { outline: 2px solid #0f0; outline-offset: 3px; }
+</style>
+</head>
+<body class="corrections-page">
+<a class="skip-link" href="#main">Skip to main content</a>
+<div class="vignette" aria-hidden="true"></div>
+<header class="topbar silo-topbar" id="topbar">
+  <div class="silo-bar">
+  <a class="topbar-home" href="https://desync.us" title="Back to desync.us">desync.us</a>
+    <nav class="silo-nav" aria-label="Primary">
+      <a href="/">Explore</a>
+      <a href="/findings">Research</a>
+      <a href="/teach">Learn</a>
+      <a href="/verify" aria-current="page">Verify</a>
+    </nav>
+    <div class="theme-toggle" role="group" aria-label="Document theme">
+      <button type="button" data-theme-set="terminal" aria-pressed="false">Terminal</button>
+      <button type="button" data-theme-set="slate" aria-pressed="true">Slate</button>
+      <button type="button" data-theme-set="paper" aria-pressed="false">Paper</button>
+    </div>
+  </div>
+  <nav class="silo-subtabs" aria-label="Verify pages">
+    <a href="/verify">Proof &amp; GPU Verify</a>
+    <a href="/benchmarks">Benchmarks</a>
+    <a href="/corrections" aria-current="page">Corrections</a>
+  </nav>
+</header>
+<main id="main" class="corrections-wrap">
+  <section class="corrections-card">
+    <h1>corrections</h1>
+    <p>Corrections to fractals.desync.us since v3.0.0. Each row says what was wrong, which versions were affected, what changed, which version fixed it, and whether exported recipes from the affected versions are affected. The same table is in <a href="https://github.com/desynced/fractals-desync-us/blob/main/CORRECTIONS.md">CORRECTIONS.md</a>.</p>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Corrections table">
+      <table class="corrections-table">
+        <thead><tr><th>Correction</th><th>What was wrong</th><th>Versions affected</th><th>What changed</th><th>Fixed in</th><th>Exported recipes affected</th></tr></thead>
+        <tbody>
+        <tr><td>Entry 02 research subtitle sign</td><td>The Entry 02 subtitle in the research index used "+" before z^2, while the shader and the Entry 02 card use "-". The card, tour, scope notes, and social image were also aligned to atanh minus z^2, with the branch-cut guides described as x coordinates.</td><td>v3.0.0, v3.0.1</td><td>The research index subtitle and the Entry 02 copy now say atanh minus z^2. The shader formula, kernels, and data results are unchanged.</td><td>v3.0.2</td><td>No. Exported recipes store parameters, not subtitle text.</td></tr>
+        <tr><td>Entry 10 negative level readout</td><td>Entry 10 reported a V value when the level C was negative, although no real V exists there.</td><td>v3.0.0, v3.0.1</td><td>Entry 10 reports no real V when C is negative, and the invariant slider step includes the 0.2025 preset.</td><td>v3.0.2</td><td>No. Recipe parameters are unchanged; only the readout for negative C changed.</td></tr>
+        <tr><td>Build attribution for citations and recipes</td><td>Copy Recipe reported asset version v45 with no commit, and the homepage Cite action used a fixed v2.5.0 citation string.</td><td>v3.0.0</td><td>Copy Recipe uses the same builder as Export Recipe and carries the live asset version and commit. The homepage Cite action uses the shared citation builder and build metadata.</td><td>v3.0.1</td><td>Yes, for attribution only. Recipes exported or copied from v3.0.0 can carry the stale v45 asset version and no commit. Parameter values are not affected.</td></tr>
+        <tr><td>Build metadata matching</td><td>Citations, recipes, and page stamps could use build metadata whose asset version did not match the loaded bundle.</td><td>v3.0.0, v3.0.1</td><td>Build metadata is used only when its asset version matches the loaded bundle.</td><td>v3.0.2</td><td>Yes, for attribution only. A recipe from an affected version can name a build that did not match the loaded bundle.</td></tr>
+        <tr><td>Entries 15-18 structured data</td><td>The JSON-LD name and teaches fields on Entries 15-18 repeated Entry 14.</td><td>v3.0.0</td><td>Each of Entries 15-18 has its own JSON-LD name and teaches fields.</td><td>v3.0.1</td><td>No. Recipes do not store structured data.</td></tr>
+        <tr><td>Entry 17 tour text and preset names</td><td>Entry 17 tour text did not match the noise model in its math module, and the preset names did not describe the decoding limit.</td><td>v3.0.0</td><td>The tour text matches the math module (Q = 65536, t = 16, Delta = 4096, decoding limit 2048). The presets are named Near the Decoding Limit and Past the Decoding Limit, with preset indices unchanged.</td><td>v3.0.1</td><td>No. Preset indices are unchanged, so exported recipes select the same presets.</td></tr>
+        <tr><td>CLI fold diagnostics for Entries 03 and 05</td><td>CLI diagnostics for Entries 03 and 05 did not follow the viewer fold rules.</td><td>v3.0.0, v3.0.1, v3.0.2</td><td>The CLI diagnostics follow the viewer fold rules. Their results change.</td><td>v3.0.3</td><td>Partly. Recipe parameters are unchanged, but replaying an affected recipe in the CLI gives the corrected diagnostic result. Keep the original software version with previous diagnostic output.</td></tr>
+        <tr><td>Experiment drawer build attribution</td><td>The experiment drawer could record build provenance from build metadata that did not match the loaded bundle.</td><td>v3.0.0, v3.0.1, v3.0.2</td><td>The drawer records build provenance only when the build metadata asset version matches the loaded bundle, and the viewer passes that asset version.</td><td>v3.0.3</td><td>No for viewer recipe parameters. Yes for attribution in experiment drawer records made by affected versions.</td></tr>
+        <tr><td>Entry 12 research subtitle</td><td>The Entry 12 subtitle in the research index did not describe the rendered model accurately.</td><td>v3.0.0, v3.0.1, v3.0.2</td><td>The research index describes an illustrative visual model of FRI folding through a 3D spectral cascade to a numerical constant-check apex. Label change only.</td><td>v3.0.3</td><td>No. Exported recipes store parameters, not subtitle text.</td></tr>
+        <tr><td>Entry 06 research subtitle</td><td>The Entry 06 subtitle in the research index did not describe the rendered reflections and inversions accurately.</td><td>v3.0.0, v3.0.1, v3.0.2</td><td>The research index describes reflections and inversions inspired by the Picard group PSL(2, Z[i]) and the modular group PSL(2, Z). Label change only.</td><td>v3.0.3</td><td>No. Exported recipes store parameters, not subtitle text.</td></tr>
+        <tr><td>Entry 13 subtitle</td><td>The Entry 13 subtitle did not describe the rendered graph accurately.</td><td>v3.0.0, v3.0.1, v3.0.2, v3.0.3</td><td>The research index and directory card describe a superspecial Richelot (2,2)-isogeny graph with splitting edges leading to elliptic products on a schematic Humbert surface. The page descriptions and social image use the same graph wording. Label change only.</td><td>v3.0.4</td><td>No. Exported recipes store parameters, not subtitle text.</td></tr>
+        <tr><td>v3.0.3 offline ZIP build metadata</td><td>The v3.0.3 release offline-bundle.zip did not carry release-stamped build metadata.</td><td>v3.0.3 release asset</td><td>On Dec 31, 2026, offline-bundle.zip and SHA256SUMS.txt on the v3.0.3 release were replaced with a rebuild that stamps release build metadata (version 3.0.3, commit 63dcb49). Site content is unchanged. The archived copy is unchanged.</td><td>v3.0.3 release asset rebuild, noted with v3.0.4</td><td>No. The rebuild changed bundle metadata only.</td></tr>
+        <tr><td>Reversed smoothstep edges</td><td>20 shader fades in Entries 01, 04, 10, and 14 called smoothstep with the first edge greater than the second edge, which is undefined in GLSL ES.</td><td>v3.0.0 through v3.0.4</td><td>Each call is written as 1.0 - smoothstep(low, high, x), the same descending fade with ordered edges.</td><td>3.0.5 (preview)</td><td>No. Recipes store parameters, not shader source.</td></tr>
+        <tr><td>CLI reliability scores for Entries 10, 11, 13, and 17</td><td>The CLI reliability heuristic read the wrong field or a different default: Entry 10 C = 0.2025 scored 5001, Entry 11 t = 0 scored 5.8, Entry 13 with lazy omitted scored 1.22, and Entry 17 with depth omitted scored 7.554.</td><td>v3.0.0 through v3.0.4</td><td>The heuristic uses the effective kernel inputs. The scores are 4.306, 1, 1.19, and 3.024. These are heuristic labels, not measured accuracy.</td><td>3.0.5 (preview)</td><td>No for recipe parameters. CLI reliability labels from affected versions can differ from the corrected labels.</td></tr>
+        <tr><td>Entry 08 curvature color</td><td>The curvature value for the Mackey-Glass and sine-delay presets was identically zero, so the curvature color channel carried no information.</td><td>v3.0.0 through v3.0.4</td><td>Curvature is the discrete curvature of three successive plotted positions on each strand.</td><td>3.0.5 (preview)</td><td>No. Recipes store parameters. The rendered curvature coloring of those two presets changes.</td></tr>
+        <tr><td>Entry 14 oil solve status</td><td>The oil solve reported success whenever the first two equations had a nonsingular 2x2 matrix, even when the third equation was not satisfied. At the default view the full residual is about 0.1582, and the CLI reported linearSolvable true.</td><td>v3.0.0 through v3.0.4</td><td>The solve is a square UOV-style solve of 2 oil variables from the first 2 equations. It reports ok only when that system is nonsingular and the residual of all 3 equations is at most 1e-9. The candidate oil values are unchanged.</td><td>3.0.5 (preview)</td><td>No for recipe parameters. CLI linearSolvable for affected recipes can change from true to false.</td></tr>
+        <tr><td>Entry 07 Frobenius norm</td><td>The Frobenius norms reported as ||B||_F and used for the dual basis were multiplied by 1 + 1e-12, so they were slightly larger than the true norm.</td><td>v3.0.0 through v3.0.4</td><td>The factor is removed. At skew 0 the norm is sqrt(3) = 1.7320508075688772.</td><td>3.0.5 (preview)</td><td>No for recipe parameters. CLI specB and specBinv values differ by a relative 1e-12.</td></tr>
+        <tr><td>Exactness wording for Entries 09, 11, and 13</td><td>Scope notes described real-valued walk probabilities, walk mass, and iterative decoder messages as exact finite-field arithmetic.</td><td>v3.0.0 through v3.0.4</td><td>The scope notes separate exact finite-field relations from real-valued float64 probabilities and messages, and describe the Entry 13 display graph as a projected incidence graph.</td><td>3.0.5 (preview)</td><td>No. Text only.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script type="module" src="/doc-theme.js?v=78"></script>
+<script type="module" src="/doc-level.js?v=78"></script>
+<script type="module" src="/hub-console.js?v=78"></script>
+</body>
+</html>

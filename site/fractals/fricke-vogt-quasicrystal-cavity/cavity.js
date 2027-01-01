@@ -4,14 +4,14 @@
  * and accumulate a local Lyapunov stretch of the surface-tangent Jacobian.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=77";
-import { GLSL_KERNEL_FRICKE_VOGT } from "../glsl-kernels.js?v=77";
-import { createHashState } from "../hash-state.js?v=77";
+import { PANEL_HTML } from "./panel.js?v=78";
+import { GLSL_KERNEL_FRICKE_VOGT } from "../glsl-kernels.js?v=78";
+import { createHashState } from "../hash-state.js?v=78";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, createAccum, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportTiledPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_SAFEGUARDED_BISECT, GLSL_DOUBLE_FLOAT, halton2,
-} from "../engine.js?v=77";
+} from "../engine.js?v=78";
 
 export const VIEW_PRESETS = [
   { name: "Cayley Pinch (V = 0)", invC: 0.00, clipR: 2.45, dist: 4.55, yaw: 0.72, pitch: 0.38, target: [0.00, 0.00, 0.00], zoom: 1.00 },
@@ -251,7 +251,7 @@ vec3 acesTone(vec3 x) {
 vec3 studioEnv(vec3 r, PalColors pal) {
   float h = clamp(0.5 + 0.5 * r.y, 0.0, 1.0);
   vec3 env = mix(pal.smoke * 1.4, pal.glaze * 0.55, h);
-  float box = smoothstep(0.55, 0.92, r.y) * smoothstep(0.70, 0.08, abs(r.x));
+  float box = smoothstep(0.55, 0.92, r.y) * (1.0 - smoothstep(0.08, 0.70, abs(r.x)));
   env += pal.glaze * box * 1.15;
   float rimA = pow(max(dot(r, normalize(vec3(0.82, 0.28, 0.46))), 0.0), 14.0);
   float rimB = pow(max(dot(r, normalize(vec3(-0.78, 0.16, -0.54))), 0.0), 12.0);

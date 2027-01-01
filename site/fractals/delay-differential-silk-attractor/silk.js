@@ -9,13 +9,13 @@
  * and a DEBUG density heatmap complete the viewer.
  * MIT, Copyright (c) 2026 Joseph Ball.
  */
-import { PANEL_HTML } from "./panel.js?v=77";
-import { createHashState } from "../hash-state.js?v=77";
+import { PANEL_HTML } from "./panel.js?v=78";
+import { createHashState } from "../hash-state.js?v=78";
 import {
   createDrs, bindSliderScale, createGpuLoop, bindGpuWake, gpuIdleReady, createCameraInertia, bindCanvasInertia, noteGpuDraw, nativeDpr, applyCanvasSize, bindStandardHotkeys,
   exportHiResPNG, stampName, toggleFullscreen, injectModePanel, mountChrome,
   updateHint, GLSL_HEAT, GLSL_AGX, halton2,
-} from "../engine.js?v=77";
+} from "../engine.js?v=78";
 
 export const ATTRACTOR_PRESETS = [
   { name: "Mackey-Glass Silk",       kind: 0, tau: 1.85, gain: 1.00, damp: 1.00, yaw: 0.42, pitch: 0.28, dist: 3.35 },
@@ -299,6 +299,23 @@ function mat4LookAt(eye, target, up) {
   ];
 }
 
+// Discrete curvature of the circle through three points A, B, C:
+// 2 * ||(B - A) x (C - A)|| / (||B - A|| * ||C - B|| * ||C - A||).
+// Collinear distinct points give 0. A repeated point is unavailable and returns 0.
+export function discreteCurvature(a, b, c) {
+  const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const cb = [c[0] - b[0], c[1] - b[1], c[2] - b[2]];
+  const ca = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const cross = [
+    ab[1] * ca[2] - ab[2] * ca[1],
+    ab[2] * ca[0] - ab[0] * ca[2],
+    ab[0] * ca[1] - ab[1] * ca[0],
+  ];
+  const denom = Math.hypot(...ab) * Math.hypot(...cb) * Math.hypot(...ca);
+  if (!(denom > 0)) return 0;
+  return 2 * Math.hypot(...cross) / denom;
+}
+
 function physTau(kind, tau) {
   if (kind === 0) return 9.0 + tau * 6.4;
   if (kind === 1) return 6.0 + tau * 5.0;
@@ -308,7 +325,7 @@ function physTau(kind, tau) {
 
 function chuaBeta(u) { return 24.0 + 3.4 * u; }
 
-function createSim(kind) {
+export function createSim(kind) {
   // Tighter ODE integration tolerance: Float64 history buffer, continuous
   // fractional delay interpolation, and 2x finer RK4 substeps.
   const histMax = 8192;
@@ -329,7 +346,7 @@ function createSim(kind) {
     if (kind === 2) { x = 0.35 + 0.05 * seed; y = 0.0; }
     if (kind === 3) { x = 0.12 + 0.03 * seed; y = 0.02 * seed; z = 0.04 * seed; }
     for (let i = 0; i < histMax; i++) { hx[i] = x; hy[i] = y; }
-    return { hx, hy, x, y, z, i: 0, seed };
+    return { hx, hy, x, y, z, i: 0, seed, prevA: null, prevB: null };
   }
 
   function sampleHist(s, delay) {
@@ -414,7 +431,18 @@ function createSim(kind) {
     const vx = s.x - p1.x;
     const vy = (kind === 1) ? (s.y - p1.y) : ((kind === 3) ? (s.y - p1.y) : (p1.x - p2.x));
     const vel = Math.hypot(vx, vy);
-    const curv = Math.abs(vx * (p1.x - p2.x) - vy * (s.x - p1.x));
+    let curv;
+    if (kind === 0 || kind === 2) {
+      // Delay embeddings (x, x_tau, x_2tau): discrete curvature of three
+      // successive plotted positions on this strand. The old cross term
+      // vx * (p1.x - p2.x) - vy * (s.x - p1.x) was identically zero because
+      // vx = s.x - p1.x and vy = p1.x - p2.x.
+      curv = (s.prevA && s.prevB) ? discreteCurvature(s.prevA, s.prevB, [px, py, pz]) : 0;
+      s.prevA = s.prevB;
+      s.prevB = [px, py, pz];
+    } else {
+      curv = Math.abs(vx * (p1.x - p2.x) - vy * (s.x - p1.x));
+    }
     const phase = 0.5 + 0.5 * Math.sin(s.i * 0.017 + s.seed);
     return { px, py, pz, vel, curv, phase, d2x: d2.x };
   }

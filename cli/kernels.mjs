@@ -495,7 +495,14 @@ export function runKernel(entry, params, seed) {
   out.resultScope = scope.scope;
   out.resultNote = scope.note;
   out.unmodeledViewerFields = scope.unmodeled.join(" ");
-  const rel = assessParameterReliability(entry.slug, params || {});
+  // Use the effective kernel inputs, including aliases and omitted defaults.
+  // Keep unrelated viewer fields and leave the caller's params untouched.
+  const state = { ...params };
+  if (entry.entry === "10") state.invC = out.C;
+  if (entry.entry === "11") state.errT = out.t;
+  if (entry.entry === "13") state.lazy = out.lazy;
+  if (entry.entry === "17") state.depth = out.depth;
+  const rel = assessParameterReliability(entry.slug, state);
   out.reliabilityStatus = rel.status;
   out.reliabilityMetricKind = rel.metricKind;
   if (rel.metricKind === "frobenius-condition-number") {
@@ -715,7 +722,9 @@ function runKernelCore(entry, params, seed) {
     oilDimInteger: tel.oilDimInteger,
     // A singular oil system has no residual; JSON cannot carry Infinity.
     linearResidual: Number.isFinite(tel.linearResidual) ? tel.linearResidual : null,
-    linearSolvable: Number.isFinite(tel.linearResidual),
+    // ok only when the square 2x2 oil system is nonsingular and the residual
+    // of all three rows is within tolerance.
+    linearSolvable: tel.linearSolvable === true,
   };
 }
 
